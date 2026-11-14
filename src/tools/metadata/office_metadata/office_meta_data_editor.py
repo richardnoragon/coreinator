@@ -1,22 +1,40 @@
 #!/usr/bin/env python3
 """
-Office Metadata Editor Tool for Richard's File Utilities
+Office Metadata Editor Tool for coreinator
 
 A comprehensive office document metadata viewing and editing utility.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import json
+import logging
 import os
 import sys
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from src.core.clock import local_fromtimestamp, local_now
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.tools.metadata.office_metadata.edit_dialog import MetadataEditDialog
+from src.tools.metadata.office_metadata.ooxml_properties import (
+    OLE_EXTENSIONS,
+    OOXML_EXTENSIONS,
+    OfficeMetadataError,
+    PropertyUpdate,
+    WriteResult,
+    read_ole_properties,
+    read_ooxml_properties,
+    write_ooxml_properties,
+)
 
 try:
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
     from PyQt5.QtWidgets import (
+        QAbstractScrollArea,
         QApplication,
         QCheckBox,
+        QDialog,
         QFileDialog,
         QGridLayout,
         QGroupBox,
@@ -26,7 +44,6 @@ try:
         QTableWidget,
         QTableWidgetItem,
         QTabWidget,
-        QTextEdit,
         QTreeWidget,
         QTreeWidgetItem,
         QVBoxLayout,
@@ -41,10 +58,12 @@ except ImportError:
     print("PyQt5 not available. Please install PyQt5.")
     sys.exit(1)
 
+logger = logging.getLogger(__name__)
+
 # Import StandardWindow for menu integration
-try:
+if TYPE_CHECKING:
     from src.gui.standard_window import StandardWindow
-except ImportError:
+else:
     try:
         from src.gui.standard_window import StandardWindow
     except ImportError:
@@ -116,6 +135,8 @@ class OfficeMetadataWorker(QThread):
         self.operation = operation
         self.metadata_updates = metadata_updates or {}
         self.is_cancelled = False
+        self.write_results: list[WriteResult] = []
+        self.failures: list[str] = []
 
     def run(self):
         """Execute metadata operation."""
@@ -135,8 +156,14 @@ class OfficeMetadataWorker(QThread):
                         metadata = self.read_metadata(file_path)
                         self.file_processed.emit(file_path, metadata)
 
-                except Exception as e:
-                    error_msg = f"Error processing {file_path}: {str(e)}"
+                except OfficeMetadataError as e:  # expected, user-facing failure
+                    logger.warning("Could not process %s: %s", file_path, e)
+                    self.failures.append(file_path)
+                    self.error_occurred.emit(f"{os.path.basename(file_path)}: {e!s}")
+                except Exception as e:  # per-file boundary: report and continue
+                    logger.exception("Error processing %s", file_path)
+                    self.failures.append(file_path)
+                    error_msg = f"Error processing {file_path}: {e!s}"
                     self.error_occurred.emit(error_msg)
 
                 progress = int((i + 1) / total_files * 100)
@@ -144,12 +171,13 @@ class OfficeMetadataWorker(QThread):
 
             self.finished.emit()
 
-        except Exception as e:
-            self.error_occurred.emit(f"Worker error: {str(e)}")
+        except Exception as e:  # worker-thread boundary
+            logger.exception("Office metadata worker failed")
+            self.error_occurred.emit(f"Worker error: {e!s}")
 
-    def read_metadata(self, file_path):
+    def read_metadata(self, file_path) -> dict[str, Any]:
         """Read metadata from office document."""
-        metadata = {
+        metadata: dict[str, Any] = {
             "file_info": {},
             "document_properties": {},
             "custom_properties": {},
@@ -164,8 +192,8 @@ class OfficeMetadataWorker(QThread):
                 "filename": os.path.basename(file_path),
                 "filepath": file_path,
                 "size": stat_info.st_size,
-                "modified": datetime.fromtimestamp(stat_info.st_mtime).isoformat(),
-                "created": datetime.fromtimestamp(stat_info.st_ctime).isoformat(),
+                "modified": local_fromtimestamp(stat_info.st_mtime).isoformat(),
+                "created": local_fromtimestamp(stat_info.st_ctime).isoformat(),
                 "extension": os.path.splitext(file_path)[1].lower(),
             }
 
@@ -181,14 +209,15 @@ class OfficeMetadataWorker(QThread):
             else:
                 metadata["error"] = f"Unsupported file format: {file_ext}"
 
-        except Exception as e:
-            metadata["error"] = f"File access error: {str(e)}"
+        except Exception as e:  # surfaced via metadata["error"]
+            logger.debug("File access error for %s", file_path, exc_info=True)
+            metadata["error"] = f"File access error: {e!s}"
 
         return metadata
 
-    def read_ooxml_metadata(self, file_path):
+    def read_ooxml_metadata(self, file_path) -> dict[str, Any]:
         """Read metadata from OOXML documents (docx, xlsx, pptx)."""
-        metadata = {
+        metadata: dict[str, Any] = {
             "document_properties": {},
             "custom_properties": {},
             "built_in_properties": {},
@@ -231,8 +260,9 @@ class OfficeMetadataWorker(QThread):
                         if element is not None and element.text:
                             metadata["built_in_properties"][key] = element.text
 
-                except Exception as e:
-                    metadata["error"] = f"Core properties error: {str(e)}"
+                except Exception as e:  # surfaced via metadata["error"]
+                    logger.debug("Core properties error", exc_info=True)
+                    metadata["error"] = f"Core properties error: {e!s}"
 
                 # Read app properties
                 try:
@@ -262,7 +292,7 @@ class OfficeMetadataWorker(QThread):
 
                 except Exception:
                     # App properties file might not exist
-                    pass
+                    logger.debug("No readable app properties", exc_info=True)
 
                 # Read custom properties
                 try:
@@ -281,31 +311,25 @@ class OfficeMetadataWorker(QThread):
 
                 except Exception:
                     # Custom properties file might not exist
-                    pass
+                    logger.debug("No readable custom properties", exc_info=True)
 
-        except Exception as e:
-            metadata["error"] = f"OOXML parsing error: {str(e)}"
-
-        return metadata
-
-    def read_ole_metadata(self, file_path):
-        """Read metadata from OLE documents (doc, xls, ppt)."""
-        metadata = {
-            "document_properties": {"note": "OLE format detected"},
-            "custom_properties": {},
-            "built_in_properties": {},
-        }
-
-        # OLE metadata extraction would require specialized libraries like olefile
-        metadata["error"] = (
-            "OLE metadata extraction requires additional libraries (olefile, python-docx)"
-        )
+        except Exception as e:  # surfaced via metadata["error"]
+            logger.debug("OOXML parsing error", exc_info=True)
+            metadata["error"] = f"OOXML parsing error: {e!s}"
 
         return metadata
 
-    def read_pdf_metadata(self, file_path):
+    def read_ole_metadata(self, file_path) -> dict[str, Any]:
+        """Read summary properties of legacy OLE documents (doc, xls, ppt).
+
+        Uses the optional ``olefile`` package; without it the result carries an
+        honest "install olefile" error instead of properties.
+        """
+        return read_ole_properties(file_path)
+
+    def read_pdf_metadata(self, file_path) -> dict[str, Any]:
         """Read metadata from PDF documents."""
-        metadata = {
+        metadata: dict[str, Any] = {
             "document_properties": {},
             "custom_properties": {},
             "built_in_properties": {},
@@ -323,77 +347,31 @@ class OfficeMetadataWorker(QThread):
                 else:
                     metadata["error"] = "Not a valid PDF file"
 
-        except Exception as e:
-            metadata["error"] = f"PDF reading error: {str(e)}"
+        except OSError as e:
+            metadata["error"] = f"PDF reading error: {e!s}"
 
         return metadata
 
-    def write_metadata(self, file_path, updates):
-        """Write metadata to office document."""
-        # Basic implementation for metadata writing
-        # Uses python-docx for DOCX files and openpyxl for XLSX files
-        try:
-            file_ext = os.path.splitext(file_path)[1].lower()
+    def write_metadata(self, file_path, updates) -> WriteResult:
+        """Write core/custom properties into a DOCX, XLSX or PPTX package.
 
-            if file_ext == ".docx":
-                try:
-                    import docx
-
-                    doc = docx.Document(file_path)
-                    props = doc.core_properties
-
-                    # Update available metadata fields
-                    if "title" in updates:
-                        props.title = updates["title"]
-                    if "author" in updates:
-                        props.author = updates["author"]
-                    if "subject" in updates:
-                        props.subject = updates["subject"]
-                    if "comments" in updates:
-                        props.comments = updates["comments"]
-                    if "keywords" in updates:
-                        props.keywords = updates["keywords"]
-                    if "category" in updates:
-                        props.category = updates["category"]
-
-                    doc.save(file_path)
-                    return True
-
-                except ImportError:
-                    return False
-
-            elif file_ext == ".xlsx":
-                try:
-                    from openpyxl import load_workbook
-
-                    wb = load_workbook(file_path)
-                    props = wb.properties
-
-                    # Update available metadata fields
-                    if "title" in updates:
-                        props.title = updates["title"]
-                    if "creator" in updates:
-                        props.creator = updates["creator"]
-                    if "subject" in updates:
-                        props.subject = updates["subject"]
-                    if "description" in updates:
-                        props.description = updates["description"]
-                    if "keywords" in updates:
-                        props.keywords = updates["keywords"]
-                    if "category" in updates:
-                        props.category = updates["category"]
-
-                    wb.save(file_path)
-                    return True
-
-                except ImportError:
-                    return False
-
-            else:
-                return False
-
-        except Exception:
-            return False
+        ``updates`` is ``{"core": {...}, "custom": {...}, "remove_custom": [...],
+        "backup": bool}`` or a flat mapping of core keys.  The package is
+        rewritten atomically and verified; legacy OLE and PDF files raise
+        :class:`OfficeMetadataError` because editing them is not supported.
+        """
+        ext = os.path.splitext(file_path)[1].lower()
+        if ext in OLE_EXTENSIONS:
+            raise OfficeMetadataError(
+                "Editing legacy .doc/.xls/.ppt files is not supported; "
+                "save the document as DOCX/XLSX/PPTX first"
+            )
+        backup = bool(updates.get("backup", False))
+        result = write_ooxml_properties(
+            file_path, PropertyUpdate.from_mapping(updates), backup=backup
+        )
+        self.write_results.append(result)
+        return result
 
     def cancel(self):
         """Cancel the operation."""
@@ -410,6 +388,7 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         self.selected_files = []
         self.current_metadata = {}
         self.init_ui()
+        make_central_widget_scrollable(self)
         self._setup_menu_callbacks()
 
     def _setup_menu_callbacks(self):
@@ -471,7 +450,12 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         layout.addWidget(header_label)
 
         # Create main splitter
+        # Side by side when the window is wide enough, stacked otherwise
+        # (see _fit_splitter): both panels do not fit next to each other at
+        # the 800px default width.
         main_splitter = QSplitter(Qt.Orientation.Horizontal)
+        main_splitter.setChildrenCollapsible(False)
+        self.main_splitter = main_splitter
         layout.addWidget(main_splitter)
 
         # Left panel - File selection and controls
@@ -487,25 +471,25 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         self.files_edit = TextInput("Files", "Select office documents...")
         _ui_bind(self.files_edit, 'setAccessibleName', 'Legacy.sd39cbe35afb2e13b')
         self.files_edit.setReadOnly(True)
-        selection_layout.addWidget(self.files_edit, 0, 1)
+        selection_layout.addWidget(self.files_edit, 0, 1, 1, 3)
 
         # Browse buttons
         self.browse_files_button = _ui_widget(SecondaryButton, 'Legacy.sb8d0ac733055d758', 'setText')
         _ui_bind(self.browse_files_button, 'setAccessibleName', 'Legacy.sd880c3fe088be05a')
         self.browse_files_button.clicked.connect(self.browse_files)
-        selection_layout.addWidget(self.browse_files_button, 0, 2)
+        selection_layout.addWidget(self.browse_files_button, 1, 0, 1, 2)
 
         self.browse_folder_button = _ui_widget(SecondaryButton, 'Legacy.s28bbf5e4e8dc04d6', 'setText')
         _ui_bind(self.browse_folder_button, 'setAccessibleName', 'Legacy.s6556155f1285944b')
         self.browse_folder_button.clicked.connect(self.browse_folder)
-        selection_layout.addWidget(self.browse_folder_button, 0, 3)
+        selection_layout.addWidget(self.browse_folder_button, 1, 2, 1, 2)
 
         # Options
         self.recursive_check = _ui_widget(QCheckBox, 'Legacy.s7fe3b250ab4b4940', 'setText')
         self.recursive_check.setChecked(False)
         _ui_bind(self.recursive_check, 'setAccessibleName', 'Legacy.s7fe3b250ab4b4940')
         self.recursive_check.setMinimumHeight(44)
-        selection_layout.addWidget(self.recursive_check, 1, 0, 1, 2)
+        selection_layout.addWidget(self.recursive_check, 2, 0, 1, 4)
 
         # Supported formats info
         formats_label = _ui_widget(QLabel, 'Legacy.s0c0d2aaef2c0b55b', 'setText')
@@ -513,49 +497,50 @@ class OfficeMetaDataEditorGUI(StandardWindow):
             f"color: {token('text_secondary')}; "
         )
         font_tokens.bind(formats_label, "font.body")
-        selection_layout.addWidget(formats_label, 1, 2, 1, 2)
+        formats_label.setWordWrap(True)
+        selection_layout.addWidget(formats_label, 3, 0, 1, 4)
 
         # Action buttons
         self.read_button = _ui_widget(PrimaryButton, 'Legacy.s59fb7cfbd558de24', 'setText')
         _ui_bind(self.read_button, 'setAccessibleName', 'Legacy.sc739b15d4f665cf3')
         self.read_button.clicked.connect(self.read_metadata)
         self.read_button.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('accent')};
                 color: white;
                 border: none;
                 padding: 8px 16px;
                 border-radius: 4px;
                 font-weight: bold;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('button_primary_hover')};
-            }
+            }}
         """
         )
-        selection_layout.addWidget(self.read_button, 2, 0, 1, 2)
+        selection_layout.addWidget(self.read_button, 4, 0, 1, 2)
 
         self.edit_button = _ui_widget(SecondaryButton, 'Legacy.s7977534510c6f887', 'setText')
         _ui_bind(self.edit_button, 'setAccessibleName', 'Legacy.sa4ce10f7b6152582')
         self.edit_button.clicked.connect(self.edit_metadata)
         self.edit_button.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('semantic_warning')};
                 color: white;
                 border: none;
                 padding: 8px 16px;
                 border-radius: 4px;
                 font-weight: bold;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('semantic_warning')};
-            }
+            }}
         """
         )
         self.edit_button.setEnabled(False)
-        selection_layout.addWidget(self.edit_button, 2, 2, 1, 2)
+        selection_layout.addWidget(self.edit_button, 4, 2, 1, 2)
 
         left_layout.addWidget(selection_group)
 
@@ -567,6 +552,7 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         progress_layout.addWidget(self.progress_bar)
 
         self.status_label = _ui_widget(QLabel, 'Legacy.s74325a97bd0cd095', 'setText')
+        self.status_label.setWordWrap(True)
         progress_layout.addWidget(self.status_label)
 
         left_layout.addWidget(progress_group)
@@ -655,6 +641,43 @@ class OfficeMetaDataEditorGUI(StandardWindow):
 
         # Set splitter proportions
         main_splitter.setSizes([400, 800])
+        self._fit_splitter()
+
+    def _fit_splitter(self):
+        """Stack the panels vertically when they do not fit side by side."""
+        splitter = getattr(self, "main_splitter", None)
+        if splitter is None:
+            return
+        central = self.centralWidget()
+        viewport = central.viewport() if isinstance(central, QAbstractScrollArea) else None
+        if viewport is not None:
+            available = viewport.width()
+        else:
+            available = central.width() if central is not None else self.width()
+        margins = self.main_layout.contentsMargins()
+        available -= margins.left() + margins.right()
+        count = splitter.count()
+        needed = sum(self._panel_width(splitter.widget(i)) for i in range(count))
+        needed += splitter.handleWidth() * max(count - 1, 0)
+        orientation = Qt.Orientation.Horizontal if available >= needed else Qt.Orientation.Vertical
+        if splitter.orientation() != orientation:
+            splitter.setOrientation(orientation)
+
+    @staticmethod
+    def _panel_width(panel):
+        """Width a panel needs with its controls and every tab label visible."""
+        width = panel.minimumSizeHint().width()
+        for tabs in panel.findChildren(QTabWidget):
+            # A tab widget's minimum lets tabs scroll out of view; count the
+            # whole tab bar plus the panel's and the tab frame's margins.
+            margins = panel.layout().contentsMargins() if panel.layout() else None
+            extra = (margins.left() + margins.right()) if margins else 0
+            width = max(width, tabs.tabBar().sizeHint().width() + extra + 4)
+        return width
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_splitter()
 
     def browse_files(self):
         """Browse for office document files."""
@@ -717,20 +740,54 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         self.start_operation("read")
 
     def edit_metadata(self):
-        """Edit metadata for selected documents."""
-        QMessageBox.information(
-            self,
-            "Edit Metadata",
-            "Office metadata editing functionality requires additional "
-            "libraries (python-docx, openpyxl, PyPDF2) for full document "
-            "manipulation. This feature provides a foundation for metadata "
-            "editing implementation.",
+        """Edit core and custom properties of the selected DOCX/XLSX/PPTX files."""
+        if not self.selected_files:
+            QMessageBox.warning(self, "Warning", "Please select office documents first.")
+            return
+        editable = [
+            f for f in self.selected_files
+            if os.path.splitext(f)[1].lower() in OOXML_EXTENSIONS
+        ]
+        skipped = [
+            os.path.basename(f) for f in self.selected_files if f not in editable
+        ]
+        if not editable:
+            QMessageBox.information(
+                self,
+                "Edit Metadata",
+                "None of the selected documents can be edited. Only DOCX, XLSX and "
+                "PPTX files are supported; legacy .doc/.xls/.ppt and PDF files are "
+                "read-only.",
+            )
+            return
+        core: dict[str, str] = {}
+        custom: dict[str, str] = {}
+        if len(editable) == 1:
+            try:
+                current = read_ooxml_properties(editable[0])
+            except (OfficeMetadataError, OSError) as exc:
+                QMessageBox.warning(
+                    self, "Edit Metadata", f"Cannot edit {os.path.basename(editable[0])}: {exc}"
+                )
+                return
+            core, custom = current["core"], current["custom"]
+        dialog = self._create_edit_dialog(core, custom, len(editable), skipped)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        updates: dict[str, Any] = dialog.updates()
+        updates["backup"] = dialog.keep_backup()
+        self.start_operation("write", updates, files=editable)
+
+    def _create_edit_dialog(self, core, custom, count, skipped) -> MetadataEditDialog:
+        return MetadataEditDialog(
+            self, core=core, custom=custom, document_count=count, skipped=skipped
         )
 
-    def start_operation(self, operation, updates=None):
+    def start_operation(self, operation, updates=None, files=None):
         """Start metadata operation."""
         # Clear previous results
         self.clear_results()
+        self._current_operation = operation
 
         # Setup UI for operation
         self.read_button.setEnabled(False)
@@ -744,7 +801,8 @@ class OfficeMetaDataEditorGUI(StandardWindow):
             self.status_label.setText("Updating document metadata...")
 
         # Start worker thread
-        self.worker = OfficeMetadataWorker(self.selected_files, operation, updates)
+        target_files = self.selected_files if files is None else files
+        self.worker = OfficeMetadataWorker(target_files, operation, updates)
         self.worker.progress_updated.connect(self.update_progress)
         self.worker.file_processed.connect(self.add_result)
         self.worker.finished.connect(self.operation_finished)
@@ -777,7 +835,7 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         item.setText(1, type_map.get(ext, "Unknown"))
 
         # File size
-        if "file_info" in metadata and metadata["file_info"]:
+        if metadata.get("file_info"):
             size = metadata["file_info"].get("size", 0)
             if size < 1024:
                 size_str = f"{size} B"
@@ -793,7 +851,7 @@ class OfficeMetaDataEditorGUI(StandardWindow):
                 try:
                     dt = datetime.fromisoformat(modified.replace("Z", "+00:00"))
                     item.setText(3, dt.strftime("%Y-%m-%d %H:%M"))
-                except:
+                except (ValueError, TypeError, AttributeError):
                     item.setText(3, "Unknown")
 
         item.setData(
@@ -813,7 +871,17 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         self.progress_bar.setVisible(False)
 
         count = self.file_tree.topLevelItemCount()
-        self.status_label.setText(f"Completed - {count} documents processed")
+        worker = self.worker
+        if getattr(self, "_current_operation", "read") == "write" and worker is not None:
+            written = list(getattr(worker, "write_results", []) or [])
+            total = len(getattr(worker, "files", []) or [])
+            text = f"Updated {len(written)} of {total} documents"
+            backups = [r.backup for r in written if getattr(r, "backup", None)]
+            if backups:
+                text += f" ({len(backups)} backup copies kept as .bak)"
+            self.status_label.setText(text)
+        else:
+            self.status_label.setText(f"Completed - {count} documents processed")
 
         # Enable action buttons
         self.export_button.setEnabled(True)
@@ -902,7 +970,8 @@ class OfficeMetaDataEditorGUI(StandardWindow):
                     self, "Success", "Metadata exported successfully."
                 )
 
-            except Exception as e:
+            except Exception as e:  # GUI slot boundary
+                logger.exception("Failed to export metadata")
                 QMessageBox.warning(self, "Error", f"Failed to export metadata: {e}")
 
     def clear_results(self):
@@ -929,7 +998,7 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         settings = {
             "selected_files": self.selected_files,
             "recursive_search": self.recursive_check.isChecked(),
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
         }
 
         file_path = self.get_save_file_path(
@@ -943,9 +1012,10 @@ class OfficeMetaDataEditorGUI(StandardWindow):
                 self.show_info_dialog(
                     "Settings Saved", f"Metadata settings saved to {file_path}"
                 )
-            except Exception as e:
+            except Exception as e:  # GUI slot boundary
+                logger.exception("Failed to save metadata settings")
                 self.show_error_dialog(
-                    "Save Error", f"Failed to save settings: {str(e)}"
+                    "Save Error", f"Failed to save settings: {e!s}"
                 )
 
     def load_metadata_settings(self):
@@ -972,9 +1042,10 @@ class OfficeMetaDataEditorGUI(StandardWindow):
                     "Settings Loaded",
                     f"Metadata settings loaded from {file_path}",
                 )
-            except Exception as e:
+            except Exception as e:  # GUI slot boundary
+                logger.exception("Failed to load metadata settings")
                 self.show_error_dialog(
-                    "Load Error", f"Failed to load settings: {str(e)}"
+                    "Load Error", f"Failed to load settings: {e!s}"
                 )
 
     def import_metadata_settings(self):
@@ -1076,14 +1147,17 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         <h2>Office Metadata Editor - Help</h2>
 
         <h3>Overview:</h3>
-        <p>The Office Metadata Editor allows you to view and analyze
-        metadata from various office document formats.</p>
+        <p>The Office Metadata Editor reads document properties and edits the
+        core and custom properties of DOCX, XLSX and PPTX files.</p>
 
         <h3>Supported Formats:</h3>
         <ul>
-        <li><b>DOCX, XLSX, PPTX:</b> Modern Office formats with full support</li>
-        <li><b>DOC, XLS, PPT:</b> Legacy formats (limited support)</li>
-        <li><b>PDF:</b> Basic metadata extraction</li>
+        <li><b>DOCX, XLSX, PPTX:</b> read and edit (title, subject, author,
+        keywords, description, category, last modified by, custom properties).
+        Files are rewritten atomically; a .bak copy is kept if you ask for one.</li>
+        <li><b>DOC, XLS, PPT:</b> read only, and only when the optional
+        <i>olefile</i> package is installed. Editing is not supported.</li>
+        <li><b>PDF:</b> format check only</li>
         </ul>
 
         <h3>Features:</h3>
@@ -1099,6 +1173,7 @@ class OfficeMetaDataEditorGUI(StandardWindow):
         <li>Select documents or folders using Browse buttons</li>
         <li>Click "Read Metadata" to analyze documents</li>
         <li>View results in the tabbed interface</li>
+        <li>Click "Edit Metadata" to change properties of DOCX/XLSX/PPTX files</li>
         <li>Export results using the Export button</li>
         </ol>
 

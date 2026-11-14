@@ -485,7 +485,7 @@ class DatabaseMigrationManager:
             )
 
             if result:
-                return result[0]["version"]
+                return str(result[0]["version"])
             else:
                 return "000"  # No migrations applied
         except Exception:
@@ -525,7 +525,7 @@ class DatabaseMigrationManager:
             self.logger.error(f"Failed to query applied migrations: {e}")
             raise MigrationError(f"Unable to retrieve migration history: {e}")
 
-    def _get_available_migrations_dict(self) -> Dict[str, type]:
+    def _get_available_migrations_dict(self) -> dict[str, type[MigrationBase]]:
         """Get available migration classes."""
         try:
             available_migrations = self._discover_migrations()
@@ -667,7 +667,7 @@ class DatabaseMigrationManager:
             )
             raise MigrationError(f"Unexpected error: {e}")
 
-    def _discover_migrations(self) -> Dict[str, type]:
+    def _discover_migrations(self) -> dict[str, type[MigrationBase]]:
         """
         Discover available migration classes.
 

@@ -1,4 +1,4 @@
-"""Administrative CLI helpers for RFU identity workflows.
+"""Administrative CLI helpers for Core-inator identity workflows.
 
 The integration tests exercise these callables directly instead of
 shelling out so test environments can provision pending users,

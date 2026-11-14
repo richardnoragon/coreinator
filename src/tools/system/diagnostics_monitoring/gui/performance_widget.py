@@ -9,9 +9,9 @@ from src.rfu import font_tokens
 import logging
 import sys
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-try:
+if TYPE_CHECKING:
     from PyQt5.QtCore import Qt, QTimer, pyqtSignal
     from PyQt5.QtGui import QColor, QFont, QPalette
     from PyQt5.QtWidgets import (
@@ -25,6 +25,7 @@ try:
         QProgressBar,
         QPushButton,
         QScrollArea,
+        QSizePolicy,
         QSpinBox,
         QSplitter,
         QTableWidget,
@@ -35,36 +36,66 @@ try:
         QWidget,
     )
 
+    from src.gui.components.buttons import SecondaryButton
     from src.gui.themes import Typography, token
 
     PYQT5_AVAILABLE = True
-except ImportError:
-    PYQT5_AVAILABLE = False
+else:
+    try:
+        from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+        from PyQt5.QtGui import QColor, QFont, QPalette
+        from PyQt5.QtWidgets import (
+            QCheckBox,
+            QComboBox,
+            QFrame,
+            QGridLayout,
+            QGroupBox,
+            QHBoxLayout,
+            QLabel,
+            QProgressBar,
+            QPushButton,
+            QScrollArea,
+            QSizePolicy,
+            QSpinBox,
+            QSplitter,
+            QTableWidget,
+            QTableWidgetItem,
+            QTabWidget,
+            QTextEdit,
+            QVBoxLayout,
+            QWidget,
+        )
 
-    # Create dummy classes for when PyQt5 is not available
-    class QWidget:
-        def __init__(self, parent=None):
-            self.parent = parent
+        from src.gui.components.buttons import SecondaryButton
+        from src.gui.themes import Typography, token
 
-    class pyqtSignal:
-        def __init__(self, *args):
-            self.connected_functions = []
+        PYQT5_AVAILABLE = True
+    except ImportError:
+        PYQT5_AVAILABLE = False
 
-        def emit(self, *args):
-            """Emit signal to connected functions."""
-            for func in self.connected_functions:
-                try:
-                    func(*args)
-                except Exception as e:
-                    logging.warning(f"Signal emission failed: {e}")
+        # Create dummy classes for when PyQt5 is not available
+        class QWidget:
+            def __init__(self, parent=None):
+                self.parent = parent
 
-        def connect(self, func):
-            """Connect a function to this signal."""
-            if callable(func):
-                self.connected_functions.append(func)
+        class pyqtSignal:
+            def __init__(self, *args):
+                self.connected_functions = []
 
+            def emit(self, *args):
+                """Emit signal to connected functions."""
+                for func in self.connected_functions:
+                    try:
+                        func(*args)
+                    except Exception as e:
+                        logging.warning(f"Signal emission failed: {e}")
 
-from core.error_handler import error_handler
+            def connect(self, func):
+                """Connect a function to this signal."""
+                if callable(func):
+                    self.connected_functions.append(func)
+
+from src.core.error_handler import error_handler
 
 
 class PerformanceWidget(QWidget):
@@ -119,7 +150,8 @@ class PerformanceWidget(QWidget):
         """Initialize the user interface."""
         try:
             _ui_bind(self, 'setWindowTitle', 'Legacy.sbb77d93db2d0da43')
-            self.setMinimumSize(800, 600)
+            # No fixed minimum: the widget is embedded as a tab page, and an
+            # explicit minimum overrides its layout's and squeezes the controls.
 
             # Main layout
             main_layout = QVBoxLayout(self)
@@ -129,7 +161,7 @@ class PerformanceWidget(QWidget):
             main_layout.addWidget(control_panel)
 
             # Main content area
-            content_splitter = QSplitter(Qt.Horizontal)
+            content_splitter = QSplitter(Qt.Orientation.Horizontal)
             main_layout.addWidget(content_splitter)
 
             # Left panel - Overview and charts
@@ -162,9 +194,15 @@ class PerformanceWidget(QWidget):
         """
         panel = QFrame()
         panel.setFrameStyle(QFrame.StyledPanel)
-        panel.setMaximumHeight(80)
+        panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
 
-        layout = QHBoxLayout(panel)
+        # Refresh controls and display options on separate rows: one row
+        # does not fit the 800px default window width.
+        rows = QVBoxLayout(panel)
+        layout = QHBoxLayout()
+        options_layout = QHBoxLayout()
+        rows.addLayout(layout)
+        rows.addLayout(options_layout)
 
         # Auto-refresh control
         self.auto_refresh_cb = _ui_widget(QCheckBox, 'Legacy.s7b36f955808e9f74', 'setText')
@@ -198,14 +236,15 @@ class PerformanceWidget(QWidget):
         self.per_core_cb.setMinimumHeight(44)
         self.per_core_cb.setChecked(self.show_per_core)
         self.per_core_cb.toggled.connect(self.toggle_per_core_display)
-        layout.addWidget(self.per_core_cb)
+        options_layout.addWidget(self.per_core_cb)
 
         self.processes_cb = _ui_widget(QCheckBox, 'Legacy.scc800fb709e5ac1f', 'setText')
         _ui_bind(self.processes_cb, 'setAccessibleName', 'Legacy.s02e7e6424ed7799a')
         self.processes_cb.setMinimumHeight(44)
         self.processes_cb.setChecked(self.show_processes)
         self.processes_cb.toggled.connect(self.toggle_process_display)
-        layout.addWidget(self.processes_cb)
+        options_layout.addWidget(self.processes_cb)
+        options_layout.addStretch()
 
         return panel
 
@@ -460,9 +499,11 @@ class PerformanceWidget(QWidget):
         """
         status_bar = QFrame()
         status_bar.setFrameStyle(QFrame.StyledPanel)
-        status_bar.setMaximumHeight(30)
+        # Height follows the label font (a fixed 30px clipped the text).
+        status_bar.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
 
         layout = QHBoxLayout(status_bar)
+        layout.setContentsMargins(6, 2, 6, 2)
 
         self.status_label = _ui_widget(QLabel, 'Legacy.s5fa7aac5375c5815', 'setText')
         layout.addWidget(self.status_label)
@@ -487,33 +528,33 @@ class PerformanceWidget(QWidget):
                 self.swap_usage_bar,
             ]:
                 progress_bar.setStyleSheet(
-                    """
-                    QProgressBar {
+                    f"""
+                    QProgressBar {{
                         border: 1px solid grey;
                         border-radius: 3px;
                         text-align: center;
-                    }
-                    QProgressBar::chunk {
+                    }}
+                    QProgressBar::chunk {{
                         background-color: {token('semantic_success')};
                         border-radius: 2px;
-                    }
+                    }}
                 """
                 )
 
             # Group box styling
-            group_box_style = """
-                QGroupBox {
+            group_box_style = f"""
+                QGroupBox {{
                     font-weight: bold;
                     border: 2px solid {token('border')};
                     border-radius: 5px;
                     margin-top: 1ex;
                     padding-top: 10px;
-                }
-                QGroupBox::title {
+                }}
+                QGroupBox::title {{
                     subcontrol-origin: margin;
                     left: 10px;
                     padding: 0 5px 0 5px;
-                }
+                }}
             """
 
             for group_box in self.findChildren(QGroupBox):
@@ -675,7 +716,10 @@ class PerformanceWidget(QWidget):
 
             # Clear existing widgets
             for i in reversed(range(self.per_core_layout.count())):
-                self.per_core_layout.itemAt(i).widget().setParent(None)
+                layout_item = self.per_core_layout.itemAt(i)
+                child = layout_item.widget() if layout_item is not None else None
+                if child is not None:
+                    child.setParent(None)
 
             # Add per-core progress bars
             for i, usage in enumerate(per_core):
@@ -932,7 +976,8 @@ class PerformanceWidget(QWidget):
             return {}
 
         try:
-            return self.performance_monitor.get_performance_summary()
+            summary: Dict[str, Any] = self.performance_monitor.get_performance_summary()
+            return summary
         except Exception as e:
             self.logger.error(f"Error getting performance summary: {e}")
             return {}

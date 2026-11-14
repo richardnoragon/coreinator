@@ -105,7 +105,7 @@ class TestImportSystemFixes:
             print(f"  {status} {module}: {message}")
         
         # We expect at least some to work
-        assert successful > 0, "No RFU modules could be imported"
+        assert successful > 0, "No coreinator modules could be imported"
     
     def test_utilities_submodule_imports(self):
         """Test utilities submodule imports that were problematic."""

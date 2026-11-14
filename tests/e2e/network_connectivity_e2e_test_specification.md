@@ -423,11 +423,11 @@ class NetworkConnectivityTestDataFactory:
 
 #### test_hub_integration_workflow()
 
-**Purpose:** Validate integration with RFU Hub and other tools  
+**Purpose:** Validate integration with Core-inator Hub and other tools  
 **Target Time:** < 10 seconds  
 **Test Steps:**
 
-1. Register Network Connectivity tool with RFU Hub
+1. Register Network Connectivity tool with Core-inator Hub
 2. Test resource coordination with other network tools
 3. Validate cross-tool data sharing
 4. Test concurrent operation management
@@ -444,7 +444,7 @@ class NetworkConnectivityTestDataFactory:
 
 #### test_cross_tool_workflow_integration()
 
-**Purpose:** Validate workflow integration with other RFU tools  
+**Purpose:** Validate workflow integration with other Core-inator tools  
 **Target Time:** < 15 seconds  
 **Test Steps:**
 

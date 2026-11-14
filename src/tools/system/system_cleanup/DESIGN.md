@@ -2,7 +2,7 @@
 
 ## Overview
 
-The System Cleanup module provides comprehensive Windows system optimization and cleanup capabilities for Richard's File Utilities. It focuses on improving system performance by removing unnecessary files, cleaning registry entries, and optimizing system resources.
+The System Cleanup module provides comprehensive Windows system optimization and cleanup capabilities for coreinator. It focuses on improving system performance by removing unnecessary files, cleaning registry entries, and optimizing system resources.
 
 ## Architecture
 
@@ -260,18 +260,18 @@ system_cleanup/
 - **Restore Options**: Easy access to restore/rollback functions
 - **Warning System**: Clear warnings for potentially risky operations
 
-## Integration with RFU Hub
+## Integration with coreinator Hub
 
 ### Main Hub Integration
-- **System Cleanup Button**: Add to main RFU Hub interface
-- **Consistent Styling**: Use RFU's standard themes and styling
-- **Error Handling**: Integrate with RFU's error handling framework
-- **Logging**: Use RFU's logging system for all operations
+- **System Cleanup Button**: Add to main coreinator Hub interface
+- **Consistent Styling**: Use coreinator's standard themes and styling
+- **Error Handling**: Integrate with coreinator's error handling framework
+- **Logging**: Use coreinator's logging system for all operations
 
 ### Configuration Integration
-- **Settings Management**: Use RFU's configuration system
-- **User Preferences**: Store user preferences in RFU config
-- **Theme Support**: Support all RFU themes and appearance settings
+- **Settings Management**: Use coreinator's configuration system
+- **User Preferences**: Store user preferences in coreinator config
+- **Theme Support**: Support all coreinator themes and appearance settings
 
 ## Performance Considerations
 
@@ -297,7 +297,7 @@ system_cleanup/
 
 ### Integration Testing
 - **GUI Integration**: Test GUI components and interactions
-- **RFU Integration**: Verify integration with main RFU Hub
+- **coreinator Integration**: Verify integration with main coreinator Hub
 - **Cross-Component**: Test interactions between different tools
 - **End-to-End**: Complete workflow testing
 
@@ -342,7 +342,7 @@ system_cleanup/
 1. Create base classes and utilities
 2. Implement safety and backup systems
 3. Create basic GUI framework
-4. Integrate with RFU Hub
+4. Integrate with coreinator Hub
 
 ### Phase 2: Basic Tools
 1. Implement Temp Files cleaner
@@ -368,4 +368,4 @@ system_cleanup/
 3. Advanced error handling
 4. Final testing and validation
 
-This design provides a comprehensive framework for implementing a robust, safe, and user-friendly system cleanup module that integrates seamlessly with Richard's File Utilities while providing powerful system optimization capabilities.
+This design provides a comprehensive framework for implementing a robust, safe, and user-friendly system cleanup module that integrates seamlessly with coreinator while providing powerful system optimization capabilities.

@@ -1,10 +1,10 @@
-# Getting Started with RFU
+# Getting Started with Core-inator
 
 > **Navigation**: [Main Hub](README.md) → **Getting Started**
 > **Persona Fit**: All Users | **Complexity**: Beginner | **Time**: 5 minutes
 > **Prerequisites**: Computer with admin rights for installation
 
-Welcome! This guide will get you from zero to your first successful file operation in under 5 minutes. By the end, you'll have RFU installed and complete a meaningful file management task that demonstrates RFU's power.
+Welcome! This guide will get you from zero to your first successful file operation in under 5 minutes. By the end, you'll have Core-inator installed and complete a meaningful file management task that demonstrates Core-inator's power.
 
 ## Quick Installation (2 minutes)
 
@@ -16,15 +16,15 @@ Choose your platform and follow the 3-step process:
 
 1. **Download**: [RFU-Setup-v3.0.0.exe](https://github.com/your-org/rfu/releases)
 2. **Install**: Right-click → "Run as Administrator"
-3. **Launch**: Check "Launch RFU now" → Click "Finish"
+3. **Launch**: Check "Launch Core-inator now" → Click "Finish"
 
-[SCREENSHOT: windows_install_complete - Windows installation success dialog showing "RFU has been successfully installed" with "Launch RFU now" checked and Finish button highlighted]
+[SCREENSHOT: windows_install_complete - Windows installation success dialog showing "Core-inator has been successfully installed" with "Launch Core-inator now" checked and Finish button highlighted]
 
 #### macOS (2 minutes)
 
 1. **Download**: [RFU-v3.0.0.dmg](https://github.com/your-org/rfu/releases)
 2. **Install**: Drag RFU.app to Applications folder
-3. **Launch**: Right-click RFU → "Open" (first time only)
+3. **Launch**: Right-click Core-inator → "Open" (first time only)
 
 #### Linux (2 minutes)
 
@@ -42,9 +42,9 @@ Choose your platform and follow the 3-step process:
 
 ## Quick Hub Tour (1 minute)
 
-When RFU launches, you'll see the main Hub with everything you need:
+When Core-inator launches, you'll see the main Hub with everything you need:
 
-[SCREENSHOT: hub_first_launch - RFU Hub main window on first launch showing welcome message, nine tool category tabs across top, and File Management tab active with four tool cards visible]
+[SCREENSHOT: hub_first_launch - Core-inator Hub main window on first launch showing welcome message, nine tool category tabs across top, and File Management tab active with four tool cards visible]
 
 ### 🎯 **Essential Elements**
 
@@ -60,13 +60,13 @@ When RFU launches, you'll see the main Hub with everything you need:
 - Green "Launch" button to open it
 - Status indicator (✅ = Ready to use)
 
-**Status Bar (Bottom)**: Shows what RFU is currently doing
+**Status Bar (Bottom)**: Shows what Core-inator is currently doing
 
 > **Quick Tip**: Start with the "File Management" tab - it contains the most commonly used tools for everyday tasks.
 
 ## Your First Success: Find Files Instantly (2 minutes)
 
-Let's demonstrate RFU's power with a real-world task that saves hours of manual searching.
+Let's demonstrate Core-inator's power with a real-world task that saves hours of manual searching.
 
 **Goal**: Find all images in your Documents folder in under 30 seconds
 
@@ -93,7 +93,7 @@ Let's demonstrate RFU's power with a real-world task that saves hours of manual 
 
 **Expected Results**: Find 20-100+ images in seconds that would take 30+ minutes to locate manually.
 
-**🎉 Success!** You've just experienced RFU's enterprise-grade search capability that processes thousands of files instantly.
+**🎉 Success!** You've just experienced Core-inator's enterprise-grade search capability that processes thousands of files instantly.
 
 ## What This Demonstrates
 
@@ -117,7 +117,7 @@ Let's demonstrate RFU's power with a real-world task that saves hours of manual 
 
 ## What's Next?
 
-Now that you've successfully completed your first RFU workflow, you can:
+Now that you've successfully completed your first Core-inator workflow, you can:
 
 ### 🚀 **Explore More Tools**
 
@@ -142,7 +142,7 @@ Now that you've successfully completed your first RFU workflow, you can:
 
 ## Troubleshooting Common Issues
 
-### RFU Won't Launch
+### Core-inator Won't Launch
 
 **Symptoms**: Double-click does nothing, or error messages appear
 
@@ -182,7 +182,7 @@ Now that you've successfully completed your first RFU workflow, you can:
 **Solutions**:
 
 1. **Check tab**: Feature might be in a different tool category
-2. **Update RFU**: Ensure you have the latest version
+2. **Update Core-inator**: Ensure you have the latest version
 3. **Review docs**: Check [Feature Matrix](../05_reference/FEATURE_MATRIX.md)
 4. **Ask for help**: Use [GitHub Discussions](https://github.com/your-org/rfu/discussions)
 
@@ -222,4 +222,4 @@ Now that you've successfully completed your first RFU workflow, you can:
 
 ---
 
-*Great job completing your first RFU workflow! You're ready to explore the full power of professional file management.*
+*Great job completing your first Core-inator workflow! You're ready to explore the full power of professional file management.*

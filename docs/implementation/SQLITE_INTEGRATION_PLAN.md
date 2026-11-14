@@ -1,9 +1,9 @@
-# 🗄️ SQLite Integration Plan for Richard's File Utilities
+# 🗄️ SQLite Integration Plan for Core-inator
 
 ## 📋 **PROJECT OVERVIEW**
 
 ### **Objective**
-Integrate SQLite database into Richard's File Utilities to store application data, user preferences, recent files/directories, and logging information with automatic initialization at application startup.
+Integrate SQLite database into Core-inator to store application data, user preferences, recent files/directories, and logging information with automatic initialization at application startup.
 
 ### **Current Status**: ✅ **IMPLEMENTATION COMPLETE**
 - **Started**: August 3, 2025

@@ -17,6 +17,7 @@ Test Coverage:
 
 import pytest
 import tempfile
+import os
 import sys
 from unittest.mock import Mock, patch
 from pathlib import Path
@@ -32,6 +33,12 @@ try:
 except ImportError as e:
     pytest.skip(f"Cannot import import_validator module: {e}",
                 allow_module_level=True)
+
+
+@pytest.fixture(autouse=True)
+def _sandbox_cwd(tmp_path, monkeypatch):
+    """fix_common_issues() writes __init__.py files relative to the cwd."""
+    monkeypatch.chdir(tmp_path)
 
 
 class TestImportValidator:
@@ -57,8 +64,8 @@ class TestImportValidator:
         src_dir = Path(temp_directory) / "src"
         src_dir.mkdir()
         
-        # Create utilities directory
-        utilities_dir = src_dir / "utilities"
+        # Create tools directory
+        utilities_dir = src_dir / "tools"
         utilities_dir.mkdir()
         
         # Create analysis directory
@@ -134,7 +141,7 @@ class TestImportValidator:
             
             with patch.object(import_validator, '_resolve_module_file_path',
                               return_value='/mock/path.py'):
-                with patch('os.path.exists', return_value=True):
+                with patch.object(os.path, 'exists', return_value=True):
                     status = import_validator._validate_module_import(
                         'mock.module', 'TestClass'
                     )
@@ -159,19 +166,14 @@ class TestImportValidator:
     def test_validate_module_import_class_not_found(self, import_validator):
         """Test module import with missing class."""
         with patch('importlib.import_module') as mock_import:
-            mock_module = Mock()
-            # Use spec to control attribute access
-            mock_module.configure_mock(**{})  # No class attributes
-            mock_module._spec_class = Mock()
-            mock_module._spec_class.return_value = False
-            
-            # Override hasattr behavior to return False for our test class
-            with patch('builtins.hasattr', return_value=False):
+            # A module object without the requested class attribute
+            mock_module = Mock(spec=[])
+            if True:
                 mock_import.return_value = mock_module
                 
                 with patch.object(import_validator, '_resolve_module_file_path',
                                   return_value='/mock/path.py'):
-                    with patch('os.path.exists', return_value=True):
+                    with patch.object(os.path, 'exists', return_value=True):
                         status = import_validator._validate_module_import(
                             'mock.module', 'MissingClass'
                         )
@@ -306,7 +308,7 @@ class TestImportValidator:
             
             with patch('pathlib.Path.cwd',
                        return_value=Path(mock_module_structure['temp_dir'])):
-                with patch('os.path.exists', return_value=True):
+                with patch.object(os.path, 'exists', return_value=True):
                     fixes = import_validator.fix_common_issues()
             
             assert fixes['success'] is True
@@ -325,26 +327,21 @@ class TestImportValidator:
         assert fixes['success'] is False
         assert len(fixes['errors']) > 0
 
-    def test_create_missing_init_files(self, import_validator, temp_directory):
-        """Test creation of missing __init__.py files."""
-        # Create directory structure without __init__.py files
-        test_dirs = [
-            'src',
-            'src/utilities',
-            'src/utilities/analysis'
+    def test_create_missing_init_files(self, import_validator, temp_directory,
+                                       monkeypatch):
+        """Missing __init__.py files are created (paths are relative to cwd)."""
+        for dir_name in ('src', 'src/tools', 'src/tools/analysis'):
+            (Path(temp_directory) / dir_name).mkdir(parents=True, exist_ok=True)
+        (Path(temp_directory) / 'src' / '__init__.py').write_text('')
+        monkeypatch.chdir(temp_directory)
+
+        created_files = import_validator._create_missing_init_files()
+
+        assert sorted(created_files) == [
+            f"Created {Path('src/tools/__init__.py')}",
+            f"Created {Path('src/tools/analysis/__init__.py')}",
         ]
-        
-        for dir_name in test_dirs:
-            dir_path = Path(temp_directory) / dir_name
-            dir_path.mkdir(parents=True, exist_ok=True)
-        
-        with patch('pathlib.Path', return_value=Path(temp_directory)):
-            with patch.object(import_validator,
-                              '_create_missing_init_files') as mock_create:
-                mock_create.return_value = ['Created file1', 'Created file2']
-                created_files = import_validator._create_missing_init_files()
-        
-        assert len(created_files) > 0
+        assert (Path(temp_directory) / 'src/tools/analysis/__init__.py').exists()
 
     def test_validate_gui_class_instantiation(self, import_validator):
         """Test validation of GUI class instantiation."""
@@ -357,7 +354,7 @@ class TestImportValidator:
             
             with patch.object(import_validator, '_resolve_module_file_path',
                              return_value='/mock/path.py'):
-                with patch('os.path.exists', return_value=True):
+                with patch.object(os.path, 'exists', return_value=True):
                     status = import_validator._validate_module_import(
                         'mock.module', 'SizeAnalyzerGUI'
                     )
@@ -378,7 +375,7 @@ class TestImportValidator:
             
             with patch.object(import_validator, '_resolve_module_file_path',
                              return_value='/mock/path.py'):
-                with patch('os.path.exists', return_value=True):
+                with patch.object(os.path, 'exists', return_value=True):
                     status = import_validator._validate_module_import(
                         'mock.module', 'RegularClass'
                     )

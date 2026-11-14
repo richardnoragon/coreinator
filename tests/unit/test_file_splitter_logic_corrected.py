@@ -19,12 +19,28 @@ from PyQt5.QtCore import QCoreApplication
 # Add src directory to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
-from src.tools.file_operations.file_splitter_config import FileSplitterConfig
-from src.tools.file_operations.file_splitter_logging import \
+from src.tools.file_operations.file_splitter.file_splitter_config import FileSplitterConfig
+from src.tools.file_operations.file_splitter.file_splitter_logging import \
     get_file_splitter_logger
-from src.tools.file_operations.file_splitter_logic import (
+from src.tools.file_operations.file_splitter.file_splitter_logic import (
     FileSplitterError, FileSplitterIOError, FileSplitterLogic,
     FileSplitterValidationError, FileSplitterWorkerThread)
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _reset_file_splitter_preferences():
+    """FileSplitterConfig.set() persists into the (session) preference store;
+    restore the defaults around every test so settings cannot leak between tests."""
+
+    def _reset():
+        FileSplitterConfig()._preference_store().save(dict(FileSplitterConfig.DEFAULT_CONFIG))
+
+    _reset()
+    yield
+    _reset()
 
 
 class TestFileSplitterLogic(unittest.TestCase):

@@ -25,9 +25,9 @@ from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'utilities', 'pdf_tools', 'pdf_enhancements'))
 
 # Mock the log_config module before importing ocr
-with patch('log_config.setup_logger') as mock_logger:
+with patch('src.tools.pdf_tools.pdf_basic_operations.log_config.setup_logger') as mock_logger:
     mock_logger.return_value = MagicMock()
-    import ocr
+    from src.tools.pdf_tools.pdf_enhancements import ocr
 
 class TestPixmapToNumpyConversion:
     """Test suite for pix2np function"""
@@ -262,7 +262,7 @@ class TestImageDisplay:
         """Test exception handling in display_img"""
         test_image = np.zeros((100, 100, 3), dtype=np.uint8)
         
-        with patch('cv2.namedWindow', side_effect=Exception("Test exception")):
+        with patch('cv2.namedWindow', side_effect=ValueError("Test exception")):
             # Should not raise exception, should handle gracefully
             ocr.display_img("Test Title", test_image)
 
@@ -677,7 +677,7 @@ class TestOcrImg:
     
     def test_ocr_img_exception_handling(self, sample_image):
         """Test OCR image processing exception handling"""
-        with patch.object(ocr, 'convert_img2bin', side_effect=Exception("Test exception")):
+        with patch.object(ocr, 'convert_img2bin', side_effect=ValueError("Test exception")):
             result = ocr.ocr_img(
                 img=sample_image,
                 input_file=None,
@@ -698,135 +698,23 @@ class TestOcrImg:
 
 
 class TestOcrFile:
-    """Test suite for OCR file processing function"""
-    
-    @pytest.fixture
-    def temp_pdf_file(self):
-        """Create a temporary PDF file for testing"""
-        temp_dir = tempfile.mkdtemp()
-        pdf_path = os.path.join(temp_dir, "test.pdf")
-        
-        # Create a simple PDF with PyMuPDF
-        doc = fitz.open()
-        page = doc.new_page()
-        page.insert_text((72, 72), "Test PDF Content")
-        doc.save(pdf_path)
-        doc.close()
-        
-        yield pdf_path
-        
-        # Cleanup
-        shutil.rmtree(temp_dir)
-    
-    @patch('fitz.open')
-    @patch.object(ocr, 'pix2np')
-    @patch.object(ocr, 'ocr_img')
-    @patch.object(ocr, 'save_page_content')
-    @patch.object(ocr, 'save_file_content')
-    @patch.object(ocr, 'image_to_byte_array')
-    def test_ocr_file_basic_processing(self, mock_img_to_bytes, mock_save_file,
-                                     mock_save_page, mock_ocr_img, mock_pix2np,
-                                     mock_fitz_open):
-        """Test basic PDF file OCR processing"""
-        # Setup mocks
-        mock_doc = Mock()
-        mock_doc.page_count = 1
-        mock_page = Mock()
-        mock_page.rect = Mock()
-        mock_page.rect.width = 595
-        mock_page.rect.height = 842
-        mock_pix = Mock()
-        mock_doc.__getitem__.return_value = mock_page
-        mock_page.get_pixmap.return_value = mock_pix
-        mock_fitz_open.side_effect = [mock_doc, Mock()]  # Input and output docs
-        
-        mock_pix2np.return_value = np.zeros((100, 100, 3), dtype=np.uint8)
-        mock_ocr_img.return_value = (
-            np.zeros((100, 100, 3), dtype=np.uint8),  # highlighted_img
-            10,  # readable_items
-            2,   # matches
-            95.5,  # confidence
-            [['Test', 'Content']]  # output_data
-        )
-        mock_save_page.return_value = pd.DataFrame()
-        mock_save_file.return_value = "test.csv"
-        mock_img_to_bytes.return_value = b"test_image_bytes"
-        
-        # Setup output PDF mock
-        mock_output_doc = Mock()
-        mock_new_page = Mock()
-        mock_output_doc.newPage.return_value = mock_new_page
-        mock_fitz_open.return_value = mock_output_doc
-        
-        kwargs = {
-            'input_file': 'test.pdf',
-            'output_file': 'output.pdf',
-            'search_str': 'test',
-            'pages': None,
-            'highlight_readable_text': False,
-            'action': 'Highlight',
-            'show_comparison': False,
-            'generate_output': True
-        }
-        
-        result = ocr.ocr_file(**kwargs)
-        
-        # Verify the function completed without returning False
-        assert result is None  # Function returns None on success
-        
-        mock_doc.close.assert_called_once()
-        mock_output_doc.save.assert_called_once_with('output.pdf')
-        mock_output_doc.close.assert_called_once()
-    
-    @patch('fitz.open')
-    def test_ocr_file_specific_pages(self, mock_fitz_open):
-        """Test OCR file processing with specific pages"""
-        # Setup mocks
-        mock_doc = Mock()
-        mock_doc.page_count = 3
-        mock_fitz_open.side_effect = [mock_doc, Mock()]
-        
-        with patch.object(ocr, 'pix2np'), \
-             patch.object(ocr, 'ocr_img') as mock_ocr_img, \
-             patch.object(ocr, 'image_to_byte_array'):
-            
-            mock_ocr_img.return_value = (None, 0, 0, 0, None)
-            
-            kwargs = {
-                'input_file': 'test.pdf',
-                'output_file': None,
-                'search_str': None,
-                'pages': (0, 2),  # Only process pages 0 and 2
-                'highlight_readable_text': False,
-                'action': None,
-                'show_comparison': False,
-                'generate_output': False
-            }
-            
-            ocr.ocr_file(**kwargs)
-            
-            # Should only process pages 0 and 2, so ocr_img called twice
-            assert mock_ocr_img.call_count == 2
-    
-    @patch('fitz.open')
-    def test_ocr_file_exception_handling(self, mock_fitz_open):
-        """Test OCR file processing exception handling"""
-        mock_fitz_open.side_effect = Exception("File not found")
-        
-        kwargs = {
-            'input_file': 'nonexistent.pdf',
-            'output_file': None,
-            'search_str': None,
-            'pages': None,
-            'highlight_readable_text': False,
-            'action': None,
-            'show_comparison': False,
-            'generate_output': False
-        }
-        
-        result = ocr.ocr_file(**kwargs)
-        
-        assert result is False
+    def test_real_pdf_ocr_export(self, tmp_path):
+        source = tmp_path / 'input.pdf'
+        output = tmp_path / 'output.pdf'
+        with fitz.open() as document:
+            document.new_page().insert_text((72, 100), 'Coreinator OCR test', fontsize=24)
+            document.save(source)
+        original = source.read_bytes()
+        result = ocr.ocr_file(input_file=str(source), output_file=str(output),
+                              search_str=None, pages=None, generate_output=False)
+        assert result is None
+        assert source.read_bytes() == original
+        with fitz.open(output) as document:
+            assert len(document) == 1
+            assert document[0].get_images()
+
+    def test_missing_pdf_reports_failure(self, tmp_path):
+        assert ocr.ocr_file(input_file=str(tmp_path / 'missing.pdf')) is False
 
 
 class TestOcrFolder:
@@ -1015,12 +903,12 @@ class TestPathValidation:
 class TestArgumentParsing:
     """Test suite for command line argument parsing"""
     
-    @patch('sys.argv')
+    @patch('sys.argv', new_callable=list)
     @patch.object(ocr, 'is_valid_path')
     def test_parse_args_basic_file_input(self, mock_is_valid_path, mock_argv):
         """Test parsing basic file input arguments"""
         mock_is_valid_path.return_value = "test.pdf"
-        mock_argv[:] = ['ocr.py', '-i', 'test.pdf']
+        mock_argv[:] = ['src.tools.pdf_tools.pdf_enhancements.ocr.py', '-i', 'test.pdf']
         
         with patch('os.path.isfile', return_value=True), \
              patch('os.path.isdir', return_value=False):
@@ -1032,12 +920,12 @@ class TestArgumentParsing:
             assert 'highlight_readable_text' in args
             assert 'show_comparison' in args
     
-    @patch('sys.argv')
+    @patch('sys.argv', new_callable=list)
     @patch.object(ocr, 'is_valid_path')
     def test_parse_args_directory_input(self, mock_is_valid_path, mock_argv):
         """Test parsing directory input arguments"""
         mock_is_valid_path.return_value = "/test/directory"
-        mock_argv[:] = ['ocr.py', '-i', '/test/directory']
+        mock_argv[:] = ['src.tools.pdf_tools.pdf_enhancements.ocr.py', '-i', '/test/directory']
         
         with patch('os.path.isfile', return_value=False), \
              patch('os.path.isdir', return_value=True):
@@ -1047,13 +935,13 @@ class TestArgumentParsing:
             assert args['input_path'] == '/test/directory'
             assert 'recursive' in args  # Should add directory-specific arguments
     
-    @patch('sys.argv')
+    @patch('sys.argv', new_callable=list)
     @patch.object(ocr, 'is_valid_path')
     def test_parse_args_with_all_options(self, mock_is_valid_path, mock_argv):
         """Test parsing with all command line options"""
         mock_is_valid_path.return_value = "test.pdf"
         mock_argv[:] = [
-            'ocr.py', '-i', 'test.pdf', '-o', 'output.pdf',
+            'src.tools.pdf_tools.pdf_enhancements.ocr.py', '-i', 'test.pdf', '-o', 'output.pdf',
             '-s', 'search_term', '-a', 'Highlight',
             '-p', '(0,1)', '-g', '-t', '-c'
         ]
@@ -1067,70 +955,18 @@ class TestArgumentParsing:
             assert args['output_file'] == 'output.pdf'
             assert args['search_str'] == 'search_term'
             assert args['action'] == 'Highlight'
-            assert args['pages'] == '(0,1)'
+            assert args['pages'] == (0, 1)
             assert args['generate_output'] is True
             assert args['highlight_readable_text'] is True
             assert args['show_comparison'] is True
 
 
-class TestOcrUI:
-    """Test suite for OCR UI class"""
-    
-    @patch('PyQt5.QtWidgets.QApplication')
-    @patch('PyQt5.uic.loadUi')
-    def test_ocr_ui_initialization_success(self, mock_load_ui, mock_qapp):
-        """Test successful OCR UI initialization"""
-        # Create mock UI elements
-        mock_ui = Mock()
-        mock_ui.browseButton = Mock()
-        mock_ui.processButton = Mock()
-        mock_ui.actionExit = Mock()
-        mock_ui.previewView = Mock()
-        mock_ui.statusBar = Mock()
-        mock_ui.inputFileEdit = Mock()
-        mock_ui.batchModeCheckbox = Mock()
-        mock_ui.searchEdit = Mock()
-        mock_ui.actionCombo = Mock()
-        mock_ui.generateOutputCheckbox = Mock()
-        mock_ui.pagesEdit = Mock()
-        mock_ui.outputText = Mock()
-        
-        # Mock the loadUi to set up the UI elements
-        def setup_ui(ui_file, instance):
-            for attr_name in dir(mock_ui):
-                if not attr_name.startswith('_'):
-                    setattr(instance, attr_name, getattr(mock_ui, attr_name))
-        
-        mock_load_ui.side_effect = setup_ui
-        
-        with patch('PyQt5.QtWidgets.QMainWindow.__init__'), \
-             patch('PyQt5.QtWidgets.QGraphicsScene'), \
-             patch('PyQt5.QtWidgets.QPushButton'), \
-             patch('PyQt5.QtWidgets.QProgressBar'):
-            
-            ui = ocr.OcrUI()
-            
-            assert ui.input_files == []
-            assert ui.is_batch is False
-            assert ui.current_preview_item == 0
-            
-            # Verify signal connections were attempted
-            mock_ui.browseButton.clicked.connect.assert_called()
-            mock_ui.processButton.clicked.connect.assert_called()
-            mock_ui.actionExit.triggered.connect.assert_called()
-    
-    @patch('PyQt5.QtWidgets.QApplication')
-    @patch('PyQt5.uic.loadUi')
-    def test_ocr_ui_initialization_failure(self, mock_load_ui, mock_qapp):
-        """Test OCR UI initialization failure handling"""
-        mock_load_ui.side_effect = Exception("UI file not found")
-        
-        with patch('PyQt5.QtWidgets.QMainWindow.__init__'), \
-             patch('PyQt5.QtWidgets.QMessageBox.critical') as mock_msg:
-            
-            ui = ocr.OcrUI()
-            
-            mock_msg.assert_called_once()
+def test_real_ocr_ui(qtbot, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    window = ocr.OcrUI()
+    qtbot.addWidget(window)
+    assert window.input_files == []
+    assert not window.processButton.isEnabled()
 
 
 class TestMainFunction:

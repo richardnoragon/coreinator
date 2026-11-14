@@ -1,6 +1,6 @@
-# RFU Enhancement Roadmap
+# Core-inator Enhancement Roadmap
 
-This roadmap outlines proposed enhancements for Richard's File Utilities (RFU), categorized by component type. Each item includes estimated impact, effort, and implementation status.
+This roadmap outlines proposed enhancements for Core-inator, categorized by component type. Each item includes estimated impact, effort, and implementation status.
 
 ## Legend
 - **Impact**: 🔥 High | ⚡ Medium | 💡 Low

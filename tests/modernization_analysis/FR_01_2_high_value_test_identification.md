@@ -19,7 +19,7 @@ Based on FR-01.1 Test Pattern Analysis, this document identifies the top 20 high
 
 | Criterion                | Weight | Description                             |
 | ------------------------ | ------ | --------------------------------------- |
-| **Business Value**       | 30%    | Criticality to core RFU functionality   |
+| **Business Value**       | 30%    | Criticality to core Core-inator functionality   |
 | **Coverage Gap**         | 25%    | Fills gaps in current 820-test baseline |
 | **Modernization Effort** | 25%    | Lower effort = higher score             |
 | **Code Quality**         | 20%    | Well-structured, reusable assertions    |
@@ -143,7 +143,7 @@ Based on current 820-test collection, these tests fill gaps in:
 ## 5. Success Criteria Validation
 
 - ✅ **20 Prioritized Tests:** Complete list with ROI scores and justifications
-- ✅ **Business Value Assessment:** Coverage of all major RFU functional areas
+- ✅ **Business Value Assessment:** Coverage of all major Core-inator functional areas
 - ✅ **Effort Estimates:** Time estimates validated against FR-01.1 analysis
 - ✅ **Duplicate Check:** No tests duplicate existing 820-test functionality
 - ✅ **Cross-Reference:** Links to FR-01.1 mapping and FR-01.3 template requirements

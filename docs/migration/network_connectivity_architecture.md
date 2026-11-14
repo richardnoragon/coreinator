@@ -6,13 +6,13 @@
 
 ## Executive Summary
 
-This document provides a comprehensive architectural specification for the Network Connectivity module integration into Richard's File Utilities (RFU). The design follows established patterns from existing tool modules (diagnostics_monitoring, privacy_tools, software_maintenance) and ensures seamless integration with the core RFU framework.
+This document provides a comprehensive architectural specification for the Network Connectivity module integration into Core-inator. The design follows established patterns from existing tool modules (diagnostics_monitoring, privacy_tools, software_maintenance) and ensures seamless integration with the core Core-inator framework.
 
 ## 1. Project Architecture Analysis
 
 ### 1.1 Core Framework Patterns
 
-Based on analysis of the existing codebase, RFU follows these key architectural patterns:
+Based on analysis of the existing codebase, Core-inator follows these key architectural patterns:
 
 #### **Singleton Pattern for Core Services**
 - **Configuration Management:** [`core/config_manager.py`](core/config_manager.py:15) - Centralized JSON-based configuration
@@ -23,7 +23,7 @@ Based on analysis of the existing codebase, RFU follows these key architectural 
 - **Base Classes:** Abstract base classes for consistent tool behavior
 - **Platform Abstraction:** Cross-platform compatibility layers
 - **GUI Standardization:** Common UI patterns and theming
-- **Hub Integration:** Centralized access through main RFU Hub
+- **Hub Integration:** Centralized access through main Core-inator Hub
 
 #### **Configuration Schema Structure**
 ```json
@@ -127,7 +127,7 @@ class NetworkToolBase(QObject, ABC):
     """Base class for all network connectivity tools.
     
     Provides common functionality for network operations, progress tracking,
-    error handling, and integration with the RFU framework.
+    error handling, and integration with the Core-inator framework.
     """
     
     # PyQt signals for GUI communication
@@ -318,7 +318,7 @@ class NetworkConnectivityHub(BaseWindow):
     """Main hub for network connectivity tools."""
     
     def __init__(self):
-        super().__init__("Network Connectivity Tools - Richard's File Utilities")
+        super().__init__("Network Connectivity Tools - Core-inator")
         self.setMinimumSize(1000, 700)
         self.resize(1200, 800)
         self._setup_ui()
@@ -464,7 +464,7 @@ class PlatformNetworkDetector:
 
 ### 7.2 Integration Testing
 
-#### **RFU Framework Integration**
+#### **Core-inator Framework Integration**
 - **Configuration Integration:** Main config system integration
 - **Logging Integration:** Centralized logging validation
 - **GUI Integration:** Theme and window management testing
@@ -524,7 +524,7 @@ class PlatformNetworkDetector:
 #### **Dependency Management**
 - **Core Dependencies:** Minimal additional dependencies
 - **Optional Dependencies:** Platform-specific optional components
-- **Version Compatibility:** Maintain compatibility with existing RFU versions
+- **Version Compatibility:** Maintain compatibility with existing Core-inator versions
 - **Upgrade Path:** Smooth upgrade process for existing installations
 
 ### 9.2 Maintenance Considerations
@@ -545,7 +545,7 @@ class PlatformNetworkDetector:
 
 ### 10.1 Functional Requirements
 
-- ✅ **Complete Integration:** Seamless integration with RFU framework
+- ✅ **Complete Integration:** Seamless integration with Core-inator framework
 - ✅ **Cross-Platform Support:** Full functionality on Windows, macOS, and Linux
 - ✅ **Performance:** Efficient network operations with minimal system impact
 - ✅ **Security:** Secure and safe network operations
@@ -553,7 +553,7 @@ class PlatformNetworkDetector:
 
 ### 10.2 Technical Requirements
 
-- ✅ **Architecture Compliance:** Follow established RFU architectural patterns
+- ✅ **Architecture Compliance:** Follow established Core-inator architectural patterns
 - ✅ **Configuration Integration:** Unified configuration management
 - ✅ **Logging Integration:** Centralized logging and error handling
 - ✅ **Theme Integration:** Consistent visual appearance
@@ -571,16 +571,16 @@ class PlatformNetworkDetector:
 
 ## Conclusion
 
-This architectural specification provides a comprehensive blueprint for implementing the Network Connectivity module within Richard's File Utilities. The design follows established patterns from existing tool modules, ensures seamless integration with the core framework, and provides a solid foundation for the four network tools: Connectivity Tester, Bandwidth Monitor, Port Scanner, and Network Diagnostics.
+This architectural specification provides a comprehensive blueprint for implementing the Network Connectivity module within Core-inator. The design follows established patterns from existing tool modules, ensures seamless integration with the core framework, and provides a solid foundation for the four network tools: Connectivity Tester, Bandwidth Monitor, Port Scanner, and Network Diagnostics.
 
-The modular architecture, comprehensive error handling, cross-platform support, and consistent GUI integration will ensure that the Network Connectivity module maintains the high quality and user experience standards established by the RFU project.
+The modular architecture, comprehensive error handling, cross-platform support, and consistent GUI integration will ensure that the Network Connectivity module maintains the high quality and user experience standards established by the Core-inator project.
 
 **Next Steps:**
 1. Review and approve this architectural specification
 2. Begin Phase 1 implementation (core infrastructure)
 3. Implement individual tools following the phased rollout plan
 4. Conduct comprehensive testing and validation
-5. Deploy and integrate with the main RFU Hub
+5. Deploy and integrate with the main Core-inator Hub
 
 ---
 

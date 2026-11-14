@@ -1,4 +1,4 @@
-"""Unified configuration management for Richard's File Utilities."""
+"""Unified configuration management for coreinator."""
 
 from __future__ import annotations
 
@@ -7,15 +7,16 @@ import json
 import logging
 import os
 import shutil
-from datetime import datetime
 from pathlib import Path
 from threading import Lock
-from typing import Any, Dict, Optional, Union
+from typing import Any, Self, cast
+
+from src.core.clock import local_fromtimestamp, local_timestamp
 
 DEFAULT_CONFIG_FILENAMES = ("rfu_config.json", "configuration.json")
 LEGACY_CONFIG_FILENAMES = ("config.json",)
 
-DEFAULT_VALIDATOR_PROFILES: Dict[str, Any] = {
+DEFAULT_VALIDATOR_PROFILES: dict[str, Any] = {
     "default": {
         "mode": "reject",
         "allowed_types": [
@@ -76,7 +77,7 @@ MIGRATED_PREFERENCE_KEYS: set[tuple[str, str]] = {
     ("general", "show_hidden"),
 }
 
-DEFAULT_CONFIG_STRUCTURE: Dict[str, Any] = {
+DEFAULT_CONFIG_STRUCTURE: dict[str, Any] = {
     "general": {
         "logging_level": "INFO",
         "enable_debug_logging": False,
@@ -320,7 +321,7 @@ DEFAULT_CONFIG_STRUCTURE: Dict[str, Any] = {
     "validator_profiles": copy.deepcopy(DEFAULT_VALIDATOR_PROFILES),
 }
 
-TOP_LEVEL_DEFAULTS: Dict[str, Any] = {
+TOP_LEVEL_DEFAULTS: dict[str, Any] = {
     "profiles": {},
 }
 
@@ -342,7 +343,7 @@ def _deepcopy(data: Any) -> Any:
     return copy.deepcopy(data)
 
 
-def _merge_defaults(target: Dict[str, Any], defaults: Dict[str, Any]) -> None:
+def _merge_defaults(target: dict[str, Any], defaults: dict[str, Any]) -> None:
     """Recursively merge ``defaults`` into ``target`` without overwriting."""
 
     for key, default_value in defaults.items():
@@ -359,13 +360,15 @@ def _merge_defaults(target: Dict[str, Any], defaults: Dict[str, Any]) -> None:
 class ConfigManager:
     """Centralized configuration manager with singleton semantics."""
 
-    _instance: Optional["ConfigManager"] = None
+    _instance: ConfigManager | None = None
     _lock = Lock()
+    _pending_override: Path | None
+    _config_file_override: Path | None
 
     def __new__(
         cls,
-        config_file: Optional[Union[str, Path]] = None,
-    ) -> "ConfigManager":
+        config_file: str | Path | None = None,
+    ) -> Self:
         with cls._lock:
             if cls._instance is None:
                 cls._instance = super().__new__(cls)
@@ -373,9 +376,10 @@ class ConfigManager:
                 cls._instance._config_file_override = None
             if config_file is not None:
                 cls._instance._pending_override = Path(config_file)
-        return cls._instance
+        # Process-wide singleton: the shared instance is returned for any caller class.
+        return cast(Self, cls._instance)
 
-    def __init__(self, config_file: Optional[Union[str, Path]] = None) -> None:
+    def __init__(self, config_file: str | Path | None = None) -> None:
         override = (
             Path(config_file).expanduser()
             if config_file is not None
@@ -398,7 +402,7 @@ class ConfigManager:
     def _setup_config(self, reinitialize: bool = False) -> None:
         self.logger = logging.getLogger("RFU.ConfigManager")
         self._initialize_paths()
-        self.config: Dict[str, Any] = {}
+        self.config: dict[str, Any] = {}
         self._migrate_legacy_config()
         self._load_config()
         self._ensure_default_structure()
@@ -427,7 +431,7 @@ class ConfigManager:
             )
             base_dir.mkdir(parents=True, exist_ok=True)
 
-            selected: Optional[Path] = None
+            selected: Path | None = None
             for name in DEFAULT_CONFIG_FILENAMES:
                 candidate = base_dir / name
                 if candidate.exists():
@@ -466,19 +470,17 @@ class ConfigManager:
                     if backup.exists():
                         backup.unlink()
                     legacy_file.rename(backup)
-                except Exception:
-                    pass
+                except OSError:
+                    self.logger.debug(
+                        "Could not keep legacy config backup %s", backup, exc_info=True
+                    )
                 self.logger.info(
                     "Migrated legacy configuration from %s",
                     legacy_file,
                 )
                 return
-            except Exception as exc:
-                self.logger.error(
-                    "Failed to migrate legacy configuration from %s: %s",
-                    legacy_file,
-                    exc,
-                )
+            except Exception:
+                self.logger.exception('Failed to migrate legacy configuration from %s', legacy_file)
 
     def _load_config(self) -> None:
         try:
@@ -495,13 +497,8 @@ class ConfigManager:
                     self.config = {}
             else:
                 self.config = {}
-        except Exception as exc:
-            self.logger.error(
-                "Error loading configuration from %s: %s",
-                self.config_file,
-                exc,
-                exc_info=True,
-            )
+        except Exception:
+            self.logger.exception('Error loading configuration from %s', self.config_file)
             self.config = {}
 
     def _ensure_default_structure(self, force: bool = False) -> None:
@@ -517,7 +514,7 @@ class ConfigManager:
     # ------------------------------------------------------------------
     # Validation helpers
     # ------------------------------------------------------------------
-    def _validate_config_types(self, config_data: Dict[str, Any]) -> None:
+    def _validate_config_types(self, config_data: dict[str, Any]) -> None:
         for (section, key), expected_type in TYPE_RULES.items():
             value: Any = None
             section_has_data = section in config_data and isinstance(
@@ -533,7 +530,7 @@ class ConfigManager:
                 message = f"'{section}.{key}' must be of type {type_name}"
                 raise ValueError(message)
 
-    def _validate_required_fields(self, config_data: Dict[str, Any]) -> None:
+    def _validate_required_fields(self, config_data: dict[str, Any]) -> None:
         for section, key in REQUIRED_FIELDS:
             section_has_data = section in config_data and isinstance(
                 config_data[section], dict
@@ -551,10 +548,10 @@ class ConfigManager:
     # ------------------------------------------------------------------
     @property
     def config_path(self) -> Path:
-        return self.config_file
+        return Path(self.config_file)
 
     @config_path.setter
-    def config_path(self, value: Union[str, Path]) -> None:
+    def config_path(self, value: str | Path) -> None:
         self._config_file_override = Path(value)
         self._setup_config(reinitialize=True)
 
@@ -574,9 +571,9 @@ class ConfigManager:
         self.save_config()
         return value
 
-    def merge_config(self, updates: Dict[str, Any]) -> Dict[str, Any]:
+    def merge_config(self, updates: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(updates, dict):
-            raise ValueError("merge_config expects a dictionary")
+            raise TypeError("merge_config expects a dictionary")
         self.config = _deepcopy(self.config)
         for key, value in updates.items():
             if isinstance(value, dict) and isinstance(self.config.get(key), dict):
@@ -584,10 +581,10 @@ class ConfigManager:
             else:
                 self.config[key] = _deepcopy(value)
         self.save_config()
-        return _deepcopy(self.config)
+        return dict(_deepcopy(self.config))
 
     def get_setting(
-        self, section: str, key: Optional[str] = None, default: Any = None
+        self, section: str, key: str | None = None, default: Any = None
     ) -> Any:
         try:
             section_data = self.config.get(section, {})
@@ -603,7 +600,7 @@ class ConfigManager:
             return value
         except Exception:
             self.logger.warning(
-                "Failed to get %s.%s, using default: %s", section, key, default
+                "Failed to get %s.%s, using default: %s", section, key, default, exc_info=True
             )
             return default
 
@@ -629,10 +626,8 @@ class ConfigManager:
                 key,
                 value,
             )
-        except Exception as exc:
-            self.logger.error(
-                "Error setting %s.%s: %s", section, key, exc, exc_info=True
-            )
+        except Exception:
+            self.logger.exception('Error setting %s.%s', section, key)
 
     def add_recent_directory(self, directory: str) -> None:
         if not directory:
@@ -663,13 +658,13 @@ class ConfigManager:
             self.save_config()
             self.logger.info("Configuration reset to defaults")
             return True
-        except Exception as exc:
-            self.logger.error("Failed to reset configuration: %s", exc)
+        except Exception:
+            self.logger.exception('Failed to reset configuration')
             return False
 
     def save_config(
         self,
-        config_data: Optional[Dict[str, Any]] = None,
+        config_data: dict[str, Any] | None = None,
         validate_required: bool = False,
     ) -> bool:
         try:
@@ -697,12 +692,8 @@ class ConfigManager:
                 self.config_file,
             )
             return True
-        except Exception as exc:
-            self.logger.error(
-                "Error saving configuration: %s",
-                exc,
-                exc_info=True,
-            )
+        except Exception:
+            self.logger.exception('Error saving configuration')
             raise
 
     def load_config(self) -> bool:
@@ -711,22 +702,22 @@ class ConfigManager:
             self._ensure_default_structure()
             self.logger.info("Configuration reloaded successfully")
             return True
-        except Exception as exc:
-            self.logger.error("Failed to reload configuration: %s", exc)
+        except Exception:
+            self.logger.exception('Failed to reload configuration')
             return False
 
-    def get_section(self, section: str) -> Dict[str, Any]:
+    def get_section(self, section: str) -> dict[str, Any]:
         data = self.config.get(section, {})
         return _deepcopy(data) if isinstance(data, dict) else {}
 
-    def set_section(self, section: str, settings: Dict[str, Any]) -> bool:
+    def set_section(self, section: str, settings: dict[str, Any]) -> bool:
         try:
             self.config[section] = _deepcopy(settings)
             self.save_config()
             self.logger.info("Set configuration section '%s'", section)
             return True
-        except Exception as exc:
-            self.logger.error("Error setting section %s: %s", section, exc)
+        except Exception:
+            self.logger.exception('Error setting section %s', section)
             return False
 
     def remove_setting(self, section: str, key: str) -> bool:
@@ -740,15 +731,15 @@ class ConfigManager:
                 "Configuration %s.%s not found for removal", section, key
             )
             return False
-        except Exception as exc:
-            self.logger.error("Error removing %s.%s: %s", section, key, exc)
+        except Exception:
+            self.logger.exception('Error removing %s.%s', section, key)
             return False
 
-    def get_all_settings(self) -> Dict[str, Any]:
-        return _deepcopy(self.config)
+    def get_all_settings(self) -> dict[str, Any]:
+        return dict(_deepcopy(self.config))
 
-    def get_config(self) -> Dict[str, Any]:
-        flat_config: Dict[str, Any] = {}
+    def get_config(self) -> dict[str, Any]:
+        flat_config: dict[str, Any] = {}
         general = self.config.get("general", {})
         flat_config["theme"] = general.get("theme", "light")
         flat_config["language"] = general.get("language", "en")
@@ -762,7 +753,7 @@ class ConfigManager:
         self.config[key] = value
         self.save_config()
 
-    def update_multiple(self, updates: Dict[str, Any]) -> None:
+    def update_multiple(self, updates: dict[str, Any]) -> None:
         self.config.update(updates)
         self.save_config()
 
@@ -770,20 +761,20 @@ class ConfigManager:
         if not self.config_file.exists():
             self.save_config()
 
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = local_timestamp("%Y%m%d_%H%M%S")
         backup_name = f"{self.config_file.stem}_backup_{timestamp}.json"
         backup_path = self.config_dir / backup_name
         shutil.copy2(self.config_file, backup_path)
         return str(backup_path)
 
-    def restore_from_backup(self, backup_file: Union[str, Path]) -> None:
+    def restore_from_backup(self, backup_file: str | Path) -> None:
         backup_path = Path(backup_file)
         if not backup_path.exists():
             raise FileNotFoundError(f"Backup file not found: {backup_path}")
         shutil.copy2(backup_path, self.config_file)
         self.load_config()
 
-    def export_config(self, export_path: Union[str, Path]) -> bool:
+    def export_config(self, export_path: str | Path) -> bool:
         try:
             export_file = Path(export_path)
             export_file.parent.mkdir(parents=True, exist_ok=True)
@@ -791,11 +782,11 @@ class ConfigManager:
                 json.dump(self.config, fh, indent=2, ensure_ascii=False)
             self.logger.info("Configuration exported to %s", export_file)
             return True
-        except Exception as exc:
-            self.logger.error("Failed to export configuration: %s", exc)
+        except Exception:
+            self.logger.exception('Failed to export configuration')
             return False
 
-    def import_config(self, import_path: Union[str, Path]) -> bool:
+    def import_config(self, import_path: str | Path) -> bool:
         try:
             import_file = Path(import_path)
             if not import_file.exists():
@@ -806,19 +797,17 @@ class ConfigManager:
             if not isinstance(imported_config, dict):
                 self.logger.error("Invalid configuration format")
                 return False
-            self.config.update(imported_config)
-            self._ensure_default_structure()
-            self.save_config()
+            self.save_config(imported_config)
             self.logger.info("Configuration imported from %s", import_file)
             return True
-        except Exception as exc:
-            self.logger.error("Failed to import configuration: %s", exc)
+        except Exception:
+            self.logger.exception('Failed to import configuration')
             return False
 
-    def get_config_info(self) -> Dict[str, Any]:
+    def get_config_info(self) -> dict[str, Any]:
         modified_at = None
         if self.config_file.exists():
-            modified_at = datetime.fromtimestamp(
+            modified_at = local_fromtimestamp(
                 self.config_file.stat().st_mtime
             ).isoformat()
         return {
@@ -838,12 +827,12 @@ class ConfigManager:
     # ------------------------------------------------------------------
     # Profile management
     # ------------------------------------------------------------------
-    def _ensure_profile_container(self) -> Dict[str, Dict[str, Any]]:
+    def _ensure_profile_container(self) -> dict[str, dict[str, Any]]:
         profiles = self.config.setdefault("profiles", {})
         if not isinstance(profiles, dict):
             profiles = {}
             self.config["profiles"] = profiles
-        return profiles
+        return cast(dict[str, dict[str, Any]], profiles)
 
     def _migrate_legacy_profiles(self, module_name: str) -> None:
         legacy_key = f"{module_name}_profiles"
@@ -864,7 +853,7 @@ class ConfigManager:
         legacy_key = f"{module_name}_profiles"
         legacy_profiles = self.config.get(legacy_key, {})
 
-        names = set()
+        names: set[str] = set()
         if isinstance(module_profiles, dict):
             names.update(module_profiles.keys())
         if isinstance(legacy_profiles, dict):
@@ -872,7 +861,7 @@ class ConfigManager:
         return sorted(names)
 
     def save_profile(
-        self, profile_name: str, module_name: str, settings: Dict[str, Any]
+        self, profile_name: str, module_name: str, settings: dict[str, Any]
     ) -> None:
         try:
             profiles = self._ensure_profile_container()
@@ -883,36 +872,29 @@ class ConfigManager:
             self.logger.info(
                 "Saved profile %s for module %s", profile_name, module_name
             )
-        except Exception as exc:
-            self.logger.error(
-                "Error saving profile %s for module %s: %s",
-                profile_name,
-                module_name,
-                exc,
-                exc_info=True,
-            )
+        except Exception:
+            self.logger.exception('Error saving profile %s for module %s', profile_name, module_name)
 
     def load_profile(
         self, profile_name: str, module_name: str
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         try:
             profiles = self._ensure_profile_container()
             module_profiles = profiles.get(module_name, {})
             if profile_name in module_profiles:
-                return _deepcopy(module_profiles[profile_name])
+                profile_data = module_profiles[profile_name]
+                if isinstance(profile_data, dict):
+                    return dict(_deepcopy(profile_data))
+                return None
             legacy_key = f"{module_name}_profiles"
             legacy_profiles = self.config.get(legacy_key, {})
             if isinstance(legacy_profiles, dict):
-                return _deepcopy(legacy_profiles.get(profile_name))
+                legacy_profile = legacy_profiles.get(profile_name)
+                if isinstance(legacy_profile, dict):
+                    return dict(_deepcopy(legacy_profile))
             return None
-        except Exception as exc:
-            self.logger.error(
-                "Error loading profile %s for module %s: %s",
-                profile_name,
-                module_name,
-                exc,
-                exc_info=True,
-            )
+        except Exception:
+            self.logger.exception('Error loading profile %s for module %s', profile_name, module_name)
             return None
 
     def delete_profile(self, profile_name: str, module_name: str) -> bool:
@@ -945,18 +927,12 @@ class ConfigManager:
                     module_name,
                 )
             return removed
-        except Exception as exc:
-            self.logger.error(
-                "Error deleting profile %s for module %s: %s",
-                profile_name,
-                module_name,
-                exc,
-                exc_info=True,
-            )
+        except Exception:
+            self.logger.exception('Error deleting profile %s for module %s', profile_name, module_name)
             return False
 
 
-_config_manager: Optional[ConfigManager] = None
+_config_manager: ConfigManager | None = None
 
 
 def get_config_manager() -> ConfigManager:

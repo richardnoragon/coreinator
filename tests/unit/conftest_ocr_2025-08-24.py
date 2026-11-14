@@ -155,7 +155,7 @@ def mock_pdf_document():
 @pytest.fixture
 def mock_ocr_logger():
     """Provide a mock logger for OCR testing"""
-    with patch("log_config.setup_logger") as mock_setup:
+    with patch("src.tools.pdf_tools.pdf_basic_operations.log_config.setup_logger") as mock_setup:
         logger_mock = Mock()
         mock_setup.return_value = logger_mock
         yield logger_mock

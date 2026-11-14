@@ -1,5 +1,5 @@
 """
-Database Migration System for RFU Hub
+Database Migration System for coreinator Hub
 
 This module provides a comprehensive database migration system with:
 - Version tracking and dependency management

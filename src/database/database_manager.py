@@ -1,5 +1,5 @@
 """
-Database Manager for Richard's File Utilities.
+Database Manager for coreinator.
 
 Provides centralized SQLite management with connection pooling, schema
 migrations, and backup support.
@@ -12,9 +12,11 @@ import sqlite3
 import threading
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any
+
+from src.core.clock import local_now, local_timestamp
 
 PREFERENCE_SCHEMA_VERSION = "1.1.0"
 PREFERENCE_BOOTSTRAP_KEY = "pref/2025-11-11/config-bootstrap"
@@ -45,22 +47,22 @@ class DatabaseManager:
 
     _instance = None
     _lock = threading.Lock()
-    _db_path_override: Optional[Path]
+    _db_path_override: Path | None
 
-    def __new__(cls, db_path: Optional[Union[str, Path]] = None):
+    def __new__(cls, db_path: str | Path | None = None):
         """Ensure singleton pattern; capture optional db_path override."""
 
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
-                    cls._instance = super(DatabaseManager, cls).__new__(cls)
+                    cls._instance = super().__new__(cls)
                     cls._instance._initialized = False
                     cls._instance._db_path_override = None
         if db_path is not None:
             cls._instance._db_path_override = Path(db_path)
         return cls._instance
 
-    def __init__(self, db_path: Optional[Union[str, Path]] = None):
+    def __init__(self, db_path: str | Path | None = None):
         """Initialize the database manager."""
 
         if not getattr(self, "_initialized", False):
@@ -71,7 +73,7 @@ class DatabaseManager:
             self._setup_database(override)
             self._initialized = True
 
-    def _setup_database(self, db_path: Optional[Union[str, Path]] = None):
+    def _setup_database(self, db_path: str | Path | None = None):
         """Setup database management system."""
 
         if db_path is not None:
@@ -88,7 +90,7 @@ class DatabaseManager:
 
         # Connection pool settings
         self.max_connections = 10
-        self.connection_pool: List[sqlite3.Connection] = []
+        self.connection_pool: list[sqlite3.Connection] = []
         self.pool_lock = threading.Lock()
 
         # Setup logging
@@ -460,8 +462,8 @@ class DatabaseManager:
 
     @staticmethod
     def _choose_column_expr(
-        available: Set[str],
-        preferred: Tuple[str, ...],
+        available: set[str],
+        preferred: tuple[str, ...],
         default: str,
     ) -> str:
         """Return first matching column expression or default."""
@@ -474,7 +476,7 @@ class DatabaseManager:
     def _rebuild_preference_audit_log(
         self,
         conn: sqlite3.Connection,
-        columns: Set[str],
+        columns: set[str],
     ) -> None:
         """Rebuild preference_audit_log to the canonical schema."""
 
@@ -620,11 +622,11 @@ class DatabaseManager:
     def _rebuild_user_preferences_table(
         self,
         conn: sqlite3.Connection,
-        columns: Set[str],
+        columns: set[str],
     ) -> None:
         """Recreate user preferences table and migrate legacy data."""
 
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        timestamp = local_timestamp("%Y%m%d%H%M%S")
         legacy_table = f"{_PREFERENCE_TABLE}_legacy_{timestamp}"
         conn.execute(f"ALTER TABLE {_PREFERENCE_TABLE} RENAME TO {legacy_table}")
 
@@ -706,7 +708,7 @@ class DatabaseManager:
         )
 
     @staticmethod
-    def _is_identity_preference_schema(columns: Set[str]) -> bool:
+    def _is_identity_preference_schema(columns: set[str]) -> bool:
         """Return True when the preference table matches identity schema."""
 
         identity_markers = {"preferences_id", "payload"}
@@ -714,7 +716,7 @@ class DatabaseManager:
         return identity_markers.issubset(columns) and not (canonical_markers & columns)
 
     @staticmethod
-    def _get_table_columns(conn: sqlite3.Connection, table: str) -> Set[str]:
+    def _get_table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
         """Return the set of column names for a table."""
 
         try:
@@ -829,17 +831,17 @@ class DatabaseManager:
         admin_columns = self._get_table_columns(conn, "admin_action_audit")
         if "username" in admin_columns:
             indexes.append(
-                (
+                
                     "CREATE INDEX IF NOT EXISTS idx_admin_action_audit_user "
                     "ON admin_action_audit(username, created_at DESC)"
-                )
+                
             )
         elif {"actor_username", "created_at"}.issubset(admin_columns):
             indexes.append(
-                (
+                
                     "CREATE INDEX IF NOT EXISTS idx_admin_action_actor_time "
                     "ON admin_action_audit(actor_username, created_at DESC)"
-                )
+                
             )
 
         for index_sql in indexes:
@@ -1026,7 +1028,7 @@ class DatabaseManager:
         # Database version and metadata
         metadata = [
             ("schema_version", "1.0.0"),
-            ("created_at", datetime.now().isoformat()),
+            ("created_at", local_now().isoformat()),
             ("session_id", self.session_id),
             ("application_version", "1.0.0"),
             ("preference_schema_version", PREFERENCE_SCHEMA_VERSION),
@@ -1087,7 +1089,7 @@ class DatabaseManager:
                     else:
                         conn.close()
 
-    def execute_query(self, query: str, params: Tuple = ()) -> List[Dict[str, Any]]:
+    def execute_query(self, query: str, params: tuple = ()) -> list[dict[str, Any]]:
         """Run a SELECT query with consistent error handling."""
         try:
             with self.get_connection() as conn:
@@ -1106,7 +1108,7 @@ class DatabaseManager:
             msg = f"Query execution failed: {error}"
             raise DatabaseError(msg) from error
 
-    def execute_update(self, query: str, params: Tuple = ()) -> int:
+    def execute_update(self, query: str, params: tuple = ()) -> int:
         """Run a mutating query and report affected rows."""
         try:
             with self.get_connection() as conn:
@@ -1125,7 +1127,7 @@ class DatabaseManager:
             msg = f"Update execution failed: {error}"
             raise DatabaseError(msg) from error
 
-    def execute_many(self, query: str, params_list: List[Tuple]) -> int:
+    def execute_many(self, query: str, params_list: list[tuple]) -> int:
         """Execute multiple queries with different parameters."""
         try:
             with self.get_connection() as conn:
@@ -1136,7 +1138,7 @@ class DatabaseManager:
             self.logger.error("Batch execution failed: %s", error)
             return 0
 
-    def backup_database(self, backup_name: Optional[str] = None) -> bool:
+    def backup_database(self, backup_name: str | None = None) -> bool:
         """Create a backup of the database."""
         try:
             # Validation: Check if database file exists
@@ -1156,7 +1158,7 @@ class DatabaseManager:
                     return False
 
             if backup_name is None:
-                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                timestamp = local_timestamp("%Y%m%d_%H%M%S")
                 backup_name = f"rfu_database_backup_{timestamp}.db"
 
             # Validation: Sanitize backup name
@@ -1175,7 +1177,7 @@ class DatabaseManager:
             self.logger.error("Database backup failed: %s", error)
             return False
 
-    def restore_database(self, backup_path: Union[str, Path]) -> bool:
+    def restore_database(self, backup_path: str | Path) -> bool:
         """Restore database from a backup with safety measures."""
         try:
             backup_file = Path(backup_path)
@@ -1191,7 +1193,7 @@ class DatabaseManager:
 
             # Safety: Create a backup of current database before restore
             if self.db_file.exists():
-                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                timestamp = local_timestamp("%Y%m%d_%H%M%S")
                 safety_backup_name = f"safety_backup_before_restore_{timestamp}.db"
                 self.logger.info(
                     "Creating safety backup: %s",
@@ -1245,14 +1247,14 @@ class DatabaseManager:
                 )
 
                 # Clean old logs
-                cutoff_date = datetime.now() - timedelta(days=log_retention)
+                cutoff_date = local_now() - timedelta(days=log_retention)
                 conn.execute(
                     "DELETE FROM app_logs WHERE timestamp < ?",
                     (cutoff_date.isoformat(),),
                 )
 
                 # Clean old backups
-                backup_cutoff = datetime.now() - timedelta(days=backup_retention)
+                backup_cutoff = local_now() - timedelta(days=backup_retention)
                 for backup_file in self.backup_dir.glob("rfu_database_backup_*.db"):
                     if backup_file.stat().st_mtime < backup_cutoff.timestamp():
                         backup_file.unlink()
@@ -1277,7 +1279,7 @@ class DatabaseManager:
             self.logger.error("Database vacuum failed: %s", error)
             return False
 
-    def get_database_info(self) -> Dict[str, Any]:
+    def get_database_info(self) -> dict[str, Any]:
         """Get database information and statistics."""
         try:
             with self.get_connection() as conn:
@@ -1398,7 +1400,7 @@ class DatabaseManager:
         migration_key: str,
         *,
         applied_by: str = "rfu-core",
-        notes: Optional[str] = None,
+        notes: str | None = None,
     ) -> None:
         """Persist a preference migration record."""
 
@@ -1486,10 +1488,10 @@ def get_database_manager() -> DatabaseManager:
 
 
 __all__ = [
-    "DatabaseManager",
+    "DatabaseConnectionError",
     "DatabaseError",
+    "DatabaseManager",
     "DatabaseQueryError",
     "DatabaseUpdateError",
-    "DatabaseConnectionError",
     "get_database_manager",
 ]

@@ -163,9 +163,9 @@ def generate_summary_report(
 
                     files = coverage_data.get("files", {})
                     for file_path, file_data in files.items():
-                        if "encrypt.py" in file_path:
+                        if "src.tools.pdf_tools.pdf_security.encrypt.py" in file_path:
                             f.write(
-                                f"encrypt.py Coverage: {file_data.get('summary', {}).get('percent_covered', 'N/A')}%\n"
+                                f"src.tools.pdf_tools.pdf_security.encrypt.py Coverage: {file_data.get('summary', {}).get('percent_covered', 'N/A')}%\n"
                             )
 
                     f.write("\n")

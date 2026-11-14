@@ -15,7 +15,7 @@ import time
 import unittest
 from datetime import datetime
 from typing import Any, Dict
-from unittest.mock import MagicMock, Mock, patch
+from unittest.mock import MagicMock, MagicMock, Mock, patch
 
 # Add source directory to path
 sys.path.insert(0, r'c:\Users\richardi\1_2\src')
@@ -194,12 +194,13 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         self.assertTrue(worker.is_cancelled)
         print("✅ WorkerThread cancellation test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_open(self, mock_socket):
         """Test _scan_port method with open port."""
         worker = self.NetworkWorkerThread("port_scan", {})
         
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock
         
@@ -208,15 +209,16 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         self.assertEqual(result["state"], "open")
         self.assertEqual(result["service"], "HTTP")
         mock_sock.connect_ex.assert_called_once_with(("127.0.0.1", 80))
-        mock_sock.close.assert_called_once()
+        mock_sock.__exit__.assert_called_once()
         print("✅ Scan port open test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_closed(self, mock_socket):
         """Test _scan_port method with closed port."""
         worker = self.NetworkWorkerThread("port_scan", {})
         
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock
         
@@ -226,12 +228,12 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         self.assertEqual(result["service"], "")
         print("✅ Scan port closed test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_exception(self, mock_socket):
         """Test _scan_port method with exception."""
         worker = self.NetworkWorkerThread("port_scan", {})
         
-        mock_socket.side_effect = Exception("Connection failed")
+        mock_socket.side_effect = OSError("Connection failed")
         
         result = worker._scan_port("127.0.0.1", 80, "tcp_connect")
         
@@ -258,12 +260,13 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         
         print("✅ Get service name test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_alive(self, mock_socket):
         """Test _ping_host method with alive host."""
         worker = self.NetworkWorkerThread("network_discovery", {})
         
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock
         
@@ -272,12 +275,13 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         self.assertTrue(result)
         print("✅ Ping host alive test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_dead(self, mock_socket):
         """Test _ping_host method with dead host."""
         worker = self.NetworkWorkerThread("network_discovery", {})
         
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock
         
@@ -286,24 +290,25 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         self.assertFalse(result)
         print("✅ Ping host dead test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_exception(self, mock_socket):
         """Test _ping_host method with exception."""
         worker = self.NetworkWorkerThread("network_discovery", {})
         
-        mock_socket.side_effect = Exception("Network unreachable")
+        mock_socket.side_effect = OSError("Network unreachable")
         
         result = worker._ping_host("10.0.0.1")
         
         self.assertFalse(result)
         print("✅ Ping host exception test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_success(self, mock_socket):
         """Test _test_connectivity method with successful connection."""
         worker = self.NetworkWorkerThread("connectivity_test", {})
         
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock
         
@@ -314,12 +319,13 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         self.assertGreater(result["response_time"], 0)
         print("✅ Test connectivity success test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_failure(self, mock_socket):
         """Test _test_connectivity method with connection failure."""
         worker = self.NetworkWorkerThread("connectivity_test", {})
         
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock
         
@@ -329,12 +335,12 @@ class TestNetworkWorkerThreadCore(unittest.TestCase):
         self.assertIn("response_time", result)
         print("✅ Test connectivity failure test passed")
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_exception(self, mock_socket):
         """Test _test_connectivity method with exception."""
         worker = self.NetworkWorkerThread("connectivity_test", {})
         
-        mock_socket.side_effect = Exception("DNS resolution failed")
+        mock_socket.side_effect = OSError("DNS resolution failed")
         
         result = worker._test_connectivity("invalid.domain")
         
@@ -430,7 +436,7 @@ def generate_test_report():
         "test_execution": {
             "timestamp": timestamp,
             "test_file": "test_network_gui_core_2025-08-29.py",
-            "target_module": "utilities.network.gui",
+            "target_module": "src.tools.network.gui",
             "framework": "unittest",
             "environment": {
                 "python_version": sys.version,
@@ -476,7 +482,7 @@ def main():
     """Main test execution."""
     print(f"Network GUI Core Testing Suite")
     print(f"Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"Target: utilities.network.gui")
+    print(f"Target: src.tools.network.gui")
     print("-" * 60)
     
     # Run tests

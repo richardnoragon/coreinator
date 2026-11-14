@@ -319,7 +319,7 @@ Data Anonymization → Compliance Verification → Secure Deletion → Audit Rep
 
 ##### `test_cross_tool_integration_workflow()`
 
-**Objective:** Validate integration with other RFU tool categories  
+**Objective:** Validate integration with other Core-inator tool categories  
 **Integration Points:**
 
 - **Privacy → Security**: Anonymized data encryption
@@ -669,7 +669,7 @@ cross_tool_workflows = {
 
 - **All Operations**: Meet established performance targets
 - **Memory Usage**: Within allocated resource limits
-- **Resource Coordination**: Efficient integration with RFU Hub
+- **Resource Coordination**: Efficient integration with Core-inator Hub
 - **Error Recovery**: Graceful handling of all error scenarios
 
 #### Quality Requirements

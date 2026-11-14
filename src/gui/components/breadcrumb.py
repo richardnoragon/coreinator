@@ -5,13 +5,12 @@ Spec §5.1: local navigation only; MUST NOT reproduce Hub navigation.
 Each segment is keyboard-activatable; emits segment_clicked(index).
 """
 
-from typing import List
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
+from src.gui.themes import token
 from src.rfu import font_tokens
-from src.gui.themes import Typography, token
 
 
 class Breadcrumb(QWidget):
@@ -27,9 +26,9 @@ class Breadcrumb(QWidget):
 
     segment_clicked = pyqtSignal(int)
 
-    def __init__(self, segments: List[str] = None, parent=None):
+    def __init__(self, segments: list[str] | None = None, parent=None):
         super().__init__(parent)
-        self._segments: List[str] = []
+        self._segments: list[str] = []
 
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
@@ -45,7 +44,7 @@ class Breadcrumb(QWidget):
     # Public API
     # ------------------------------------------------------------------
 
-    def set_segments(self, segments: List[str]):
+    def set_segments(self, segments: list[str]):
         """Replace the current segments with a new list."""
         self._segments = list(segments)
         self._rebuild()
@@ -67,8 +66,9 @@ class Breadcrumb(QWidget):
         # Clear existing widgets (skip the trailing stretch)
         while self._layout.count() > 1:
             item = self._layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            widget = item.widget() if item is not None else None
+            if widget is not None:
+                widget.deleteLater()
 
         sep_color = token("text_secondary")
 

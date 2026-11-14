@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
-from typing import Mapping
 
 from src.core.auth.models.utils import datetime_to_iso
 from src.core.database.repository_base import SQLiteRepository

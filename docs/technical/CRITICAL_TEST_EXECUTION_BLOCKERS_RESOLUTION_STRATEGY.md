@@ -605,7 +605,7 @@ Target: **85%+ coverage** for the following real implementations:
 #### Technical Specifications Document ✅ **DETAILED IMPLEMENTATION GUIDE**
 
 **ARCHITECTURE OVERVIEW:**
-The core.config_manager implementation represents an enterprise-grade configuration management system specifically designed for the Richard's File Utilities network connectivity complex modules. The architecture successfully resolves all critical test execution blockers while providing advanced features for configuration management, validation, persistence, and cross-module integration.
+The core.config_manager implementation represents an enterprise-grade configuration management system specifically designed for the Core-inator network connectivity complex modules. The architecture successfully resolves all critical test execution blockers while providing advanced features for configuration management, validation, persistence, and cross-module integration.
 
 **KEY IMPLEMENTATION FEATURES:**
 - **Thread-Safe Operations:** RLock-based atomic updates with rollback capability

@@ -4,11 +4,11 @@
 > **Persona Fit**: All Users | **Complexity**: Intermediate | **Time**: 25-40 minutes
 > **Prerequisites**: Completed [File Management](FILE_MANAGEMENT.md) and [Security Basics](SECURITY_BASICS.md)
 
-This guide provides proven workflow patterns and implementation templates for common RFU use cases. These reusable frameworks help you solve recurring file management challenges efficiently while maintaining security and performance best practices.
+This guide provides proven workflow patterns and implementation templates for common Core-inator use cases. These reusable frameworks help you solve recurring file management challenges efficiently while maintaining security and performance best practices.
 
 ## Workflow Pattern Categories
 
-RFU workflows typically fall into five main patterns:
+Core-inator workflows typically fall into five main patterns:
 
 ```
 📋 Content Processing → Organize, analyze, and archive content collections
@@ -466,7 +466,7 @@ Long-term Optimizations:
 
 ### Template: Performance Monitoring and Tuning
 
-**Use Case**: Ensuring optimal RFU performance for large-scale operations
+**Use Case**: Ensuring optimal Core-inator performance for large-scale operations
 
 #### Performance Baseline Establishment
 
@@ -663,7 +663,7 @@ Example: Enterprise Data Migration
    - Unified completion validation
 ```
 
-[SCREENSHOT: workflow_integration_diagram - Flowchart showing how different RFU tools integrate in complex workflows, with data flow arrows, decision points, and parallel processing indicators]
+[SCREENSHOT: workflow_integration_diagram - Flowchart showing how different Core-inator tools integrate in complex workflows, with data flow arrows, decision points, and parallel processing indicators]
 
 ### Performance Optimization Patterns
 

@@ -63,7 +63,7 @@ except ImportError:
 class ToolClass(StandardWindow):
     def __init__(self):
         super().__init__(
-            title="Tool Name - Richard's File Utilities",
+            title="Tool Name - Core-inator",
             window_type="utility"
         )
         self.init_ui()
@@ -111,7 +111,7 @@ Each enhanced tool implements:
 
 ### Tools Menu (inherited)
 
-- Access to other RFU tools
+- Access to other Core-inator tools
 - Preferences and options
 
 ### Help Menu (inherited)

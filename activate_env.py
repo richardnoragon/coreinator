@@ -16,7 +16,7 @@ def activate_environment():
     script_dir = get_script_dir()
     system = platform.system().lower()
     
-    print("Activating Richard's File Utilities Python Environment...")
+    print("Activating coreinator Python Environment...")
     print(f"Platform detected: {platform.system()}")
     
     if system == "windows":

@@ -61,12 +61,12 @@ try:
         def __init__(self):
             if STANDARD_WINDOW_AVAILABLE:
                 super().__init__(
-                    title="Security Preferences - Richard's File Utilities",
+                    title="Security Preferences - Core-inator",
                     window_type="utility"
                 )
             else:
                 super().__init__()
-                self.setWindowTitle("Security Preferences - Richard's File Utilities")
+                self.setWindowTitle("Security Preferences - Core-inator")
                 self.setGeometry(100, 100, 1000, 800)
             
             # Initialize components
@@ -109,7 +109,7 @@ try:
             
             <h3>🔒 Overview</h3>
             <p>The Security Preferences dialog provides comprehensive security settings 
-            management for Richard's File Utilities, including database migration controls, 
+            management for Core-inator, including database migration controls, 
             theme encryption, directory security, and audit logging.</p>
             
             <h3>🚀 Key Features</h3>

@@ -1,202 +1,83 @@
 """
-Advanced Folders Widget for RFU Integration.
+Advanced Folders Widget for coreinator Integration.
 
 This module provides the main GUI widget for Advanced Folders functionality
-that integrates seamlessly with the existing RFU hub architecture.
+that integrates seamlessly with the existing coreinator hub architecture.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
-from src.rfu import font_tokens
 import logging
-import sys
-from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from copy import deepcopy
+from datetime import datetime, time
 
-# Add src directory to path for imports
-current_dir = Path(__file__).parent
-src_dir = current_dir.parent.parent.parent
-if str(src_dir) not in sys.path:
-    sys.path.insert(0, str(src_dir))
+from PyQt5.QtCore import QDate, Qt, QTimer, pyqtSignal
+from PyQt5.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QDateEdit,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QGroupBox,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QProgressBar,
+    QSpinBox,
+    QSplitter,
+    QStatusBar,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QTextEdit,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
-try:
-    from PyQt5.QtCore import QDate, Qt, QThread, QTimer, pyqtSignal
-    from PyQt5.QtGui import QCursor, QFont, QIcon, QPixmap
-    from PyQt5.QtWidgets import (
-        QAbstractItemView,
-        QAction,
-        QCheckBox,
-        QComboBox,
-        QDateEdit,
-        QDialog,
-        QDialogButtonBox,
-        QFileDialog,
-        QFormLayout,
-        QFrame,
-        QGroupBox,
-        QHBoxLayout,
-        QHeaderView,
-        QLabel,
-        QLineEdit,
-        QListWidget,
-        QMenu,
-        QMenuBar,
-        QMessageBox,
-        QProgressBar,
-        QPushButton,
-        QSpinBox,
-        QSplitter,
-        QStatusBar,
-        QTableWidget,
-        QTableWidgetItem,
-        QTabWidget,
-        QTextEdit,
-        QTreeWidget,
-        QTreeWidgetItem,
-        QVBoxLayout,
-        QWidget,
-    )
+from src.config.config_manager import get_config_manager
+from src.core.clock import local_now, local_timestamp
+from src.core.guardian import register_gui_component
+from src.gui.components.buttons import (
+    DestructiveButton,
+    PrimaryButton,
+    SecondaryButton,
+)
+from src.gui.components.inputs import TextInput
+from src.gui.components.modal import ConfirmationModal, Modal
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow
+from src.gui.telemetry import emit_telemetry as _emit_telemetry
+from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import AdvancedFolders as _AF_Strings
 
-    from src.gui.components.buttons import (
-        DestructiveButton,
-        PrimaryButton,
-        SecondaryButton,
-    )
-    from src.gui.components.inputs import TextInput
-    from src.gui.components.modal import ConfirmationModal, Modal
-    from src.gui.themes import ThemeManager, Typography, token
-
-    PYQT5_AVAILABLE = True
-except ImportError:
-    PYQT5_AVAILABLE = False
-    # Create mock classes for environments without PyQt5
-
-    class QDialog:
-        pass
-
-    class QWidget:
-        pass
-
-    def pyqtSignal(*args, **kwargs):
-        """Mock pyqtSignal for non-PyQt5 environments."""
-        return None
-
-    Qt = None
-    QThread = None
-    QTimer = None
-    QDate = None
-    QCursor = None
-    QFont = None
-    QIcon = None
-    QPixmap = None
-    PrimaryButton = QPushButton if PYQT5_AVAILABLE else None
-    SecondaryButton = QPushButton if PYQT5_AVAILABLE else None
-    DestructiveButton = QPushButton if PYQT5_AVAILABLE else None
-    ConfirmationModal = None
-    Modal = None
-
-# Import RFU core components
-try:
-    from gui.standard_window import StandardWindow
-    from src.config.config_manager import get_config_manager
-except ImportError:
-    # Fallback imports for development
-    try:
-        from src.config.config_manager import get_config_manager
-        from src.gui.standard_window import StandardWindow
-    except ImportError:
-        get_config_manager = None
-        StandardWindow = QWidget if PYQT5_AVAILABLE else object
-
-# GRD-1a: ComponentGuardian registration (spec §10)
-try:
-    from src.core.guardian import register_gui_component
-
-    _COMPONENT_GUARDIAN_AVAILABLE = True
-except ImportError:
-    _COMPONENT_GUARDIAN_AVAILABLE = False
-
-    def register_gui_component(widget, component_type=None, recovery_callback=None):
-        """No-op stub used when ComponentGuardian is unavailable."""
-        return ""
-
-
-# TEL-1/2/3/4: UI telemetry (spec §9.3)
-try:
-    from src.gui.telemetry import emit_telemetry as _emit_telemetry
-
-    _TELEMETRY_AVAILABLE = True
-except ImportError:
-    _TELEMETRY_AVAILABLE = False
-
-    def _emit_telemetry(event_type: str, *, tool_id: str, **kwargs) -> None:
-        """No-op stub used when telemetry module is unavailable."""
-
-
-# STR: ui_strings for this tool
-try:
-    from src.rfu.ui_strings import AdvancedFolders as _AF_Strings
-
-    _AF_UI_STRINGS_AVAILABLE = True
-except ImportError:
-    _AF_UI_STRINGS_AVAILABLE = False
-
-    class _AF_Strings:  # type: ignore[no-redef]
-        TITLE = "Advanced Folders"
-        WINDOW_TITLE = "Advanced Folders - Richard's File Utilities"
-        BTN_NEW_FOLDER = "📁 New Folder"
-        BTN_EDIT_FOLDER = "✏️ Edit"
-        BTN_DELETE_FOLDER = "🗑️ Delete"
-        BTN_REFRESH = "🔄 Refresh"
-        BTN_SEARCH = "🔍 Search"
-        BTN_EXPORT = "📤 Export"
-        BTN_SETTINGS = "⚙️ Settings"
-        LABEL_NO_FOLDER_SELECTED = "No folder selected"
-        LABEL_PANEL_TITLE = "Advanced Folders"
-        LABEL_RESULTS_TITLE = "Search Results"
-        EMPTY_STATE_NO_FOLDER = (
-            "No folder selected — choose a folder from the list on the left."
-        )
-        EMPTY_STATE_NO_RESULTS = "No results found — try adjusting your search filter or select a different folder."
-        MODAL_ERROR_TITLE = "Error"
-        MODAL_VALIDATION_TITLE = "Validation Error"
-        MODAL_SETTINGS_TITLE = "Settings"
-        ERR_CREATE_FAILED = "Could not create the folder configuration. Check that your settings are valid and try again."
-        ERR_UPDATE_FAILED = "Could not update the folder configuration. Check that your settings are valid and try again."
-        ERR_DELETE_FAILED = "Could not delete the folder configuration. Please try again or restart the application."
-        ERR_EXPORT_FAILED = "Could not export results. Check that you have write permission to the chosen location."
-        ERR_SEARCH_FAILED = "Search could not be completed. Check that the configured directories exist and are accessible."
-        STATUS_READY = "Ready"
-        STATUS_SEARCHING = "Searching…"
-        STATUS_FOLDER_DELETED = "Folder deleted"
-
+_COMPONENT_GUARDIAN_AVAILABLE = True
+_TELEMETRY_AVAILABLE = True
+_AF_UI_STRINGS_AVAILABLE = True
 
 # Import Advanced Folders core
-try:
-    from ..core.folder_configuration import (
-        FolderConfiguration,
-        FolderConfigurationManager,
-        SearchParameters,
-    )
-    from ..core.search_engine import FileResult, SearchEngine, SearchProgress
-except ImportError:
-    # Fallback for absolute imports
-    from tools.file_management.advanced_folders.core.folder_configuration import (
-        FolderConfiguration,
-        FolderConfigurationManager,
-        SearchParameters,
-    )
-    from tools.file_management.advanced_folders.core.search_engine import (
-        FileResult,
-        SearchEngine,
-        SearchProgress,
-    )
+from src.tools.file_management.advanced_folders.core.folder_configuration import (
+    FolderConfiguration,
+    FolderConfigurationManager,
+)
+from src.tools.file_management.advanced_folders.core.search_engine import (
+    FileResult,
+    SearchEngine,
+    SearchProgress,
+)
 
 
 class FolderConfigurationDialog(QDialog):
     """Dialog for creating and editing folder configurations."""
 
-    def __init__(self, parent=None, config: Optional[FolderConfiguration] = None):
+    def __init__(self, parent=None, config: FolderConfiguration | None = None, *, read_only: bool = False):
         """Initialize configuration dialog.
 
         Args:
@@ -206,6 +87,7 @@ class FolderConfigurationDialog(QDialog):
         super().__init__(parent)
         self.config = config
         self.is_editing = config is not None
+        self.read_only = read_only
 
         self.setWindowTitle(
             "Edit Folder Configuration"
@@ -218,6 +100,11 @@ class FolderConfigurationDialog(QDialog):
 
         if self.config:
             self.load_configuration()
+        if read_only:
+            self.setWindowTitle("View Folder Configuration")
+            self.tab_widget.setEnabled(False)
+            self.button_box.setStandardButtons(QDialogButtonBox.Close)
+            self.button_box.rejected.connect(self.reject)
 
     def setup_ui(self):
         """Setup the dialog UI."""
@@ -241,10 +128,30 @@ class FolderConfigurationDialog(QDialog):
         self.create_advanced_tab()
 
         # Dialog buttons
-        button_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        button_box.accepted.connect(self.accept)
-        button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
+        self.validation_label = QLabel()
+        self.validation_label.setWordWrap(True)
+        layout.addWidget(self.validation_label)
+        self.button_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.button_box.accepted.connect(self.accept)
+        self.button_box.rejected.connect(self.reject)
+        layout.addWidget(self.button_box)
+
+    def accept(self):
+        """Keep invalid edits open so the user can correct them."""
+        if self.read_only:
+            self.reject()
+            return
+        configuration = self.get_configuration()
+        errors = configuration.validate()
+        params = configuration.search_parameters
+        if params.date_from and params.date_to and params.date_from > params.date_to:
+            errors.append("Start date must precede end date.")
+        if params.size_max is not None and params.size_min > params.size_max:
+            errors.append("Minimum size must not exceed maximum size.")
+        if errors:
+            self.validation_label.setText("\n".join(errors))
+            return
+        super().accept()
 
     def create_general_tab(self):
         """Create general configuration tab."""
@@ -409,11 +316,15 @@ class FolderConfigurationDialog(QDialog):
         date_group = _ui_widget(QGroupBox, 'Legacy.s14d74158a8d17afe', 'setTitle')
         date_layout = QFormLayout(date_group)
 
+        self.date_from_enabled = QCheckBox("Filter from date")
+        date_layout.addRow(self.date_from_enabled)
         self.date_from_edit = QDateEdit()
         self.date_from_edit.setDate(QDate.currentDate().addYears(-1))
         self.date_from_edit.setCalendarPopup(True)
         date_layout.addRow("From:", self.date_from_edit)
 
+        self.date_to_enabled = QCheckBox("Filter through date")
+        date_layout.addRow(self.date_to_enabled)
         self.date_to_edit = QDateEdit()
         self.date_to_edit.setDate(QDate.currentDate())
         self.date_to_edit.setCalendarPopup(True)
@@ -611,12 +522,18 @@ class FolderConfigurationDialog(QDialog):
 
         if params.date_from:
             self.date_from_edit.setDate(
-                QDate.fromString(params.date_from.date().isoformat(), Qt.ISODate)
+                QDate.fromString(params.date_from.date().isoformat(), Qt.DateFormat.ISODate)
             )
         if params.date_to:
             self.date_to_edit.setDate(
-                QDate.fromString(params.date_to.date().isoformat(), Qt.ISODate)
+                QDate.fromString(params.date_to.date().isoformat(), Qt.DateFormat.ISODate)
             )
+
+        self.date_from_enabled.setChecked(params.date_from is not None)
+        self.date_to_enabled.setChecked(params.date_to is not None)
+        self.date_criteria_combo.setCurrentText(params.date_criteria.title() + " Date")
+        self.size_min_spin.setValue(params.size_min // 1024)
+        self.size_max_spin.setValue((params.size_max or 0) // (1024 * 1024))
 
         # Advanced tab
         self.cache_results_cb.setChecked(params.cache_results)
@@ -639,7 +556,7 @@ class FolderConfigurationDialog(QDialog):
         """
         # Create or update configuration
         if self.config:
-            config = self.config
+            config = deepcopy(self.config)
         else:
             config = FolderConfiguration()
 
@@ -653,10 +570,13 @@ class FolderConfigurationDialog(QDialog):
         # Directory paths
         config.directory_paths = []
         for i in range(self.directories_list.count()):
-            config.directory_paths.append(self.directories_list.item(i).text())
+            item = self.directories_list.item(i)
+            if item is not None:
+                config.directory_paths.append(item.text())
+        config.path = config.directory_paths[0] if config.directory_paths else ""
 
         # Search parameters
-        params = SearchParameters()
+        params = deepcopy(config.search_parameters)
 
         params.filename_pattern = self.filename_pattern_edit.text().strip()
         params.use_regex = self.use_regex_cb.isChecked()
@@ -665,8 +585,20 @@ class FolderConfigurationDialog(QDialog):
         params.content_search = self.content_search_edit.text().strip()
         params.index_content = self.index_content_cb.isChecked()
 
-        params.date_from = self.date_from_edit.date().toPyDate()
-        params.date_to = self.date_to_edit.date().toPyDate()
+        params.date_from = (
+            datetime.combine(self.date_from_edit.date().toPyDate(), time.min)
+            if self.date_from_enabled.isChecked() else None
+        )
+        params.date_to = (
+            datetime.combine(self.date_to_edit.date().toPyDate(), time.max)
+            if self.date_to_enabled.isChecked() else None
+        )
+        # Preserve exact timestamps when an existing boundary was not edited.
+        original = config.search_parameters
+        if original.date_from and params.date_from and original.date_from.date() == params.date_from.date():
+            params.date_from = original.date_from
+        if original.date_to and params.date_to and original.date_to.date() == params.date_to.date():
+            params.date_to = original.date_to
         params.date_criteria = (
             self.date_criteria_combo.currentText().lower().replace(" date", "")
         )
@@ -674,13 +606,19 @@ class FolderConfigurationDialog(QDialog):
         params.size_min = (
             self.size_min_spin.value() * 1024
             if self.size_min_spin.value() > 0
-            else None
+            else 0
         )
         params.size_max = (
             self.size_max_spin.value() * 1024 * 1024
             if self.size_max_spin.value() > 0
             else None
         )
+
+        # Preserve byte precision when a displayed size has not changed.
+        if self.config and self.size_min_spin.value() == original.size_min // 1024:
+            params.size_min = original.size_min
+        if self.config and self.size_max_spin.value() == (original.size_max or 0) // (1024 * 1024):
+            params.size_max = original.size_max
 
         params.include_subdirectories = self.include_subdirs_cb.isChecked()
         params.follow_symbolic_links = self.follow_links_cb.isChecked()
@@ -694,26 +632,34 @@ class FolderConfigurationDialog(QDialog):
         params.max_results = self.max_results_spin.value()
 
         # File type filters
+        params.include_extensions = set()
+        params.exclude_extensions = set()
         include_text = self.include_ext_edit.text().strip()
         if include_text:
-            params.include_extensions = set(
+            params.include_extensions = {
                 ext.strip() for ext in include_text.split(",") if ext.strip()
-            )
+            }
 
         exclude_text = self.exclude_ext_edit.text().strip()
         if exclude_text:
-            params.exclude_extensions = set(
+            params.exclude_extensions = {
                 ext.strip() for ext in exclude_text.split(",") if ext.strip()
-            )
+            }
 
+        params.file_extensions = sorted(params.include_extensions)
+        params.modified_after = params.date_from
+        params.modified_before = params.date_to
+        params.recursive = params.include_subdirectories
+        params.include_hidden = params.include_hidden_files
+        params.max_depth = params.search_depth
         config.search_parameters = params
-        config.modified_date = datetime.now()
+        config.modified_date = local_now()
 
         return config
 
 
-class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWidget):
-    """Main Advanced Folders widget for RFU integration."""
+class AdvancedFoldersWidget(StandardWindow):
+    """Main Advanced Folders widget for coreinator integration."""
 
     # Signals
     folder_selected = pyqtSignal(str)  # folder_id
@@ -738,21 +684,26 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         self.folder_manager = FolderConfigurationManager(self.config_manager)
         self.search_engine = SearchEngine(enable_caching=True)
 
-        self.current_folder: Optional[FolderConfiguration] = None
-        self.search_results: List[FileResult] = []
+        self.current_folder: FolderConfiguration | None = None
+        self.search_results: list[FileResult] = []
 
         # ERR-5a: centralised logger for technical detail
         try:
-            from src.core.log_manager import get_log_manager as _get_lm
+            from src.log_manager import get_log_manager as _get_lm
 
             self._logger = _get_lm().get_logger("AdvancedFolders")
         except Exception:
             self._logger = logging.getLogger("AdvancedFolders")
+            self._logger.debug(
+                "Central log manager unavailable; using module logger",
+                exc_info=True,
+            )
 
         self.setWindowTitle(_AF_Strings.TITLE)
         self.setMinimumSize(1000, 700)
 
         self.setup_ui()
+        make_central_widget_scrollable(self)
         self.setup_connections()
         self.load_folders()
 
@@ -765,16 +716,22 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
 
     def setup_ui(self):
         """Setup the main UI."""
-        # Main layout
-        main_layout = QVBoxLayout()
-        self.setLayout(main_layout)
+        # Main layout: StandardWindow is a QMainWindow, which already has a
+        # layout - setLayout() on it fails and left every control parentless
+        # (an empty window).  Build into the central widget's layout instead.
+        main_layout = getattr(self, "main_layout", None)
+        if main_layout is None:
+            central = QWidget()
+            self.setCentralWidget(central)
+            main_layout = QVBoxLayout(central)
+            self.main_layout = main_layout
 
         # Toolbar
         self.create_toolbar()
         main_layout.addWidget(self.toolbar)
 
         # Main content splitter
-        self.main_splitter = QSplitter(Qt.Horizontal)
+        self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
         main_layout.addWidget(self.main_splitter)
 
         # Left panel - folder list
@@ -797,7 +754,14 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
     def create_toolbar(self):
         """Create toolbar with actions."""
         self.toolbar = QFrame()
-        toolbar_layout = QHBoxLayout(self.toolbar)
+        # Folder actions on the first row, search on the second: one row does
+        # not fit the 800px default window width.
+        toolbar_rows = QVBoxLayout(self.toolbar)
+        toolbar_rows.setContentsMargins(0, 0, 0, 0)
+        toolbar_layout = QHBoxLayout()
+        search_row = QHBoxLayout()
+        toolbar_rows.addLayout(toolbar_layout)
+        toolbar_rows.addLayout(search_row)
 
         # New folder button
         self.new_folder_btn = SecondaryButton(_AF_Strings.BTN_NEW_FOLDER)
@@ -825,30 +789,26 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         self.delete_folder_btn.action_confirmed.connect(self.delete_current_folder)
         self.delete_folder_btn.setEnabled(False)
         toolbar_layout.addWidget(self.delete_folder_btn)
-
-        toolbar_layout.addWidget(QFrame())  # Separator
+        toolbar_layout.addStretch()
 
         # Refresh button
         self.refresh_btn = SecondaryButton(_AF_Strings.BTN_REFRESH)
         self.refresh_btn.clicked.connect(self.refresh_current_folder)
         self.refresh_btn.setEnabled(False)
-        toolbar_layout.addWidget(self.refresh_btn)
+        search_row.addWidget(self.refresh_btn)
 
         # Search button
         self.search_btn = PrimaryButton(_AF_Strings.BTN_SEARCH)
         self.search_btn.clicked.connect(self.execute_search)
         self.search_btn.setEnabled(False)
-        toolbar_layout.addWidget(self.search_btn)
-
-        toolbar_layout.addStretch()
+        search_row.addWidget(self.search_btn)
 
         # Quick search
         self.quick_search_edit = QLineEdit()
         _ui_bind(self.quick_search_edit, 'setPlaceholderText', 'Legacy.s3b63576884c68460')
-        self.quick_search_edit.setMaximumWidth(200)
         self.quick_search_edit.returnPressed.connect(self.quick_search)
         _ui_bind(self.quick_search_edit, 'setAccessibleName', 'Legacy.s7d186b29779eee7f')
-        toolbar_layout.addWidget(self.quick_search_edit)
+        search_row.addWidget(self.quick_search_edit, 1)
 
         # Settings button
         self.settings_btn = SecondaryButton(_AF_Strings.BTN_SETTINGS)
@@ -868,6 +828,9 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         # Folder list
         self.folder_list = QTreeWidget()
         self.folder_list.setHeaderLabels(["Name", "Directories", "Files"])
+        folder_header = self.folder_list.header()
+        if folder_header is not None:
+            folder_header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         _ui_bind(self.folder_list, 'setAccessibleName', 'Legacy.s1080ddfad88079fd')
         self.folder_list.itemClicked.connect(self.on_folder_selected)
         layout.addWidget(self.folder_list)
@@ -920,6 +883,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
 
         # Configure column widths
         header = self.results_table.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(0, QHeaderView.Stretch)  # Name
         header.setSectionResizeMode(1, QHeaderView.Stretch)  # Path
         header.setSectionResizeMode(2, QHeaderView.ResizeToContents)  # Size
@@ -930,6 +894,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
 
         # Results summary (ERR-6b/c: actionable empty state)
         self.results_summary = QLabel(_AF_Strings.EMPTY_STATE_NO_RESULTS)
+        self.results_summary.setWordWrap(True)
         layout.addWidget(self.results_summary)
 
     def setup_connections(self):
@@ -954,7 +919,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
                     str(folder.statistics.total_files),
                 ]
             )
-            item.setData(0, Qt.UserRole, folder.folder_id)
+            item.setData(0, Qt.ItemDataRole.UserRole, folder.folder_id)
             self.folder_list.addTopLevelItem(item)
 
         self.folder_list.resizeColumnToContents(0)
@@ -968,7 +933,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
             item: Selected tree item
             column: Selected column
         """
-        folder_id = item.data(0, Qt.UserRole)
+        folder_id = item.data(0, Qt.ItemDataRole.UserRole)
         self.current_folder = self.folder_manager.get_folder(folder_id)
 
         if self.current_folder:
@@ -1045,11 +1010,9 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
                 self.load_folders()
                 self.status_bar.showMessage(f"Created folder: {config.name}")
 
-            except Exception as e:
+            except Exception:
                 # ERR-5a: log technical detail; ERR-4b: show user-friendly message
-                self._logger.error(
-                    "Failed to save new folder configuration: %s", e, exc_info=True
-                )
+                self._logger.exception('Failed to save new folder configuration')
                 _emit_telemetry(
                     "ui_error_event",
                     tool_id="advanced_folders",
@@ -1099,11 +1062,9 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
                 self.update_folder_stats()
                 self.status_bar.showMessage(f"Updated folder: {config.name}")
 
-            except Exception as e:
+            except Exception:
                 # ERR-5a: log technical detail; ERR-4b: show user-friendly message
-                self._logger.error(
-                    "Failed to save updated folder configuration: %s", e, exc_info=True
-                )
+                self._logger.exception('Failed to save updated folder configuration')
                 _emit_telemetry(
                     "ui_error_event",
                     tool_id="advanced_folders",
@@ -1137,11 +1098,9 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
             self.stats_label.setText(_AF_Strings.LABEL_NO_FOLDER_SELECTED)
             self.status_bar.showMessage(_AF_Strings.STATUS_FOLDER_DELETED)
 
-        except Exception as e:
+        except Exception:
             # ERR-5a: log technical detail; ERR-4b: show user-friendly message
-            self._logger.error(
-                "Failed to delete folder configuration: %s", e, exc_info=True
-            )
+            self._logger.exception('Failed to delete folder configuration')
             _emit_telemetry(
                 "ui_error_event",
                 tool_id="advanced_folders",
@@ -1209,7 +1168,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
             f"{progress.matches_found} matches found"
         )
 
-    def on_search_completed(self, results: List[FileResult]):
+    def on_search_completed(self, results: list[FileResult]):
         """Handle search completion.
 
         Args:
@@ -1241,13 +1200,13 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         # Update statistics
         if self.current_folder:
             self.current_folder.statistics.total_files = len(results)
-            self.current_folder.statistics.last_scan_time = datetime.now()
+            self.current_folder.statistics.last_scan_time = local_now()
             self.folder_manager.save_configurations()
             self.update_folder_stats()
 
         self.status_bar.showMessage(f"Search completed: {len(results)} files found")
 
-    def populate_results_table(self, results: List[FileResult]):
+    def populate_results_table(self, results: list[FileResult]):
         """Populate results table with search results.
 
         Args:
@@ -1258,7 +1217,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         for row, result in enumerate(results):
             # Name
             name_item = QTableWidgetItem(result.file_name)
-            name_item.setData(Qt.UserRole, result)
+            name_item.setData(Qt.ItemDataRole.UserRole, result)
             self.results_table.setItem(row, 0, name_item)
 
             # Path
@@ -1267,7 +1226,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
 
             # Size
             size_item = QTableWidgetItem(self.format_size(result.file_size))
-            size_item.setData(Qt.UserRole, result.file_size)
+            size_item.setData(Qt.ItemDataRole.UserRole, result.file_size)
             self.results_table.setItem(row, 2, size_item)
 
             # Type
@@ -1278,7 +1237,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
             modified_item = QTableWidgetItem(
                 result.modified_date.strftime("%Y-%m-%d %H:%M")
             )
-            modified_item.setData(Qt.UserRole, result.modified_date)
+            modified_item.setData(Qt.ItemDataRole.UserRole, result.modified_date)
             self.results_table.setItem(row, 4, modified_item)
 
         # Update summary
@@ -1333,7 +1292,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         filename, _ = QFileDialog.getSaveFileName(
             self,
             "Export Results",
-            f"advanced_folders_results_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
+            f"advanced_folders_results_{local_timestamp('%Y%m%d_%H%M%S')}.csv",
             "CSV Files (*.csv);;JSON Files (*.json);;All Files (*)",
         )
 
@@ -1346,11 +1305,9 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
 
                 self.status_bar.showMessage(f"Results exported to {filename}")
 
-            except Exception as e:
+            except Exception:
                 # ERR-5a: log technical detail; ERR-4b: show user-friendly message
-                self._logger.error(
-                    "Failed to export results to %s: %s", filename, e, exc_info=True
-                )
+                self._logger.exception('Failed to export results to %s', filename)
                 _emit_telemetry(
                     "ui_error_event",
                     tool_id="advanced_folders",
@@ -1410,7 +1367,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         import json
 
         data = {
-            "export_timestamp": datetime.now().isoformat(),
+            "export_timestamp": local_now().isoformat(),
             "folder_name": (self.current_folder.name if self.current_folder else ""),
             "total_results": len(self.search_results),
             "results": [result.to_dict() for result in self.search_results],
@@ -1420,14 +1377,12 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
             json.dump(data, f, indent=2, ensure_ascii=False)
 
     def show_settings(self):
-        """Show Advanced Folders settings."""
-        # TODO: Implement settings dialog
-        Modal(
-            "Settings",
-            "Advanced Folders settings dialog will be implemented in the next phase.",
-            ["OK"],
-            self,
-        ).exec_()
+        """Show Advanced Folders settings for the current folder or create one."""
+        if self.current_folder is not None:
+            self.edit_current_folder()
+            return
+
+        self.create_new_folder()
 
     @staticmethod
     def format_size(size_bytes: int) -> str:
@@ -1445,7 +1400,7 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
         size_names = ["B", "KB", "MB", "GB", "TB"]
         import math
 
-        i = int(math.floor(math.log(size_bytes, 1024)))
+        i = math.floor(math.log(size_bytes, 1024))
         p = math.pow(1024, i)
         s = round(size_bytes / p, 2)
 
@@ -1461,10 +1416,10 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
             )
             return ok
         except Exception as e:
-            self._logger.warning("health_check failed: %s", e)
+            self._logger.warning("health_check failed: %s", e, exc_info=True)
             return False
 
-    def degraded_fallback(self) -> None:
+    def degraded_fallback(self) -> bool:
         """GRD-3: Enter degraded mode — disable destructive actions, show status."""
         try:
             for btn_name in (
@@ -1480,8 +1435,10 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
                 "Advanced Folders is running in limited mode. Some features are unavailable."
             )
             self._logger.warning("Advanced Folders entered degraded fallback mode.")
-        except Exception as e:
-            self._logger.error("degraded_fallback error: %s", e)
+            return True
+        except Exception:
+            self._logger.exception('degraded_fallback error')
+            return False
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-driven stylesheets when theme variant changes."""
@@ -1506,15 +1463,15 @@ class AdvancedFoldersWidget(StandardWindow if StandardWindow != QWidget else QWi
             self.delete_folder_btn._apply_destructive_style()
 
 
-# Integration class for RFU Hub
+# Integration class for coreinator Hub
 class AdvancedFoldersGUI(AdvancedFoldersWidget):
-    """Integration wrapper for RFU Hub compatibility."""
+    """Integration wrapper for coreinator Hub compatibility."""
 
     def __init__(self, config_manager=None, hub_instance=None):
-        """Initialize for RFU Hub integration.
+        """Initialize for coreinator Hub integration.
 
         Args:
-            config_manager: ConfigManager instance from RFU
+            config_manager: ConfigManager instance from coreinator
             hub_instance: Optional reference to the parent hub window
         """
         super().__init__(config_manager)
@@ -1540,17 +1497,23 @@ class AdvancedFoldersGUI(AdvancedFoldersWidget):
         self.track_tool_usage()
 
     def track_tool_usage(self):
-        """Track tool usage for RFU analytics."""
+        """Track tool usage for coreinator analytics."""
         try:
             # Try to import database manager
             from standalone_database_manager import DatabaseManager
 
+            # The maintenance script's manager has no usage-tracking API;
+            # don't construct it (it creates a database in the working
+            # directory) just to fail on a missing method.
+            if not all(hasattr(DatabaseManager, name)
+                       for name in ("is_available", "track_tool_usage")):
+                return
             db_manager = DatabaseManager()
             if db_manager.is_available():
                 db_manager.track_tool_usage(
                     tool_name="Advanced Folders",
                     action="opened",
-                    details={"timestamp": datetime.now().isoformat()},
+                    details={"timestamp": local_now().isoformat()},
                 )
         except ImportError:
             pass  # Database tracking not available

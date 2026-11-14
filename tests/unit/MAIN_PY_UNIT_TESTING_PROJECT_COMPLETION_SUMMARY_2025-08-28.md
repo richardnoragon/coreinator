@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-Comprehensive unit testing has been successfully implemented for the main.py module of Richard's File Utilities. The testing suite provides thorough coverage of all major functionality including database initialization, main window operations, tool launching, security features, and error handling scenarios.
+Comprehensive unit testing has been successfully implemented for the main.py module of Core-inator. The testing suite provides thorough coverage of all major functionality including database initialization, main window operations, tool launching, security features, and error handling scenarios.
 
 ## Deliverables Created
 
@@ -308,7 +308,7 @@ The comprehensive unit testing suite for main.py has been successfully completed
 - **Comprehensive error handling** and edge case testing
 - **Professional documentation** and maintenance procedures
 
-The test suite serves as both validation and documentation of the main.py module functionality, ensuring reliability and maintainability for the Richard's File Utilities project. All deliverables are ready for immediate use and future maintenance.
+The test suite serves as both validation and documentation of the main.py module functionality, ensuring reliability and maintainability for the Core-inator project. All deliverables are ready for immediate use and future maintenance.
 
 ---
 *Project completion summary generated on 2025-08-28 at 19:00*

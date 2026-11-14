@@ -4,7 +4,7 @@ Core Consolidation Migration Master Script
 Orchestrates the complete migration process with user interaction
 
 Date: September 17, 2025
-Project: Richard's File Utilities (RFU)
+Project: Core-inator
 Purpose: Master script to run the complete core consolidation migration
 """
 
@@ -35,7 +35,7 @@ class CoreConsolidationMaster:
         """Display the welcome banner."""
         print("=" * 70)
         print("🚀 CORE CONSOLIDATION MIGRATION MASTER")
-        print("   Richard's File Utilities (RFU)")
+        print("   Core-inator")
         print(f"   Workspace: {self.workspace_root}")
         print(f"   Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         print("=" * 70)

@@ -12,33 +12,26 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, mock_open, patch
 
 import pytest
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication, QDialog
 
 # Add project root to path for imports
 current_dir = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.dirname(os.path.dirname(current_dir))
-sys.path.append(project_root)
 
 # Import the modules under test
+from src.gui.components import ConfirmationModal
 from src.tools.file_operations.rename import RenameWindow, main
 
 
 class TestRenameWindow:
     """Test cases for RenameWindow class."""
-
-    @pytest.fixture
-    def qapp(self):
-        """Fixture to provide QApplication instance for Qt tests."""
-        if not QApplication.instance():
-            app = QApplication([])
-        else:
-            app = QApplication.instance()
-        yield app
 
     @pytest.fixture
     def temp_directory(self):
@@ -73,48 +66,44 @@ class TestRenameWindow:
     def rename_window(self, qapp):
         """Fixture to provide a RenameWindow instance."""
 
-    with patch(
-        "src.tools.file_operations.rename.rename.StandardWindow.__init__"
-    ), patch.object(RenameWindow, "init_ui"), patch.object(
-        RenameWindow, "_setup_menu_callbacks"
-    ):
-        window = RenameWindow()
-        window.current_directory = ""
-        window.selected_files = []
+        with patch.object(RenameWindow, "init_ui"), patch.object(
+            RenameWindow, "_setup_menu_callbacks"
+        ):
+            window = RenameWindow()
+            window.current_directory = ""
+            window.selected_files = []
 
-        # Mock UI components
-        window.directory_edit = Mock()
-        window.available_files_list = Mock()
-        window.selected_files_list = Mock()
-        window.prefix_edit = Mock()
-        window.suffix_edit = Mock()
-        window.find_edit = Mock()
-        window.replace_edit = Mock()
-        window.start_number_edit = Mock()
-        window.number_format_edit = Mock()
-        window.preview_text = Mock()
-        window.add_prefix_radio = Mock()
-        window.add_suffix_radio = Mock()
-        window.lowercase_radio = Mock()
-        window.uppercase_radio = Mock()
-        window.replace_radio = Mock()
-        window.number_radio = Mock()
+            # Mock UI components
+            window.directory_edit = Mock()
+            window.available_files_list = Mock()
+            window.selected_files_list = Mock()
+            window.prefix_edit = Mock()
+            window.suffix_edit = Mock()
+            window.find_edit = Mock()
+            window.replace_edit = Mock()
+            window.start_number_edit = Mock()
+            window.number_format_edit = Mock()
+            window.preview_text = Mock()
+            window.add_prefix_radio = Mock()
+            window.add_suffix_radio = Mock()
+            window.lowercase_radio = Mock()
+            window.uppercase_radio = Mock()
+            window.replace_radio = Mock()
+            window.number_radio = Mock()
 
         yield window
 
     def test_rename_window_initialization(self, qapp):
         """Test RenameWindow initialization."""
 
-    with patch(
-        "src.tools.file_operations.rename.rename.StandardWindow.__init__"
-    ), patch.object(RenameWindow, "init_ui"), patch.object(
-        RenameWindow, "_setup_menu_callbacks"
-    ):
+        with patch.object(RenameWindow, "init_ui"), patch.object(
+            RenameWindow, "_setup_menu_callbacks"
+        ):
 
-        window = RenameWindow()
+            window = RenameWindow()
 
-        assert window.current_directory == ""
-        assert window.selected_files == []
+            assert window.current_directory == ""
+            assert window.selected_files == []
 
     def test_setup_menu_callbacks(self, rename_window):
         """Test menu callbacks setup."""
@@ -586,132 +575,94 @@ class TestRenameWindow:
 
             mock_warning.assert_called_once()
 
+    # -- apply: plan (worker) -> ConfirmationModal -> execute (worker) -----------
+
+    @staticmethod
+    def _wait(window):
+        task = window._rename_task()
+        deadline = time.monotonic() + 5
+        while task.job is not None and time.monotonic() < deadline:
+            QTest.qWait(10)
+        assert task.job is None
+
+    def _prefix_mode(self, window, prefix):
+        window.add_prefix_radio.isChecked.return_value = True
+        window.prefix_edit.text.return_value = prefix
+
     def test_apply_rename_success(self, rename_window, temp_directory, sample_files):
-        """Test successful rename operation."""
-        # Setup test environment
+        """Confirmed renames are executed and can be undone."""
         rename_window.current_directory = temp_directory
-        rename_window.selected_files = sample_files[:2]  # Use first 2 files
+        rename_window.selected_files = ["document.txt", "image.jpg"]
+        self._prefix_mode(rename_window, "new_")
 
-        with patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.question",
-            return_value=Mock(),
-        ), patch.object(
-            rename_window,
-            "get_new_filename",
-            side_effect=["new_file1.txt", "new_file2.jpg"],
-        ), patch(
-            "os.path.exists", return_value=False
-        ), patch(
-            "os.rename"
-        ) as mock_rename, patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.information"
-        ) as mock_info, patch.object(
-            rename_window, "load_available_files"
-        ):
+        with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Accepted), \
+                patch.object(rename_window, "load_available_files") as mock_reload:
+            rename_window.apply_rename()
+            self._wait(rename_window)  # plan
+            self._wait(rename_window)  # execute
 
-            # Mock the question dialog to return Yes
-            with patch(
-                "src.tools.file_operations.rename.rename.QMessageBox.Yes", 2
-            ), patch("src.tools.file_operations.rename.rename.QMessageBox.No", 4):
-                with patch(
-                    "src.tools.file_operations.rename.rename.QMessageBox.question",
-                    return_value=2,
-                ):
-                    rename_window.apply_rename()
-
-            # Verify rename operations were called
-            assert mock_rename.call_count == 2
-            mock_info.assert_called_once()
+        assert sorted(os.listdir(temp_directory)) == sorted(
+            ["new_document.txt", "new_image.jpg"]
+            + [f for f in sample_files if f not in ("document.txt", "image.jpg")]
+        )
+        assert rename_window.can_undo()
+        mock_reload.assert_called_once()
 
     def test_apply_rename_no_files(self, rename_window):
-        """Test rename operation with no files."""
+        """Nothing is planned without a selection."""
         rename_window.selected_files = []
+        rename_window.apply_rename()
+        assert not hasattr(rename_window, "_background_rename")
 
-        with patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.warning"
-        ) as mock_warning:
+    def test_apply_rename_cancelled(self, rename_window, temp_directory, sample_files):
+        """Declining the confirmation leaves every file in place."""
+        rename_window.current_directory = temp_directory
+        rename_window.selected_files = ["document.txt"]
+        self._prefix_mode(rename_window, "new_")
+
+        with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Rejected):
             rename_window.apply_rename()
+            self._wait(rename_window)
 
-            mock_warning.assert_called_once()
-
-    def test_apply_rename_cancelled(self, rename_window):
-        """Test cancelled rename operation."""
-        rename_window.selected_files = ["file1.txt"]
-
-        with patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.question"
-        ) as mock_question:
-            # Mock No response
-            with patch(
-                "src.tools.file_operations.rename.rename.QMessageBox.Yes", 2
-            ), patch("src.tools.file_operations.rename.rename.QMessageBox.No", 4):
-                mock_question.return_value = 4  # No
-
-                rename_window.apply_rename()
-
-                mock_question.assert_called_once()
+        assert os.path.exists(os.path.join(temp_directory, "document.txt"))
+        assert not os.path.exists(os.path.join(temp_directory, "new_document.txt"))
+        assert not rename_window.can_undo()
 
     def test_apply_rename_file_exists_error(self, rename_window, temp_directory):
-        """Test rename operation with existing target file."""
+        """A destination that already exists rejects the whole plan."""
+        for name in ("a.txt", "new_a.txt"):
+            with open(os.path.join(temp_directory, name), "w") as f:
+                f.write(name)
         rename_window.current_directory = temp_directory
-        rename_window.selected_files = ["file1.txt"]
+        rename_window.selected_files = ["a.txt"]
+        self._prefix_mode(rename_window, "new_")
 
-        with patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.question",
-            return_value=Mock(),
-        ), patch.object(
-            rename_window, "get_new_filename", return_value="existing_file.txt"
-        ), patch(
-            "os.path.exists", return_value=True
-        ), patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.warning"
-        ) as mock_warning, patch.object(
-            rename_window, "load_available_files"
-        ):
+        with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Accepted) as mock_exec:
+            rename_window.apply_rename()
+            self._wait(rename_window)
 
-            # Mock the question dialog to return Yes
-            with patch(
-                "src.tools.file_operations.rename.rename.QMessageBox.Yes", 2
-            ), patch("src.tools.file_operations.rename.rename.QMessageBox.No", 4):
-                with patch(
-                    "src.tools.file_operations.rename.rename.QMessageBox.question",
-                    return_value=2,
-                ):
-                    rename_window.apply_rename()
-
-            mock_warning.assert_called_once()
+        mock_exec.assert_not_called()
+        with open(os.path.join(temp_directory, "new_a.txt")) as f:
+            assert f.read() == "new_a.txt"
+        assert os.path.exists(os.path.join(temp_directory, "a.txt"))
 
     def test_apply_rename_os_error(self, rename_window, temp_directory):
-        """Test rename operation with OS error."""
+        """A failure while executing is reported in the preview and stops the batch."""
+        with open(os.path.join(temp_directory, "a.txt"), "w") as f:
+            f.write("a")
         rename_window.current_directory = temp_directory
-        rename_window.selected_files = ["file1.txt"]
+        rename_window.selected_files = ["a.txt"]
+        self._prefix_mode(rename_window, "new_")
 
-        with patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.question",
-            return_value=Mock(),
-        ), patch.object(
-            rename_window, "get_new_filename", return_value="new_file.txt"
-        ), patch(
-            "os.path.exists", return_value=False
-        ), patch(
-            "os.rename", side_effect=OSError("Permission denied")
-        ), patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.warning"
-        ) as mock_warning, patch.object(
-            rename_window, "load_available_files"
-        ):
+        with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Accepted), \
+                patch("src.core.rename_operations.os.link", side_effect=OSError("disk full")), \
+                patch.object(rename_window, "load_available_files"):
+            rename_window.apply_rename()
+            self._wait(rename_window)
+            self._wait(rename_window)
 
-            # Mock the question dialog to return Yes
-            with patch(
-                "src.tools.file_operations.rename.rename.QMessageBox.Yes", 2
-            ), patch("src.tools.file_operations.rename.rename.QMessageBox.No", 4):
-                with patch(
-                    "src.tools.file_operations.rename.rename.QMessageBox.question",
-                    return_value=2,
-                ):
-                    rename_window.apply_rename()
-
-            mock_warning.assert_called_once()
+        assert os.path.exists(os.path.join(temp_directory, "a.txt"))
+        rename_window.preview_text.setPlainText.assert_called_with("Renamed: 0\ndisk full")
 
     def test_refresh_view_with_directory(self, rename_window, temp_directory):
         """Test refreshing view with directory set."""
@@ -769,15 +720,6 @@ class TestEdgeCasesAndErrorHandling:
     """Test cases for edge cases and error handling."""
 
     @pytest.fixture
-    def qapp(self):
-        """Fixture to provide QApplication instance for Qt tests."""
-        if not QApplication.instance():
-            app = QApplication([])
-        else:
-            app = QApplication.instance()
-        yield app
-
-    @pytest.fixture
     def temp_directory(self):
         """Fixture to provide a temporary directory for file operations."""
         temp_dir = tempfile.mkdtemp()
@@ -787,9 +729,7 @@ class TestEdgeCasesAndErrorHandling:
     @pytest.fixture
     def rename_window(self, qapp):
         """Fixture to provide a RenameWindow instance."""
-        with patch(
-            "src.tools.file_operations.rename.rename.StandardWindow.__init__"
-        ), patch.object(RenameWindow, "init_ui"), patch.object(
+        with patch.object(RenameWindow, "init_ui"), patch.object(
             RenameWindow, "_setup_menu_callbacks"
         ):
             window = RenameWindow()
@@ -814,7 +754,7 @@ class TestEdgeCasesAndErrorHandling:
             window.replace_radio = Mock()
             window.number_radio = Mock()
 
-            yield window
+        yield window
 
     def test_get_new_filename_with_special_characters(self, rename_window):
         """Test filename generation with special characters."""
@@ -869,33 +809,19 @@ class TestEdgeCasesAndErrorHandling:
         assert result == "file.name.with.dots_new.txt"
 
     def test_apply_rename_with_same_name(self, rename_window, temp_directory):
-        """Test rename operation where new name is same as original."""
+        """An unchanged name produces an empty plan: no confirmation, no rename."""
+        with open(os.path.join(temp_directory, "file1.txt"), "w") as f:
+            f.write("x")
         rename_window.current_directory = temp_directory
         rename_window.selected_files = ["file1.txt"]
 
-        with patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.question",
-            return_value=Mock(),
-        ), patch.object(
-            rename_window, "get_new_filename", return_value="file1.txt"
-        ), patch(
-            "src.tools.file_operations.rename.rename.QMessageBox.information"
-        ) as mock_info, patch.object(
-            rename_window, "load_available_files"
-        ):
+        with patch.object(rename_window, "get_new_filename", return_value="file1.txt"), \
+                patch.object(ConfirmationModal, "exec_") as mock_exec:
+            rename_window.apply_rename()
+            TestRenameWindow._wait(rename_window)
 
-            # Mock the question dialog to return Yes
-            with patch(
-                "src.tools.file_operations.rename.rename.QMessageBox.Yes", 2
-            ), patch("src.tools.file_operations.rename.rename.QMessageBox.No", 4):
-                with patch(
-                    "src.tools.file_operations.rename.rename.QMessageBox.question",
-                    return_value=2,
-                ):
-                    rename_window.apply_rename()
-
-            # Should still complete successfully even though no actual rename occurred
-            mock_info.assert_called_once()
+        mock_exec.assert_not_called()
+        assert os.listdir(temp_directory) == ["file1.txt"]
 
     def test_load_available_files_with_mixed_content(
         self, rename_window, temp_directory
@@ -927,15 +853,6 @@ class TestPerformanceAndMemory:
     """Test cases for performance and memory usage."""
 
     @pytest.fixture
-    def qapp(self):
-        """Fixture to provide QApplication instance for Qt tests."""
-        if not QApplication.instance():
-            app = QApplication([])
-        else:
-            app = QApplication.instance()
-        yield app
-
-    @pytest.fixture
     def temp_directory(self):
         """Fixture to provide a temporary directory for file operations."""
         temp_dir = tempfile.mkdtemp()
@@ -945,9 +862,7 @@ class TestPerformanceAndMemory:
     @pytest.fixture
     def rename_window(self, qapp):
         """Fixture to provide a RenameWindow instance."""
-        with patch(
-            "src.tools.file_operations.rename.rename.StandardWindow.__init__"
-        ), patch.object(RenameWindow, "init_ui"), patch.object(
+        with patch.object(RenameWindow, "init_ui"), patch.object(
             RenameWindow, "_setup_menu_callbacks"
         ):
             window = RenameWindow()
@@ -985,51 +900,3 @@ class TestPerformanceAndMemory:
         rename_window.clear_selected_files()
 
         assert len(rename_window.selected_files) == 0
-
-
-@pytest.fixture(scope="session", autouse=True)
-def test_session_setup():
-    """Setup for the entire test session."""
-    # Record test start time
-    start_time = datetime.now()
-
-    yield
-
-    # Record test end time and create summary
-    end_time = datetime.now()
-    duration = end_time - start_time
-
-    # Create test results summary
-    results_dir = Path("C:/Users/HP1/1_2/1_2/tests/unit")
-    results_file = results_dir / f"result_rename_2025-08-24.json"
-
-    # Basic test session info
-    session_info = {
-        "test_session": {
-            "start_time": start_time.isoformat(),
-            "end_time": end_time.isoformat(),
-            "duration_seconds": duration.total_seconds(),
-            "test_file": "test_rename_2025-08-24.py",
-            "target_module": "rename.py",
-            "framework": "pytest",
-            "test_categories": [
-                "RenameWindow class",
-                "Menu callbacks",
-                "File operations",
-                "UI interactions",
-                "Main function",
-                "Edge cases and error handling",
-                "Performance and memory",
-            ],
-        }
-    }
-
-    try:
-        with open(results_file, "w") as f:
-            json.dump(session_info, f, indent=2)
-    except Exception as e:
-        print(f"Could not write test results: {e}")
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])

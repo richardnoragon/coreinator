@@ -116,7 +116,7 @@ def generate_summary_report(success, execution_time):
             "output_directory": OUTPUT_DIR,
         },
         "test_coverage": {
-            "target_module": "metrics_service.py",
+            "target_module": "src.tools.network.network_connectivity_complex.core.metrics_service.py",
             "test_classes": [
                 "TestMetricType",
                 "TestMetricUnit",

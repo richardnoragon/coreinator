@@ -36,7 +36,7 @@ pytestmark = pytest.mark.skipif(not PYQT5_AVAILABLE, reason="PyQt5 not available
 def app():
     """Create QApplication for testing."""
     if not QApplication.instance():
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     else:
         app = QApplication.instance()
     yield app

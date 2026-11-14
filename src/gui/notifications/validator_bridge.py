@@ -1,10 +1,9 @@
 """Bridge module translating validator results into GUI notifications."""
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 from src.file_validator.models import ValidationResult
-
 
 _LEVEL_BY_ACTION = {
     "reject": "critical",
@@ -21,7 +20,7 @@ def _build_message(validation: ValidationResult) -> str:
     return "File validated successfully"
 
 
-def _build_details(validation: ValidationResult) -> Dict[str, Any]:
+def _build_details(validation: ValidationResult) -> dict[str, Any]:
     return {
         "action": validation.action,
         "reason": validation.reason,

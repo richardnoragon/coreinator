@@ -497,7 +497,7 @@ class EnhancedClipboardMainWindow(QMainWindow):
     
     def setup_ui(self):
         """Setup the main window UI."""
-        self.setWindowTitle("Enhanced Clipboard Manager - RFU System Tools")
+        self.setWindowTitle("Enhanced Clipboard Manager - Core-inator System Tools")
         self.setMinimumSize(1000, 700)
         self.resize(1200, 800)
         

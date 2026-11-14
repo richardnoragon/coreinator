@@ -4,7 +4,7 @@ description: "Report living-spec requirement→test coverage — per requirement
 
 # Spec Coverage
 
-Show, for each living-spec capability, which of its requirements have a test mapped in the capability's coverage-tier sibling (the `*.coverage.md` next to its spec — `spec.coverage.md` for a centralized `capabilities/<name>/spec.md`, or `<base>.coverage.md` for a colocated spec) and which are still uncovered. A living spec's requirements file says **what** the area must do; its coverage tier says **which test proves each one**. This command reads both and reports the gap. **Read-only** — it never edits anything — and it **never fails** (always exits success). It's the conformance on-ramp, a signal you act on, not a gate that blocks you (the same contract as `/speckit.companion.living-drift`).
+Show, for each living-spec capability, which of its requirements have a test mapped in the capability's coverage-tier sibling (the `*.coverage.md` next to its spec — `spec.coverage.md` for a centralized `capabilities/<name>/<name>.spec.md`, or `<base>.coverage.md` for a colocated spec) and which are still uncovered. A living spec's requirements file says **what** the area must do; its coverage tier says **which test proves each one**. This command reads both and reports the gap. **Read-only** — it never edits anything — and it **never fails** (always exits success). It's the conformance on-ramp, a signal you act on, not a gate that blocks you (the same contract as `speckit.companion.living-drift`).
 
 This is **opt-in**. With living specs disabled (or no config), it reports nothing and exits clean. A capability that ships only a `.spec.md` with no `.coverage.md` sibling reports every requirement uncovered — never an error.
 
@@ -24,13 +24,12 @@ python3 .specify/extensions/companion/scripts/check-coverage.py
 ```
 
 The script reads the capability registry (`living-specs.yml`), reuses the
-resolver for the capability and tier paths, extracts each canonical `###`
-requirement heading from the capability's `.spec.md`, and looks that heading up
-in its `.coverage.md` map. A requirement is **covered** when the same heading
-appears in the coverage file on a line that also names at least one test (a
-`.test.` / `.spec.` path, a `tests/...` reference, or a `file::TestCase`
-nodeid); otherwise it's **uncovered**. Existing `FR-NNN` / `NFR-NNN` bullets are
-still recognized when present.
+resolver for the capability and tier paths, extracts each requirement id
+(`FR-NNN` / `NFR-NNN`) from the capability's `.spec.md`, and looks each id up in
+its `.coverage.md` map. A requirement is **covered** when its id appears in the
+coverage file on a line that also names at least one test (a `.test.` / `.spec.`
+path, a `tests/...` reference, or a `file::TestCase` nodeid); otherwise it's
+**uncovered**.
 
 Restrict to one capability by name, or get a machine-readable object:
 

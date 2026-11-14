@@ -6,14 +6,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from src.core.auth.models import AccountStatus, UserAccount, UserRole
-from src.core.auth.models.admin_action_audit import (
-    AdminActionAudit,
-    AdminActionSurface,
-    AdminActionType,
-)
+from src.core.auth.models.admin_action_audit import AdminActionType
 from src.core.auth.policies import InputValidator
 from src.core.auth.repositories.admin_action_audit_repository import (
     AdminActionAuditRepository,
@@ -44,7 +40,7 @@ class ApprovalResult:
     template: str
     activated_at: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "username": self.username,
             "role": self.role,
@@ -95,7 +91,7 @@ class AdminApprovalService:
         role: str = "standard",
         preferences_template: str = "default",
         actor_username: str | None = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         sanitized_username = self._validator.validate_username(username)
         actor = self._resolve_actor(actor_username, sanitized_username)
         self._assert_actor_is_admin(actor)
@@ -190,7 +186,7 @@ class AdminApprovalService:
         self._pref_repo.save(profile)
         return preferences_id
 
-    def _template_payload(self, template_name: str) -> Dict[str, Any]:
+    def _template_payload(self, template_name: str) -> dict[str, Any]:
         key = (template_name or "default").strip().lower()
         if key == "minimal":
             return {

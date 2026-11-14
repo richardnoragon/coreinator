@@ -6,9 +6,9 @@ from pathlib import Path
 from PyQt5.QtWidgets import QDialog, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout
 
 from src.core.tool_manifest import ToolManifestRegistry
+from src.gui.components import SecondaryButton
 from src.rfu import font_tokens
 from src.rfu.localization import service, tr
-from src.gui.components import SecondaryButton
 
 
 class CapabilityDialog(QDialog):

@@ -6,11 +6,9 @@ logging integration, monitoring capabilities, and graceful degradation.
 """
 
 import functools
-import sys
-import traceback
+from collections.abc import Callable
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Type
+from typing import Any
 
 from ..exceptions import (
     AdvancedFoldersException,
@@ -39,8 +37,8 @@ class ErrorHandler:
             logger: Logger instance for error reporting
         """
         self.logger = logger
-        self.error_counts: Dict[str, int] = {}
-        self.error_history: List[Dict[str, Any]] = []
+        self.error_counts: dict[str, int] = {}
+        self.error_history: list[dict[str, Any]] = []
         self.max_history_size = 1000
 
         # Error type mappings for categorization
@@ -67,10 +65,10 @@ class ErrorHandler:
     def handle_exception(
         self,
         exception: Exception,
-        context: Optional[Dict[str, Any]] = None,
-        operation: Optional[str] = None,
+        context: dict[str, Any] | None = None,
+        operation: str | None = None,
         reraise: bool = True,
-    ) -> Optional[AdvancedFoldersException]:
+    ) -> AdvancedFoldersException | None:
         """
         Handle an exception with logging and context preservation.
 
@@ -106,8 +104,8 @@ class ErrorHandler:
     def _wrap_exception(
         self,
         exception: Exception,
-        context: Optional[Dict[str, Any]] = None,
-        operation: Optional[str] = None,
+        context: dict[str, Any] | None = None,
+        operation: str | None = None,
     ) -> AdvancedFoldersException:
         """
         Wrap a generic exception in AdvancedFoldersException.
@@ -164,8 +162,8 @@ class ErrorHandler:
     def _log_error(
         self,
         exception: AdvancedFoldersException,
-        context: Optional[Dict[str, Any]] = None,
-        operation: Optional[str] = None,
+        context: dict[str, Any] | None = None,
+        operation: str | None = None,
     ) -> None:
         """
         Log error with appropriate level and detail.
@@ -179,9 +177,7 @@ class ErrorHandler:
             return
 
         # Determine log level based on exception type
-        if isinstance(exception, ValidationException):
-            log_level = "warning"
-        elif isinstance(exception, PerformanceException):
+        if isinstance(exception, (ValidationException, PerformanceException)):
             log_level = "warning"
         elif isinstance(
             exception, (RepositoryException, ConfigurationException)
@@ -238,8 +234,8 @@ class ErrorHandler:
     def _add_to_history(
         self,
         exception: AdvancedFoldersException,
-        context: Optional[Dict[str, Any]] = None,
-        operation: Optional[str] = None,
+        context: dict[str, Any] | None = None,
+        operation: str | None = None,
     ) -> None:
         """
         Add error to history for analysis.
@@ -249,7 +245,7 @@ class ErrorHandler:
             context: Additional context
             operation: Operation name
         """
-        error_record = {
+        error_record: dict[str, Any] = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "error_code": exception.error_code,
             "exception_type": type(exception).__name__,
@@ -268,7 +264,7 @@ class ErrorHandler:
         if len(self.error_history) > self.max_history_size:
             self.error_history = self.error_history[-self.max_history_size :]
 
-    def get_error_statistics(self) -> Dict[str, Any]:
+    def get_error_statistics(self) -> dict[str, Any]:
         """
         Get error statistics for monitoring.
 
@@ -294,7 +290,7 @@ class ErrorHandler:
             "history_size": len(self.error_history),
         }
 
-    def get_recent_errors(self, limit: int = 10) -> List[Dict[str, Any]]:
+    def get_recent_errors(self, limit: int = 10) -> list[dict[str, Any]]:
         """
         Get recent errors for analysis.
 
@@ -313,7 +309,7 @@ class ErrorHandler:
 
 
 # Global error handler instance
-_error_handler: Optional[ErrorHandler] = None
+_error_handler: ErrorHandler | None = None
 
 
 def get_error_handler(logger=None) -> ErrorHandler:
@@ -335,9 +331,9 @@ def get_error_handler(logger=None) -> ErrorHandler:
 
 
 def handle_errors(
-    operation: Optional[str] = None,
+    operation: str | None = None,
     reraise: bool = True,
-    context: Optional[Dict[str, Any]] = None,
+    context: dict[str, Any] | None = None,
     fallback_return: Any = None,
 ):
     """
@@ -358,7 +354,7 @@ def handle_errors(
         def wrapper(*args, **kwargs):
             try:
                 return func(*args, **kwargs)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - boundary; ErrorHandler.handle_exception logs it
                 # Get error handler
                 error_handler = get_error_handler()
 
@@ -397,8 +393,8 @@ def handle_errors(
 def safe_execute(
     func: Callable,
     *args,
-    operation: Optional[str] = None,
-    context: Optional[Dict[str, Any]] = None,
+    operation: str | None = None,
+    context: dict[str, Any] | None = None,
     fallback_return: Any = None,
     **kwargs,
 ) -> Any:
@@ -418,7 +414,7 @@ def safe_execute(
     """
     try:
         return func(*args, **kwargs)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - boundary; ErrorHandler.handle_exception logs it
         error_handler = get_error_handler()
 
         error_context = {
@@ -443,7 +439,7 @@ class GracefulDegradation:
     system stability when non-critical operations fail.
     """
 
-    def __init__(self, error_handler: Optional[ErrorHandler] = None):
+    def __init__(self, error_handler: ErrorHandler | None = None):
         """
         Initialize graceful degradation manager.
 
@@ -451,14 +447,14 @@ class GracefulDegradation:
             error_handler: Error handler for logging failures
         """
         self.error_handler = error_handler or get_error_handler()
-        self.fallback_strategies: Dict[str, Callable] = {}
-        self.degradation_active: Dict[str, bool] = {}
+        self.fallback_strategies: dict[str, dict[str, Any]] = {}
+        self.degradation_active: dict[str, bool] = {}
 
     def register_fallback(
         self,
         operation: str,
         fallback_func: Callable,
-        conditions: Optional[List[Type[Exception]]] = None,
+        conditions: list[type[Exception]] | None = None,
     ) -> None:
         """
         Register a fallback strategy for an operation.
@@ -478,7 +474,7 @@ class GracefulDegradation:
         operation: str,
         primary_func: Callable,
         *args,
-        context: Optional[Dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
         **kwargs,
     ) -> Any:
         """
@@ -527,13 +523,13 @@ class GracefulDegradation:
                 self.degradation_active[operation] = True
                 if self.error_handler.logger:
                     self.error_handler.logger.warning(
-                        f"Activating fallback for operation '{operation}': {str(e)}"
+                        f"Activating fallback for operation '{operation}': {e!s}"
                     )
 
             # Execute fallback
             try:
                 return fallback_config["function"](*args, **kwargs)
-            except Exception as fallback_error:
+            except Exception as fallback_error:  # noqa: BLE001 - logged via handle_exception, original re-raised
                 # Log fallback failure
                 self.error_handler.handle_exception(
                     fallback_error,
@@ -557,7 +553,7 @@ class GracefulDegradation:
         """
         return self.degradation_active.get(operation, False)
 
-    def get_degradation_status(self) -> Dict[str, bool]:
+    def get_degradation_status(self) -> dict[str, bool]:
         """
         Get degradation status for all operations.
 
@@ -568,7 +564,7 @@ class GracefulDegradation:
 
 
 # Global graceful degradation manager
-_degradation_manager: Optional[GracefulDegradation] = None
+_degradation_manager: GracefulDegradation | None = None
 
 
 def get_degradation_manager() -> GracefulDegradation:
@@ -581,8 +577,8 @@ def get_degradation_manager() -> GracefulDegradation:
 
 def with_fallback(
     operation: str,
-    fallback_func: Optional[Callable] = None,
-    conditions: Optional[List[Type[Exception]]] = None,
+    fallback_func: Callable | None = None,
+    conditions: list[type[Exception]] | None = None,
 ):
     """
     Decorator for functions with fallback capabilities.

@@ -1,1 +1,1 @@
-"""Utility scripts package for RFU admin/maintenance helpers."""
+"""Utility scripts package for Core-inator admin/maintenance helpers."""

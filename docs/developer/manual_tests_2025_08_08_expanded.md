@@ -1,7 +1,7 @@
 Thanks Richard! While I can't directly export or send files, you can easily copy the formatted markdown below and save it as a `.md` file in your project directory. Here's the full content:
 
 ```markdown
-# 🧪 Manual Test Report: Richard's File Utilities v3.0.0
+# 🧪 Manual Test Report: Core-inator v3.0.0
 
 **Date:** 2025-08-08  
 **Developer:** Richard (Solo Dev)  

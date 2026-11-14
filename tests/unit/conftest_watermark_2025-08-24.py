@@ -50,7 +50,7 @@ def qapp():
     if QApplication:
         app = QApplication.instance()
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
     yield app
 
 

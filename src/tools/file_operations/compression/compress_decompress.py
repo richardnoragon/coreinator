@@ -1,74 +1,38 @@
 """
-Compress/Decompress Tool for Richard's File Utilities
+Compress/Decompress Tool for coreinator
 Handles compression and decompression with various archive formats.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import json
+import logging
 import os
 import tarfile
 import zipfile
-from typing import Dict
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QApplication,
-    QComboBox,
     QCheckBox,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
-    QPushButton,
     QSlider,
+    QVBoxLayout,
+    QWidget,
 )
 
 from src.gui.components.buttons import PrimaryButton, SecondaryButton
 from src.gui.components.inputs import TextInput
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow as _StandardWindow
 from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
-# Import StandardWindow for menu integration
-try:
-    from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-    try:
-        from src.gui.standard_window import StandardWindow
-    except ImportError:
-        # Final fallback - create a minimal StandardWindow substitute
-        from PyQt5.QtWidgets import QMainWindow, QVBoxLayout, QWidget
-
-        class StandardWindow(QMainWindow):
-            def __init__(self, title="", window_type="utility"):
-                super().__init__()
-                self.setWindowTitle(title)
-                self.central_widget = QWidget()
-                self.setCentralWidget(self.central_widget)
-                self.main_layout = QVBoxLayout(self.central_widget)
-
-            def show_status_message(self, message, timeout=3000):
-                status_bar = self.statusBar()
-                if status_bar:
-                    status_bar.showMessage(message, timeout)
-
-            def show_error_dialog(self, title, message):
-                QMessageBox.critical(self, title, message)
-
-            def show_info_dialog(self, title, message):
-                QMessageBox.information(self, title, message)
-
-            def show_warning_dialog(self, title, message):
-                QMessageBox.warning(self, title, message)
-
-            def get_file_path(self, title="Select File", file_filter="All Files (*)"):
-                return QFileDialog.getOpenFileName(self, title, "", file_filter)[0]
-
-            def get_save_file_path(
-                self, title="Save File", file_filter="All Files (*)"
-            ):
-                return QFileDialog.getSaveFileName(self, title, "", file_filter)[0]
+logger = logging.getLogger(__name__)
 
 
 # Archive format constants
@@ -107,23 +71,24 @@ def get_save_file_name(caption, parent, file_filter):
     return QFileDialog.getSaveFileName(parent, caption, "", file_filter)[0]
 
 
-class CompressDecompressApp(StandardWindow):
+class CompressDecompressApp(_StandardWindow):
     """Handles compression and decompression with various archive formats."""
 
     def __init__(self):
         """Initialize the compression/decompression window."""
         try:
             super().__init__(
-                title="Compress/Decompress Files - Richard's File Utilities",
+                title="Compress/Decompress Files - coreinator",
                 window_type="utility",
             )
         except TypeError:
             super().__init__()
-            title = "Compress/Decompress Files - Richard's File Utilities"
+            title = "Compress/Decompress Files - coreinator"
             self.setWindowTitle(title)
 
         self.init_ui()
         self._setup_menu_callbacks()
+        make_central_widget_scrollable(self)
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -204,9 +169,9 @@ class CompressDecompressApp(StandardWindow):
                     "Settings Saved",
                     f"Compression settings saved to {file_path}",
                 )
-            except Exception as e:
+            except (OSError, TypeError, ValueError) as e:
                 self.show_error_dialog(
-                    "Save Error", f"Failed to save settings: {str(e)}"
+                    "Save Error", f"Failed to save settings: {e!s}"
                 )
 
     def load_compression_settings(self):
@@ -234,9 +199,9 @@ class CompressDecompressApp(StandardWindow):
                     "Settings Loaded",
                     f"Compression settings loaded from {file_path}",
                 )
-            except Exception as e:
+            except (OSError, TypeError, ValueError, AttributeError) as e:
                 self.show_error_dialog(
-                    "Load Error", f"Failed to load settings: {str(e)}"
+                    "Load Error", f"Failed to load settings: {e!s}"
                 )
 
     def export_archive_list(self):
@@ -336,7 +301,7 @@ class CompressDecompressApp(StandardWindow):
                             "Archive Verified",
                             "Archive integrity verified successfully.",
                         )
-            elif archive_path.endswith(ARCHIVE_EXT_TAR_GZ) or archive_path.endswith(ARCHIVE_EXT_TAR_BZ2):
+            elif archive_path.endswith((ARCHIVE_EXT_TAR_GZ, ARCHIVE_EXT_TAR_BZ2)):
                 with tarfile.open(archive_path, "r") as tf:
                     # Basic verification - try to list contents
                     tf.getnames()
@@ -349,9 +314,10 @@ class CompressDecompressApp(StandardWindow):
                     "Unsupported Format",
                     "Verification not supported for this archive format.",
                 )
-        except Exception as e:
+        except Exception as e:  # archive libraries raise a variety of errors
+            logger.warning("Archive verification failed", exc_info=True)
             self.show_error_dialog(
-                "Verification Failed", f"Archive verification failed: {str(e)}"
+                "Verification Failed", f"Archive verification failed: {e!s}"
             )
 
     def show_batch_operations(self):
@@ -429,8 +395,8 @@ class CompressDecompressApp(StandardWindow):
         # Create header
         header_label = _ui_widget(QLabel, 'Legacy.s9cb55614120321e9', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -438,7 +404,7 @@ class CompressDecompressApp(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -537,7 +503,7 @@ class CompressDecompressApp(StandardWindow):
         self.undo_supported = False
 
         # Set up file filters based on format
-        self.format_filters: Dict[str, str] = {
+        self.format_filters: dict[str, str] = {
             FORMAT_ZIP: "Zip Files (*.zip)",
             FORMAT_TAR_GZ: f"Gzip Tar Files (*{ARCHIVE_EXT_TAR_GZ})",
             FORMAT_TAR_BZ2: f"Bzip2 Tar Files (*{ARCHIVE_EXT_TAR_BZ2})",
@@ -589,9 +555,10 @@ class CompressDecompressApp(StandardWindow):
             source, target, format, level, cancel=self.archive_task.cancel), self._archive_planned)
 
     def _archive_planned(self, plan):
+        from PyQt5.QtWidgets import QDialog
+
         from src.core.archive_operations import execute_compression, execute_extraction
         from src.gui.components.modal import ConfirmationModal
-        from PyQt5.QtWidgets import QDialog
         summary = f"{len(plan.members)} entries\nOutput: {plan.destination}\n" + "\n".join(item[0] for item in plan.members[:30])
         if self.dry_run_checkbox.isChecked():
             show_info_dialog("Archive preview — no files changed", summary, self)
@@ -601,8 +568,19 @@ class CompressDecompressApp(StandardWindow):
         password = self.lineEditPassword.text()
         work = (lambda: execute_compression(plan, self.archive_task.cancel)) if plan.mode == "compress" else (
             lambda: execute_extraction(plan, password, self.archive_task.cancel))
-        self.archive_task.start("apply-archive", work,
-            lambda _: self.statusBar().showMessage("Archive operation complete. Source files preserved.", 8000))
+        self.archive_task.start(
+            "apply-archive",
+            work,
+            lambda _: self._report_archive_complete(),
+        )
+
+    def _report_archive_complete(self) -> None:
+        """Show the archive completion message in the status bar, if present."""
+        status_bar = self.statusBar()
+        if status_bar is not None:
+            status_bar.showMessage(
+                "Archive operation complete. Source files preserved.", 8000
+            )
 
     def _compress_7z(self, folder_path, output_path, password="", compression_level=6):
         """Compress files into a 7Z archive."""
@@ -628,6 +606,12 @@ class CompressDecompressApp(StandardWindow):
         """Compress files into a ZIP archive."""
         if password:
             raise ValueError("Password-protected ZIP creation is unsupported")
+        if not os.path.isdir(folder_path):
+            # os.walk() silently yields nothing for a missing folder or a plain
+            # file, which would produce an empty archive instead of an error.
+            if os.path.exists(folder_path):
+                raise NotADirectoryError(f"Source is not a folder: {folder_path}")
+            raise FileNotFoundError(f"Source folder not found: {folder_path}")
         compression = zipfile.ZIP_DEFLATED
         with zipfile.ZipFile(
             output_path,
@@ -664,6 +648,7 @@ class CompressDecompressApp(StandardWindow):
 
     def decompress_files(self):
         from pathlib import Path
+
         from src.core.archive_operations import plan_extraction
         source = self.lineEditDecompress.text().strip()
         parent = get_existing_directory(self, "Select parent for a new extracted folder")
@@ -674,7 +659,7 @@ class CompressDecompressApp(StandardWindow):
             source, destination, self.archive_task.cancel), self._archive_planned)
 
     def _decompress_zip(self, archive_path, output_folder, password):
-        from src.core.archive_operations import plan_extraction, execute_extraction
+        from src.core.archive_operations import execute_extraction, plan_extraction
         execute_extraction(plan_extraction(archive_path, output_folder), password)
 
     def _decompress_targz(self, archive_path, output_folder):

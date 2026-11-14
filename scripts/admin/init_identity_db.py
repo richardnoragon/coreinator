@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Initialize the RFU identity database with the full extended schema.
+"""Initialize the Core-inator identity database with the full extended schema.
 
 This script is idempotent — safe to run multiple times.  It creates
 ``src/data/rfu_identity.sqlite3`` (or the path given via ``--database-path``)
@@ -350,7 +350,7 @@ def init_database(db_path: Path, *, verbose: bool = True) -> None:
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Initialise the RFU identity SQLite database."
+        description="Initialise the Core-inator identity SQLite database."
     )
     parser.add_argument(
         "--database-path",

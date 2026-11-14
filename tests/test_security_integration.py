@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import QApplication, QMainWindow
 from enhanced_pdf_tools_widget import EnhancedPDFToolsWidget
 
 def test_security_integration():
-    app = QApplication(sys.argv)
+    app = (QApplication.instance() or QApplication(sys.argv))
     
     # Create the widget
     widget = EnhancedPDFToolsWidget()

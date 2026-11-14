@@ -5,8 +5,8 @@ from __future__ import annotations
 import importlib
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Any, Optional, Type
+from datetime import datetime, timezone
+from typing import Any, cast
 
 from .audit_trail import AuditTrailService, get_audit_trail
 from .tool_manifest import ToolManifestEntry, ToolManifestRegistry
@@ -19,7 +19,7 @@ class ToolLaunchRequest:
     tool_name: str
     module_name: str
     class_name: str
-    manifest: Optional[ToolManifestEntry] = None
+    manifest: ToolManifestEntry | None = None
 
 
 @dataclass
@@ -29,9 +29,9 @@ class ToolRuntimeRecord:
     tool_name: str
     tool_instance: Any
     status: str = "registered"
-    last_activity: datetime = field(default_factory=datetime.now)
+    last_activity: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     progress: int = 0
-    current_operation: Optional[str] = None
+    current_operation: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -46,9 +46,9 @@ class ToolRuntimeRecord:
 
 def resolve_tool_launch_request(
     tool_name: str,
-    module_name: Optional[str] = None,
-    class_name: Optional[str] = None,
-) -> Optional[ToolLaunchRequest]:
+    module_name: str | None = None,
+    class_name: str | None = None,
+) -> ToolLaunchRequest | None:
     """Resolve a launch request using explicit args or the manifest registry."""
 
     manifest = ToolManifestRegistry.lookup(tool_name)
@@ -73,8 +73,8 @@ def resolve_tool_launch_request(
 def resolve_tool_class(
     module_name: str,
     class_name: str,
-) -> Optional[Type[Any]]:
-    """Import a tool class using the standard RFU import path strategy."""
+) -> type[Any] | None:
+    """Import a tool class using the standard coreinator import path strategy."""
 
     import_strategies = [
         lambda: _import_direct(module_name, class_name),
@@ -90,27 +90,80 @@ def resolve_tool_class(
             tool_class = strategy()
             if tool_class:
                 return tool_class
-        except Exception:
+        except Exception as exc:
+            logging.getLogger(__name__).debug(
+                "Failed to import tool class '%s' via '%s': %s",
+                class_name,
+                module_name,
+                exc,
+                exc_info=True,
+            )
             continue
 
     return None
 
 
-def _import_direct(module_name: str, class_name: str) -> Optional[Type[Any]]:
+class ToolUnavailableError(ImportError):
+    """A registered tool's entry point cannot be imported in this environment.
+
+    Raised inside the launch operation so telemetry records a failed launch;
+    the hub-facing launch helper converts it into a ``False`` return value so
+    a missing optional dependency degrades gracefully instead of crashing.
+    """
+
+    def __init__(self, tool_id: str, reason: str) -> None:
+        super().__init__(f"Tool '{tool_id}' is unavailable: {reason}")
+        self.tool_id = tool_id
+        self.reason = reason
+
+
+def describe_tool_import_failure(module_name: str, class_name: str) -> str:
+    """Explain why :func:`resolve_tool_class` could not load a tool.
+
+    The resolver deliberately swallows import errors (optional integrations
+    must not break discovery); this helper recovers a human-readable reason
+    for logs and user-facing status messages, e.g. the missing dependency.
+    """
+
+    candidates = [module_name]
+    if not module_name.startswith("src."):
+        candidates.append(f"src.{module_name}")
+    last_error = "module not found"
+    for candidate in candidates:
+        try:
+            module = importlib.import_module(candidate)
+        except ModuleNotFoundError as exc:
+            missing = getattr(exc, "name", None)
+            if missing and not candidate.startswith(missing):
+                return f"missing dependency '{missing}'"
+            last_error = f"module '{candidate}' not found"
+        except Exception as exc:  # any import-time failure is a diagnosable reason
+            logging.getLogger(__name__).debug(
+                "Import of %s failed", candidate, exc_info=True
+            )
+            return f"{type(exc).__name__} while importing '{candidate}': {exc}"
+        else:
+            if not hasattr(module, class_name):
+                return f"'{candidate}' has no attribute '{class_name}'"
+            return "entry point imported successfully"
+    return last_error
+
+
+def _import_direct(module_name: str, class_name: str) -> type[Any] | None:
     try:
         module = __import__(module_name, fromlist=[class_name])
         if hasattr(module, class_name):
-            return getattr(module, class_name)
+            return cast(type[Any], getattr(module, class_name))
         return None
     except (ImportError, AttributeError):
         return None
 
 
-def _import_absolute(module_name: str, class_name: str) -> Optional[Type[Any]]:
+def _import_absolute(module_name: str, class_name: str) -> type[Any] | None:
     try:
         module = importlib.import_module(module_name)
         if hasattr(module, class_name):
-            return getattr(module, class_name)
+            return cast(type[Any], getattr(module, class_name))
         return None
     except (ImportError, AttributeError):
         return None
@@ -121,8 +174,8 @@ class ToolRuntimeTracker:
 
     def __init__(
         self,
-        logger: Optional[logging.Logger] = None,
-        audit_trail: Optional[AuditTrailService] = None,
+        logger: logging.Logger | None = None,
+        audit_trail: AuditTrailService | None = None,
     ) -> None:
         self._logger = logger or logging.getLogger(__name__)
         self._audit_trail = audit_trail or get_audit_trail()
@@ -133,9 +186,9 @@ class ToolRuntimeTracker:
         tool_name: str,
         tool_instance: Any,
         *,
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        actor: str | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> ToolRuntimeRecord:
         record = self._records.get(tool_name)
         if record is None:
@@ -144,7 +197,7 @@ class ToolRuntimeTracker:
         else:
             record.tool_instance = tool_instance
             record.status = "registered"
-            record.last_activity = datetime.now()
+            record.last_activity = datetime.now(timezone.utc)
 
         self._emit_audit_event(
             tool_name,
@@ -163,10 +216,10 @@ class ToolRuntimeTracker:
         self,
         tool_name: str,
         *,
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
-    ) -> Optional[ToolRuntimeRecord]:
+        actor: str | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> ToolRuntimeRecord | None:
         removed = self._records.pop(tool_name, None)
         if removed is not None:
             self._emit_audit_event(
@@ -185,17 +238,17 @@ class ToolRuntimeTracker:
         percentage: int,
         message: str = "",
         *,
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
-    ) -> Optional[ToolRuntimeRecord]:
+        actor: str | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> ToolRuntimeRecord | None:
         record = self._records.get(tool_name)
         if record is None:
             return None
 
         record.progress = percentage
         record.current_operation = message
-        record.last_activity = datetime.now()
+        record.last_activity = datetime.now(timezone.utc)
         record.status = "complete" if percentage >= 100 else "in_progress"
         self._emit_audit_event(
             tool_name,
@@ -211,7 +264,28 @@ class ToolRuntimeTracker:
         )
         return record
 
-    def snapshot(self, tool_name: str) -> Optional[dict[str, Any]]:
+    def update_status(
+        self,
+        tool_name: str,
+        status: str,
+        *,
+        actor: str | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> ToolRuntimeRecord | None:
+        """Record a tool state change without changing operation progress."""
+        record = self._records.get(tool_name)
+        if record is None:
+            return None
+        record.status = status
+        record.last_activity = datetime.now(timezone.utc)
+        self._emit_audit_event(
+            tool_name, operation="tool_status_updated", status=status,
+            actor=actor, session_id=session_id, metadata=metadata,
+        )
+        return record
+
+    def snapshot(self, tool_name: str) -> dict[str, Any] | None:
         record = self._records.get(tool_name)
         if record is None:
             return None
@@ -226,9 +300,9 @@ class ToolRuntimeTracker:
         *,
         operation: str,
         status: str,
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        actor: str | None = None,
+        session_id: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         manifest = ToolManifestRegistry.lookup(tool_name)
         category = manifest.category if manifest else "unknown"

@@ -43,7 +43,7 @@ except ImportError:
 
 # Import the module under test
 try:
-    from enhanced_editor import (DocumentManager, DocumentType, EditorSettings,
+    from src.tools.file_operations.enhanced_editor.enhanced_editor import (DocumentManager, DocumentType, EditorSettings,
                                  EnhancedEditor, LineNumberArea,
                                  PreferencesDialog, SearchDialog,
                                  SearchOptions, SyntaxHighlighter, TextEditor)
@@ -64,7 +64,7 @@ def qapp():
     
     app = QApplication.instance()
     if app is None:
-        app = QApplication(sys.argv)
+        app = (QApplication.instance() or QApplication(sys.argv))
         app.setQuitOnLastWindowClosed(False)
     
     yield app
@@ -733,7 +733,9 @@ class TestTextEditorCore:
         
         # Font size should be applied
         font = editor.font()
-        assert font.pointSize() == 14
+        from src.rfu import font_tokens
+        expected = font_tokens.get('font.mono', family=editor.settings.font_family, scale=14 / 13)
+        assert font.pointSizeF() == pytest.approx(expected.pointSizeF())
     
     def test_line_number_area_width_calculation(self, qapp):
         """Test line number area width calculation."""
@@ -1023,7 +1025,7 @@ def test_execution_summary():
     """Provide test execution summary information."""
     test_info = {
         'test_file': 'test_enhanced_editor_core_functionality_2025-08-31.py',
-        'target_module': 'enhanced_editor.py',
+        'target_module': 'src.tools.file_operations.enhanced_editor.enhanced_editor.py',
         'test_categories': [
             'Core Data Structures',
             'Document Manager Core',

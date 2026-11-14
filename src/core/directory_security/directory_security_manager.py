@@ -1,5 +1,5 @@
 """
-Directory Security Manager for RFU Hub
+Directory Security Manager for coreinator Hub
 
 Central manager for directory security operations including path validation,
 PII protection, access control, and comprehensive audit logging.
@@ -9,30 +9,22 @@ Date: 2024
 Version: 1.0.0
 """
 
-import os
 import hashlib
-import logging
-from typing import Dict, List, Optional, Tuple, Any
-from dataclasses import dataclass
-from pathlib import Path
-import secrets
 import json
-from datetime import datetime
+import logging
+import secrets
+from dataclasses import dataclass
+from typing import Any
 
+from ..clock import utc_now_naive
 from ..database.database_manager import DatabaseManager
-from .directory_validator import DirectoryPathValidator, PathValidationResult
-from .path_sanitizer import PathSanitizer
-from .pii_detector import PIIDetector, PIIAnalysisResult
-from .directory_encryption import (
-    DirectoryPathEncryption,
-    DirectoryEncryptionResult,
-    DirectoryDecryptionResult,
-)
-from .directory_permissions import (
-    DirectoryPermissionManager,
-    PermissionCheckResult,
-)
+from ._db_compat import execute_write, fetch_all, fetch_one
 from .directory_audit import DirectoryAuditLogger
+from .directory_encryption import DirectoryPathEncryption
+from .directory_permissions import DirectoryPermissionManager
+from .directory_validator import DirectoryPathValidator
+from .path_sanitizer import PathSanitizer
+from .pii_detector import PIIDetector
 
 
 @dataclass
@@ -40,12 +32,12 @@ class DirectoryStorageResult:
     """Result of directory storage operation"""
 
     success: bool
-    path_hash: Optional[str] = None
+    path_hash: str | None = None
     pii_sensitive: bool = False
     sensitivity_level: int = 0
-    error: Optional[str] = None
+    error: str | None = None
     security_violation: bool = False
-    storage_id: Optional[str] = None
+    storage_id: str | None = None
 
 
 @dataclass
@@ -53,15 +45,17 @@ class DirectoryRetrievalResult:
     """Result of directory retrieval operation"""
 
     success: bool
-    directory_path: Optional[str] = None
-    tool_name: Optional[str] = None
-    directory_type: Optional[str] = None
+    directory_path: str | None = None
+    tool_name: str | None = None
+    directory_type: str | None = None
     pii_sensitive: bool = False
     sensitivity_level: int = 0
-    error: Optional[str] = None
+    error: str | None = None
     security_violation: bool = False
     path_inaccessible: bool = False
-    storage_id: Optional[str] = None
+    storage_id: str | None = None
+    path_hash: str | None = None
+    last_accessed_at: str | None = None
 
 
 class DirectorySecurityManager:
@@ -99,7 +93,7 @@ class DirectorySecurityManager:
         tool_name: str,
         directory_type: str,
         directory_path: str,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> DirectoryStorageResult:
         """
         Store directory preference with comprehensive security validation
@@ -119,11 +113,17 @@ class DirectorySecurityManager:
                 f"Storing directory preference for user {user_id[:8]}... tool {tool_name}"
             )
 
-            # Sanitize and validate path
+            # Sanitize and validate path.  Traversal sequences are checked on the
+            # raw input: sanitising rewrites "../" into "_/", which would hide
+            # the attempt from the validator and store a different path.
             sanitized_path = self.sanitizer.sanitize_path(directory_path)
-            validation_result = self.path_validator.validate_directory_path(
-                sanitized_path, user_id
+            validation_result = self.path_validator._validate_path_traversal(
+                directory_path
             )
+            if validation_result.valid:
+                validation_result = self.path_validator.validate_directory_path(
+                    sanitized_path, user_id
+                )
 
             if not validation_result.valid:
                 self.audit_logger.log_security_violation(
@@ -186,7 +186,12 @@ class DirectorySecurityManager:
                     sanitized_path, user_id
                 )
 
-                if not encryption_result.success:
+                if (
+                    not encryption_result.success
+                    or encryption_result.encrypted_data is None
+                    or encryption_result.salt is None
+                    or encryption_result.nonce is None
+                ):
                     self.logger.error(
                         "Failed to encrypt sensitive directory path"
                     )
@@ -252,7 +257,7 @@ class DirectorySecurityManager:
             )
 
         except Exception as e:
-            self.logger.error(f"Directory storage failed: {e}")
+            self.logger.exception('Directory storage failed')
             self.audit_logger.log_security_violation(
                 user_id,
                 "storage_error",
@@ -306,7 +311,7 @@ class DirectorySecurityManager:
                 )
 
             # Decrypt path if encrypted
-            directory_path = None
+            directory_path: str | None = None
             if directory_data["encryption_metadata"]:
                 # Path is encrypted
                 encryption_metadata = directory_data["encryption_metadata"]
@@ -319,7 +324,10 @@ class DirectorySecurityManager:
                     integrity_hash=encryption_metadata["integrity_hash"],
                 )
 
-                if not decryption_result.success:
+                if (
+                    not decryption_result.success
+                    or decryption_result.directory_path is None
+                ):
                     self.audit_logger.log_security_violation(
                         user_id,
                         "decryption_failed",
@@ -340,7 +348,7 @@ class DirectorySecurityManager:
                 )
 
             # Validate path still exists and is accessible
-            if not self.path_validator.validate_path_accessibility(
+            if directory_path is None or not self.path_validator.validate_path_accessibility(
                 directory_path
             ):
                 self.audit_logger.log_directory_operation(
@@ -369,7 +377,7 @@ class DirectorySecurityManager:
                 },
             )
 
-            self.logger.info(f"Directory preference retrieved successfully")
+            self.logger.info("Directory preference retrieved successfully")
 
             return DirectoryRetrievalResult(
                 success=True,
@@ -382,7 +390,7 @@ class DirectorySecurityManager:
             )
 
         except Exception as e:
-            self.logger.error(f"Directory retrieval failed: {e}")
+            self.logger.exception('Directory retrieval failed')
             self.audit_logger.log_security_violation(
                 user_id,
                 "retrieval_error",
@@ -395,9 +403,9 @@ class DirectorySecurityManager:
     def list_user_directories(
         self,
         user_id: str,
-        tool_name: Optional[str] = None,
-        directory_type: Optional[str] = None,
-    ) -> List[DirectoryRetrievalResult]:
+        tool_name: str | None = None,
+        directory_type: str | None = None,
+    ) -> list[DirectoryRetrievalResult]:
         """
         List user's stored directory preferences with security filtering
 
@@ -438,6 +446,8 @@ class DirectorySecurityManager:
                     pii_sensitive=directory_data["is_pii_sensitive"],
                     sensitivity_level=directory_data["sensitivity_level"],
                     storage_id=directory_data["storage_id"],
+                    path_hash=directory_data["path_hash"],
+                    last_accessed_at=directory_data["last_accessed_at"],
                 )
                 results.append(result)
 
@@ -455,8 +465,8 @@ class DirectorySecurityManager:
 
             return results
 
-        except Exception as e:
-            self.logger.error(f"Directory listing failed: {e}")
+        except Exception:
+            self.logger.exception('Directory listing failed')
             return []
 
     def delete_directory_preference(
@@ -496,8 +506,8 @@ class DirectorySecurityManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Directory deletion failed: {e}")
+        except Exception:
+            self.logger.exception('Directory deletion failed')
             return False
 
     def _store_encrypted_directory(
@@ -509,10 +519,10 @@ class DirectorySecurityManager:
         path_hash: str,
         is_pii_sensitive: bool,
         sensitivity_level: int,
-        encryption_metadata: Optional[Dict],
-        pii_indicators: List[str],
-        metadata: Dict[str, Any],
-    ) -> Optional[str]:
+        encryption_metadata: dict | None,
+        pii_indicators: list[str],
+        metadata: dict[str, Any],
+    ) -> str | None:
         """Store encrypted directory in database"""
         try:
             storage_id = secrets.token_urlsafe(32)
@@ -534,9 +544,9 @@ class DirectorySecurityManager:
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """
 
-            now = datetime.utcnow().isoformat()
+            now = utc_now_naive().isoformat()
 
-            self.db_manager.execute_query(
+            execute_write(self.db_manager, 
                 query,
                 (
                     storage_id,
@@ -557,13 +567,13 @@ class DirectorySecurityManager:
 
             return storage_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to store encrypted directory: {e}")
+        except Exception:
+            self.logger.exception('Failed to store encrypted directory')
             return None
 
     def _get_encrypted_directory(
         self, user_id: str, path_hash: str
-    ) -> Optional[Dict]:
+    ) -> dict | None:
         """Retrieve encrypted directory from database"""
         try:
             query = """
@@ -574,13 +584,13 @@ class DirectorySecurityManager:
             WHERE user_id = ? AND path_hash = ?
             """
 
-            result = self.db_manager.fetch_one(query, (user_id, path_hash))
+            result = fetch_one(self.db_manager, query, (user_id, path_hash))
 
             if result:
                 # Update last accessed time
                 update_query = "UPDATE secure_directories SET last_accessed_at = ? WHERE storage_id = ?"
-                self.db_manager.execute_query(
-                    update_query, (datetime.utcnow().isoformat(), result[0])
+                execute_write(self.db_manager, 
+                    update_query, (utc_now_naive().isoformat(), result[0])
                 )
 
                 return {
@@ -601,16 +611,16 @@ class DirectorySecurityManager:
 
             return None
 
-        except Exception as e:
-            self.logger.error(f"Failed to get encrypted directory: {e}")
+        except Exception:
+            self.logger.exception('Failed to get encrypted directory')
             return None
 
     def _get_user_directories(
         self,
         user_id: str,
-        tool_name: Optional[str] = None,
-        directory_type: Optional[str] = None,
-    ) -> List[Dict]:
+        tool_name: str | None = None,
+        directory_type: str | None = None,
+    ) -> list[dict]:
         """Get list of user's directories with optional filtering"""
         try:
             query = """
@@ -631,7 +641,7 @@ class DirectorySecurityManager:
 
             query += " ORDER BY last_accessed_at DESC"
 
-            results = self.db_manager.fetch_all(query, params)
+            results = fetch_all(self.db_manager, query, tuple(params))
 
             directories = []
             for result in results:
@@ -650,8 +660,8 @@ class DirectorySecurityManager:
 
             return directories
 
-        except Exception as e:
-            self.logger.error(f"Failed to get user directories: {e}")
+        except Exception:
+            self.logger.exception('Failed to get user directories')
             return []
 
     def _delete_encrypted_directory(
@@ -660,11 +670,11 @@ class DirectorySecurityManager:
         """Delete encrypted directory from database"""
         try:
             query = "DELETE FROM secure_directories WHERE user_id = ? AND path_hash = ?"
-            self.db_manager.execute_query(query, (user_id, path_hash))
+            execute_write(self.db_manager, query, (user_id, path_hash))
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to delete encrypted directory: {e}")
+        except Exception:
+            self.logger.exception('Failed to delete encrypted directory')
             return False
 
     def _create_path_hash(self, path: str) -> str:

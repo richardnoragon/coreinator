@@ -1,15 +1,15 @@
 # Analysis Testing Files Comprehensive Audit
 
-## Richard's File Utilities - Analysis Tab Organization Project
+## Core-inator - Analysis Tab Organization Project
 
 **Generated:** 2025-09-02  
-**Scope:** Complete audit of all analysis-related testing files for RFU Hub Analysis Tab organization
+**Scope:** Complete audit of all analysis-related testing files for Core-inator Hub Analysis Tab organization
 
 ---
 
 ## Executive Summary
 
-This comprehensive audit identifies **87 analysis-related files** across the RFU project that need to be organized into the `tests/unit/analysis/` directory structure. The Analysis tab contains 4 main tools:
+This comprehensive audit identifies **87 analysis-related files** across the Core-inator project that need to be organized into the `tests/unit/analysis/` directory structure. The Analysis tab contains 4 main tools:
 
 1. **Size Analyzer** (`src.tools.analysis.size_analyzer`) - Most comprehensive coverage
 2. **Duplicate Finder** (`src.tools.analysis.duplicate_finder.find_duplicate_files`) - Good coverage
@@ -335,7 +335,7 @@ tests/unit/analysis/
 ├── integration/                       # Cross-tool integration tests
 │   ├── __init__.py
 │   ├── test_analysis_engine.py       # Core analysis engine
-│   ├── test_hub_integration.py       # RFU Hub integration
+│   ├── test_hub_integration.py       # Core-inator Hub integration
 │   ├── test_cross_tool_workflows.py  # Multi-tool scenarios
 │   └── conftest.py                   # Integration fixtures
 │

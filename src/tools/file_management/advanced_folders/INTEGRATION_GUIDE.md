@@ -1,15 +1,15 @@
-# Advanced Folders - RFU Integration Guide
+# Advanced Folders - coreinator Integration Guide
 
 ## Overview
 
-This guide provides step-by-step instructions for integrating the Advanced Folders system into the main Richard's File Utilities (RFU) application, following established architectural patterns and conventions.
+This guide provides step-by-step instructions for integrating the Advanced Folders system into the main coreinator application, following established architectural patterns and conventions.
 
 ## Integration Architecture
 
-### RFU Integration Points
+### coreinator Integration Points
 
 ```
-RFU Main Application
+coreinator Main Application
 ├── main.py (Hub launcher)
 ├── hub.py (Main interface)
 ├── config_manager.py (Settings)
@@ -25,10 +25,10 @@ RFU Main Application
 ### Integration Strategy
 
 1. **Tool Registration**: Add Advanced Folders tools to main tool hub
-2. **GUI Implementation**: Create PyQt5 GUI classes following RFU patterns
+2. **GUI Implementation**: Create PyQt5 GUI classes following coreinator patterns
 3. **Configuration Integration**: Use existing ConfigManager
 4. **Database Integration**: Leverage existing database infrastructure
-5. **Error Handling**: Integrate with RFU error handling system
+5. **Error Handling**: Integrate with coreinator error handling system
 6. **Menu Integration**: Add to main application menus
 
 ## Step 1: Update main.py
@@ -129,7 +129,7 @@ class BaseAdvancedFoldersGUI(QMainWindow):
         self.init_common_resources()
         
         # Set up UI
-        self.setWindowTitle(f"RFU - {tool_name}")
+        self.setWindowTitle(f"coreinator - {tool_name}")
         self.setMinimumSize(800, 600)
         
         # Central widget
@@ -697,7 +697,7 @@ Create `scripts/migrations/add_advanced_folders_tables.py`:
 
 ```python
 """
-Migration script to add Advanced Folders tables to existing RFU database.
+Migration script to add Advanced Folders tables to existing coreinator database.
 """
 
 import sqlite3
@@ -830,7 +830,7 @@ Create `tests/test_advanced_folders_integration.py`:
 
 ```python
 """
-Integration tests for Advanced Folders with RFU.
+Integration tests for Advanced Folders with coreinator.
 """
 
 import unittest
@@ -918,7 +918,7 @@ Add to main `README.md`:
 ```markdown
 ## Advanced Folders Feature
 
-RFU now includes an Advanced Folders system that provides:
+coreinator now includes an Advanced Folders system that provides:
 
 - **Smart Folder Management**: Configure folder settings with auto-scanning
 - **Enterprise Search**: Fast file search with indexing and caching  
@@ -927,14 +927,14 @@ RFU now includes an Advanced Folders system that provides:
 
 ### Getting Started
 
-1. Launch RFU
+1. Launch coreinator
 2. Go to the "Advanced Folders" tab
 3. Click "Folder Manager" to configure your first managed folder
 4. Use "Smart Search" for fast file searching
 
 ### Configuration
 
-Advanced Folders settings are stored in the RFU database and can be configured through the GUI or by modifying configuration files.
+Advanced Folders settings are stored in the coreinator database and can be configured through the GUI or by modifying configuration files.
 ```
 
 ## Step 8: Deployment Checklist
@@ -953,7 +953,7 @@ Advanced Folders settings are stored in the RFU database and can be configured t
 
 ### Deployment Steps
 
-1. **Backup existing RFU data**
+1. **Backup existing coreinator data**
 2. **Run database migration script**
 3. **Update configuration files**
 4. **Install Advanced Folders GUI components**
@@ -963,7 +963,7 @@ Advanced Folders settings are stored in the RFU database and can be configured t
 
 ### Post-Deployment Verification
 
-- [ ] All existing RFU functionality still works
+- [ ] All existing coreinator functionality still works
 - [ ] Advanced Folders tools are accessible
 - [ ] Performance is acceptable
 - [ ] Error logging is working
@@ -983,11 +983,11 @@ Advanced Folders settings are stored in the RFU database and can be configured t
 
 For issues with the Advanced Folders integration:
 
-1. Check the RFU logs for error messages
+1. Check the coreinator logs for error messages
 2. Verify database schema is up to date
 3. Review configuration settings
 4. Contact the development team with specific error details
 
 ---
 
-*This integration guide ensures the Advanced Folders system is properly incorporated into RFU following established patterns and maintaining system stability.*
+*This integration guide ensures the Advanced Folders system is properly incorporated into coreinator following established patterns and maintaining system stability.*

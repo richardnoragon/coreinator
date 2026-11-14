@@ -8,43 +8,63 @@ import os
 import shutil
 import sys
 import tempfile
-from unittest.mock import Mock, mock_open, patch
+from unittest.mock import MagicMock, Mock, mock_open, patch
 
 import pytest
+from PyQt5.QtWidgets import QMainWindow
 
-# Add the source directory to Python path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+import importlib
+import logging
+import types
 
-# Import the module under test
-try:
-    from src.tools.pdf_tools.pdf_content_extraction import \
-        extract_image_cli
-    extract_images = extract_image_cli.extract_images
-    MainWindow = extract_image_cli.MainWindow
-    main = extract_image_cli.main
-except ImportError as e:
-    print(f"Import error: {e}")
-    # Fallback import path
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
-    from src.tools.pdf_tools.pdf_content_extraction import \
-        extract_image_cli
-    extract_images = extract_image_cli.extract_images
-    MainWindow = extract_image_cli.MainWindow
-    main = extract_image_cli.main
+
+def _import_legacy_pdf_module(dotted):
+    """Import a legacy PDF script module as a package module.
+
+    These scripts do a bare ``from log_config import setup_logger`` (they were
+    written to run from their own directory); give them a plain logging shim
+    for the duration of the import only.
+    """
+    shim = types.ModuleType("log_config")
+    shim.setup_logger = logging.getLogger
+    saved = sys.modules.get("log_config")
+    sys.modules["log_config"] = shim
+    try:
+        return importlib.import_module(dotted)
+    finally:
+        if saved is None:
+            sys.modules.pop("log_config", None)
+        else:
+            sys.modules["log_config"] = saved
+
+
+MODULE_PATH = "src.tools.pdf_tools.pdf_content_extraction.extract_image_cli"
+extract_image_cli = _import_legacy_pdf_module(MODULE_PATH)
+extract_images = extract_image_cli.extract_images
+MainWindow = extract_image_cli.MainWindow
+main = extract_image_cli.main
+
+
+@pytest.fixture(autouse=True)
+def _sandbox(qapp, tmp_path, monkeypatch):
+    """Run in a throw-away cwd (the module writes relative output paths) with a QApplication."""
+    monkeypatch.chdir(tmp_path)
+    yield
+
+
+@pytest.fixture
+def temp_dirs(tmp_path):
+    """Temporary input/output directories."""
+    temp_input = tmp_path / "input"
+    temp_output = tmp_path / "output"
+    temp_input.mkdir()
+    temp_output.mkdir()
+    yield str(temp_input), str(temp_output)
 
 
 class TestExtractImages:
     """Test class for the extract_images function."""
     
-    @pytest.fixture
-    def temp_dirs(self):
-        """Create temporary directories for testing."""
-        temp_input = tempfile.mkdtemp(prefix="test_input_")
-        temp_output = tempfile.mkdtemp(prefix="test_output_")
-        yield temp_input, temp_output
-        # Cleanup
-        shutil.rmtree(temp_input, ignore_errors=True)
-        shutil.rmtree(temp_output, ignore_errors=True)
     
     @pytest.fixture
     def mock_pdf_document(self):
@@ -237,7 +257,7 @@ class TestMainWindow:
     @pytest.mark.gui
     def test_main_window_initialization(self, mock_main_window_init):
         """Test MainWindow initialization."""
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             window.browseButton = Mock()
             window.browseOutputButton = Mock()
@@ -255,7 +275,7 @@ class TestMainWindow:
         """Test successful PDF file browsing."""
         mock_file_dialog.return_value = ("/path/to/test.pdf", "")
         
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             window.pdfFileEdit = Mock()
             
@@ -269,7 +289,7 @@ class TestMainWindow:
         """Test cancelled PDF file browsing."""
         mock_file_dialog.return_value = ("", "")  # User cancelled
         
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             window.pdfFileEdit = Mock()
             
@@ -284,7 +304,7 @@ class TestMainWindow:
         """Test successful output directory browsing."""
         mock_dir_dialog.return_value = "/path/to/output"
         
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             window.outputDirEdit = Mock()
             
@@ -296,12 +316,13 @@ class TestMainWindow:
     @patch('src.tools.pdf_tools.pdf_content_extraction.extract_image_cli.QMessageBox.warning')
     def test_extract_images_no_pdf_selected(self, mock_message_box):
         """Test extract_images with no PDF file selected."""
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             window.pdfFileEdit = Mock()
             window.pdfFileEdit.text.return_value = ""  # No file selected
             window.outputDirEdit = Mock()
             window.outputDirEdit.text.return_value = "/output"
+            window.progressBar = Mock()  # stopped in the method's finally block
             
             window.extract_images()
             
@@ -311,12 +332,13 @@ class TestMainWindow:
     @patch('src.tools.pdf_tools.pdf_content_extraction.extract_image_cli.QMessageBox.warning')
     def test_extract_images_no_output_dir_selected(self, mock_message_box):
         """Test extract_images with no output directory selected."""
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             window.pdfFileEdit = Mock()
             window.pdfFileEdit.text.return_value = "/path/to/test.pdf"
             window.outputDirEdit = Mock()
             window.outputDirEdit.text.return_value = ""  # No directory selected
+            window.progressBar = Mock()  # stopped in the method's finally block
             
             window.extract_images()
             
@@ -328,7 +350,7 @@ class TestMainWindow:
     def test_extract_images_gui_success(self, mock_message_box, mock_fitz_open):
         """Test successful image extraction through GUI."""
         # Setup mock PDF document
-        mock_doc = Mock()
+        mock_doc = MagicMock()
         mock_doc.page_count = 1
         mock_page = Mock()
         mock_page.get_images.return_value = [(1, 'img_data')]
@@ -340,7 +362,7 @@ class TestMainWindow:
         mock_doc.close = Mock()
         mock_fitz_open.return_value = mock_doc
         
-        with patch.object(MainWindow, '__init__', lambda x: None), \
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)), \
              patch('builtins.open', mock_open()):
             
             window = MainWindow()
@@ -356,7 +378,7 @@ class TestMainWindow:
             
             mock_message_box.assert_called_once()
             args, _ = mock_message_box.call_args
-            assert "Successfully extracted" in args[1]
+            assert "Successfully extracted" in args[2]
     
     @pytest.mark.gui
     @patch('src.tools.pdf_tools.pdf_content_extraction.extract_image_cli.QFileDialog.getOpenFileName')
@@ -365,7 +387,7 @@ class TestMainWindow:
         """Test error handling in browse_pdf method."""
         mock_file_dialog.side_effect = Exception("File dialog error")
         
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             
             window.browse_pdf()
@@ -379,7 +401,7 @@ class TestMainWindow:
         """Test error handling in browse_output_dir method."""
         mock_dir_dialog.side_effect = Exception("Directory dialog error")
         
-        with patch.object(MainWindow, '__init__', lambda x: None):
+        with patch.object(MainWindow, '__init__', lambda x: QMainWindow.__init__(x)):
             window = MainWindow()
             
             window.browse_output_dir()
@@ -406,7 +428,7 @@ class TestMainFunction:
         mock_main_window.return_value = mock_window_instance
         
         # Test with mocked sys.argv
-        with patch('sys.argv', ['extract_image_cli.py']):
+        with patch('sys.argv', ['src.tools.pdf_tools.pdf_content_extraction.extract_image_cli.py']):
             main()
         
         # Verify app was created and window was instantiated
@@ -423,7 +445,7 @@ class TestMainFunction:
         mock_qapp.return_value = Mock()
         mock_main_window.side_effect = Exception("Window initialization failed")
         
-        with patch('sys.argv', ['extract_image_cli.py']):
+        with patch('sys.argv', ['src.tools.pdf_tools.pdf_content_extraction.extract_image_cli.py']):
             main()
         
         mock_sys_exit.assert_called_once_with(1)
@@ -435,7 +457,7 @@ class TestMainFunction:
         """Test main function with QApplication creation error."""
         mock_qapp.side_effect = Exception("QApplication creation failed")
         
-        with patch('sys.argv', ['extract_image_cli.py']):
+        with patch('sys.argv', ['src.tools.pdf_tools.pdf_content_extraction.extract_image_cli.py']):
             main()
         
         mock_sys_exit.assert_called_once_with(1)

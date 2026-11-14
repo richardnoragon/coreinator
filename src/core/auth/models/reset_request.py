@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import StrEnum
-from typing import Mapping
+from typing import Any
 
 from .utils import datetime_to_iso, parse_datetime
 
@@ -48,7 +49,7 @@ class ResetRequest:
     justification: str | None = None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, object]) -> "ResetRequest":
+    def from_row(cls, row: Mapping[str, Any]) -> ResetRequest:
         return cls(
             request_id=row["request_id"],
             user_id=row["user_id"],

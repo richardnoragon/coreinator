@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, Optional, Tuple
 
 from .detector import detect_file_type, validate_file_type
 from .models import DetectionResult, ValidationResult
 from .utils import canonicalise_allowed_types
 
-LegacyValidationOutcome = Tuple[bool, str, ValidationResult]
+LegacyValidationOutcome = tuple[bool, str, ValidationResult]
 
 
 def legacy_detect(path: Path | str) -> dict[str, object]:
@@ -22,9 +22,9 @@ def legacy_detect(path: Path | str) -> dict[str, object]:
 def legacy_validate(
     path: Path | str,
     *,
-    allowed_types: Optional[Iterable[str]] = None,
+    allowed_types: Iterable[str] | None = None,
     mode: str = "reject",
-    workflow: Optional[str] = None,
+    workflow: str | None = None,
     emit_event: bool = True,
 ) -> LegacyValidationOutcome:
     """Replicate the legacy tuple response used by historical helpers."""
@@ -44,9 +44,9 @@ def legacy_validate(
 def is_allowed(
     path: Path | str,
     *,
-    allowed_types: Optional[Iterable[str]] = None,
+    allowed_types: Iterable[str] | None = None,
     mode: str = "reject",
-    workflow: Optional[str] = None,
+    workflow: str | None = None,
 ) -> bool:
     """Return whether the validator accepts a file using legacy semantics."""
 
@@ -76,11 +76,11 @@ def validation_payload(validation: ValidationResult) -> dict[str, object]:
 
 
 __all__ = [
+    "DetectionResult",
     "LegacyValidationOutcome",
+    "ValidationResult",
+    "is_allowed",
     "legacy_detect",
     "legacy_validate",
-    "is_allowed",
     "validation_payload",
-    "DetectionResult",
-    "ValidationResult",
 ]

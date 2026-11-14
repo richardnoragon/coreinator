@@ -12,10 +12,10 @@ RenameWindow = _SimpleRenameWindow
 main = _simple_main
 
 __all__ = [
+    "EnhancedRenameWindow",
+    "FileRenameWindow",
     "FileRenamer",
     "RenameOperation",
-    "FileRenameWindow",
-    "EnhancedRenameWindow",
     "RenameWindow",
     "main",
 ]

@@ -3,7 +3,7 @@ File operations module with integrated error handling.
 """
 
 from pathlib import Path
-from typing import Union, List, Optional
+
 from ..error_handler import error_handler
 
 
@@ -12,8 +12,8 @@ class FileHandler:
 
     @staticmethod
     def read_file(
-        file_path: Union[str, Path], encoding: str = "utf-8"
-    ) -> Optional[str]:
+        file_path: str | Path, encoding: str = "utf-8"
+    ) -> str | None:
         """
         Read a file with error handling.
 
@@ -28,16 +28,18 @@ class FileHandler:
             file_path = Path(file_path)
             with open(file_path, "r", encoding=encoding) as f:
                 return f.read()
-        except Exception as e:
-            return error_handler.handle_error(
+        except (OSError, ValueError, LookupError) as e:
+            # handle_error logs/reports and returns False; callers expect None.
+            error_handler.handle_error(
                 error=e,
                 operation=f"reading file {file_path}",
                 context={"path": str(file_path), "encoding": encoding},
             )
+            return None
 
     @staticmethod
     def write_file(
-        file_path: Union[str, Path],
+        file_path: str | Path,
         content: str,
         encoding: str = "utf-8",
         backup: bool = True,
@@ -67,7 +69,7 @@ class FileHandler:
                 f.write(content)
             return True
 
-        except Exception as e:
+        except (OSError, ValueError, LookupError, TypeError) as e:
             return error_handler.handle_error(
                 error=e,
                 operation=f"writing to file {file_path}",
@@ -75,7 +77,7 @@ class FileHandler:
             )
 
     @staticmethod
-    def delete_file(file_path: Union[str, Path], backup: bool = True) -> bool:
+    def delete_file(file_path: str | Path, backup: bool = True) -> bool:
         """
         Delete a file with error handling and optional backup.
 
@@ -100,7 +102,7 @@ class FileHandler:
                 file_path.unlink()
             return True
 
-        except Exception as e:
+        except OSError as e:
             return error_handler.handle_error(
                 error=e,
                 operation=f"deleting file {file_path}",

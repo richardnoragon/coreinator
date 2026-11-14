@@ -2,7 +2,7 @@
 Test Suite for Enhanced Clipboard Manager Integration
 
 This test suite verifies the Enhanced Clipboard Manager integration with the
-RFU System Tools tab and ensures all components work correctly together.
+Core-inator System Tools tab and ensures all components work correctly together.
 
 Author: Richard's File Utilities
 Version: 1.0.0
@@ -286,7 +286,7 @@ class TestEnhancedClipboardGUI(unittest.TestCase):
 
 
 class TestRFUIntegration(unittest.TestCase):
-    """Test integration with the main RFU application."""
+    """Test integration with the main Core-inator application."""
     
     def test_main_integration_point(self):
         """Test that the Enhanced Clipboard tool is properly integrated into main.py."""
@@ -304,7 +304,7 @@ class TestRFUIntegration(unittest.TestCase):
             # Check for menu integration
             self.assertIn("Enhanced Clipboard Manager", content)
             
-            print("✅ RFU integration points verified in main.py")
+            print("✅ Core-inator integration points verified in main.py")
         else:
             print("⚠️ main.py not found - integration test skipped")
     

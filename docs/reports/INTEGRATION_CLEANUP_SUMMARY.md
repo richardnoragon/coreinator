@@ -1,7 +1,7 @@
 # Integration Cleanup and Tool Organization Summary
 
 ## Overview
-Successfully completed the integration and cleanup of Richard's File Utilities project, organizing tools from the analysis, network, privacy, security, and system folders into the main hub application.
+Successfully completed the integration and cleanup of Core-inator project, organizing tools from the analysis, network, privacy, security, and system folders into the main hub application.
 
 ## Changes Made
 

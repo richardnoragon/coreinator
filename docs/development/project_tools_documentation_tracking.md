@@ -1,4 +1,4 @@
-# 📊 Richard's File Utilities - Project Tools Documentation Tracking
+# 📊 Core-inator - Project Tools Documentation Tracking
 
 ## 🎯 Overview
 This document provides a comprehensive tracking system for all project tools, organized hierarchically to mirror their exact UI layout structure in the interface. It includes detailed status tracking, priority management, and cross-reference mapping.
@@ -25,7 +25,7 @@ This document provides a comprehensive tracking system for all project tools, or
 
 ### 🖥️ Main Application Window
 ```
-Richard's File Utilities Hub
+Core-inator Hub
 ├── 📋 Menu Bar
 │   ├── File Menu
 │   ├── 🔒 Security Menu (Primary)

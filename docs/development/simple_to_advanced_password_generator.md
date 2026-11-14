@@ -4,7 +4,7 @@ Here’s a Markdown-formatted improvement checklist tailored for your cross-plat
 
 # ✅ Recommendations for Improving `SimplePasswordGeneratorGUI`
 
-A review of the password generator module in Richard's File Utilities, with suggestions for clarity, modularity, and maintainability.
+A review of the password generator module in Core-inator, with suggestions for clarity, modularity, and maintainability.
 
 ## 🧱 Architecture & Code Organization
 

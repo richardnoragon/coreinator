@@ -1,6 +1,6 @@
 # Software Maintenance Toolkit
 
-A comprehensive software management solution for Richard's File Utilities, providing intelligent software updating and powerful uninstallation capabilities with advanced automation, safety features, and seamless integration.
+A comprehensive software management solution for coreinator, providing intelligent software updating and powerful uninstallation capabilities with advanced automation, safety features, and seamless integration.
 
 ## Features
 
@@ -85,7 +85,7 @@ pip install PyQt5 requests schedule
 ## Usage
 
 ### Quick Start
-1. Launch the Software Maintenance Toolkit from the RFU Hub
+1. Launch the Software Maintenance Toolkit from the coreinator Hub
 2. Click "Quick Scan" to detect installed software and check for updates
 3. Use the Software Updater tab to manage updates
 4. Use the Software De-Installer tab to remove unwanted software
@@ -187,13 +187,13 @@ The toolkit uses JSON configuration files stored in `software_maintenance/config
 - Review operation history in configuration files
 - Use verbose logging for detailed diagnostics
 
-## Integration with RFU Hub
+## Integration with coreinator Hub
 
-The Software Maintenance Toolkit is fully integrated with Richard's File Utilities Hub:
+The Software Maintenance Toolkit is fully integrated with coreinator Hub:
 
-- **Unified Access**: Launch from the main RFU Hub interface
-- **Consistent Theming**: Matches RFU design standards
-- **Shared Resources**: Utilizes common RFU infrastructure
+- **Unified Access**: Launch from the main coreinator Hub interface
+- **Consistent Theming**: Matches coreinator design standards
+- **Shared Resources**: Utilizes common coreinator infrastructure
 - **Seamless Navigation**: Easy switching between utilities
 
 ## Development
@@ -229,11 +229,11 @@ software_maintenance/
 
 ## License
 
-This software is part of Richard's File Utilities and follows the same licensing terms.
+This software is part of coreinator and follows the same licensing terms.
 
 ## Support
 
-For support, issues, or feature requests, please refer to the main RFU documentation and support channels.
+For support, issues, or feature requests, please refer to the main coreinator documentation and support channels.
 
 ---
 

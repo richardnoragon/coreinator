@@ -1,0 +1,6 @@
+{
+  "original": "src/tools/pdf_tools/pdf_conversion/convert_html_to_pdf.ui",
+  "archive": "docs/history/obsolete-ui/2026-11-13/convert_html_to_pdf.ui",
+  "sha256": "5195fcc32d4668595d643d570f5437eda207bad170f94ca31108c01c415b107b",
+  "reason": "Old Designer file did not match the converter code. Replaced by a programmatic three-source PyQt UI with asynchronous rendering."
+}

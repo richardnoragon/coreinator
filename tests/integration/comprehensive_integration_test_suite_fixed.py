@@ -1,5 +1,5 @@
 """
-RFU Multi-Pane File Explorer - Section 8.2 Integration Testing Suite
+coreinator Multi-Pane File Explorer - Section 8.2 Integration Testing Suite
 Enterprise-Grade Comprehensive Integration Testing Framework
 
 AUTHORITATIVE REFERENCE: RFU_Multi_Pane_File_Explorer_Development_Plan.md
@@ -52,14 +52,14 @@ try:
 except ImportError:
     logging.warning("PyQt5 not fully available - GUI tests will be limited")
 
-# Verify RFU module availability
+# Verify coreinator module availability
 RFU_IMPORTS_AVAILABLE = False
 try:
     from src.config.config_manager import get_config_manager
 
     RFU_IMPORTS_AVAILABLE = True
 except ImportError:
-    logging.warning("RFU core modules not available - using fallback testing")
+    logging.warning("coreinator core modules not available - using fallback testing")
 
 
 class IntegrationTestMetrics:
@@ -190,7 +190,7 @@ class ToolIntegrationVerificationTests:
             if not RFU_IMPORTS_AVAILABLE:
                 self.metrics.record_blocker(
                     test_name,
-                    "RFU imports not available - core framework missing",
+                    "coreinator imports not available - core framework missing",
                     "critical",
                 )
                 return False
@@ -825,7 +825,7 @@ class ComprehensiveIntegrationTestSuite:
         """Execute all integration test suites with NO-COMPROMISE standards."""
         self.logger.info("=" * 80)
         self.logger.info("COMPREHENSIVE INTEGRATION TESTING SUITE")
-        self.logger.info("RFU Multi-Pane File Explorer - Section 8.2")
+        self.logger.info("coreinator Multi-Pane File Explorer - Section 8.2")
         self.logger.info("NO-COMPROMISE Enterprise Standards Applied")
         self.logger.info("=" * 80)
 
@@ -991,7 +991,7 @@ class ComprehensiveIntegrationTestSuite:
 def main():
     """Main execution entry point for integration testing suite."""
     print(
-        "RFU Multi-Pane File Explorer - Comprehensive Integration Testing Suite"
+        "coreinator Multi-Pane File Explorer - Comprehensive Integration Testing Suite"
     )
     print("Enterprise-Grade NO-COMPROMISE Testing Framework")
     print("=" * 80)

@@ -10,7 +10,7 @@
 
 ## Overview
 
-This comprehensive test suite provides thorough unit testing coverage for the Enhanced Editor component of Richard's File Utilities. The test suite follows strict naming conventions and generates detailed reports in multiple formats.
+This comprehensive test suite provides thorough unit testing coverage for the Enhanced Editor component of Core-inator. The test suite follows strict naming conventions and generates detailed reports in multiple formats.
 
 ## Test Suite Components
 

@@ -99,4 +99,4 @@ The Metadata tab is now fully operational with professional tools for:
 - Image tag editing
 - Office document property inspection
 
-**Next Steps:** Users can now access all metadata functionality through the RFU Hub interface.
+**Next Steps:** Users can now access all metadata functionality through the Core-inator Hub interface.

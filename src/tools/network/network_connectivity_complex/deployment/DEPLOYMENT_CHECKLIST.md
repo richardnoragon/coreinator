@@ -33,7 +33,7 @@
   - [ ] Security policies reviewed
   - [ ] Audit requirements defined
 - [ ] **Integration Environment**
-  - [ ] RFU installation verified (if integrating)
+  - [ ] coreinator installation verified (if integrating)
   - [ ] Shared services configured
   - [ ] Database access verified (if required)
   - [ ] External system connectivity tested
@@ -101,7 +101,7 @@
   - [ ] Profile inheritance configured
   - [ ] Profile validation rules set
 - [ ] **Integration Configuration**
-  - [ ] RFU integration settings configured
+  - [ ] coreinator integration settings configured
   - [ ] Shared service connections established
   - [ ] Event system integration verified
 - [ ] **Performance Tuning**
@@ -145,7 +145,7 @@
   - [ ] Data visualization components working
 
 ### Integration Testing
-- [ ] **RFU Integration** (if applicable)
+- [ ] **coreinator Integration** (if applicable)
   - [ ] Menu integration working
   - [ ] Shared services connected
   - [ ] Event system operational
@@ -258,10 +258,10 @@
 
 ## 🔄 Integration Testing Checklist
 
-### RFU Integration
+### coreinator Integration
 - [ ] **Menu Integration**
-  - [ ] Network tools appear in RFU menu
-  - [ ] Tool launching from RFU works
+  - [ ] Network tools appear in coreinator menu
+  - [ ] Tool launching from coreinator works
   - [ ] Context menu integration functional
   - [ ] Keyboard shortcuts working
 - [ ] **Data Integration**

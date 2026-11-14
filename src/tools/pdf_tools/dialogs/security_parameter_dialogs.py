@@ -3,11 +3,7 @@ PDF Security Parameter Dialogs - Phase 2.3 Implementation
 User interface dialogs for PDF security operations including encryption,
 digital signatures, and access controls.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
-from src.rfu import font_tokens
 import os
-from typing import Optional, Tuple
 
 from pdf_security_engine import (
     DigitalSignature,
@@ -26,18 +22,21 @@ from PyQt5.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QScrollArea,
     QSpinBox,
     QTabWidget,
     QVBoxLayout,
     QWidget,
-    QLineEdit,
 )
 
 from src.gui.components.buttons import PrimaryButton, SecondaryButton
 from src.gui.components.inputs import TextInput
-from src.gui.themes import Typography, token
+from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 # Constants
 INVALID_INPUT_TITLE = "Invalid Input"
@@ -55,20 +54,20 @@ class BaseSecurityDialog(QDialog):
 
     def setup_ui(self):
         """Setup base UI elements"""
-        self.layout = QVBoxLayout(self)
-        self.layout.setSpacing(15)
-        self.layout.setContentsMargins(20, 20, 20, 20)
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setSpacing(15)
+        self.main_layout.setContentsMargins(20, 20, 20, 20)
 
         # Title label
         self.title_label = QLabel(self.windowTitle())
-        self.title_label.setAlignment(Qt.AlignCenter)
+        self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font_tokens.bind(self.title_label, "font.title")
-        self.layout.addWidget(self.title_label)
+        self.main_layout.addWidget(self.title_label)
 
         # Main content area
         self.content_widget = QWidget()
         self.content_layout = QVBoxLayout(self.content_widget)
-        self.layout.addWidget(self.content_widget)
+        self.main_layout.addWidget(self.content_widget)
 
         # Button area
         self.setup_buttons()
@@ -89,7 +88,7 @@ class BaseSecurityDialog(QDialog):
         button_layout.addWidget(self.ok_button)
         button_layout.addWidget(self.cancel_button)
 
-        self.layout.addLayout(button_layout)
+        self.main_layout.addLayout(button_layout)
 
     def apply_styling(self):
         """Apply consistent styling"""
@@ -300,7 +299,7 @@ class PDFEncryptionDialog(BaseSecurityDialog):
 
         return settings
 
-    def validate_input(self) -> Tuple[bool, str]:
+    def validate_input(self) -> tuple[bool, str]:
         """Validate dialog input"""
         user_pw = self.user_password_edit.text()
         owner_pw = self.owner_password_edit.text()
@@ -375,7 +374,7 @@ class PDFDecryptionDialog(BaseSecurityDialog):
         """Get password from dialog"""
         return self.password_edit.text()
 
-    def validate_input(self) -> Tuple[bool, str]:
+    def validate_input(self) -> tuple[bool, str]:
         """Validate dialog input"""
         if not self.password_edit.text():
             return False, "Password is required"
@@ -569,7 +568,7 @@ class PDFDigitalSignatureDialog(BaseSecurityDialog):
 
         return signature
 
-    def validate_input(self) -> Tuple[bool, str]:
+    def validate_input(self) -> tuple[bool, str]:
         """Validate dialog input"""
         if not self.cert_path_edit.text():
             return False, "Certificate file is required"
@@ -650,8 +649,7 @@ class PDFSecurityInfoDialog(BaseSecurityDialog):
         # Permissions
         permissions = self.security_info.get("permissions", {})
         if permissions:
-            row = 0
-            for perm, allowed in permissions.items():
+            for row, (perm, allowed) in enumerate(permissions.items()):
                 label = QLabel(perm.replace("_", " ").title() + ":")
                 status = QLabel("Allowed" if allowed else "Restricted")
                 status.setStyleSheet(
@@ -660,7 +658,6 @@ class PDFSecurityInfoDialog(BaseSecurityDialog):
 
                 self.permissions_layout.addWidget(label, row, 0)
                 self.permissions_layout.addWidget(status, row, 1)
-                row += 1
         else:
             self.permissions_layout.addWidget(
                 _ui_widget(QLabel, 'Legacy.scca525ccebb42438', 'setText'), 0, 0, 1, 2
@@ -673,7 +670,7 @@ class PDFSecurityInfoDialog(BaseSecurityDialog):
 
 
 # Convenience functions for dialog creation
-def show_encryption_dialog(parent=None) -> Optional[SecuritySettings]:
+def show_encryption_dialog(parent=None) -> SecuritySettings | None:
     """Show encryption dialog and return settings"""
     dialog = PDFEncryptionDialog(parent)
     if dialog.exec_() == QDialog.Accepted:
@@ -685,7 +682,7 @@ def show_encryption_dialog(parent=None) -> Optional[SecuritySettings]:
     return None
 
 
-def show_decryption_dialog(parent=None) -> Optional[str]:
+def show_decryption_dialog(parent=None) -> str | None:
     """Show decryption dialog and return password"""
     dialog = PDFDecryptionDialog(parent)
     if dialog.exec_() == QDialog.Accepted:
@@ -697,7 +694,7 @@ def show_decryption_dialog(parent=None) -> Optional[str]:
     return None
 
 
-def show_signature_dialog(parent=None) -> Optional[DigitalSignature]:
+def show_signature_dialog(parent=None) -> DigitalSignature | None:
     """Show digital signature dialog and return configuration"""
     dialog = PDFDigitalSignatureDialog(parent)
     if dialog.exec_() == QDialog.Accepted:

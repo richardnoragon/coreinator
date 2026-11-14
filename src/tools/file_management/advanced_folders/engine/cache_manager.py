@@ -21,11 +21,12 @@ import threading
 import time
 from abc import ABC, abstractmethod
 from collections import OrderedDict, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from threading import Lock, RLock
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 try:
     import redis
@@ -68,7 +69,7 @@ class CacheConfig:
     # Disk cache settings
     enable_disk_cache: bool = True
     disk_cache_size_mb: int = 100
-    disk_cache_path: Optional[str] = None
+    disk_cache_path: str | None = None
     disk_ttl_seconds: int = 86400  # 24 hours
 
     # Distributed cache settings
@@ -105,8 +106,8 @@ class CacheEntry:
     created_at: float
     accessed_at: float
     access_count: int = 0
-    ttl_seconds: Optional[int] = None
-    tags: Set[str] = field(default_factory=set)
+    ttl_seconds: int | None = None
+    tags: set[str] = field(default_factory=set)
     size_bytes: int = 0
 
     @property
@@ -162,16 +163,31 @@ class CacheMetrics:
         """Calculate cache miss ratio."""
         return 1.0 - self.hit_ratio
 
-    def update_event(self, event: CacheEvent):
-        """Update metrics for cache event."""
+    def update_event(self, event: CacheEvent, duration: float = 0.0):
+        """Update metrics for cache event.
+
+        Args:
+            event: Cache event type
+            duration: Operation duration in seconds (folded into the running
+                access/set time averages)
+        """
         if event == CacheEvent.HIT:
             self.cache_hits += 1
             self.total_requests += 1
+            self.average_access_time += (
+                duration - self.average_access_time
+            ) / self.total_requests
         elif event == CacheEvent.MISS:
             self.cache_misses += 1
             self.total_requests += 1
+            self.average_access_time += (
+                duration - self.average_access_time
+            ) / self.total_requests
         elif event == CacheEvent.SET:
             self.cache_sets += 1
+            self.average_set_time += (
+                duration - self.average_set_time
+            ) / self.cache_sets
         elif event == CacheEvent.DELETE:
             self.cache_deletes += 1
         elif event == CacheEvent.EXPIRE:
@@ -184,39 +200,32 @@ class CacheBackend(ABC):
     """Abstract base class for cache backends."""
 
     @abstractmethod
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Get value by key."""
-        pass
 
     @abstractmethod
-    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> bool:
+    def set(self, key: str, value: Any, ttl: int | None = None) -> bool:
         """Set key-value pair with optional TTL."""
-        pass
 
     @abstractmethod
     def delete(self, key: str) -> bool:
         """Delete key."""
-        pass
 
     @abstractmethod
     def clear(self) -> bool:
         """Clear all cached items."""
-        pass
 
     @abstractmethod
     def exists(self, key: str) -> bool:
         """Check if key exists."""
-        pass
 
     @abstractmethod
-    def keys(self, pattern: str = "*") -> List[str]:
+    def keys(self, pattern: str = "*") -> list[str]:
         """Get keys matching pattern."""
-        pass
 
     @abstractmethod
     def size(self) -> int:
         """Get cache size (number of items)."""
-        pass
 
 
 class MemoryCacheBackend(CacheBackend):
@@ -232,9 +241,9 @@ class MemoryCacheBackend(CacheBackend):
         self.logger = logging.getLogger("MemoryCache")
 
         # Cache storage
-        self.cache: Dict[str, CacheEntry] = {}
+        self.cache: dict[str, CacheEntry] = {}
         self.access_order: OrderedDict = OrderedDict()
-        self.frequency_counter: Dict[str, int] = defaultdict(int)
+        self.frequency_counter: dict[str, int] = defaultdict(int)
 
         # Thread safety
         self.lock = RLock()
@@ -247,7 +256,7 @@ class MemoryCacheBackend(CacheBackend):
             f"Memory cache initialized with size {self.max_size}"
         )
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Get value by key."""
         with self.lock:
             entry = self.cache.get(key)
@@ -266,7 +275,7 @@ class MemoryCacheBackend(CacheBackend):
 
             return entry.value
 
-    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> bool:
+    def set(self, key: str, value: Any, ttl: int | None = None) -> bool:
         """Set key-value pair with optional TTL."""
         with self.lock:
             # Calculate size
@@ -327,7 +336,7 @@ class MemoryCacheBackend(CacheBackend):
             entry = self.cache.get(key)
             return entry is not None and not entry.is_expired
 
-    def keys(self, pattern: str = "*") -> List[str]:
+    def keys(self, pattern: str = "*") -> list[str]:
         """Get keys matching pattern."""
         import fnmatch
 
@@ -418,7 +427,8 @@ class MemoryCacheBackend(CacheBackend):
         try:
             return len(pickle.dumps(value))
         except Exception:
-            # Fallback estimation
+            # Fallback estimation for values pickle cannot serialise
+            self.logger.debug("Could not pickle value for size estimate", exc_info=True)
             return len(str(value).encode("utf-8"))
 
 
@@ -494,54 +504,51 @@ class DiskCacheBackend(CacheBackend):
 
             conn.commit()
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Get value by key."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
 
-                cursor.execute(
-                    """
+            cursor.execute(
+                """
                     SELECT value, created_at, ttl_seconds 
                     FROM cache_entries 
                     WHERE key = ?
                 """,
-                    (key,),
-                )
+                (key,),
+            )
 
-                row = cursor.fetchone()
-                if not row:
-                    return None
+            row = cursor.fetchone()
+            if not row:
+                return None
 
-                value_blob, created_at, ttl_seconds = row
+            value_blob, created_at, ttl_seconds = row
 
-                # Check expiration
-                if ttl_seconds and (time.time() - created_at) > ttl_seconds:
-                    self.delete(key)
-                    return None
+            # Check expiration
+            if ttl_seconds and (time.time() - created_at) > ttl_seconds:
+                self.delete(key)
+                return None
 
-                # Update access tracking
-                cursor.execute(
-                    """
+            # Update access tracking
+            cursor.execute(
+                """
                     UPDATE cache_entries 
                     SET accessed_at = ?, access_count = access_count + 1
                     WHERE key = ?
                 """,
-                    (time.time(), key),
-                )
+                (time.time(), key),
+            )
 
-                conn.commit()
+            conn.commit()
 
-                try:
-                    return pickle.loads(value_blob)
-                except Exception as e:
-                    self.logger.error(
-                        f"Failed to deserialize cached value: {e}"
-                    )
-                    self.delete(key)
-                    return None
+            try:
+                return pickle.loads(value_blob)
+            except Exception:
+                self.logger.exception('Failed to deserialize cached value')
+                self.delete(key)
+                return None
 
-    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> bool:
+    def set(self, key: str, value: Any, ttl: int | None = None) -> bool:
         """Set key-value pair with optional TTL."""
         try:
             # Serialize value
@@ -560,127 +567,119 @@ class DiskCacheBackend(CacheBackend):
                 )
                 return False
 
-            with self.lock:
-                with sqlite3.connect(self.db_path) as conn:
-                    cursor = conn.cursor()
+            with self.lock, sqlite3.connect(self.db_path) as conn:
+                cursor = conn.cursor()
 
-                    # Upsert entry
-                    cursor.execute(
-                        """
+                # Upsert entry
+                cursor.execute(
+                    """
                         INSERT OR REPLACE INTO cache_entries 
                         (key, value, created_at, accessed_at, ttl_seconds, size_bytes)
                         VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                        (
-                            key,
-                            value_blob,
-                            time.time(),
-                            time.time(),
-                            ttl or self.config.disk_ttl_seconds,
-                            size_bytes,
-                        ),
-                    )
+                    (
+                        key,
+                        value_blob,
+                        time.time(),
+                        time.time(),
+                        ttl or self.config.disk_ttl_seconds,
+                        size_bytes,
+                    ),
+                )
 
-                    conn.commit()
+                conn.commit()
 
-                    # Cleanup old entries if needed
-                    self._cleanup_old_entries(conn)
+                # Cleanup old entries if needed
+                self._cleanup_old_entries(conn)
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to cache value: {e}")
+        except Exception:
+            self.logger.exception('Failed to cache value')
             return False
 
     def delete(self, key: str) -> bool:
         """Delete key."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                cursor.execute(
-                    "DELETE FROM cache_entries WHERE key = ?", (key,)
-                )
-                conn.commit()
-                return cursor.rowcount > 0
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "DELETE FROM cache_entries WHERE key = ?", (key,)
+            )
+            conn.commit()
+            return cursor.rowcount > 0
 
     def clear(self) -> bool:
         """Clear all cached items."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                cursor.execute("DELETE FROM cache_entries")
-                conn.commit()
-                return True
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM cache_entries")
+            conn.commit()
+            return True
 
     def exists(self, key: str) -> bool:
         """Check if key exists."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                cursor.execute(
-                    """
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
                     SELECT 1 FROM cache_entries 
                     WHERE key = ? AND 
                     (ttl_seconds IS NULL OR 
                      (? - created_at) <= ttl_seconds)
                 """,
-                    (key, time.time()),
+                (key, time.time()),
+            )
+
+            return cursor.fetchone() is not None
+
+    def keys(self, pattern: str = "*") -> list[str]:
+        """Get keys matching pattern."""
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+
+            if pattern == "*":
+                cursor.execute("SELECT key FROM cache_entries")
+            else:
+                # Convert glob pattern to SQL LIKE pattern
+                sql_pattern = pattern.replace("*", "%").replace("?", "_")
+                cursor.execute(
+                    "SELECT key FROM cache_entries WHERE key LIKE ?",
+                    (sql_pattern,),
                 )
 
-                return cursor.fetchone() is not None
-
-    def keys(self, pattern: str = "*") -> List[str]:
-        """Get keys matching pattern."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-
-                if pattern == "*":
-                    cursor.execute("SELECT key FROM cache_entries")
-                else:
-                    # Convert glob pattern to SQL LIKE pattern
-                    sql_pattern = pattern.replace("*", "%").replace("?", "_")
-                    cursor.execute(
-                        "SELECT key FROM cache_entries WHERE key LIKE ?",
-                        (sql_pattern,),
-                    )
-
-                return [row[0] for row in cursor.fetchall()]
+            return [row[0] for row in cursor.fetchall()]
 
     def size(self) -> int:
         """Get cache size (number of items)."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT COUNT(*) FROM cache_entries")
-                return cursor.fetchone()[0]
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM cache_entries")
+            return int(cursor.fetchone()[0])
 
     def get_disk_usage(self) -> int:
         """Get total disk usage in bytes."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT SUM(size_bytes) FROM cache_entries")
-                result = cursor.fetchone()[0]
-                return result or 0
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT SUM(size_bytes) FROM cache_entries")
+            result = cursor.fetchone()[0]
+            return result or 0
 
     def cleanup_expired(self) -> int:
         """Remove expired entries and return count."""
-        with self.lock:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
+        with self.lock, sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
 
-                cursor.execute(
-                    """
+            cursor.execute(
+                """
                     DELETE FROM cache_entries 
                     WHERE ttl_seconds IS NOT NULL AND 
                     (? - created_at) > ttl_seconds
                 """,
-                    (time.time(),),
-                )
+                (time.time(),),
+            )
 
-                conn.commit()
-                return cursor.rowcount
+            conn.commit()
+            return cursor.rowcount
 
     def _cleanup_old_entries(self, conn: sqlite3.Connection):
         """Clean up old entries to maintain size limits."""
@@ -734,6 +733,7 @@ class DiskCacheBackend(CacheBackend):
                 return value_blob
 
         except Exception:
+            self.logger.debug("Compression failed; storing uncompressed", exc_info=True)
             return value_blob
 
 
@@ -768,7 +768,7 @@ class DistributedCacheBackend(CacheBackend):
             self.logger.error(f"Failed to connect to Redis: {e}")
             raise
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Get value by key."""
         try:
             value_blob = self.redis_client.get(key)
@@ -777,28 +777,28 @@ class DistributedCacheBackend(CacheBackend):
 
             return pickle.loads(value_blob)
 
-        except Exception as e:
-            self.logger.error(f"Failed to get value from Redis: {e}")
+        except Exception:
+            self.logger.exception('Failed to get value from Redis')
             return None
 
-    def set(self, key: str, value: Any, ttl: Optional[int] = None) -> bool:
+    def set(self, key: str, value: Any, ttl: int | None = None) -> bool:
         """Set key-value pair with optional TTL."""
         try:
             value_blob = pickle.dumps(value)
 
             ttl_seconds = ttl or self.config.redis_ttl_seconds
-            return self.redis_client.setex(key, ttl_seconds, value_blob)
+            return bool(self.redis_client.setex(key, ttl_seconds, value_blob))
 
-        except Exception as e:
-            self.logger.error(f"Failed to set value in Redis: {e}")
+        except Exception:
+            self.logger.exception('Failed to set value in Redis')
             return False
 
     def delete(self, key: str) -> bool:
         """Delete key."""
         try:
-            return self.redis_client.delete(key) > 0
-        except Exception as e:
-            self.logger.error(f"Failed to delete key from Redis: {e}")
+            return bool(self.redis_client.delete(key) > 0)
+        except Exception:
+            self.logger.exception('Failed to delete key from Redis')
             return False
 
     def clear(self) -> bool:
@@ -806,33 +806,33 @@ class DistributedCacheBackend(CacheBackend):
         try:
             self.redis_client.flushdb()
             return True
-        except Exception as e:
-            self.logger.error(f"Failed to clear Redis cache: {e}")
+        except Exception:
+            self.logger.exception('Failed to clear Redis cache')
             return False
 
     def exists(self, key: str) -> bool:
         """Check if key exists."""
         try:
-            return self.redis_client.exists(key) > 0
-        except Exception as e:
-            self.logger.error(f"Failed to check key existence in Redis: {e}")
+            return bool(self.redis_client.exists(key) > 0)
+        except Exception:
+            self.logger.exception('Failed to check key existence in Redis')
             return False
 
-    def keys(self, pattern: str = "*") -> List[str]:
+    def keys(self, pattern: str = "*") -> list[str]:
         """Get keys matching pattern."""
         try:
             keys = self.redis_client.keys(pattern)
             return [key.decode("utf-8") for key in keys]
-        except Exception as e:
-            self.logger.error(f"Failed to get keys from Redis: {e}")
+        except Exception:
+            self.logger.exception('Failed to get keys from Redis')
             return []
 
     def size(self) -> int:
         """Get cache size (number of items)."""
         try:
-            return self.redis_client.dbsize()
-        except Exception as e:
-            self.logger.error(f"Failed to get Redis cache size: {e}")
+            return int(self.redis_client.dbsize())
+        except Exception:
+            self.logger.exception('Failed to get Redis cache size')
             return 0
 
 
@@ -849,16 +849,16 @@ class CacheInvalidationManager:
         self.logger = logging.getLogger("CacheInvalidation")
 
         # Tag-based invalidation
-        self.tag_mappings: Dict[str, Set[str]] = defaultdict(set)
-        self.key_tags: Dict[str, Set[str]] = defaultdict(set)
+        self.tag_mappings: dict[str, set[str]] = defaultdict(set)
+        self.key_tags: dict[str, set[str]] = defaultdict(set)
 
         # Pattern-based invalidation
-        self.invalidation_patterns: List[Tuple[str, Callable]] = []
+        self.invalidation_patterns: list[tuple[str, Callable]] = []
 
         # Lock for thread safety
         self.lock = Lock()
 
-    def add_tag_mapping(self, key: str, tags: Set[str]):
+    def add_tag_mapping(self, key: str, tags: set[str]):
         """Add tag mapping for a cache key.
 
         Args:
@@ -949,8 +949,8 @@ class CacheInvalidationManager:
             try:
                 if condition_func():
                     invalidated += self.invalidate_by_pattern(pattern)
-            except Exception as e:
-                self.logger.error(f"Error in invalidation rule: {e}")
+            except Exception:
+                self.logger.exception('Error in invalidation rule')
 
         return invalidated
 
@@ -979,7 +979,7 @@ class MultiTierCacheManager:
             try:
                 self.distributed_cache = DistributedCacheBackend(config)
             except Exception as e:
-                self.logger.warning(f"Distributed cache not available: {e}")
+                self.logger.warning(f"Distributed cache not available: {e}", exc_info=True)
 
         # Cache metrics
         self.metrics = CacheMetrics()
@@ -989,7 +989,7 @@ class MultiTierCacheManager:
         self.invalidation_manager = CacheInvalidationManager(self)
 
         # Background cleanup
-        self.cleanup_thread = None
+        self.cleanup_thread: threading.Thread | None = None
         self.is_running = True
         self._start_cleanup_thread()
 
@@ -1042,8 +1042,8 @@ class MultiTierCacheManager:
             self._update_metrics(CacheEvent.MISS, time.time() - start_time)
             return default
 
-        except Exception as e:
-            self.logger.error(f"Error getting cache value: {e}")
+        except Exception:
+            self.logger.exception('Error getting cache value')
             self._update_metrics(CacheEvent.MISS, time.time() - start_time)
             return default
 
@@ -1051,8 +1051,8 @@ class MultiTierCacheManager:
         self,
         key: str,
         value: Any,
-        ttl: Optional[int] = None,
-        tags: Optional[Set[str]] = None,
+        ttl: int | None = None,
+        tags: set[str] | None = None,
     ) -> bool:
         """Set value in cache across all tiers.
 
@@ -1092,8 +1092,8 @@ class MultiTierCacheManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Error setting cache value: {e}")
+        except Exception:
+            self.logger.exception('Error setting cache value')
             return False
 
     def delete(self, key: str) -> bool:
@@ -1126,8 +1126,8 @@ class MultiTierCacheManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Error deleting cache value: {e}")
+        except Exception:
+            self.logger.exception('Error deleting cache value')
             return False
 
     def clear(self) -> bool:
@@ -1158,8 +1158,8 @@ class MultiTierCacheManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Error clearing cache: {e}")
+        except Exception:
+            self.logger.exception('Error clearing cache')
             return False
 
     def exists(self, key: str) -> bool:
@@ -1171,13 +1171,13 @@ class MultiTierCacheManager:
         Returns:
             True if key exists
         """
-        return (
+        return bool(
             self.memory_cache.exists(key)
             or (self.disk_cache and self.disk_cache.exists(key))
             or (self.distributed_cache and self.distributed_cache.exists(key))
         )
 
-    def keys(self, pattern: str = "*") -> List[str]:
+    def keys(self, pattern: str = "*") -> list[str]:
         """Get keys matching pattern from all tiers.
 
         Args:
@@ -1198,7 +1198,7 @@ class MultiTierCacheManager:
 
         return list(all_keys)
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """Get comprehensive cache statistics.
 
         Returns:
@@ -1238,7 +1238,7 @@ class MultiTierCacheManager:
 
             return stats
 
-    def cleanup_expired(self) -> Dict[str, int]:
+    def cleanup_expired(self) -> dict[str, int]:
         """Clean up expired entries from all tiers.
 
         Returns:
@@ -1279,8 +1279,8 @@ class MultiTierCacheManager:
                     time.sleep(self.config.metrics_collection_interval)
                     self.cleanup_expired()
                     self.invalidation_manager.check_invalidation_rules()
-                except Exception as e:
-                    self.logger.error(f"Cleanup thread error: {e}")
+                except Exception:
+                    self.logger.exception('Cleanup thread error')
 
         self.cleanup_thread = threading.Thread(
             target=cleanup_loop, daemon=True

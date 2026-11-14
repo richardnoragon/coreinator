@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script to verify button functionality in the RFU Hub
+Test script to verify button functionality in the Core-inator Hub
 """
 
 import sys

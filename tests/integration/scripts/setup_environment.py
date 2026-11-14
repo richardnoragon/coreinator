@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Environment Setup Script for RFU Integration Testing
+Environment Setup Script for coreinator Integration Testing
 Phase 1: Foundation Setup - Automated Environment Provisioning
 
 This script provides one-click setup for all integration test environments,
@@ -19,7 +19,7 @@ from typing import Any, Dict, List
 
 
 class EnvironmentSetup:
-    """Automated setup for RFU integration test environments."""
+    """Automated setup for coreinator integration test environments."""
 
     def __init__(self, base_path: str = None):
         self.base_path = (
@@ -446,7 +446,7 @@ class EnvironmentSetup:
         self, force: bool = False, environments: List[str] = None
     ) -> bool:
         """Run complete setup process."""
-        self.log("Starting RFU Integration Testing environment setup...")
+        self.log("Starting coreinator Integration Testing environment setup...")
         self.log("=" * 60)
 
         success = True
@@ -490,7 +490,7 @@ class EnvironmentSetup:
 
         if success:
             self.log("=" * 60)
-            self.log("RFU Integration Testing setup completed successfully!")
+            self.log("coreinator Integration Testing setup completed successfully!")
             self.log("=" * 60)
 
             self.log("\nNext steps:")
@@ -530,7 +530,7 @@ class EnvironmentSetup:
 def main():
     """Main function for command-line usage."""
     parser = argparse.ArgumentParser(
-        description="RFU Integration Testing Environment Setup"
+        description="coreinator Integration Testing Environment Setup"
     )
     parser.add_argument(
         "--force",

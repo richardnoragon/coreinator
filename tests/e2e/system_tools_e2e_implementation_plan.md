@@ -9,7 +9,7 @@
 
 ## Implementation Overview
 
-This document provides comprehensive implementation specifications for achieving 95% E2E coverage for System Tools, the final major category in the Richard's File Utilities testing framework.
+This document provides comprehensive implementation specifications for achieving 95% E2E coverage for System Tools, the final major category in the Core-inator testing framework.
 
 **Implementation Strategy:**
 
@@ -190,7 +190,7 @@ class TestEnhancedClipboardPerformance:
         # Memory Target: < 500 MB peak usage
 
 class TestEnhancedClipboardIntegration:
-    """Integration testing with other RFU tools"""
+    """Integration testing with other Core-inator tools"""
     
     def test_clipboard_to_file_management_workflow(self):
         """Test integration with File Management tools"""
@@ -201,7 +201,7 @@ class TestEnhancedClipboardIntegration:
         # Performance Target: < 30 seconds
         
     def test_clipboard_hub_coordination_workflow(self):
-        """Test RFU Hub integration and resource coordination"""
+        """Test Core-inator Hub integration and resource coordination"""
         # Performance Target: < 10 seconds
 ```
 
@@ -545,7 +545,7 @@ class TestSystemCleanupPerformance:
 ```python
 class MockSystemToolsHub:
     """
-    Mock RFU Hub for System Tools E2E testing
+    Mock Core-inator Hub for System Tools E2E testing
     Provides hub integration functionality with system-specific coordination
     """
     
@@ -587,7 +587,7 @@ class TestSystemToolsComprehensiveIntegration:
         # Performance Target: < 120 seconds
         
     def test_cross_category_workflow_integration(self):
-        """Test integration with other RFU tool categories"""
+        """Test integration with other Core-inator tool categories"""
         # System Tools → File Management → Security → Analysis
         # Performance Target: < 180 seconds
         
@@ -738,7 +738,7 @@ python -m pytest tests/e2e/test_*system*_e2e.py --cov=src/utilities/system --cov
 **Final Achievement:**
 
 - **System Tools Coverage:** 0% → 95% (completing final major category)
-- **Overall RFU Coverage:** 95% → 100% (achieving complete system coverage)
+- **Overall Core-inator Coverage:** 95% → 100% (achieving complete system coverage)
 - **Testing Infrastructure:** Mature and comprehensive across all 9 major categories
 
 ---
@@ -789,4 +789,4 @@ python -m pytest tests/e2e/test_*system*_e2e.py --cov=src/utilities/system --cov
 
 ---
 
-This implementation plan provides the complete roadmap for achieving 95% E2E coverage for System Tools, completing the comprehensive testing framework for all 9 major RFU tool categories and establishing the most sophisticated file management testing infrastructure available.
+This implementation plan provides the complete roadmap for achieving 95% E2E coverage for System Tools, completing the comprehensive testing framework for all 9 major Core-inator tool categories and establishing the most sophisticated file management testing infrastructure available.

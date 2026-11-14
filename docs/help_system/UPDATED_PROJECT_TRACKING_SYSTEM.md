@@ -1,8 +1,8 @@
-# RFU Qt Help System - Updated Project Tracking System
+# Core-inator Qt Help System - Updated Project Tracking System
 
 **Document Version:** 2.0.0 (REALITY-BASED UPDATE)  
 **Last Updated:** September 6, 2025  
-**Project:** Richard's File Utilities Help Documentation System  
+**Project:** Core-inator Help Documentation System  
 **Update Type:** 🔄 **CORRECTIVE UPDATE** - Reality-Based Status Tracking  
 
 ---
@@ -52,7 +52,7 @@
 | Milestone ID | Milestone Description | Status | Dependencies | Risk Level |
 |--------------|----------------------|--------|--------------|------------|
 | **M3.1** | Qt Help Integration Complete | 📋 **Planned** | Phases 1-2 complete | 🟡 Medium |
-| **M3.2** | RFU Application Integration | 📋 **Planned** | Help manager implemented | 🟡 Medium |
+| **M3.2** | Core-inator Application Integration | 📋 **Planned** | Help manager implemented | 🟡 Medium |
 | **M4.1** | Production Deployment | 📋 **Planned** | All phases complete | 🟢 Low |
 | **M4.2** | User Acceptance Validated | 📋 **Planned** | Production deployment | 🟢 Low |
 
@@ -93,7 +93,7 @@
 | **Build System** | ✅ 100% "Complete" | ❌ **0% Started** | No build scripts exist | Implement build automation |
 | **Content Migration** | ✅ 100% "Ready" | 📄 **15% Planned** | Specifications exist, no implementation | Extract existing help content |
 | **Qt Help Integration** | ✅ 100% "Validated" | ❌ **0% Started** | No .qhp files exist | Implement Qt Help generation |
-| **RFU Integration** | ✅ 96% "Compatible" | 📄 **25% Analyzed** | Architecture analysis complete | Implement help manager |
+| **Core-inator Integration** | ✅ 96% "Compatible" | 📄 **25% Analyzed** | Architecture analysis complete | Implement help manager |
 
 ### Quality Gate Status - UPDATED
 
@@ -114,7 +114,7 @@
 |---------|------------------|-------------------|---------------------|------------------|
 | **R001** | Qt Help Integration Complexity | 🟢 "Mitigated" | 🔴 **HIGH - Unaddressed** | Requires complete implementation |
 | **R002** | Content Migration Delays | 🟢 "Planned" | 🟡 **MEDIUM - Manageable** | Good existing content available |
-| **R003** | Performance Issues | 🟢 "Optimized" | 🟡 **MEDIUM - Monitorable** | RFU performance baseline good |
+| **R003** | Performance Issues | 🟢 "Optimized" | 🟡 **MEDIUM - Monitorable** | Core-inator performance baseline good |
 | **R004** | Resource Inadequacy | 🟢 "Adequate" | 🔴 **HIGH - Critical** | 83% resource increase required |
 | **R005** | Timeline Pressure | 🟢 "No Issues" | 🔴 **HIGH - Critical** | 3-4x timeline extension needed |
 
@@ -124,7 +124,7 @@
 |---------|------------------|-------------|--------|-------------------|-------|
 | **R006** | Stakeholder Expectation Mismatch | High | High | Immediate honest communication | Project Manager |
 | **R007** | Content Quality Loss During Migration | Medium | Medium | Preserve existing help as fallback | Content Developer |
-| **R008** | Integration Disruption to RFU | Low | High | Incremental integration approach | Technical Lead |
+| **R008** | Integration Disruption to Core-inator | Low | High | Incremental integration approach | Technical Lead |
 | **R009** | Tool Dependency Unavailability | Medium | Medium | Validate Qt Help tools early | Infrastructure Developer |
 
 ---
@@ -391,7 +391,7 @@ content_asset_status = {
     },
     'api_documentation': {
         'status': '❌ Required', 
-        'extraction_source': 'RFU codebase docstrings',
+        'extraction_source': 'Core-inator codebase docstrings',
         'automation_possible': True,
         'effort': '20-30 hours'
     }
@@ -402,7 +402,7 @@ content_asset_status = {
 
 ## Tracking Dashboard Integration
 
-### Integration with RFU Memory Bank System
+### Integration with Core-inator Memory Bank System
 
 #### Memory Bank Update Requirements
 
@@ -416,7 +416,7 @@ memory_bank_updates = {
     },
     'architecture_md_update': {
         'help_system_architecture': 'Add help system architecture to core components',
-        'integration_points': 'Document help integration with existing RFU systems',
+        'integration_points': 'Document help integration with existing Core-inator systems',
         'performance_considerations': 'Document help system performance requirements'
     },
     'tech_md_update': {

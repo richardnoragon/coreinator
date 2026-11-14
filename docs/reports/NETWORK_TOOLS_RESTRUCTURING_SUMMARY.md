@@ -2,7 +2,7 @@
 
 ## Overview
 
-Successfully restructured the Network Connectivity and Network Scanner tools to resolve import issues and follow consistent patterns with other utilities in Richard's File Utilities.
+Successfully restructured the Network Connectivity and Network Scanner tools to resolve import issues and follow consistent patterns with other utilities in Core-inator.
 
 ## Problem Analysis
 
@@ -195,4 +195,4 @@ The network tools restructuring has been completed successfully. Both Network Co
 - Are ready for functional implementation
 - Maintain the codebase's architectural consistency
 
-The original import issues have been completely resolved, and both tools are now fully integrated into Richard's File Utilities Hub.
+The original import issues have been completely resolved, and both tools are now fully integrated into Core-inator Hub.

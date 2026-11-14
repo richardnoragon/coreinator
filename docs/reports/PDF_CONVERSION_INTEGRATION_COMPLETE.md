@@ -1,7 +1,7 @@
 # PDF Conversion Tools Integration - Completion Report
 
 ## Summary
-Successfully integrated the PDF conversion functionality into the Richard's File Utilities hub, replacing placeholder implementations with fully functional tools.
+Successfully integrated the PDF conversion functionality into the Core-inator hub, replacing placeholder implementations with fully functional tools.
 
 ## Integrated Tools
 

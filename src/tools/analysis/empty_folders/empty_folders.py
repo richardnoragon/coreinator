@@ -1,134 +1,55 @@
 #!/usr/bin/env python3
 """
-Empty Folders Finder for Richard's File Utilities
+Empty Folders Finder for coreinator
 
 A streamlined empty folders finder utility with essential functionality.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import contextlib
 import logging
 import os
 import sys
-from pathlib import Path
-from typing import List, Optional
 
+from PyQt5.QtCore import QObject, Qt, QThread, pyqtSignal, pyqtSlot
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QFileDialog,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from src.core.guardian import register_gui_component
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.loading_indicator import LoadingIndicator
+from src.gui.components.modal import ConfirmationModal, Modal
+
+# SafeStandardWindow provides reliable menu integration
+from src.gui.safe_standard_window import SafeStandardWindow as StandardWindow
+from src.gui.telemetry import emit_telemetry
 from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import EmptyFolders as _EmptyFoldersStrings
 
-try:
-    from src.gui.components.buttons import (
-        DestructiveButton,
-        PrimaryButton,
-        SecondaryButton,
-    )
-    from src.gui.components.loading_indicator import LoadingIndicator
-    from src.gui.components.modal import ConfirmationModal, Modal
-
-    _COMPONENTS_AVAILABLE = True
-except ImportError:
-    PrimaryButton = SecondaryButton = DestructiveButton = None
-    Modal = ConfirmationModal = LoadingIndicator = None
-    _COMPONENTS_AVAILABLE = False
-
-from PyQt5.QtWidgets import QPushButton as _QPushButton
-
-try:
-    from PyQt5.QtCore import QObject, Qt, QThread, pyqtSignal, pyqtSlot
-    from PyQt5.QtGui import QColor
-    from PyQt5.QtWidgets import (
-        QAbstractItemView,
-        QApplication,
-        QFileDialog,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QListWidget,
-        QListWidgetItem,
-        QMainWindow,
-        QMessageBox,
-        QProgressBar,
-        QPushButton,
-        QVBoxLayout,
-        QWidget,
-    )
-except ImportError:
-    print("PyQt5 not available. Please install PyQt5.")
-    sys.exit(1)
-
-# Import SafeStandardWindow for reliable menu integration
-try:
-    # Add the correct path for imports
-    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-    from src.gui.safe_standard_window import (
-        SafeStandardWindow as StandardWindow,
-    )
-
-    STANDARD_WINDOW_AVAILABLE = True
-except ImportError as e:
-    print(f"SafeStandardWindow not available: {e}")
-    # Try original StandardWindow as fallback
-    try:
-        from src.gui.standard_window import StandardWindow
-
-        STANDARD_WINDOW_AVAILABLE = True
-    except ImportError:
-        # Final fallback - minimal implementation
-        class StandardWindow(QMainWindow):
-            def __init__(self, title="Window", window_type="utility", parent=None):
-                super().__init__(parent)
-                self.setWindowTitle(title)
-
-            def ensure_menu_bar(self):
-                pass  # No-op for fallback
-
-        STANDARD_WINDOW_AVAILABLE = False
+# Legacy availability flags (kept for compatibility; the dependencies ship
+# with the application and are imported unconditionally).
+_COMPONENTS_AVAILABLE = True
+STANDARD_WINDOW_AVAILABLE = True
 
 
-# ---------------------------------------------------------------------------
-# GRD-1a: Guardian registration (graceful no-op when guardian absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
-
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
+def _emit_telemetry(event_type, **kw):
+    """TEL: forward telemetry events to the shared emitter."""
+    emit_telemetry(event_type, **kw)
 
 
-# ---------------------------------------------------------------------------
-# TEL: Telemetry helpers (graceful no-op when telemetry absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
-
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# STR: Centralised string constants with fallback (P1-C15 / STR-1)
-# ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import EmptyFolders as _EmptyFoldersStrings
-except ImportError:
-
-    class _EmptyFoldersStrings:  # type: ignore[no-redef]
-        TITLE = "Empty Folders Finder"
-        WINDOW_TITLE = "Empty Folders Finder — RFU"
-        LOADING = "Loading Empty Folders Finder…"
-        ERR_INIT_FAILED = (
-            "Could not start Empty Folders Finder. "
-            "Please try again or restart the application."
-        )
-        ERR_SCAN_FAILED = "Could not scan the selected directory. Please try again."
-        ERR_DELETE_FAILED = (
-            "Could not delete the selected folder. Please check permissions."
-        )
+logger = logging.getLogger(__name__)
 
 
 class EmptyFolderLogic(QObject):
@@ -143,7 +64,10 @@ class EmptyFolderLogic(QObject):
     def __init__(self) -> None:
         super().__init__()
         self._is_running = False
-        self._base_path = None
+        self._base_path: str | None = None
+        # Work items handed over by the GUI before the worker thread starts.
+        self.pending_path: str = ""
+        self.pending_folders: list[str] = []
 
     def stop(self) -> None:
         """Stop the operation."""
@@ -190,14 +114,13 @@ class EmptyFolderLogic(QObject):
                     f"Scan complete. Found {len(empty_folders)} empty folders."
                 )
 
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — surfaced via error_occurred signal to GUI
+        except Exception as e:  # ERR: non-fatal — surfaced via error_occurred signal to GUI
+            logger.exception("Empty folder scan failed for %s", start_path)
             self.error_occurred.emit(str(e))
         finally:
             self.finished.emit(True)
 
-    def delete_folders(self, folders: List[str]) -> None:
+    def delete_folders(self, folders: list[str]) -> None:
         """Delete the specified empty folders."""
         self._is_running = True
         deleted_count = 0
@@ -224,12 +147,10 @@ class EmptyFolderLogic(QObject):
                 else:
                     self.deletion_update.emit(folder, False)
                     failed_count += 1
-            except (
-                Exception
-            ) as e:  # ERR: non-fatal — surfaced via deletion_update signal; per-folder error
+            except OSError as e:  # ERR: non-fatal — surfaced via deletion_update signal; per-folder error
                 self.deletion_update.emit(folder, False)
                 failed_count += 1
-                msg = f"Failed to delete {folder}: {str(e)}"
+                msg = f"Failed to delete {folder}: {e!s}"
                 self.error_occurred.emit(msg)
 
         if self._is_running:
@@ -256,13 +177,14 @@ class EmptyFoldersGUI(StandardWindow):
 
             self._logger = get_log_manager().get_logger("EmptyFoldersGUI")
         except Exception:
+            logger.debug("Log manager unavailable; using std logging", exc_info=True)
             self._logger = logging.getLogger("EmptyFoldersGUI")
         self.setGeometry(100, 100, 800, 600)
 
-        self.current_path: Optional[str] = None
-        self.empty_folders: List[str] = []
-        self.logic: Optional[EmptyFolderLogic] = None
-        self.thread: Optional[QThread] = None
+        self.current_path: str | None = None
+        self.empty_folders: list[str] = []
+        self.logic: EmptyFolderLogic | None = None
+        self.thread: QThread | None = None  # type: ignore[assignment]  # legacy public attr shadows QObject.thread()
 
         self.init_ui()
         if STANDARD_WINDOW_AVAILABLE:
@@ -270,31 +192,34 @@ class EmptyFoldersGUI(StandardWindow):
         # Ensure menu bar exists (safe to call in both modes)
         self.ensure_menu_bar()
         register_gui_component(
-            self, tool_id="empty_folders", recovery_callback=self.degraded_fallback
+            self, tool_id="empty_folders", recovery_callback=self._degraded_recovery
         )
         _emit_telemetry("ui_view_load", tool_id="empty_folders")
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return hasattr(self, "results_list") and self.results_list is not None
-        except Exception:
+        except (AttributeError, RuntimeError):
             return False
 
     def degraded_fallback(self) -> None:
         """Enter degraded / read-only state (GRD-3b)."""
-        try:
+        with contextlib.suppress(AttributeError):
             self._logger.warning("EmptyFoldersGUI entering degraded mode")
-        except Exception:
-            pass
         _emit_telemetry(
             "ui_error_event", tool_id="empty_folders", error_type="degraded"
         )
+
+    def _degraded_recovery(self) -> bool:
+        """Guardian recovery hook: enter degraded mode, report not recovered."""
+        self.degraded_fallback()
+        return False
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -367,10 +292,7 @@ class EmptyFoldersGUI(StandardWindow):
         </ul>
         """
 
-        if Modal:
-            Modal("Empty Folders Finder Help", help_text, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Empty Folders Finder Help", help_text)
+        Modal("Empty Folders Finder Help", help_text, ["OK"], parent=self).exec_()
 
     def show_preferences(self):
         """Show Empty Folders preferences."""
@@ -382,10 +304,7 @@ class EmptyFoldersGUI(StandardWindow):
             "• Progress display settings\n\n"
             "Advanced preferences coming soon!"
         )
-        if Modal:
-            Modal("Empty Folders Finder Preferences", _msg, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Empty Folders Finder Preferences", _msg)
+        Modal("Empty Folders Finder Preferences", _msg, ["OK"], parent=self).exec_()
 
     def refresh_view(self):
         """Refresh/clear the current scan results."""
@@ -438,7 +357,7 @@ class EmptyFoldersGUI(StandardWindow):
             }}
         """
         )
-        _Btn = SecondaryButton if _COMPONENTS_AVAILABLE else _QPushButton
+        _Btn = SecondaryButton
         self.browse_button = _Btn("Browse...")
         self.browse_button.clicked.connect(self.select_directory)
         path_layout.addWidget(self.path_input)
@@ -447,12 +366,12 @@ class EmptyFoldersGUI(StandardWindow):
 
         # Control buttons
         control_layout = QHBoxLayout()
-        self.scan_button = (PrimaryButton if _COMPONENTS_AVAILABLE else _QPushButton)(
+        self.scan_button = PrimaryButton(
             "Scan for Empty Folders"
         )
         self.scan_button.clicked.connect(self.start_scan)
         self.scan_button.setEnabled(False)
-        self.stop_button = (SecondaryButton if _COMPONENTS_AVAILABLE else _QPushButton)(
+        self.stop_button = SecondaryButton(
             "Stop"
         )
         self.stop_button.clicked.connect(self.stop_operation)
@@ -476,22 +395,18 @@ class EmptyFoldersGUI(StandardWindow):
         # List control buttons
         list_control_layout = QHBoxLayout()
         self.select_all_button = (
-            SecondaryButton if _COMPONENTS_AVAILABLE else _QPushButton
+            SecondaryButton
         )("Select All")
         self.select_all_button.clicked.connect(self.select_all_folders)
         self.select_all_button.setEnabled(False)
         self.unselect_all_button = (
-            SecondaryButton if _COMPONENTS_AVAILABLE else _QPushButton
+            SecondaryButton
         )("Unselect All")
         self.unselect_all_button.clicked.connect(self.unselect_all_folders)
         self.unselect_all_button.setEnabled(False)
-        if _COMPONENTS_AVAILABLE:
-            self.delete_button = _ui_widget(SecondaryButton, 'Legacy.s6662750e03313bdd', 'setText')
-            self.delete_button.setStyleSheet(f"color: {token('semantic_error')};")
-            self.delete_button.clicked.connect(self.delete_selected)
-        else:
-            self.delete_button = _QPushButton("Delete Selected")
-            self.delete_button.clicked.connect(self.delete_selected)
+        self.delete_button = _ui_widget(SecondaryButton, 'Legacy.s6662750e03313bdd', 'setText')
+        self.delete_button.setStyleSheet(f"color: {token('semantic_error')};")
+        self.delete_button.clicked.connect(self.delete_selected)
         self.delete_button.setEnabled(False)
 
         list_control_layout.addWidget(self.select_all_button)
@@ -518,11 +433,8 @@ class EmptyFoldersGUI(StandardWindow):
         layout.addWidget(self.status_label)
 
         # Loading indicator (PERF-3a/3b)
-        if LoadingIndicator:
-            self._loading_indicator = LoadingIndicator(parent=self, message="Working…")
-            layout.addWidget(self._loading_indicator)
-        else:
-            self._loading_indicator = None
+        self._loading_indicator = LoadingIndicator(parent=self, message="Working…")
+        layout.addWidget(self._loading_indicator)
 
     def select_directory(self):
         """Select directory to scan."""
@@ -541,12 +453,9 @@ class EmptyFoldersGUI(StandardWindow):
     def start_scan(self):
         """Start scanning for empty folders."""
         if not self.current_path:
-            if Modal:
-                Modal(
-                    "Error", "Please select a directory first", ["OK"], parent=self
-                ).exec_()
-            else:
-                QMessageBox.warning(self, "Error", "Please select a directory first")
+            Modal(
+                "Error", "Please select a directory first", ["OK"], parent=self
+            ).exec_()
             return
 
         # Clear previous results
@@ -590,7 +499,7 @@ class EmptyFoldersGUI(StandardWindow):
         """Update status message."""
         self.status_label.setText(message)
 
-    def display_folders(self, folders: List[str]):
+    def display_folders(self, folders: list[str]):
         """Display found empty folders."""
         self.empty_folders = folders
 
@@ -611,7 +520,7 @@ class EmptyFoldersGUI(StandardWindow):
                 display_path = folder
 
             item = QListWidgetItem(display_path)
-            item.setData(Qt.UserRole, folder)  # Store full path
+            item.setData(Qt.ItemDataRole.UserRole, folder)  # Store full path
             self.results_list.addItem(item)
 
         self.status_label.setText(f"Found {len(folders)} empty folders")
@@ -629,42 +538,27 @@ class EmptyFoldersGUI(StandardWindow):
         """Delete selected empty folders."""
         selected_items = self.results_list.selectedItems()
         if not selected_items:
-            if Modal:
-                Modal(
-                    "Error", "Please select folders to delete", ["OK"], parent=self
-                ).exec_()
-            else:
-                QMessageBox.warning(self, "Error", "Please select folders to delete")
+            Modal(
+                "Error", "Please select folders to delete", ["OK"], parent=self
+            ).exec_()
             return
 
-        folders_to_delete: List[str] = [
-            item.data(Qt.UserRole) for item in selected_items
+        folders_to_delete: list[str] = [
+            item.data(Qt.ItemDataRole.UserRole) for item in selected_items
         ]
 
         # Confirm deletion
-        if ConfirmationModal:
-            dlg = ConfirmationModal(
-                "Confirm Deletion",
-                f"Delete {len(folders_to_delete)} empty folder"
-                f"{'s' if len(folders_to_delete) != 1 else ''}?\n\n"
-                "This action cannot be undone.",
-                confirm_text="Delete",
-                cancel_text="Cancel",
-                parent=self,
-            )
-            if not dlg.exec_():  # 0 = cancelled
-                return
-        else:
-            reply = QMessageBox.question(
-                self,
-                "Confirm Deletion",
-                f"Delete {len(folders_to_delete)} empty folders?\n\n"
-                "This action cannot be undone.",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
-            )
-            if reply != QMessageBox.Yes:
-                return
+        dlg = ConfirmationModal(
+            "Confirm Deletion",
+            f"Delete {len(folders_to_delete)} empty folder"
+            f"{'s' if len(folders_to_delete) != 1 else ''}?\n\n"
+            "This action cannot be undone.",
+            confirm_text="Delete",
+            cancel_text="Cancel",
+            parent=self,
+        )
+        if not dlg.exec_():  # 0 = cancelled
+            return
 
         self.status_label.setText("Deleting folders...")
 
@@ -697,7 +591,7 @@ class EmptyFoldersGUI(StandardWindow):
         # Find and update the item in the list
         for i in range(self.results_list.count()):
             item = self.results_list.item(i)
-            if item and item.data(Qt.UserRole) == folder_path:
+            if item and item.data(Qt.ItemDataRole.UserRole) == folder_path:
                 if success:
                     item.setForeground(QColor("gray"))
                     item.setText(f"[DELETED] {item.text()}")
@@ -747,10 +641,7 @@ class EmptyFoldersGUI(StandardWindow):
         # PERF-4b: stop indicator on error path
         if self._loading_indicator:
             self._loading_indicator.stop()
-        if Modal:
-            Modal("Error", error_message, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.critical(self, "Error", error_message)
+        Modal("Error", error_message, ["OK"], parent=self).exec_()
         self.operation_complete()
 
 

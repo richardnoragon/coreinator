@@ -1,4 +1,4 @@
-"""Core RFU package exports for centralized integrations."""
+"""Core coreinator package exports for centralized integrations."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from .config_manager import (
     resolve_validator_policy,
     update_validator_profile,
 )
+
+
 def __getattr__(name):
     """Keep typography and strings independent of optional identity services."""
     if name in __all__:

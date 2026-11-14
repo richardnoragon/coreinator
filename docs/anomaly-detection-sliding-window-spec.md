@@ -97,7 +97,7 @@ concurrently:
 1. Emit a `CRITICAL`-level structured log entry (fields: `user_id`,
    `event_type: "ANOMALY_DETECTED"`, `utc_timestamp`, `failure_count`,
    `window_start`, `window_end`).
-2. Surface an in-app alert in the RFU hub to all currently logged-in
+2. Surface an in-app alert in the Core-inator hub to all currently logged-in
    `admin`-role and `dev`-role users. The alert MUST appear in real time; no
    queuing or deferred display is permitted for the in-app channel.
 

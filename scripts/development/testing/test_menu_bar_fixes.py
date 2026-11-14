@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script to verify menu bar fixes for Richard's File Utilities tools.
+Test script to verify menu bar fixes for Core-inator tools.
 This script will test the tools that were reported as missing menu bars.
 """
 
@@ -107,7 +107,7 @@ def test_tool_menu_bars():
 
 def main():
     """Main function."""
-    print("Menu Bar Fix Test - Richard's File Utilities")
+    print("Menu Bar Fix Test - Core-inator")
     print("=" * 60)
 
     results = test_tool_menu_bars()

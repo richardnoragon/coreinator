@@ -1,9 +1,9 @@
 # Keybindings Implementation Plan
-## Richard's File Utilities - Comprehensive Integration Roadmap
+## Core-inator - Comprehensive Integration Roadmap
 
 ### Executive Summary
 
-This document provides a detailed implementation plan for integrating comprehensive keybindings functionality into the Richard's File Utilities (RFU) project. The plan addresses all requirements from the keybindings implementation checklist and provides a structured approach to enhance user experience through customizable keyboard shortcuts.
+This document provides a detailed implementation plan for integrating comprehensive keybindings functionality into the Core-inator project. The plan addresses all requirements from the keybindings implementation checklist and provides a structured approach to enhance user experience through customizable keyboard shortcuts.
 
 ### Table of Contents
 
@@ -24,11 +24,11 @@ This document provides a detailed implementation plan for integrating comprehens
 
 ### Project Structure Overview
 
-The RFU project follows a modular architecture with the following key components:
+The Core-inator project follows a modular architecture with the following key components:
 
 ```
 src/
-├── rfu/                          # Core RFU application
+├── rfu/                          # Core Core-inator application
 │   ├── gui/                      # GUI components
 │   │   ├── common/               # Shared GUI components
 │   │   │   ├── standard_window.py    # Base window class
@@ -363,7 +363,7 @@ docs/keybindings/
 **Modification Strategy:**
 ```python
 class StandardWindow(QMainWindow):
-    def __init__(self, title="RFU Utility", is_main_window=False):
+    def __init__(self, title="Core-inator Utility", is_main_window=False):
         super().__init__()
         # Existing initialization...
         
@@ -800,7 +800,7 @@ graph TD
 
 ## Conclusion
 
-This comprehensive implementation plan provides a structured approach to integrating advanced keybinding functionality into the Richard's File Utilities project. The plan addresses all requirements from the keybindings implementation checklist while maintaining compatibility with the existing codebase architecture.
+This comprehensive implementation plan provides a structured approach to integrating advanced keybinding functionality into the Core-inator project. The plan addresses all requirements from the keybindings implementation checklist while maintaining compatibility with the existing codebase architecture.
 
 Key success factors:
 - Phased implementation approach minimizes risk

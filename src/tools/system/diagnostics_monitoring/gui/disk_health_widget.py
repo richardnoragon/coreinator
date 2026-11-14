@@ -4,9 +4,9 @@ from src.rfu.localization import localized_widget as _ui_widget, bind_literal as
 from src.rfu import font_tokens
 import sys
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-try:
+if TYPE_CHECKING:
     from PyQt5.QtCore import Qt, QTimer, pyqtSignal
     from PyQt5.QtGui import QColor, QFont, QPainter, QPalette, QPixmap
     from PyQt5.QtWidgets import (
@@ -26,22 +26,47 @@ try:
         QWidget,
     )
 
+    from src.gui.components.buttons import SecondaryButton
     from src.gui.themes import ThemeManager, Typography, token
 
     PYQT5_AVAILABLE = True
-except ImportError:
-    PYQT5_AVAILABLE = False
+else:
+    try:
+        from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+        from PyQt5.QtGui import QColor, QFont, QPainter, QPalette, QPixmap
+        from PyQt5.QtWidgets import (
+            QFrame,
+            QGroupBox,
+            QHBoxLayout,
+            QLabel,
+            QMessageBox,
+            QProgressBar,
+            QPushButton,
+            QScrollArea,
+            QSplitter,
+            QTabWidget,
+            QTreeWidget,
+            QTreeWidgetItem,
+            QVBoxLayout,
+            QWidget,
+        )
 
-    # Create dummy classes for when PyQt5 is not available
-    class QWidget:
-        pass
+        from src.gui.components.buttons import SecondaryButton
+        from src.gui.themes import ThemeManager, Typography, token
 
-    class pyqtSignal:
-        def __init__(self, *args):
+        PYQT5_AVAILABLE = True
+    except ImportError:
+        PYQT5_AVAILABLE = False
+
+        # Create dummy classes for when PyQt5 is not available
+        class QWidget:
             pass
 
+        class pyqtSignal:
+            def __init__(self, *args):
+                pass
 
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 from ..monitors.disk_health.disk_monitor import DiskHealthMonitor
 
@@ -93,7 +118,7 @@ class DiskHealthWidget(QWidget):
             main_layout.addLayout(header_layout)
 
             # Main content splitter
-            splitter = QSplitter(Qt.Horizontal)
+            splitter = QSplitter(Qt.Orientation.Horizontal)
             main_layout.addWidget(splitter)
 
             # Left panel - Disk list
@@ -192,7 +217,7 @@ class DiskHealthWidget(QWidget):
             QGroupBox: Summary group box
         """
         try:
-            group = _ui_widget(QGroupBox, 'Legacy.s8e76a94ac8320d51', 'setTitle')
+            group: QGroupBox = _ui_widget(QGroupBox, 'Legacy.s8e76a94ac8320d51', 'setTitle')
             layout = QVBoxLayout(group)
 
             # Summary labels
@@ -417,16 +442,16 @@ class DiskHealthWidget(QWidget):
 
             # Apply styles to progress bars
             self.usage_progress.setStyleSheet(
-                """
-                QProgressBar {
+                f"""
+                QProgressBar {{
                     border: 2px solid grey;
                     border-radius: 5px;
                     text-align: center;
-                }
-                QProgressBar::chunk {
+                }}
+                QProgressBar::chunk {{
                     background-color: {token('semantic_success')};
                     border-radius: 3px;
-                }
+                }}
             """
             )
 
@@ -576,7 +601,7 @@ class DiskHealthWidget(QWidget):
             )
 
             # Store disk data
-            item.setData(0, Qt.UserRole, (device_id, disk_type, disk))
+            item.setData(0, Qt.ItemDataRole.UserRole, (device_id, disk_type, disk))
 
             # Apply health color
             health_color = QColor(
@@ -624,7 +649,7 @@ class DiskHealthWidget(QWidget):
             column: Selected column
         """
         try:
-            data = item.data(0, Qt.UserRole)
+            data = item.data(0, Qt.ItemDataRole.UserRole)
             if data:
                 device_id, disk_type, disk_info = data
                 self.update_disk_details(device_id, disk_type, disk_info)

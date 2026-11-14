@@ -57,7 +57,7 @@ class EmptyFoldersMigrationValidator:
                 print(f"  ❌ {file_path}")
 
         # Check original files were removed
-        original_files = ["empty_folders.py", "empty_folders.ui"]
+        original_files = ["src.tools.analysis.empty_folders.empty_folders.py", "src.tools.analysis.empty_folders.empty_folders.ui"]
         for file_path in original_files:
             if not Path(file_path).exists():
                 results["details"][
@@ -150,7 +150,7 @@ class EmptyFoldersMigrationValidator:
             "required_updates": [],
         }
 
-        # Check RFU Hub integration
+        # Check coreinator Hub integration
         try:
             rfuhub_file = Path("rfuhub.py")
             if rfuhub_file.exists():
@@ -169,15 +169,15 @@ class EmptyFoldersMigrationValidator:
                             "priority": "HIGH",
                         }
                     )
-                    print("  ❌ RFU Hub needs import update")
+                    print("  ❌ coreinator Hub needs import update")
                 else:
                     results["details"][
                         "rfuhub_integration"
                     ] = "✅ UPDATED OR N/A"
-                    print("  ✅ RFU Hub integration appears updated")
+                    print("  ✅ coreinator Hub integration appears updated")
 
         except Exception as e:
-            results["issues"].append(f"Error checking RFU Hub: {e}")
+            results["issues"].append(f"Error checking coreinator Hub: {e}")
 
         # Check test suite
         try:

@@ -1,7 +1,7 @@
-# Richard's File Utilities - Project Reorganization Summary
+# Core-inator - Project Reorganization Summary
 
 ## Overview
-This document summarizes the comprehensive reorganization of the Richard's File Utilities (RFU) project completed on July 29, 2025. The reorganization transformed a cluttered root directory with 100+ files into a clean, professional project structure with clear separation of concerns.
+This document summarizes the comprehensive reorganization of the Core-inator project completed on July 29, 2025. The reorganization transformed a cluttered root directory with 100+ files into a clean, professional project structure with clear separation of concerns.
 
 ## Reorganization Objectives
 ✅ **COMPLETED**: Create a completely new logical structure that separates source code, documentation, tests, and build artifacts into clear hierarchies
@@ -204,7 +204,7 @@ richard-file-utilities/
 
 ## Conclusion
 
-The reorganization successfully transformed the Richard's File Utilities project from a cluttered collection of files into a professional, maintainable codebase. The new structure provides:
+The reorganization successfully transformed the Core-inator project from a cluttered collection of files into a professional, maintainable codebase. The new structure provides:
 
 - **Clear separation of concerns**
 - **Logical grouping of related functionality**

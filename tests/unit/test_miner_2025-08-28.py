@@ -12,11 +12,13 @@ from PyQt5.QtWidgets import QApplication, QWidget
 from PyQt5.QtGui import QImage, QPixmap
 from PyQt5.QtCore import Qt
 import fitz  # PyMuPDF
+from pathlib import Path
 
 # Add src directory to path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 # Import the modules under test
+from src.tools.pdf_tools.pdf_view_analysis import miner
 from src.tools.pdf_tools.pdf_view_analysis.miner import MainWindow, PDFMiner
 
 
@@ -126,6 +128,7 @@ class TestPDFMiner:
         """Test page retrieval with zoom applied"""
         mock_fitz_open.return_value = self.mock_pdf_doc
         mock_page = Mock()
+        mock_page.rect.width, mock_page.rect.height = 800, 600  # also serves as first page
         mock_pixmap = Mock()
         mock_pixmap.samples = b'\x00' * 1000  # Mock image data
         mock_pixmap.width = 400
@@ -152,7 +155,7 @@ class TestPDFMiner:
                 mock_pixmap.width,
                 mock_pixmap.height,
                 mock_pixmap.stride,
-                QImage.Format_RGB888
+                mock_qimage.Format_RGB888  # the module's (patched) QImage
             )
             assert result == mock_qimage_instance
     
@@ -163,6 +166,7 @@ class TestPDFMiner:
         self.mock_first_page.rect.width = 1000  # Will result in default zoom
         mock_fitz_open.return_value = self.mock_pdf_doc
         mock_page = Mock()
+        mock_page.rect.width, mock_page.rect.height = 800, 600  # also serves as first page
         mock_pixmap = Mock()
         mock_pixmap.samples = b'\x00' * 1000
         mock_pixmap.width = 400
@@ -188,9 +192,8 @@ class TestPDFMiner:
     def test_get_page_invalid_page_number(self, mock_fitz_open):
         """Test page retrieval with invalid page number"""
         mock_fitz_open.return_value = self.mock_pdf_doc
-        self.mock_pdf_doc.load_page.side_effect = IndexError("Page index out of range")
-        
         miner = PDFMiner(self.test_pdf_path)
+        self.mock_pdf_doc.load_page.side_effect = IndexError("Page index out of range")
         
         with pytest.raises(IndexError):
             miner.get_page(10)  # Page doesn't exist
@@ -200,8 +203,9 @@ class TestPDFMiner:
         """Test successful text extraction"""
         mock_fitz_open.return_value = self.mock_pdf_doc
         mock_page = Mock()
+        mock_page.rect.width, mock_page.rect.height = 800, 600  # also serves as first page
         expected_text = "This is sample text from the PDF"
-        mock_page.getText.return_value = expected_text
+        mock_page.get_text.return_value = expected_text
         self.mock_pdf_doc.load_page.return_value = mock_page
         
         miner = PDFMiner(self.test_pdf_path)
@@ -209,14 +213,15 @@ class TestPDFMiner:
         
         assert result == expected_text
         self.mock_pdf_doc.load_page.assert_called_with(0)
-        mock_page.getText.assert_called_with('text')
+        mock_page.get_text.assert_called_with('text')
     
     @patch('src.tools.pdf_tools.pdf_view_analysis.miner.fitz.open')
     def test_get_text_empty_page(self, mock_fitz_open):
         """Test text extraction from empty page"""
         mock_fitz_open.return_value = self.mock_pdf_doc
         mock_page = Mock()
-        mock_page.getText.return_value = ""
+        mock_page.rect.width, mock_page.rect.height = 800, 600  # also serves as first page
+        mock_page.get_text.return_value = ""
         self.mock_pdf_doc.load_page.return_value = mock_page
         
         miner = PDFMiner(self.test_pdf_path)
@@ -228,9 +233,8 @@ class TestPDFMiner:
     def test_get_text_invalid_page_number(self, mock_fitz_open):
         """Test text extraction with invalid page number"""
         mock_fitz_open.return_value = self.mock_pdf_doc
-        self.mock_pdf_doc.load_page.side_effect = IndexError("Page index out of range")
-        
         miner = PDFMiner(self.test_pdf_path)
+        self.mock_pdf_doc.load_page.side_effect = IndexError("Page index out of range")
         
         with pytest.raises(IndexError):
             miner.get_text(-1)  # Invalid page number
@@ -243,7 +247,7 @@ class TestMainWindow:
     def setup_qapp(self):
         """Setup QApplication for GUI tests"""
         if not QApplication.instance():
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
         else:
             self.app = QApplication.instance()
         yield
@@ -251,13 +255,13 @@ class TestMainWindow:
     
     def setup_method(self):
         """Setup test data before each test"""
-        self.mock_ui_file = "miner.ui"
+        self.mock_ui_file = "src.tools.pdf_tools.pdf_view_analysis.miner.ui"
     
     @patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
     def test_main_window_initialization(self, mock_load_ui):
         """Test MainWindow initialization"""
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -266,7 +270,7 @@ class TestMainWindow:
             
             assert window.pdf_miner is None
             assert window.current_page == 0
-            mock_load_ui.assert_called_once_with('miner.ui', window)
+            mock_load_ui.assert_called_once_with(str(Path(miner.__file__).with_suffix('.ui')), window)
             mock_exit.triggered.connect.assert_called_once()
             mock_open.triggered.connect.assert_called_once()
     
@@ -281,9 +285,9 @@ class TestMainWindow:
         mock_pdf_miner_instance = Mock()
         mock_pdf_miner_class.return_value = mock_pdf_miner_instance
         
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open, \
-             patch.object(MainWindow, 'show_page') as mock_show_page:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open, \
+             patch.object(MainWindow, 'show_page', create=True) as mock_show_page:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -310,8 +314,8 @@ class TestMainWindow:
         # User cancels dialog
         mock_file_dialog.return_value = ("", "")
         
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -332,8 +336,8 @@ class TestMainWindow:
         mock_file_dialog.return_value = (test_filepath, "PDF files (*.pdf)")
         mock_pdf_miner_class.side_effect = RuntimeError("Invalid PDF")
         
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -346,9 +350,9 @@ class TestMainWindow:
     @patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
     def test_show_page_with_pdf_miner(self, mock_load_ui):
         """Test show_page with valid PDF miner"""
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open, \
-             patch.object(MainWindow, 'pdfView') as mock_pdf_view:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open, \
+             patch.object(MainWindow, 'pdfView', create=True) as mock_pdf_view:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -378,9 +382,9 @@ class TestMainWindow:
     @patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
     def test_show_page_without_pdf_miner(self, mock_load_ui):
         """Test show_page without PDF miner"""
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open, \
-             patch.object(MainWindow, 'pdfView') as mock_pdf_view:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open, \
+             patch.object(MainWindow, 'pdfView', create=True) as mock_pdf_view:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -397,9 +401,9 @@ class TestMainWindow:
     @patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
     def test_close_action(self, mock_load_ui):
         """Test window close action"""
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open, \
-             patch.object(MainWindow, 'close') as mock_close:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open, \
+             patch.object(MainWindow, 'close', create=True) as mock_close:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -418,7 +422,7 @@ class TestMainWindowEdgeCases:
     def setup_qapp(self):
         """Setup QApplication for GUI tests"""
         if not QApplication.instance():
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
         else:
             self.app = QApplication.instance()
         yield
@@ -441,9 +445,9 @@ class TestMainWindowEdgeCases:
     @patch('src.tools.pdf_tools.pdf_view_analysis.miner.QFileDialog.getOpenFileName')
     def test_multiple_pdf_opens(self, mock_file_dialog, mock_load_ui):
         """Test opening multiple PDFs in sequence"""
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open, \
-             patch.object(MainWindow, 'show_page') as mock_show_page:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open, \
+             patch.object(MainWindow, 'show_page', create=True) as mock_show_page:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()
@@ -474,7 +478,7 @@ class TestIntegration:
     def setup_qapp(self):
         """Setup QApplication for GUI tests"""
         if not QApplication.instance():
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
         else:
             self.app = QApplication.instance()
         yield
@@ -503,6 +507,7 @@ class TestIntegration:
         
         # Setup page mock for display
         mock_page = Mock()
+        mock_page.rect.width, mock_page.rect.height = 800, 600  # also serves as first page
         mock_pixmap = Mock()
         mock_pixmap.samples = b'\x00' * 1000
         mock_pixmap.width = 400
@@ -518,9 +523,9 @@ class TestIntegration:
         
         mock_pdf_doc.load_page.side_effect = load_page_side_effect
         
-        with patch.object(MainWindow, 'actionExit') as mock_exit, \
-             patch.object(MainWindow, 'actionOpen') as mock_open, \
-             patch.object(MainWindow, 'pdfView') as mock_pdf_view:
+        with patch.object(MainWindow, 'actionExit', create=True) as mock_exit, \
+             patch.object(MainWindow, 'actionOpen', create=True) as mock_open, \
+             patch.object(MainWindow, 'pdfView', create=True) as mock_pdf_view:
             
             mock_exit.triggered = Mock()
             mock_open.triggered = Mock()

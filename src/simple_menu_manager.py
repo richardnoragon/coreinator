@@ -1,5 +1,5 @@
 """
-Simple menu bar implementation used by the RFU Hub launcher.
+Simple menu bar implementation used by the coreinator Hub launcher.
 
 The original menu framework lived in legacy packages that are no longer
 shipped with the application.  This lightweight drop-in replacement keeps
@@ -8,25 +8,25 @@ those entry points alive so the rest of the hub does not need to change.
 
 from __future__ import annotations
 
-from src.rfu.localization import tr, bind_text
-
+import logging
 import sys
 import weakref
+from collections.abc import Callable, Iterable
 from html import escape
 from pathlib import Path
-from typing import Callable, Dict, Iterable, cast
-
-from src.rfu import ui_strings
+from typing import Any, cast
 
 from PyQt5.QtGui import QFont, QKeySequence
 
+from src.rfu import ui_strings
+from src.rfu.localization import bind_text, tr
+
 try:
-    from src.gui.themes import Typography as _Typography
+    from src.gui.themes import Typography as _ThemeTypography
+
+    _Typography: type[_ThemeTypography] | None = _ThemeTypography
 except ImportError:
-    try:
-        from gui.themes import Typography as _Typography
-    except ImportError:
-        _Typography = None
+    _Typography = None
 from PyQt5.QtWidgets import (
     QAction,
     QApplication,
@@ -62,6 +62,8 @@ SHORTCUT_DOC_CANDIDATES = [
     "docs/help_system/keybindings_reference.md",
 ]
 
+logger = logging.getLogger(__name__)
+
 LOG_FILE_CANDIDATES = [
     "src/logs/rfu.log",
     "logs/rfu.log",
@@ -73,9 +75,9 @@ class SimpleMenuManager:
 
     def __init__(self, parent_window):
         self.parent_window = parent_window
-        self.callbacks: Dict[str, Callable[[], None]] = {}
+        self.callbacks: dict[str, Callable[[], None]] = {}
         self._actions = {}
-        self._tool_windows = weakref.WeakValueDictionary()
+        self._tool_windows: weakref.WeakValueDictionary[int, Any] = weakref.WeakValueDictionary()
 
     def create_menubar(self) -> QMenuBar:
         menu_bar = getattr(self.parent_window, "menuBar", lambda: None)()
@@ -88,13 +90,14 @@ class SimpleMenuManager:
                 if hasattr(self.parent_window, "setMenuBar"):
                     self.parent_window.setMenuBar(menu_bar)
             except Exception:
+                logger.debug("Could not attach a real QMenuBar to the host", exc_info=True)
                 return cast(QMenuBar, menu_bar or QMenuBar())
 
         menubar_obj: QMenuBar = cast(QMenuBar, menu_bar)
         try:
             menubar_obj.clear()
         except Exception:
-            pass
+            logger.debug("Menu bar could not be cleared before rebuilding", exc_info=True)
 
         file_menu: QMenu = QMenu(tr("Menu.FILE"), menubar_obj)
         menubar_obj.addMenu(file_menu)
@@ -184,8 +187,10 @@ class SimpleMenuManager:
                     from src.core.preferences.manager import PreferenceManager
                     service.configure_preferences(PreferenceManager())
                 except Exception:
-                    import logging
-                    logging.getLogger(__name__).warning("Locale preferences unavailable; using the active session locale")
+                    logger.warning(
+                        "Locale preferences unavailable; using the active session locale",
+                        exc_info=True,
+                    )
             registry.register(tool_id="hub", menu="Tools", label="Menu.LOAD_PLUGIN",
                               accelerator="Ctrl+Shift+P", callback=self._load_plugin)
             registry.register(tool_id="hub", menu="Tools", label="MenuLabels.FILE_WORKFLOW",
@@ -201,7 +206,7 @@ class SimpleMenuManager:
             action.triggered.connect(self._return_to_hub)
             registry.menus["File"].insertAction(registry.menus["File"].actions()[0], action)
             hub_manager = getattr(self.parent_window.parent_hub, "menu_manager", None)
-            if hasattr(hub_manager, "_tool_windows"):
+            if hub_manager is not None and hasattr(hub_manager, "_tool_windows"):
                 hub_manager._tool_windows[id(self.parent_window)] = self.parent_window
         return menubar_obj
 
@@ -217,7 +222,10 @@ class SimpleMenuManager:
                 continue
             action = menu.addAction(ui_strings.Menu.REOPEN.format(tool=title))
             action.setStatusTip(title)
-            action.triggered.connect(lambda checked=False, ref=weakref.ref(window): self._show_window(ref))
+            action.triggered.connect(self._window_activator(weakref.ref(window)))
+
+    def _window_activator(self, reference):
+        return lambda _checked=False: self._show_window(reference)
 
     @staticmethod
     def _show_window(reference):
@@ -250,7 +258,7 @@ class SimpleMenuManager:
         if not path:
             return
         try:
-            locale, missing = service.load(path)
+            locale, _missing = service.load(path)
             service.switch(locale)
         except (ValueError, OSError):
             QMessageBox.warning(self.parent_window, "Language", "The language pack is invalid or unavailable.")
@@ -293,8 +301,9 @@ class SimpleMenuManager:
             self.parent_window.menu_registry.menus["Tools"].addAction(action)
 
     def _launch_plugin(self, entry):
-        from src.core.tool_lifecycle import resolve_tool_class
         from PyQt5.QtWidgets import QWidget
+
+        from src.core.tool_lifecycle import resolve_tool_class
         window = None
         try:
             existing = self._plugin_windows.get(entry.tool_id)
@@ -311,7 +320,7 @@ class SimpleMenuManager:
                 raise ValueError("Plugin entry point is unavailable")
             widget = cls()
             if not isinstance(widget, QWidget):
-                raise ValueError("Plugin entry point must construct a QWidget")
+                raise TypeError("Plugin entry point must construct a QWidget")
             window = QMainWindow(self.parent_window)
             window.parent_hub = self.parent_window
             window.tool_id = entry.tool_id
@@ -330,6 +339,7 @@ class SimpleMenuManager:
             self._plugin_windows[entry.tool_id] = window
             window.show()
         except Exception:
+            logger.exception("Plugin %s could not be launched", entry.tool_id)
             if window is not None:
                 window.deleteLater()
             QMessageBox.warning(self.parent_window, "Plugin", ui_strings.Menu.PLUGIN_ERROR)
@@ -385,9 +395,9 @@ class SimpleMenuManager:
     def _show_about(self) -> None:
         QMessageBox.about(
             self.parent_window,
-            "About Richard's File Utilities",
+            "About coreinator",
             (
-                "<h2>Richard's File Utilities</h2>"
+                "<h2>coreinator</h2>"
                 "<p>Version 3.0.0</p>"
                 "<p>Modular file, analysis, and security tooling suite.</p>"
                 "<p>© 2025 Richard Noragon</p>"
@@ -447,7 +457,7 @@ class SimpleMenuManager:
         log_text.setAccessibleName("Application log viewer")
         log_text.setReadOnly(True)
         log_text.setFont(
-            _Typography.monospace() if _Typography else QFont("Consolas", 9)
+            _Typography.monospace() if _Typography is not None else QFont("Consolas", 9)
         )
 
         log_text.setPlainText(self._load_log_content())
@@ -512,7 +522,7 @@ class SimpleMenuManager:
     @staticmethod
     def _default_help_content() -> str:
         return (
-            "<h2>Richard's File Utilities - User Guide</h2>"
+            "<h2>coreinator - User Guide</h2>"
             "<p>Official documentation is stored under the docs directory.</p>"
             "<p>Open the on-disk guide for the most up-to-date "
             "instructions.</p>"
@@ -539,12 +549,12 @@ def _launch_demo() -> None:
 
     app = QApplication(sys.argv)
     window = QMainWindow()
-    window.setWindowTitle("RFU Menu Manager Demo")
+    window.setWindowTitle("coreinator Menu Manager Demo")
     window.resize(960, 600)
 
     label = QLabel(
         "This demo window only exists to preview the SimpleMenuManager.\n"
-        "Launch the full RFU Hub via src/main.py for the complete experience."
+        "Launch the full coreinator Hub via src/main.py for the complete experience."
     )
     label.setWordWrap(True)
     label.setMargin(16)
@@ -555,7 +565,7 @@ def _launch_demo() -> None:
         status = QStatusBar(window)
         window.setStatusBar(status)
     status.showMessage("Ready")
-    window.status_bar = status  # type: ignore[attr-defined]
+    window.status_bar = status
 
     manager = SimpleMenuManager(window)
     manager.create_menubar()

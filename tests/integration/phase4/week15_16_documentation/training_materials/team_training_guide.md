@@ -1,13 +1,13 @@
 # Phase 4 Team Training Guide
 
-**Training Program:** RFU Integration Testing Optimization  
+**Training Program:** Core-inator Integration Testing Optimization  
 **Phase:** Phase 4 - Optimization and Maintenance  
 **Duration:** 2-3 training sessions (4-6 hours total)  
 **Target Audience:** Development Team, QA Engineers, DevOps Engineers
 
 ## Training Program Overview
 
-This comprehensive training program ensures all team members can effectively use and maintain the Phase 4 optimization systems for RFU integration testing.
+This comprehensive training program ensures all team members can effectively use and maintain the Phase 4 optimization systems for Core-inator integration testing.
 
 ### Learning Objectives
 
@@ -695,7 +695,7 @@ def performance_improvement_calculator():
 **Technical Requirements:**
 
 - Python 3.8+ development environment
-- Access to RFU repository and test infrastructure
+- Access to Core-inator repository and test infrastructure
 - Basic understanding of pytest and testing concepts
 - Familiarity with Git version control
 
@@ -703,7 +703,7 @@ def performance_improvement_calculator():
 
 - Understanding of integration testing concepts
 - Basic command-line proficiency
-- Familiarity with RFU system architecture
+- Familiarity with Core-inator system architecture
 - Experience with Phase 1-3 testing framework
 
 ### Training Delivery Methods

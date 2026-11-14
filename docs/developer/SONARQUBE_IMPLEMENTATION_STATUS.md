@@ -16,7 +16,7 @@ Issues where the same string literal is repeated multiple times, reducing mainta
 
 | File | Issue | Literal | Count | Status | 
 |------|-------|---------|-------|--------|
-| main.py | S1192 | "Richard's File Utilities" | 4 | 🔄 Pending |
+| main.py | S1192 | "Core-inator" | 4 | 🔄 Pending |
 | main.py | S1192 | "JSON Files ( *. json)" | 4 | 🔄 Pending |
 | main.py | S1192 | "Import Error" | 3 | 🔄 Pending |
 | main.py | S1192 | "Security Test" | 3 | 🔄 Pending |
@@ -171,7 +171,7 @@ Variables that are defined but never used.
 #### ✅ String Literal Duplication (S1192) - **COMPLETED: 20+ issues**
 | File | Issue | Status | Details |
 |------|-------|--------|---------|
-| main.py | "Richard's File Utilities" (6x) | ✅ Completed | Replaced with APP_NAME constant |
+| main.py | "Core-inator" (6x) | ✅ Completed | Replaced with APP_NAME constant |
 | main.py | "JSON Files (*.json)" (4x) | ✅ Completed | Replaced with JSON_FILES_FILTER constant |
 | main.py | "Import Error" (4x) | ✅ Completed | Replaced with IMPORT_ERROR constant |
 | main.py | "Security Test" (3x) | ✅ Completed | Replaced with SECURITY_TEST constant |

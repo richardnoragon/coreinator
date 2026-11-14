@@ -104,7 +104,7 @@ QMessageBox.warning(
 ### Core Features Preserved
 1. **Multi-pane layout management** - All layout modes (horizontal, vertical, grid) maintained
 2. **File explorer functionality** - Navigation, file operations, and display features intact
-3. **Tool integration** - All RFU tool launch methods functional
+3. **Tool integration** - All Core-inator tool launch methods functional
 4. **UI components** - Enhanced toolbar, status bar, and dock widgets preserved
 5. **Configuration management** - Settings persistence and restoration maintained
 6. **Cross-pane operations** - Copy, move, and synchronization features intact

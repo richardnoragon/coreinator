@@ -1,5 +1,5 @@
 """
-Enhanced Editor Module for Richard's File Utilities
+Enhanced Editor Module for coreinator
 
 This module provides advanced text editing capabilities with syntax highlighting,
 search/replace functionality, and comprehensive file operations.

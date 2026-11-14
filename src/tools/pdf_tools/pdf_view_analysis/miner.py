@@ -1,24 +1,24 @@
 # this is for doing some math operations
 import math
+import sys
+from pathlib import Path
 
 # this is for handling the PDF operations
 import fitz
 
 # importing Qt components
-from PyQt5 import QtWidgets, uic
-from PyQt5.QtWidgets import QMainWindow, QApplication, QFileDialog
+from PyQt5 import uic
 from PyQt5.QtGui import QImage, QPixmap
-import sys
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMainWindow
 
 # importing PhotoImage from tkinter
-from tkinter import PhotoImage
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         # Load the UI file
-        uic.loadUi("miner.ui", self)
+        uic.loadUi(str(Path(__file__).with_suffix(".ui")), self)
         self.pdf_miner = None
         self.current_page = 0
 
@@ -61,7 +61,8 @@ class PDFMiner:
         # getting the width value
         width = int(math.floor(self.width / 100.0) * 100)
         # zooming the page
-        self.zoom = zoomdict[width]
+        # (pages outside the tabulated widths use the default 0.8 zoom)
+        self.zoom = zoomdict.get(width, 0.8)
 
     # this will get the metadata from the document like
     # author, name of document, number of pages
@@ -99,7 +100,7 @@ class PDFMiner:
         # loading the page
         page = self.pdf.load_page(page_num)
         # getting text from the loaded page
-        text = page.getText("text")
+        text = page.get_text("text")
         # returning text
         return text
 

@@ -8,9 +8,9 @@ from .models import AppearanceProfile, UAPSettings
 from .service import UAPService
 
 __all__ = [
-    "UAPService",
-    "AppearanceProfile",
-    "UAPSettings",
     "FACTORY_DEFAULTS",
+    "AppearanceProfile",
+    "UAPService",
+    "UAPSettings",
     "get_platform_font_family",
 ]

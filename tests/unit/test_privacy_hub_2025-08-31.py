@@ -25,8 +25,9 @@ from unittest.mock import MagicMock, Mock, call, patch
 
 import pytest
 
+from src.rfu.ui_strings import Privacy as _PrivStrings
+
 # Add the source path to allow imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 # Import PyQt5 components for testing
 try:
@@ -78,7 +79,7 @@ class TestPrivacyToolsHub:
     def app(self):
         """Create QApplication for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -87,14 +88,8 @@ class TestPrivacyToolsHub:
     @pytest.fixture
     def mock_imports(self):
         """Mock all external imports."""
-        with patch.multiple(
-            'sys.modules',
-            **{
-                'gui.standard_window': Mock(),
-                'gui.themes': Mock()
-            }
-        ):
-            yield
+        # The hub imports its GUI dependencies through ``src.``; nothing to stub.
+        yield
     
     @pytest.fixture
     def privacy_hub(self, app, mock_imports):
@@ -107,7 +102,6 @@ class TestPrivacyToolsHub:
             PlatformUtils=self.mock_platform_utils,
             StandardWindow=Mock,
             ThemeManager=Mock(),
-            Colors=Mock(),
             Fonts=Mock()
         ):
             # Import and create the class
@@ -124,6 +118,7 @@ class TestPrivacyToolsHub:
                 hub.tools = self.mock_tools
                 hub.browser_detector = self.mock_browser_detector
                 hub.current_thread = None
+                hub._logger = Mock()
                 
                 # Mock UI components
                 hub.browser_list = Mock()
@@ -174,7 +169,6 @@ class TestPrivacyToolsHub:
             PlatformUtils=self.mock_platform_utils,
             StandardWindow=Mock,
             ThemeManager=Mock(),
-            Colors=Mock(),
             Fonts=Mock()
         ):
             from src.tools.privacy.privacy_tools.gui.privacy_hub import \
@@ -264,7 +258,8 @@ class TestPrivacyToolsHub:
         assert 'Secure deletion: Yes' in call_args
         assert 'Items to delete: 2' in call_args
     
-    def test_preview_trash_operation_error(self, privacy_hub):
+    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.Modal')
+    def test_preview_trash_operation_error(self, mock_modal, privacy_hub):
         """Test trash operation preview with error."""
         from src.tools.privacy.privacy_tools.gui.privacy_hub import \
             PrivacyToolsHub
@@ -278,10 +273,10 @@ class TestPrivacyToolsHub:
         # Call the method
         PrivacyToolsHub._preview_trash_operation(privacy_hub)
         
-        # Verify error dialog is shown
-        privacy_hub.show_error_dialog.assert_called_once_with(
-            "Preview Error", "Failed to preview operation: Preview failed"
-        )
+        # Verify the error modal is shown
+        mock_modal.assert_called_once()
+        assert mock_modal.call_args[0][1] == _PrivStrings.ERR_PREVIEW_FAILED
+        mock_modal.return_value.exec_.assert_called_once()
     
     def test_preview_cookies_operation_success(self, privacy_hub):
         """Test successful cookies operation preview."""
@@ -437,17 +432,16 @@ class TestPrivacyToolsHub:
         # Verify tool is not called
         self.mock_tools['cookies'].run_in_thread.assert_not_called()
     
-    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.QMessageBox')
-    def test_quick_clean_all_confirmed(self, mock_qmessagebox, privacy_hub):
-        """Test quick clean all operation when confirmed."""
+    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.ConfirmationModal')
+    def test_quick_clean_all_confirmed(self, mock_confirm, privacy_hub):
+        """Quick clean all asks for confirmation first."""
+        from PyQt5.QtWidgets import QDialog
+
         from src.tools.privacy.privacy_tools.gui.privacy_hub import \
             PrivacyToolsHub
 
-        # Configure message box to return Yes
-        mock_qmessagebox.question.return_value = mock_qmessagebox.Yes
-        mock_qmessagebox.Yes = 1  # Mock value
-        mock_qmessagebox.No = 0   # Mock value
-        
+        mock_confirm.return_value.exec_.return_value = QDialog.Accepted
+
         # Configure execute cookies operation mock
         with patch.object(PrivacyToolsHub, '_execute_cookies_operation') as mock_execute:
             # Call the method
@@ -460,17 +454,16 @@ class TestPrivacyToolsHub:
             # Verify cookies operation is executed
             mock_execute.assert_called_once()
     
-    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.QMessageBox')
-    def test_quick_clean_all_cancelled(self, mock_qmessagebox, privacy_hub):
-        """Test quick clean all operation when cancelled."""
+    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.ConfirmationModal')
+    def test_quick_clean_all_cancelled(self, mock_confirm, privacy_hub):
+        """Quick clean all asks for confirmation first."""
+        from PyQt5.QtWidgets import QDialog
+
         from src.tools.privacy.privacy_tools.gui.privacy_hub import \
             PrivacyToolsHub
 
-        # Configure message box to return No
-        mock_qmessagebox.question.return_value = mock_qmessagebox.No
-        mock_qmessagebox.Yes = 1  # Mock value
-        mock_qmessagebox.No = 0   # Mock value
-        
+        mock_confirm.return_value.exec_.return_value = QDialog.Rejected
+
         # Configure execute cookies operation mock
         with patch.object(PrivacyToolsHub, '_execute_cookies_operation') as mock_execute:
             # Call the method
@@ -599,8 +592,8 @@ class TestPrivacyToolsHub:
         # Verify status message is shown
         privacy_hub.show_status_message.assert_called_once_with("Status updated")
     
-    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.QMessageBox')
-    def test_close_event_with_running_thread_accept(self, mock_qmessagebox, privacy_hub):
+    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.Modal')
+    def test_close_event_with_running_thread_accept(self, mock_modal, privacy_hub):
         """Test close event with running thread - user accepts."""
         from src.tools.privacy.privacy_tools.gui.privacy_hub import \
             PrivacyToolsHub
@@ -612,10 +605,9 @@ class TestPrivacyToolsHub:
         mock_thread.wait = Mock()
         privacy_hub.current_thread = mock_thread
         
-        # Configure message box
-        mock_qmessagebox.question.return_value = mock_qmessagebox.Yes
-        mock_qmessagebox.Yes = 1
-        mock_qmessagebox.No = 0
+        from PyQt5.QtWidgets import QDialog
+
+        mock_modal.return_value.exec_.return_value = QDialog.Accepted
         
         # Create mock event
         mock_event = Mock()
@@ -634,8 +626,8 @@ class TestPrivacyToolsHub:
         # Verify event is accepted
         mock_event.accept.assert_called_once()
     
-    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.QMessageBox')
-    def test_close_event_with_running_thread_reject(self, mock_qmessagebox, privacy_hub):
+    @patch('src.tools.privacy.privacy_tools.gui.privacy_hub.Modal')
+    def test_close_event_with_running_thread_reject(self, mock_modal, privacy_hub):
         """Test close event with running thread - user rejects."""
         from src.tools.privacy.privacy_tools.gui.privacy_hub import \
             PrivacyToolsHub
@@ -645,10 +637,9 @@ class TestPrivacyToolsHub:
         mock_thread.isRunning.return_value = True
         privacy_hub.current_thread = mock_thread
         
-        # Configure message box
-        mock_qmessagebox.question.return_value = mock_qmessagebox.No
-        mock_qmessagebox.Yes = 1
-        mock_qmessagebox.No = 0
+        from PyQt5.QtWidgets import QDialog
+
+        mock_modal.return_value.exec_.return_value = QDialog.Rejected
         
         # Create mock event
         mock_event = Mock()

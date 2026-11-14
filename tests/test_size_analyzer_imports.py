@@ -75,7 +75,7 @@ def test_class_instantiation():
         # Create QApplication if it doesn't exist
         app = QApplication.instance()
         if app is None:
-            app = QApplication(sys.argv)
+            app = (QApplication.instance() or QApplication(sys.argv))
 
         # Test SizeAnalyzerGUI instantiation
         from src.tools.analysis.size_analyzer import SizeAnalyzerGUI

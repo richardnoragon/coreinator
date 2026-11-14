@@ -2,11 +2,11 @@
 
 ## Overview
 
-This document outlines the comprehensive integration of the enhanced PDF Tools tabbed interface into the main Richard's File Utilities (RFU) hub, replacing the simple PDF Tools buttons with a sophisticated tabbed sub-interface system.
+This document outlines the comprehensive integration of the enhanced PDF Tools tabbed interface into the main Core-inator hub, replacing the simple PDF Tools buttons with a sophisticated tabbed sub-interface system.
 
 ## Current State Analysis
 
-### Main RFU Hub Structure
+### Main Core-inator Hub Structure
 - **File**: [`main.py`](main.py)
 - **Current PDF Integration**: Lines 105-111, 303-313
 - **Current Implementation**: Simple button-based approach with separate tool launches
@@ -29,7 +29,7 @@ Replace the current simple PDF Tools tab with a comprehensive tabbed sub-interfa
 class EnhancedPDFToolsWidget(QWidget):
     """
     Comprehensive PDF Tools widget with tabbed sub-interface
-    integrated into the main RFU hub
+    integrated into the main Core-inator hub
     """
     
     def __init__(self, parent=None):
@@ -49,7 +49,7 @@ class EnhancedPDFToolsWidget(QWidget):
 
 ### 2. Tab Structure Integration
 
-#### Main RFU Hub Tabs:
+#### Main Core-inator Hub Tabs:
 1. File Management
 2. File Operations  
 3. Analysis
@@ -160,7 +160,7 @@ class PDFToolsPerformanceManager:
 1. **Error Handling Integration**
    - Implement `PDFToolsErrorHandler`
    - Add comprehensive logging
-   - Integrate with main RFU error system
+   - Integrate with main Core-inator error system
 
 2. **Performance Optimization**
    - Implement `PDFToolsPerformanceManager`
@@ -216,10 +216,10 @@ def optimize_pdf_tools_performance(self):
 
 ## Styling and Theming Integration
 
-### Consistent with RFU Hub Theme:
-- **Color Scheme**: Maintain RFU hub color palette
+### Consistent with Core-inator Hub Theme:
+- **Color Scheme**: Maintain Core-inator hub color palette
 - **Typography**: Use consistent fonts and sizing
-- **Layout**: Follow RFU hub spacing and alignment patterns
+- **Layout**: Follow Core-inator hub spacing and alignment patterns
 - **Interactive Elements**: Match hover and click behaviors
 
 ### Enhanced PDF Tools Styling:
@@ -292,7 +292,7 @@ highlighter.highlight_terms(search_terms)
 - Performance optimization features
 
 ### Integration Testing:
-- PDF tools within RFU hub
+- PDF tools within Core-inator hub
 - Tab switching and navigation
 - Data sharing between tools
 - Error propagation and handling
@@ -324,7 +324,7 @@ highlighter.highlight_terms(search_terms)
 
 ### Functionality:
 - ✅ All 19 PDF operations accessible via tabbed interface
-- ✅ Seamless integration with RFU hub navigation
+- ✅ Seamless integration with Core-inator hub navigation
 - ✅ Robust error handling and recovery
 - ✅ Efficient state management and data sharing
 
@@ -336,7 +336,7 @@ highlighter.highlight_terms(search_terms)
 
 ### User Experience:
 - ✅ Intuitive navigation and workflow
-- ✅ Consistent styling with RFU hub
+- ✅ Consistent styling with Core-inator hub
 - ✅ Comprehensive error messages and guidance
 - ✅ Efficient multi-tool workflows
 
@@ -352,4 +352,4 @@ highlighter.highlight_terms(search_terms)
 
 ---
 
-*This integration plan provides a comprehensive roadmap for transforming the PDF Tools section of the RFU hub into a sophisticated, tabbed sub-interface system that maintains the hub's usability while dramatically expanding PDF processing capabilities.*
+*This integration plan provides a comprehensive roadmap for transforming the PDF Tools section of the Core-inator hub into a sophisticated, tabbed sub-interface system that maintains the hub's usability while dramatically expanding PDF processing capabilities.*

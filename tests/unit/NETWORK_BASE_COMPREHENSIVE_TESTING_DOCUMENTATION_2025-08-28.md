@@ -319,7 +319,7 @@ pytest test_network_base_2025-08-28.py -v -s --tb=long --pdb
 
 ### Related Documentation
 - NetworkBase Module Architecture
-- RFU Network Connectivity Framework
+- Core-inator Network Connectivity Framework
 - PyQt5 Integration Patterns
 - Pytest Best Practices
 
@@ -333,5 +333,5 @@ pytest test_network_base_2025-08-28.py -v -s --tb=long --pdb
 
 **Document Version:** 1.0  
 **Last Updated:** 2025-08-28  
-**Maintainer:** RFU Development Team  
+**Maintainer:** Core-inator Development Team  
 **Review Schedule:** Monthly

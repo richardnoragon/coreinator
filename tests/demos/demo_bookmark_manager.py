@@ -118,7 +118,7 @@ def launch_bookmark_manager():
         # Create application
         app = QApplication.instance()
         if app is None:
-            app = QApplication(sys.argv)
+            app = (QApplication.instance() or QApplication(sys.argv))
 
         # Create and show bookmark manager
         bookmark_manager = BookmarkManagerGUI()

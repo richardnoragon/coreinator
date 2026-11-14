@@ -33,7 +33,7 @@ class Phase8MetricsGenerator:
         # Test suite registry from execution plan documentation
         self.test_suites = {
             "test_rfu_core_comprehensive.py": {
-                "description": "RFU Core Module Testing",
+                "description": "coreinator Core Module Testing",
                 "category": "core_modules",
                 "expected_tests": 9,
                 "quality_standard": "zero_tolerance",
@@ -189,7 +189,7 @@ class Phase8MetricsGenerator:
         # Based on documented test execution results
         function_coverage_data = {
             "rfu_core_modules": {
-                "total_functions": 47,  # Functions in RFU core modules
+                "total_functions": 47,  # Functions in coreinator core modules
                 "tested_functions": 42,  # Based on comprehensive test results
                 "coverage_percentage": 89.4,
             },
@@ -282,7 +282,7 @@ class Phase8MetricsGenerator:
         # Based on infrastructure validation results
         module_coverage_data = {
             "rfu_package": {
-                "total_modules": 5,  # RFU package modules
+                "total_modules": 5,  # coreinator package modules
                 "tested_modules": 5,  # All successfully imported and tested
                 "coverage_percentage": 100.0,
             },

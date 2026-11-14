@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Environment Manager for RFU Integration Testing
+Environment Manager for coreinator Integration Testing
 Phase 1: Foundation Setup - Environment Provisioning and Management
 
 This script provides comprehensive environment management capabilities for
@@ -24,7 +24,7 @@ import yaml
 
 
 class EnvironmentManager:
-    """Comprehensive environment management for RFU integration testing."""
+    """Comprehensive environment management for coreinator integration testing."""
 
     def __init__(self, base_path: str = None):
         self.base_path = (
@@ -174,7 +174,7 @@ class EnvironmentManager:
             timeout = db_config.get("timeout", 30)
             conn.execute(f"PRAGMA busy_timeout = {timeout * 1000}")
 
-            # Create basic tables for RFU
+            # Create basic tables for coreinator
             self._create_database_schema(conn)
 
             # Load sample data if specified
@@ -196,7 +196,7 @@ class EnvironmentManager:
             return False
 
     def _create_database_schema(self, conn: sqlite3.Connection):
-        """Create the basic database schema for RFU testing."""
+        """Create the basic database schema for coreinator testing."""
         schema_sql = """
         -- Files table
         CREATE TABLE IF NOT EXISTS files (
@@ -874,7 +874,7 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(
-        description="RFU Integration Test Environment Manager"
+        description="coreinator Integration Test Environment Manager"
     )
     parser.add_argument(
         "action",

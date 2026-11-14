@@ -205,7 +205,7 @@ class TestExecutionManager:
             "execution_metadata": {
                 "timestamp": self.execution_timestamp.isoformat(),
                 "date": self.date_suffix,
-                "target_module": "extract_text.py",
+                "target_module": "src.tools.pdf_tools.pdf_content_extraction.extract_text.py",
                 "test_framework": "pytest",
                 "python_version": sys.version,
                 "platform": sys.platform,

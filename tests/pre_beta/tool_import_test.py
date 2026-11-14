@@ -21,7 +21,7 @@ sys.path.insert(0, project_root)
 
 def test_tool_imports():
     """Test importing all the fixed tools."""
-    print("RFU Tool Import Test Suite")
+    print("coreinator Tool Import Test Suite")
     print("=" * 50)
 
     # List of tools to test

@@ -1,11 +1,29 @@
-import sys
 import os
-from PyQt5 import QtWidgets, uic
-from PyQt5.QtWidgets import QFileDialog, QMessageBox
-import pdfplumber
-from log_config import setup_logger
+import sys
+from functools import partial
+from types import SimpleNamespace
 
+import pdfplumber
+from PyQt5 import QtWidgets
+from PyQt5.QtWidgets import QFileDialog, QMessageBox
+
+from src.core.runtime_env import interactive_dialogs_allowed
 from src.gui.components.loading_indicator import LoadingIndicator
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
+
+
+def _notify(kind, parent, title, message):
+    if interactive_dialogs_allowed():
+        getattr(QMessageBox, kind)(parent, title, message)
+    else:
+        logger.warning('%s: %s', title, message)
+
+
+_notifications = SimpleNamespace(
+    critical=partial(_notify, 'critical'),
+    warning=partial(_notify, 'warning'),
+    information=partial(_notify, 'information'),
+)
 
 # Set up logger
 logger = setup_logger(__name__)
@@ -22,7 +40,7 @@ def _parse_page_selection(
         return [int(page) for page in pages]
 
     try:
-        page_list = []
+        page_list: list[int] = []
         for part in pages.split(","):
             if "-" in part:
                 start, end = map(int, part.split("-"))
@@ -32,7 +50,7 @@ def _parse_page_selection(
         return page_list
     except ValueError:
         logger.error("Invalid page range format: %s", pages)
-        QMessageBox.critical(None, "Error", "Invalid page range format")
+        _notifications.critical(None, "Error", "Invalid page range format")
         return None
 
 
@@ -50,15 +68,14 @@ def _extract_pages_text(pdf, page_list: list[int]) -> str:
             else:
                 logger.warning("Page %d out of range", page_index + 1)
         except Exception as e:
-            logger.error(
-                "Error extracting text from page %d: %s",
-                page_index + 1,
-                str(e),
+            logger.exception(
+                "Error extracting text from page %d",
+                page_index + 1
             )
-            QMessageBox.warning(
+            _notifications.warning(
                 None,
                 "Warning",
-                f"Error extracting text from page {page_index + 1}: {str(e)}",
+                f"Error extracting text from page {page_index + 1}: {e!s}",
             )
     return "".join(text_parts)
 
@@ -70,13 +87,13 @@ def _save_text(output_file: str, text: str) -> bool:
         logger.info("Text saved to file: %s", output_file)
         return True
     except Exception as e:
-        logger.error("Error saving text to file: %s", str(e))
-        QMessageBox.critical(None, "Error", f"Error saving text to file: {str(e)}")
+        logger.exception('Error saving text to file')
+        _notifications.critical(None, "Error", f"Error saving text to file: {e!s}")
         return False
 
 
 def extract_text_from_pdf(
-    input_file: str, output_file: str = None, pages: str | tuple[int, ...] | list[int] | None = None
+    input_file: str, output_file: str | None = None, pages: str | tuple[int, ...] | list[int] | None = None
 ) -> str | bool:
     """Extract text from a PDF file"""
     try:
@@ -84,7 +101,7 @@ def extract_text_from_pdf(
 
         if not os.path.exists(input_file):
             logger.error("Input file not found: %s", input_file)
-            QMessageBox.critical(None, "Error", f"Input file not found: {input_file}")
+            _notifications.critical(None, "Error", f"Input file not found: {input_file}")
             return False
 
         try:
@@ -106,40 +123,58 @@ def extract_text_from_pdf(
                 return text
 
         except Exception as e:
-            logger.error("Error opening PDF: %s", str(e))
-            QMessageBox.critical(None, "Error", f"Error opening PDF: {str(e)}")
+            logger.exception('Error opening PDF')
+            _notifications.critical(None, "Error", f"Error opening PDF: {e!s}")
             return False
 
     except Exception as e:
-        logger.error(
-            "Unexpected error during text extraction: %s",
-            str(e),
-            exc_info=True,
-        )
-        QMessageBox.critical(None, "Error", f"Unexpected error during text extraction: {str(e)}")
+        logger.exception('Unexpected error during text extraction')
+        _notifications.critical(None, "Error", f"Unexpected error during text extraction: {e!s}")
         return False
 
 
 class ExtractTextUI(QtWidgets.QMainWindow):
     def __init__(self):
         try:
-            super(ExtractTextUI, self).__init__()
+            super().__init__()
             logger.info("Initializing Extract Text UI")
 
             # Load UI
-            uic.loadUi("extract_text.ui", self)
-            logger.debug("UI file loaded successfully")
+            body = QtWidgets.QWidget(self)
+            layout = QtWidgets.QVBoxLayout(body)
+            self.inputFileEdit = QtWidgets.QLineEdit()
+            self.inputFileEdit.setReadOnly(True)
+            self.browseButton = QtWidgets.QPushButton('Open PDF')
+            self.pagesEdit = QtWidgets.QLineEdit()
+            self.pagesEdit.setPlaceholderText('Pages, e.g. 1,3 (blank for all)')
+            self.extractButton = QtWidgets.QPushButton('Extract text')
+            self.outputText = QtWidgets.QPlainTextEdit()
+            self.outputText.setReadOnly(True)
+            self.saveButton = QtWidgets.QPushButton('Save text as…')
+            for widget in (self.inputFileEdit, self.browseButton, self.pagesEdit,
+                           self.extractButton, self.outputText, self.saveButton):
+                layout.addWidget(widget)
+            self.setCentralWidget(body)
+            self.setWindowTitle('coreinator — PDF text extractor')
+            self.resize(800, 600)
+            self.actionExit = QtWidgets.QAction('Exit', self)
+            menu_bar = QtWidgets.QMenuBar(self)
+            self.setMenuBar(menu_bar)
+            file_menu = QtWidgets.QMenu('File', menu_bar)
+            menu_bar.addMenu(file_menu)
+            file_menu.addAction(self.actionExit)
+            logger.debug("UI initialized successfully")
 
             # Add progress bar
             self.progressBar = LoadingIndicator(parent=self, message="Working...")
-            self.statusBar().addPermanentWidget(self.progressBar)
+            self._status_bar().addPermanentWidget(self.progressBar)
             self.progressBar.hide()
 
             # Connect signals
             self.browseButton.clicked.connect(self.browse_file)
             self.extractButton.clicked.connect(self.extract_text)
             self.saveButton.clicked.connect(self.save_text)
-            self.actionExit.triggered.connect(self.close)
+            self.actionExit.triggered.connect(self._close_window)
 
             # Initialize state
             self.current_file = None
@@ -150,12 +185,23 @@ class ExtractTextUI(QtWidgets.QMainWindow):
             self.show()
 
         except Exception as e:
-            logger.error("Failed to initialize UI: %s", str(e), exc_info=True)
-            QMessageBox.critical(
-                self, "Error", f"Failed to initialize UI: {str(e)}"
+            logger.exception('Failed to initialize UI')
+            _notifications.critical(
+                self, "Error", f"Failed to initialize UI: {e!s}"
             )
             self.close()
 
+
+    def _close_window(self) -> None:
+        self.close()
+
+    def _status_bar(self) -> QtWidgets.QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QtWidgets.QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def browse_file(self):
         try:
             filename, _ = QFileDialog.getOpenFileName(
@@ -170,16 +216,16 @@ class ExtractTextUI(QtWidgets.QMainWindow):
                 self.outputText.clear()
 
         except Exception as e:
-            logger.error("Error browsing file: %s", str(e))
-            QMessageBox.critical(
-                self, "Error", f"Error browsing file: {str(e)}"
+            logger.exception('Error browsing file')
+            _notifications.critical(
+                self, "Error", f"Error browsing file: {e!s}"
             )
 
     def extract_text(self):
         try:
             if not self.current_file:
                 logger.warning("No input file selected")
-                QMessageBox.warning(
+                _notifications.warning(
                     self, "Warning", "Please select a PDF file first!"
                 )
                 return
@@ -198,7 +244,7 @@ class ExtractTextUI(QtWidgets.QMainWindow):
                         "Invalid page numbers format: %s",
                         self.pagesEdit.text(),
                     )
-                    QMessageBox.warning(
+                    _notifications.warning(
                         self,
                         "Error",
                         "Invalid page numbers! Use comma-separated numbers.",
@@ -208,18 +254,18 @@ class ExtractTextUI(QtWidgets.QMainWindow):
             self.progressBar.start()
             self.progressBar.set_progress(0)
             self.outputText.clear()
-            self.statusBar().showMessage("Loading document...")
+            self._status_bar().showMessage("Loading document...")
             QtWidgets.QApplication.processEvents()
 
             try:
                 # Initialize document
                 self.progressBar.set_progress(20)
-                self.statusBar().showMessage("Analyzing document...")
+                self._status_bar().showMessage("Analyzing document...")
                 QtWidgets.QApplication.processEvents()
 
                 # Extract text
                 self.progressBar.set_progress(40)
-                self.statusBar().showMessage("Extracting text...")
+                self._status_bar().showMessage("Extracting text...")
                 QtWidgets.QApplication.processEvents()
 
                 result = extract_text_from_pdf(self.current_file, pages=pages)
@@ -229,35 +275,31 @@ class ExtractTextUI(QtWidgets.QMainWindow):
                     logger.info("Text extracted successfully")
                     self.outputText.setPlainText(result)
                     self.saveButton.setEnabled(True)
-                    self.statusBar().showMessage(
+                    self._status_bar().showMessage(
                         "Text extraction complete", 3000
                     )
                 else:
                     logger.warning("Text extraction failed")
-                    QMessageBox.warning(
+                    _notifications.warning(
                         self, "Warning", "Failed to extract text!"
                     )
-                    self.statusBar().showMessage(
+                    self._status_bar().showMessage(
                         "Text extraction failed", 3000
                     )
 
             except Exception as e:
-                logger.error(
-                    "Error during text extraction: %s", str(e), exc_info=True
+                logger.exception('Error during text extraction')
+                _notifications.critical(
+                    self, "Error", f"Error during text extraction: {e!s}"
                 )
-                QMessageBox.critical(
-                    self, "Error", f"Error during text extraction: {str(e)}"
-                )
-                self.statusBar().showMessage("Error during extraction", 3000)
+                self._status_bar().showMessage("Error during extraction", 3000)
 
         except Exception as e:
-            logger.error(
-                "Error in extract operation: %s", str(e), exc_info=True
+            logger.exception('Error in extract operation')
+            _notifications.critical(
+                self, "Error", f"Error in extract operation: {e!s}"
             )
-            QMessageBox.critical(
-                self, "Error", f"Error in extract operation: {str(e)}"
-            )
-            self.statusBar().showMessage("Error occurred", 3000)
+            self._status_bar().showMessage("Error occurred", 3000)
 
         finally:
             self.progressBar.stop()
@@ -266,7 +308,7 @@ class ExtractTextUI(QtWidgets.QMainWindow):
         try:
             if not self.outputText.toPlainText():
                 logger.warning("No text to save")
-                QMessageBox.warning(self, "Warning", "No text to save!")
+                _notifications.warning(self, "Warning", "No text to save!")
                 return
 
             filename, _ = QFileDialog.getSaveFileName(
@@ -276,7 +318,7 @@ class ExtractTextUI(QtWidgets.QMainWindow):
             if filename:
                 self.progressBar.start()
                 self.progressBar.set_progress(0)
-                self.statusBar().showMessage("Saving text...")
+                self._status_bar().showMessage("Saving text...")
                 QtWidgets.QApplication.processEvents()
 
                 try:
@@ -285,26 +327,26 @@ class ExtractTextUI(QtWidgets.QMainWindow):
                         f.write(self.outputText.toPlainText())
 
                     self.progressBar.set_progress(100)
-                    QMessageBox.information(
+                    _notifications.information(
                         self,
                         "Success",
                         f"Text saved successfully!\nSaved to: {filename}",
                     )
-                    self.statusBar().showMessage("Save complete", 3000)
+                    self._status_bar().showMessage("Save complete", 3000)
 
                 except Exception as e:
-                    logger.error("Error saving text: %s", str(e))
-                    QMessageBox.critical(
-                        self, "Error", f"Error saving text: {str(e)}"
+                    logger.exception('Error saving text')
+                    _notifications.critical(
+                        self, "Error", f"Error saving text: {e!s}"
                     )
-                    self.statusBar().showMessage("Error saving text", 3000)
+                    self._status_bar().showMessage("Error saving text", 3000)
 
         except Exception as e:
-            logger.error("Error in save operation: %s", str(e))
-            QMessageBox.critical(
-                self, "Error", f"Error in save operation: {str(e)}"
+            logger.exception('Error in save operation')
+            _notifications.critical(
+                self, "Error", f"Error in save operation: {e!s}"
             )
-            self.statusBar().showMessage("Error occurred", 3000)
+            self._status_bar().showMessage("Error occurred", 3000)
 
         finally:
             self.progressBar.stop()
@@ -313,15 +355,16 @@ class ExtractTextUI(QtWidgets.QMainWindow):
 def main():
     try:
         logger.info("Starting Extract Text application")
-        app = QtWidgets.QApplication(sys.argv)
-        ExtractTextUI()
+        app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
+        window = ExtractTextUI()
+        window.show()
         sys.exit(app.exec_())
     except Exception as e:
         logger.critical(
             "Application failed to start: %s", str(e), exc_info=True
         )
-        QMessageBox.critical(
-            None, "Fatal Error", f"Application failed to start: {str(e)}"
+        _notifications.critical(
+            None, "Fatal Error", f"Application failed to start: {e!s}"
         )
         sys.exit(1)
 

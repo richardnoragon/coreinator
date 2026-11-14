@@ -5,7 +5,7 @@ import psutil
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timedelta
 
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class SpaceTracker:

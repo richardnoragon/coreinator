@@ -42,7 +42,7 @@ def qapp():
     """Create QApplication instance for GUI tests"""
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
 
     # Set up application for testing
     app.setQuitOnLastWindowClosed(False)

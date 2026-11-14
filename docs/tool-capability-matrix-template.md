@@ -9,7 +9,7 @@
 ## Overview
 
 This is the canonical reviewer-facing template for tracking Tool Capability
-Matrix compliance across all tools in the RFU suite. One row per tool, one
+Matrix compliance across all tools in the Core-inator suite. One row per tool, one
 column per capability code. The machine-readable version is maintained in
 `docs/tool-capability-matrix.json`.
 

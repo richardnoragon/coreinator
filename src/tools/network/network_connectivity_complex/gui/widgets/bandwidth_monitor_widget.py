@@ -21,8 +21,8 @@ from PyQt5.QtWidgets import (
 
 from src.gui.components.buttons import PrimaryButton, SecondaryButton
 
-from gui.common.standard_window import StandardWindow
-from gui.themes import Colors, Dimensions, Spacing, ThemeManager
+from src.gui.common.standard_window import StandardWindow
+from src.gui.themes import Colors, Dimensions, Spacing, ThemeManager
 
 from ...tools.bandwidth_monitor import BandwidthMonitor
 from ..components.data_visualization import (

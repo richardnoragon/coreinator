@@ -1,6 +1,6 @@
 # Cross-Platform Test Environment Setup Instructions
 
-**Project:** Richard's File Utilities (RFU)  
+**Project:** Core-inator  
 **Purpose:** Reproducible test environment setup for cross-platform testing  
 **Platforms:** Windows 10/11, macOS 10.15+, Linux  
 **Created:** September 5, 2025  
@@ -65,7 +65,7 @@ pip --version
 **Step 2: Create Virtual Environment**
 
 ```powershell
-# Navigate to RFU project directory
+# Navigate to Core-inator project directory
 cd C:\path\to\rfu
 
 # Create virtual environment
@@ -217,7 +217,7 @@ brew link --force python@3.11
 **Step 3: Create Virtual Environment**
 
 ```bash
-# Navigate to RFU project directory
+# Navigate to Core-inator project directory
 cd /path/to/rfu
 
 # Create virtual environment with Python 3.11
@@ -681,7 +681,7 @@ RUN useradd -m -s /bin/bash rfutest
 USER rfutest
 WORKDIR /home/rfutest
 
-# Copy RFU source code
+# Copy Core-inator source code
 COPY --chown=rfutest:rfutest . /home/rfutest/rfu
 
 # Set up Python environment
@@ -997,4 +997,4 @@ python tests/pre_beta/scripts/backup_environment_config.py --output tests/enviro
 python tests/pre_beta/scripts/restore_environment_config.py --input tests/environments/backup/environment_config_20250905.json
 ```
 
-This comprehensive setup guide ensures reproducible test environments across all supported platforms, enabling consistent and reliable cross-platform testing for RFU.
+This comprehensive setup guide ensures reproducible test environments across all supported platforms, enabling consistent and reliable cross-platform testing for Core-inator.

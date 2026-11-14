@@ -1,109 +1,38 @@
 #!/usr/bin/env python3
 """
-Simplified Rename Files Tool for Richard's File Utilities
+Simplified Rename Files Tool for coreinator
 
 Relocated under file_operations.rename to align with the
 centralized file operations architecture.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.gui import menu_surfaces
-from src.rfu import font_tokens
-
 import json
 import os
 import sys
 
-try:
-    from PyQt5.QtWidgets import (
-        QAction,
-        QApplication,
-        QButtonGroup,
-        QFileDialog,
-        QGridLayout,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QListWidget,
-        QListWidgetItem,
-        QMainWindow,
-        QMessageBox,
-        QRadioButton,
-        QTextEdit,
-        QVBoxLayout,
-        QWidget,
-    )
+from PyQt5.QtWidgets import (
+    QApplication,
+    QButtonGroup,
+    QFileDialog,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QRadioButton,
+    QTextEdit,
+    QVBoxLayout,
+)
 
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.inputs import TextInput
-    from src.gui.themes import token
-except ImportError:
-    print("PyQt5 not available. Please install PyQt5.")
-    sys.exit(1)
-
-# Import StandardWindow for menu integration
-try:
-    from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-
-    class StandardWindow(QMainWindow):
-        """Fallback StandardWindow when the main one isn't available."""
-
-        def __init__(
-            self, title="Rename Files", window_type="file_operations", **kwargs
-        ):
-            super().__init__(**kwargs)
-            self.setWindowTitle(title)
-            self.window_type = window_type
-
-            # Create central widget and main layout
-            self.central_widget = QWidget()
-            self.setCentralWidget(self.central_widget)
-            self.main_layout = QVBoxLayout(self.central_widget)
-
-        def ensure_exit_action_reference(self):
-            """Minimal exit action helper for standalone fallback."""
-            menubar = self.menuBar() if hasattr(self, "menuBar") else None
-            if menubar is None:
-                return None
-
-            exit_action = self._find_existing_exit_action(menubar)
-            if exit_action is None:
-                exit_action = self._create_exit_action(menubar)
-
-            if exit_action is None:
-                return None
-
-            if not hasattr(self, "actionExit"):
-                setattr(self, "actionExit", exit_action)
-            if not hasattr(self, "actionexit"):
-                setattr(self, "actionexit", exit_action)
-            return exit_action
-
-        def _find_existing_exit_action(self, menubar):
-            for action in menubar.actions():
-                menu = action.menu()
-                if menu is None:
-                    continue
-                for child in menu.actions():
-                    normalized = self._normalize_action_text(child.text())
-                    if normalized in {"exit", "quit"}:
-                        return child
-            return None
-
-        def _create_exit_action(self, menubar):
-            file_menu = menu_surfaces.add_menu(menubar, '&File')
-            exit_action = _ui_widget(QAction, 'Legacy.s2eb7984c42b97146', 'setText', self)
-            exit_action.setShortcut("Ctrl+Q")
-            _ui_bind(exit_action, 'setStatusTip', 'Legacy.sa7a8480fbc4288f1')
-            exit_action.triggered.connect(self.close)
-            file_menu.addAction(exit_action)
-            return exit_action
-
-        @staticmethod
-        def _normalize_action_text(label):
-            return (label or "").replace("&", "").strip().lower()
-
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.inputs import TextInput
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow
+from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 NO_FILES_SELECTED_MESSAGE = "No files selected for renaming."
 
@@ -113,7 +42,7 @@ class RenameWindow(StandardWindow):
 
     def __init__(self):
         super().__init__(
-            title="Rename Files - Richard's File Utilities",
+            title="Rename Files - coreinator",
             window_type="file_operations",
         )
         self.current_directory = ""
@@ -122,6 +51,7 @@ class RenameWindow(StandardWindow):
         self.init_ui()
         self._setup_menu_callbacks()
         self.ensure_exit_action_reference()
+        make_central_widget_scrollable(self)
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -188,7 +118,7 @@ class RenameWindow(StandardWindow):
                     settings = json.load(f)
 
                 # Apply settings
-                if "directory" in settings and settings["directory"]:
+                if settings.get("directory"):
                     self.current_directory = settings["directory"]
                     self.directory_edit.setText(settings["directory"])
                     self.load_available_files()
@@ -294,8 +224,8 @@ class RenameWindow(StandardWindow):
         # Create header
         header_label = _ui_widget(QLabel, 'Legacy.s5f55581f0c8d87a9', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -303,7 +233,7 @@ class RenameWindow(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -479,8 +409,8 @@ class RenameWindow(StandardWindow):
         _ui_bind(self.rename_button, 'setAccessibleName', 'Legacy.s996e6602d8ae5724')
         self.rename_button.clicked.connect(self.apply_rename)
         self.rename_button.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('semantic_error')};
                 color: white;
                 border: none;
@@ -488,13 +418,13 @@ class RenameWindow(StandardWindow):
                 border-radius: 4px;
                 font-weight: bold;
 
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('semantic_error')};
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:disabled {{
                 background-color: {token('text_disabled')};
-            }
+            }}
         """
         )
         font_tokens.bind(self.rename_button, "font.body")
@@ -556,7 +486,10 @@ class RenameWindow(StandardWindow):
     def add_all_files(self):
         """Add all files to rename list."""
         for i in range(self.available_files_list.count()):
-            filename = self.available_files_list.item(i).text()
+            item = self.available_files_list.item(i)
+            if item is None:
+                continue
+            filename = item.text()
             if filename not in self.selected_files:
                 self.selected_files.append(filename)
                 self.selected_files_list.addItem(QListWidgetItem(filename))
@@ -627,8 +560,9 @@ class RenameWindow(StandardWindow):
 
     def _rename_task(self):
         if not hasattr(self, '_background_rename'):
-            from src.gui.background_task import BackgroundTask
             from PyQt5.QtWidgets import QAbstractButton, QLineEdit
+
+            from src.gui.background_task import BackgroundTask
             controls = self.findChildren(QAbstractButton) + self.findChildren(QLineEdit)
             self._background_rename = BackgroundTask(self, 'rename-files', self.main_layout, controls)
         return self._background_rename
@@ -643,8 +577,9 @@ class RenameWindow(StandardWindow):
         self._rename_task().start('preview', lambda: plan_renames(directory, pairs), self._confirm_rename_plan)
 
     def _confirm_rename_plan(self, plan):
-        from src.gui.components import ConfirmationModal
         from PyQt5.QtWidgets import QDialog
+
+        from src.gui.components import ConfirmationModal
         if not plan:
             return
         summary = '\n'.join(f"{item.source.name} → {item.target.name}" for item in plan[:100])

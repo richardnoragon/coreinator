@@ -41,7 +41,7 @@ def test_sync_import():
         # Test that the UI file path is correct
         import os
 
-        ui_file_path = os.path.join(*_sync_package_root(), "sync.ui")
+        ui_file_path = os.path.join(*_sync_package_root(), "src.tools.file_management.synchronization_backup.sync.ui")
         if os.path.exists(ui_file_path):
             print(f"✓ UI file exists at: {ui_file_path}")
         else:
@@ -85,7 +85,7 @@ def test_package_structure():
         return False
 
     # Check if sync.py exists
-    sync_file = os.path.join(*_sync_package_root(), "sync.py")
+    sync_file = os.path.join(*_sync_package_root(), "src.tools.file_management.synchronization_backup.sync.py")
     if os.path.exists(sync_file):
         print("✓ sync.py exists in synchronization_backup")
     else:
@@ -93,7 +93,7 @@ def test_package_structure():
         return False
 
     # Check if sync.ui exists
-    ui_file = os.path.join(*_sync_package_root(), "sync.ui")
+    ui_file = os.path.join(*_sync_package_root(), "src.tools.file_management.synchronization_backup.sync.ui")
     if os.path.exists(ui_file):
         print("✓ sync.ui exists in synchronization_backup")
     else:

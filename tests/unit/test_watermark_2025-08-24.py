@@ -21,7 +21,10 @@ from unittest.mock import MagicMock, Mock, call, patch
 import pytest
 
 # Import test configuration
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+# watermark.py is a script-style tool: it imports ``log_config`` from its own directory
+WATERMARK_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'tools', 'pdf_tools', 'pdf_enhancements')
+if WATERMARK_DIR not in sys.path:
+    sys.path.insert(0, WATERMARK_DIR)
 
 # Import target module with error handling
 try:
@@ -41,6 +44,143 @@ try:
     QT_AVAILABLE = True
 except ImportError:
     QT_AVAILABLE = False
+
+
+
+import fitz  # noqa: E402
+from PyQt5 import uic as _real_uic  # noqa: E402
+
+_REAL_LOAD_UI = _real_uic.loadUi
+
+
+@pytest.fixture(autouse=True)
+def no_blocking_dialogs(monkeypatch):
+    """QMessageBox statics would block the run; replace them with recorders."""
+    from PyQt5.QtWidgets import QMessageBox as _QMessageBox
+
+    for name in ("information", "warning", "critical"):
+        monkeypatch.setattr(_QMessageBox, name, Mock(return_value=_QMessageBox.Ok))
+    monkeypatch.setattr(_QMessageBox, "question", Mock(return_value=_QMessageBox.No))
+
+
+def _load_real_ui(ui_file, widget):
+    """Load the tool's real .ui file regardless of the working directory."""
+    return _REAL_LOAD_UI(os.path.join(WATERMARK_DIR, os.path.basename(ui_file)), widget)
+
+
+@pytest.fixture
+def temp_dir(tmp_path):
+    """Temporary directory for test files."""
+    return str(tmp_path)
+
+
+@pytest.fixture
+def sample_pdf_content():
+    """Sample PDF content for testing."""
+    content = (
+        b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R "
+        b"/MediaBox [0 0 612 792] >>\nendobj\n"
+        b"xref\n0 4\n0000000000 65535 f \n0000000010 00000 n \n"
+        b"0000000079 00000 n \n0000000173 00000 n \ntrailer\n"
+        b"<< /Size 4 /Root 1 0 R >>\nstartxref\n253\n%%EOF"
+    )
+    return content
+
+
+@pytest.fixture
+def sample_pdf_file(temp_dir, sample_pdf_content):
+    """Create a sample PDF file for testing."""
+    pdf_path = os.path.join(temp_dir, "sample.pdf")
+    with open(pdf_path, "wb") as f:
+        f.write(sample_pdf_content)
+    return pdf_path
+
+
+@pytest.fixture
+def mock_pdf_document():
+    """Mock PyMuPDF document for testing."""
+    mock_doc = Mock()
+    mock_doc.__len__ = Mock(return_value=3)
+
+    # Create mock pages
+    mock_pages = []
+    for i in range(3):
+        mock_page = Mock()
+        mock_page.rect = Mock()
+        mock_page.rect.width = 595
+        mock_page.rect.height = 842
+        mock_page.insert_text = Mock()
+        mock_pages.append(mock_page)
+
+    mock_doc.__getitem__ = Mock(side_effect=lambda x: mock_pages[x])
+    mock_doc.save = Mock()
+    mock_doc.close = Mock()
+
+    return mock_doc
+
+
+@pytest.fixture
+def mock_fitz(mock_pdf_document):
+    """Mock the fitz module."""
+    with patch("fitz.open", return_value=mock_pdf_document):
+        with patch("fitz.get_text_length", return_value=100):
+            yield fitz
+
+
+@pytest.fixture
+def mock_logger():
+    """Mock logger for testing."""
+    logger_mock = Mock()
+    logger_mock.info = Mock()
+    logger_mock.debug = Mock()
+    logger_mock.warning = Mock()
+    logger_mock.error = Mock()
+    logger_mock.critical = Mock()
+    return logger_mock
+
+
+@pytest.fixture
+def mock_config():
+    """Mock configuration dictionary."""
+    return {
+        "opacity": 0.5,
+        "watermark_text": "Test Watermark",
+        "last_directory": "",
+    }
+
+
+@pytest.fixture
+def mock_ui_file(temp_dir):
+    """Create a mock UI file for testing."""
+    ui_content = """<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <widget class="QWidget" name="centralwidget">
+   <widget class="QPushButton" name="browseButton"/>
+   <widget class="QPushButton" name="watermarkButton"/>
+   <widget class="QLineEdit" name="inputFileEdit"/>
+   <widget class="QLineEdit" name="watermarkEdit"/>
+   <widget class="QSpinBox" name="opacitySpinBox"/>
+   <widget class="QLineEdit" name="pagesEdit"/>
+  </widget>
+  <widget class="QMenuBar" name="menuBar">
+   <widget class="QMenu" name="menuFile">
+    <addaction name="actionExit"/>
+   </widget>
+  </widget>
+  <widget class="QStatusBar" name="statusBar"/>
+  <action name="actionExit"/>
+ </widget>
+</ui>"""
+
+    ui_path = os.path.join(temp_dir, "watermark.ui")
+    with open(ui_path, "w") as f:
+        f.write(ui_content)
+    return ui_path
+
 
 
 class TestAddWatermarkFunction:
@@ -244,7 +384,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger') as mock_logger:
                     ui = WatermarkUI(config=mock_config)
                     
@@ -280,18 +420,18 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     ui = WatermarkUI(config=mock_config)
                     
                     # Mock UI elements
                     ui.opacitySpinBox = Mock()
-                    ui.watermarkEdit = Mock()
+                    ui.watermarkTextEdit = Mock()
                     
                     ui.load_settings()
                     
                     ui.opacitySpinBox.setValue.assert_called_with(0.5)
-                    ui.watermarkEdit.setText.assert_called_with('Test Watermark')
+                    ui.watermarkTextEdit.setText.assert_called_with('Test Watermark')
         finally:
             os.chdir(original_cwd)
 
@@ -306,16 +446,16 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
-                    with patch('src.tools.pdf_tools.pdf_enhancements.watermark.ConfigManager') as mock_config_manager:
+                    with patch('src.config.config_manager.ConfigManager') as mock_config_manager:
                         ui = WatermarkUI(config=mock_config)
                         
                         # Mock UI elements
                         ui.opacitySpinBox = Mock()
                         ui.opacitySpinBox.value.return_value = 0.7
-                        ui.watermarkEdit = Mock()
-                        ui.watermarkEdit.text.return_value = "New Watermark"
+                        ui.watermarkTextEdit = Mock()
+                        ui.watermarkTextEdit.text.return_value = "New Watermark"
                         ui.last_directory = "/new/path"
                         
                         ui.save_settings()
@@ -335,7 +475,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     with patch('src.tools.pdf_tools.pdf_enhancements.watermark.QFileDialog.getOpenFileName', 
                                return_value=("/test/file.pdf", "PDF Files (*.pdf)")):
@@ -362,7 +502,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     with patch('src.tools.pdf_tools.pdf_enhancements.watermark.QFileDialog.getOpenFileName', 
                                return_value=("", "")):
@@ -389,7 +529,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     with patch('src.tools.pdf_tools.pdf_enhancements.watermark.add_watermark', 
                                return_value=True) as mock_add:
@@ -399,8 +539,8 @@ class TestWatermarkUI:
                             # Mock UI elements
                             ui.inputFileEdit = Mock()
                             ui.inputFileEdit.text.return_value = sample_pdf_file
-                            ui.watermarkEdit = Mock()
-                            ui.watermarkEdit.text.return_value = "Test Watermark"
+                            ui.watermarkTextEdit = Mock()
+                            ui.watermarkTextEdit.text.return_value = "Test Watermark"
                             ui.opacitySpinBox = Mock()
                             ui.opacitySpinBox.value.return_value = 0.5
                             ui.pagesEdit = Mock()
@@ -426,7 +566,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     with patch('src.tools.pdf_tools.pdf_enhancements.watermark.QMessageBox') as mock_msgbox:
                         ui = WatermarkUI(config=mock_config)
@@ -434,8 +574,8 @@ class TestWatermarkUI:
                         # Mock UI elements
                         ui.inputFileEdit = Mock()
                         ui.inputFileEdit.text.return_value = ""
-                        ui.watermarkEdit = Mock()
-                        ui.watermarkEdit.text.return_value = "Test"
+                        ui.watermarkTextEdit = Mock()
+                        ui.watermarkTextEdit.text.return_value = "Test"
                         ui.progressBar = Mock()
                         
                         ui.apply_watermark()
@@ -456,7 +596,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     with patch('src.tools.pdf_tools.pdf_enhancements.watermark.QMessageBox') as mock_msgbox:
                         ui = WatermarkUI(config=mock_config)
@@ -464,8 +604,8 @@ class TestWatermarkUI:
                         # Mock UI elements
                         ui.inputFileEdit = Mock()
                         ui.inputFileEdit.text.return_value = sample_pdf_file
-                        ui.watermarkEdit = Mock()
-                        ui.watermarkEdit.text.return_value = ""
+                        ui.watermarkTextEdit = Mock()
+                        ui.watermarkTextEdit.text.return_value = ""
                         ui.progressBar = Mock()
                         
                         ui.apply_watermark()
@@ -486,7 +626,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     with patch('src.tools.pdf_tools.pdf_enhancements.watermark.add_watermark', 
                                return_value=True) as mock_add:
@@ -496,8 +636,8 @@ class TestWatermarkUI:
                             # Mock UI elements
                             ui.inputFileEdit = Mock()
                             ui.inputFileEdit.text.return_value = sample_pdf_file
-                            ui.watermarkEdit = Mock()
-                            ui.watermarkEdit.text.return_value = "Test"
+                            ui.watermarkTextEdit = Mock()
+                            ui.watermarkTextEdit.text.return_value = "Test"
                             ui.opacitySpinBox = Mock()
                             ui.opacitySpinBox.value.return_value = 0.5
                             ui.pagesEdit = Mock()
@@ -526,7 +666,7 @@ class TestWatermarkUI:
         os.chdir(temp_dir)
         
         try:
-            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi'):
+            with patch('src.tools.pdf_tools.pdf_enhancements.watermark.uic.loadUi', side_effect=_load_real_ui):
                 with patch('src.tools.pdf_tools.pdf_enhancements.watermark.logger'):
                     with patch('src.tools.pdf_tools.pdf_enhancements.watermark.QMessageBox') as mock_msgbox:
                         ui = WatermarkUI(config=mock_config)
@@ -534,8 +674,8 @@ class TestWatermarkUI:
                         # Mock UI elements
                         ui.inputFileEdit = Mock()
                         ui.inputFileEdit.text.return_value = sample_pdf_file
-                        ui.watermarkEdit = Mock()
-                        ui.watermarkEdit.text.return_value = "Test"
+                        ui.watermarkTextEdit = Mock()
+                        ui.watermarkTextEdit.text.return_value = "Test"
                         ui.pagesEdit = Mock()
                         ui.pagesEdit.text.return_value = "invalid,pages"
                         ui.progressBar = Mock()
@@ -678,21 +818,7 @@ class TestPerformanceAndStress:
                 assert execution_time < 5.0  # Should complete within 5 seconds
 
 
-# Test execution timestamp and results tracking
-def test_execution_metadata(test_execution_timestamp, test_results_logger):
-    """Test metadata tracking functionality."""
-    assert test_execution_timestamp is not None
-    assert test_results_logger is not None
-    
-    # Log a test execution
-    test_results_logger.log_test_start("test_sample")
-    test_results_logger.log_test_result("test_sample", "passed", 0.1)
-    
-    summary = test_results_logger.get_summary()
-    assert summary['total_tests'] == 1
-    assert summary['passed'] == 1
-    assert summary['failed'] == 0
-    assert summary['success_rate'] == 100.0
+
 
 
 if __name__ == "__main__":

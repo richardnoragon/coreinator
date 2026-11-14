@@ -249,12 +249,12 @@ try:
         def __init__(self):
             if STANDARD_WINDOW_AVAILABLE:
                 super().__init__(
-                    title="Office Metadata Editor - Richard's File Utilities",
+                    title="Office Metadata Editor - Core-inator",
                     window_type="utility"
                 )
             else:
                 super().__init__()
-                self.setWindowTitle("Office Metadata Editor - Richard's File Utilities")
+                self.setWindowTitle("Office Metadata Editor - Core-inator")
                 self.setGeometry(100, 100, 1200, 800)
             
             self.current_file = None

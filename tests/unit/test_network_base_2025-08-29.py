@@ -5,9 +5,6 @@ Test Framework: pytest
 Coverage: All functions, methods, edge cases, and error scenarios
 """
 
-import os
-# Import the modules under test
-import sys
 import threading
 import time
 from datetime import datetime, timedelta
@@ -17,400 +14,33 @@ from unittest.mock import MagicMock, Mock, call, patch
 import pytest
 from PyQt5.QtCore import QObject
 
-# Add the src directory to the path for imports
-current_dir = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.join(current_dir, '..', '..')
-src_dir = os.path.join(project_root, 'src')
-sys.path.insert(0, src_dir)
+from src.tools.network.network_connectivity_complex.core import network_base
+from src.tools.network.network_connectivity_complex.core.network_base import (
+    NetworkAlertLevel,
+    NetworkOperationResult,
+    NetworkOperationStatus,
+    NetworkToolBase,
+)
 
-# Mock dependencies first
-sys.modules['core.config_manager'] = Mock()
-sys.modules['core.error_handler'] = Mock()
 
-# Create a mock ConfigManager class
 class MockConfigManager:
+    """In-memory stand-in for the network ConfigManager (no files)."""
+
     def __init__(self):
         self.config = {}
-    
-    def get_setting(self, *args, **kwargs):
-        return kwargs.get('default', None)
-    
-    def set_setting(self, *args, **kwargs):
-        pass
+        self.set_calls = []
 
-# Create a mock error handler
-class MockErrorHandler:
-    def handle_error(self, *args, **kwargs):
-        pass
+    def get_setting(self, section, key, default=None):
+        return self.config.get(section, {}).get(key, default)
 
-mock_config_manager = MockConfigManager()
-mock_error_handler = MockErrorHandler()
+    def set_setting(self, section, key, value):
+        self.set_calls.append((section, key, value))
+        self.config.setdefault(section, {})[key] = value
 
-sys.modules['core.config_manager'].ConfigManager = MockConfigManager
-sys.modules['core.error_handler'].error_handler = mock_error_handler
 
-try:
-    from src.tools.network.network_connectivity_complex.core.network_base import (
-        NetworkAlertLevel, NetworkOperationResult, NetworkOperationStatus,
-        NetworkToolBase)
-except ImportError:
-    # Fallback - copy the classes locally for testing
-    import logging
-    import threading
-    from abc import ABC, abstractmethod
-    from dataclasses import dataclass
-    from datetime import datetime
-    from enum import Enum
-    from typing import Any, Callable, Dict, List, Optional
-
-    from PyQt5.QtCore import QObject, pyqtSignal
-
-    class NetworkOperationStatus(Enum):
-        """Enumeration of network operation status states."""
-        IDLE = "idle"
-        STARTING = "starting"
-        RUNNING = "running"
-        STOPPING = "stopping"
-        COMPLETED = "completed"
-        ERROR = "error"
-
-    class NetworkAlertLevel(Enum):
-        """Enumeration of network alert levels."""
-        INFO = "info"
-        WARNING = "warning"
-        CRITICAL = "critical"
-
-    @dataclass
-    class NetworkOperationResult:
-        """Result of a network operation."""
-        success: bool
-        operation_type: str
-        data: Dict[str, Any]
-        error_message: Optional[str] = None
-        timestamp: Optional[datetime] = None
-        duration_ms: Optional[float] = None
-
-        def __post_init__(self):
-            """Set timestamp if not provided."""
-            if self.timestamp is None:
-                self.timestamp = datetime.now()
-
-    class NetworkToolBase(QObject, ABC):
-        """Base class for all network connectivity tools."""
-        
-        # PyQt signals for GUI communication
-        progress_updated = pyqtSignal(int, int, str)
-        operation_complete = pyqtSignal(object)
-        error_occurred = pyqtSignal(str)
-        status_changed = pyqtSignal(str)
-        data_updated = pyqtSignal(dict)
-        alert_triggered = pyqtSignal(str, str, str)
-        
-        def __init__(self, tool_name: str):
-            """Initialize the network tool."""
-            super().__init__()
-            self.tool_name = tool_name
-            self.status = NetworkOperationStatus.IDLE
-            
-            # Set up logging
-            self.logger = logging.getLogger(f'RFU.NetworkConnectivity.{tool_name}')
-            
-            # Configuration management
-            self.config_manager = mock_config_manager
-            self._ensure_network_config()
-            
-            # Threading
-            self._operation_thread: Optional[threading.Thread] = None
-            self._stop_event = threading.Event()
-            self._lock = threading.Lock()
-            
-            # Operation tracking
-            self._is_running = False
-            self._should_stop = False
-            self._current_operation: Optional[str] = None
-            self._operation_start_time: Optional[datetime] = None
-            
-            # Data storage
-            self._current_data: Dict[str, Any] = {}
-            self._historical_data: List[Dict[str, Any]] = []
-            self._max_history_size = 1000
-            
-            # Callbacks
-            self._data_callbacks: List[Callable[[Dict[str, Any]], None]] = []
-            self._alert_callbacks: List[Callable[[str, NetworkAlertLevel, str], None]] = []
-            
-            # Error handling
-            self._error_count = 0
-            self._max_errors = 10
-            self._last_error_time: Optional[datetime] = None
-        
-        def _ensure_network_config(self):
-            """Ensure network_connectivity section exists in configuration."""
-            if 'network_connectivity' not in self.config_manager.config:
-                default_config = {
-                    "general": {
-                        "default_timeout": 5000,
-                        "max_concurrent_operations": 10,
-                        "enable_logging": True,
-                        "log_level": "INFO",
-                        "auto_save_results": True,
-                        "results_retention_days": 30
-                    }
-                }
-                self.config_manager.set_setting('network_connectivity', 'general', default_config['general'])
-        
-        @abstractmethod
-        def execute_operation(self, **kwargs) -> NetworkOperationResult:
-            """Execute the network operation."""
-            pass
-        
-        @abstractmethod
-        def get_supported_protocols(self) -> List[str]:
-            """Get list of supported network protocols."""
-            pass
-        
-        @abstractmethod
-        def validate_parameters(self, **kwargs) -> bool:
-            """Validate operation parameters."""
-            pass
-        
-        @abstractmethod
-        def get_health_status(self) -> Dict[str, Any]:
-            """Get the current health status of the tool."""
-            pass
-        
-        def start_operation(self, operation_type: str, **kwargs) -> bool:
-            """Start a network operation."""
-            with self._lock:
-                if self._is_running:
-                    self.logger.warning("Operation is already running")
-                    return False
-                
-                try:
-                    if not self.validate_parameters(**kwargs):
-                        raise ValueError("Invalid operation parameters")
-                    
-                    self.status = NetworkOperationStatus.STARTING
-                    self._stop_event.clear()
-                    self._current_operation = operation_type
-                    self._operation_start_time = datetime.now()
-                    
-                    self._operation_thread = threading.Thread(
-                        target=self._operation_wrapper,
-                        args=(operation_type, kwargs),
-                        name=f"{self.tool_name}Operation",
-                        daemon=True
-                    )
-                    self._operation_thread.start()
-                    
-                    self._is_running = True
-                    self.status = NetworkOperationStatus.RUNNING
-                    self.status_changed.emit(f"Started {operation_type}")
-                    self.logger.info(f"Started {operation_type} operation")
-                    return True
-                    
-                except Exception as e:
-                    self.status = NetworkOperationStatus.ERROR
-                    error_msg = f"Failed to start {operation_type}: {e}"
-                    self.logger.error(error_msg)
-                    self.error_occurred.emit(error_msg)
-                    mock_error_handler.handle_error(e, f"{self.tool_name} start")
-                    return False
-        
-        def stop_operation(self) -> bool:
-            """Stop the current operation."""
-            with self._lock:
-                if not self._is_running:
-                    self.logger.warning("No operation is running")
-                    return True
-                
-                try:
-                    self.status = NetworkOperationStatus.STOPPING
-                    self._should_stop = True
-                    self._stop_event.set()
-                    
-                    if self._operation_thread and self._operation_thread.is_alive():
-                        self._operation_thread.join(timeout=10.0)
-                        
-                        if self._operation_thread.is_alive():
-                            self.logger.warning("Operation thread did not stop gracefully")
-                    
-                    self._is_running = False
-                    self._should_stop = False
-                    self._current_operation = None
-                    self.status = NetworkOperationStatus.IDLE
-                    self.status_changed.emit("Operation stopped")
-                    self.logger.info("Stopped network operation")
-                    return True
-                    
-                except Exception as e:
-                    self.status = NetworkOperationStatus.ERROR
-                    error_msg = f"Failed to stop operation: {e}"
-                    self.logger.error(error_msg)
-                    self.error_occurred.emit(error_msg)
-                    mock_error_handler.handle_error(e, f"{self.tool_name} stop")
-                    return False
-        
-        def _operation_wrapper(self, operation_type: str, kwargs: Dict[str, Any]):
-            """Wrapper for operation execution with error handling."""
-            try:
-                result = self.execute_operation(**kwargs)
-                
-                if self._operation_start_time:
-                    duration = datetime.now() - self._operation_start_time
-                    result.duration_ms = duration.total_seconds() * 1000
-                
-                self.status = NetworkOperationStatus.COMPLETED
-                self.operation_complete.emit(result)
-                self.logger.info(f"Completed {operation_type} operation")
-                
-            except Exception as e:
-                self._handle_operation_error(e, operation_type)
-            finally:
-                with self._lock:
-                    self._is_running = False
-                    self._current_operation = None
-                    if self.status != NetworkOperationStatus.ERROR:
-                        self.status = NetworkOperationStatus.IDLE
-        
-        def _handle_operation_error(self, error: Exception, operation_type: str):
-            """Handle errors during operation execution."""
-            self._error_count += 1
-            self._last_error_time = datetime.now()
-            
-            error_msg = f"Operation error in {operation_type}: {error}"
-            self.logger.error(error_msg)
-            
-            self.status = NetworkOperationStatus.ERROR
-            self.error_occurred.emit(error_msg)
-            
-            result = NetworkOperationResult(
-                success=False,
-                operation_type=operation_type,
-                data={},
-                error_message=str(error)
-            )
-            self.operation_complete.emit(result)
-            
-            mock_error_handler.handle_error(error, f"{self.tool_name} {operation_type}")
-        
-        def get_tool_config(self, key: str, default: Any = None) -> Any:
-            """Get tool-specific configuration value."""
-            return self.config_manager.get_setting('network_connectivity', f'{self.tool_name.lower()}.{key}', default)
-        
-        def set_tool_config(self, key: str, value: Any):
-            """Set tool-specific configuration value."""
-            current_config = self.config_manager.get_setting('network_connectivity', self.tool_name.lower(), {})
-            current_config[key] = value
-            self.config_manager.set_setting('network_connectivity', self.tool_name.lower(), current_config)
-        
-        def add_data_callback(self, callback: Callable[[Dict[str, Any]], None]) -> None:
-            """Add a callback for data updates."""
-            self._data_callbacks.append(callback)
-        
-        def add_alert_callback(self, callback: Callable[[str, NetworkAlertLevel, str], None]) -> None:
-            """Add a callback for alerts."""
-            self._alert_callbacks.append(callback)
-        
-        def _notify_data_callbacks(self, data: Dict[str, Any]) -> None:
-            """Notify all data callbacks."""
-            for callback in self._data_callbacks:
-                try:
-                    callback(data)
-                except Exception as e:
-                    self.logger.error(f"Error in data callback: {e}")
-        
-        def _notify_alert_callbacks(self, alert_type: str, level: NetworkAlertLevel, message: str) -> None:
-            """Notify all alert callbacks."""
-            for callback in self._alert_callbacks:
-                try:
-                    callback(alert_type, level, message)
-                except Exception as e:
-                    self.logger.error(f"Error in alert callback: {e}")
-            
-            self.alert_triggered.emit(level.value, alert_type, message)
-        
-        def get_current_data(self) -> Dict[str, Any]:
-            """Get the current data."""
-            with self._lock:
-                return self._current_data.copy()
-        
-        def get_historical_data(self, start_time: Optional[datetime] = None, end_time: Optional[datetime] = None) -> List[Dict[str, Any]]:
-            """Get historical data."""
-            with self._lock:
-                data = self._historical_data.copy()
-            
-            if start_time or end_time:
-                filtered_data = []
-                for item in data:
-                    if 'timestamp' in item:
-                        try:
-                            timestamp = datetime.fromisoformat(item['timestamp'])
-                            
-                            if start_time and timestamp < start_time:
-                                continue
-                            if end_time and timestamp > end_time:
-                                continue
-                                
-                            filtered_data.append(item)
-                        except:
-                            pass  # Skip items with invalid timestamps
-                
-                return filtered_data
-            
-            return data
-        
-        def _store_data(self, data: Dict[str, Any]) -> None:
-            """Store collected data."""
-            with self._lock:
-                if 'timestamp' not in data:
-                    data['timestamp'] = datetime.now().isoformat()
-                
-                data['tool_name'] = self.tool_name
-                
-                self._current_data = data.copy()
-                self._historical_data.append(data.copy())
-                
-                if len(self._historical_data) > self._max_history_size:
-                    self._historical_data = self._historical_data[-self._max_history_size:]
-            
-            self._notify_data_callbacks(data)
-            self.data_updated.emit(data)
-        
-        @property
-        def is_running(self) -> bool:
-            """Check if the tool is running."""
-            return self._is_running
-        
-        @property
-        def is_healthy(self) -> bool:
-            """Check if the tool is healthy."""
-            if self.status == NetworkOperationStatus.ERROR:
-                return False
-                
-            if (self._last_error_time and
-                    (datetime.now() - self._last_error_time).total_seconds() < 300
-                    and self._error_count > 3):
-                return False
-                
-            return True
-        
-        def get_status_info(self) -> Dict[str, Any]:
-            """Get detailed status information."""
-            return {
-                'tool_name': self.tool_name,
-                'status': self.status.value,
-                'is_running': self.is_running,
-                'is_healthy': self.is_healthy,
-                'current_operation': self._current_operation,
-                'error_count': self._error_count,
-                'last_error_time': (
-                    self._last_error_time.isoformat() 
-                    if self._last_error_time else None
-                ),
-                'data_points': len(self._historical_data),
-                'supported_protocols': self.get_supported_protocols()
-            }
+@pytest.fixture(autouse=True)
+def _in_memory_config(monkeypatch):
+    monkeypatch.setattr(network_base, "ConfigManager", MockConfigManager)
 
 
 class ConcreteNetworkTool(NetworkToolBase):
@@ -429,7 +59,7 @@ class ConcreteNetworkTool(NetworkToolBase):
         self.execution_count += 1
         
         if self.execution_delay > 0:
-            time.sleep(self.execution_delay)
+            self._stop_event.wait(self.execution_delay)
             
         if self.should_fail:
             raise Exception("Mock operation failure")
@@ -566,16 +196,6 @@ class TestNetworkToolBase:
     """Test NetworkToolBase abstract class."""
     
     @pytest.fixture
-    def mock_config_manager(self):
-        """Create a mock ConfigManager."""
-        return mock_config_manager
-    
-    @pytest.fixture
-    def mock_error_handler(self):
-        """Create a mock error handler."""
-        return mock_error_handler
-    
-    @pytest.fixture
     def network_tool(self):
         """Create a concrete NetworkToolBase instance for testing."""
         return ConcreteNetworkTool("TestTool")
@@ -598,12 +218,29 @@ class TestNetworkToolBase:
     def test_ensure_network_config(self):
         """Test _ensure_network_config method."""
         tool = ConcreteNetworkTool()
-        
-        # The mock config manager should have been called
-        assert 'network_connectivity' not in tool.config_manager.config
+
+        # Missing section -> defaults are written through set_setting
+        assert len(tool.config_manager.set_calls) == 1
+        section, key, values = tool.config_manager.set_calls[0]
+        assert tool.config_manager.config["network_connectivity"]["general"] is values
+        assert (section, key) == ("network_connectivity", "general")
+        assert values["default_timeout"] == 5000
+
+    def test_ensure_network_config_existing_section(self, monkeypatch):
+        """An existing network_connectivity section is left untouched."""
+
+        class ExistingConfig(MockConfigManager):
+            def __init__(self):
+                super().__init__()
+                self.config = {"network_connectivity": {"general": {}}}
+
+        monkeypatch.setattr(network_base, "ConfigManager", ExistingConfig)
+        tool = ConcreteNetworkTool()
+        assert tool.config_manager.set_calls == []
     
     def test_start_operation_success(self, network_tool):
         """Test successful operation start."""
+        network_tool.execution_delay = 5  # interruptible: stop_operation ends it early
         result = network_tool.start_operation("test_operation", param1="value1")
         
         assert result is True
@@ -612,9 +249,8 @@ class TestNetworkToolBase:
         assert network_tool._current_operation == "test_operation"
         assert network_tool._operation_start_time is not None
         
-        # Wait for operation to complete
-        time.sleep(0.1)
-        network_tool.stop_operation()
+        assert network_tool.stop_operation() is True
+        assert network_tool.status == NetworkOperationStatus.IDLE
     
     def test_start_operation_already_running(self, network_tool):
         """Test starting operation when already running."""
@@ -641,9 +277,9 @@ class TestNetworkToolBase:
     
     def test_stop_operation_success(self, network_tool):
         """Test successful operation stop."""
-        # Start operation
+        network_tool.execution_delay = 5  # interruptible: stop_operation ends it early
         network_tool.start_operation("test_operation")
-        time.sleep(0.05)  # Let operation start
+        assert network_tool.status == NetworkOperationStatus.RUNNING
         
         # Stop operation
         result = network_tool.stop_operation()
@@ -1042,8 +678,8 @@ class TestEdgeCasesAndErrorScenarios:
         start_time = datetime(2025, 8, 29, 9, 0)
         result = network_tool.get_historical_data(start_time=start_time)
         
-        # Should handle invalid timestamp gracefully
-        assert len(result) <= 2
+        # Malformed entries are skipped instead of breaking the query
+        assert result == [{"timestamp": "2025-08-29T10:00:00", "value": 2}]
     
     def test_rapid_start_stop_operations(self, network_tool):
         """Test rapid start/stop operations."""
@@ -1097,7 +733,3 @@ def test_module_import():
     assert NetworkAlertLevel is not None
     assert NetworkOperationResult is not None
     assert NetworkToolBase is not None
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])

@@ -23,7 +23,7 @@ def qapp():
     """Create QApplication instance for GUI tests"""
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     yield app
     # Clean up is handled automatically by pytest
 

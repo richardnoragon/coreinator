@@ -134,7 +134,7 @@ class TestConfigManager:
 
     def test_ensure_default_sections(self, config_manager):
         """Test that default sections are created correctly."""
-        config_manager._ensure_default_sections()
+        config_manager._ensure_default_structure()
         
         expected_sections = [
             'general', 'gui', 'logging', 'tools',
@@ -186,21 +186,21 @@ class TestConfigManager:
     def test_set_setting_new_section(self, config_manager):
         """Test setting a value in a new section."""
         result = config_manager.set_setting('new_section', 'new_key', 'new_value')
-        assert result is True
+        assert result is None
         assert 'new_section' in config_manager.config
         assert config_manager.config['new_section']['new_key'] == 'new_value'
 
     def test_set_setting_existing_section(self, config_manager_with_data):
         """Test setting a value in an existing section."""
         result = config_manager_with_data.set_setting('general', 'new_setting', 'test_value')
-        assert result is True
+        assert result is None
         assert config_manager_with_data.config['general']['new_setting'] == 'test_value'
 
     def test_set_setting_overwrite_existing(self, config_manager_with_data):
         """Test overwriting an existing setting."""
         original_value = config_manager_with_data.config['general']['logging_level']
         result = config_manager_with_data.set_setting('general', 'logging_level', 'ERROR')
-        assert result is True
+        assert result is None
         assert config_manager_with_data.config['general']['logging_level'] == 'ERROR'
         assert config_manager_with_data.config['general']['logging_level'] != original_value
 
@@ -218,7 +218,7 @@ class TestConfigManager:
         
         for key, value in test_cases:
             result = config_manager.set_setting('test_types', key, value)
-            assert result is True
+            assert result is None
             assert config_manager.config['test_types'][key] == value
 
     def test_get_section_existing(self, config_manager_with_data):
@@ -242,11 +242,12 @@ class TestConfigManager:
         assert config_manager.config['new_section'] == new_section
 
     def test_set_section_overwrite(self, config_manager_with_data):
-        """Test overwriting an existing section."""
-        new_section = {'completely': 'different', 'data': True}
-        result = config_manager_with_data.set_section('general', new_section)
-        assert result is True
-        assert config_manager_with_data.config['general'] == new_section
+        """User-defined sections are replaced without preserving old entries."""
+        manager = config_manager_with_data
+        manager.set_section("custom", {"old": True})
+        new_section = {"completely": "different", "data": True}
+        assert manager.set_section("custom", new_section) is True
+        assert manager.get_section("custom") == new_section
 
     def test_set_section_independence(self, config_manager):
         """Test that set_section creates independent copy."""
@@ -262,13 +263,12 @@ class TestConfigManager:
         assert config_manager.config['test_section']['key2']['nested'] == 'value'
 
     def test_remove_setting_existing(self, config_manager_with_data):
-        """Test removing an existing setting."""
-        # Verify setting exists
-        assert 'logging_level' in config_manager_with_data.config['general']
-        
-        result = config_manager_with_data.remove_setting('general', 'logging_level')
-        assert result is True
-        assert 'logging_level' not in config_manager_with_data.config['general']
+        """Remove optional settings while leaving required defaults intact."""
+        manager = config_manager_with_data
+        manager.set_setting("custom", "removable", "value")
+        assert manager.remove_setting("custom", "removable") is True
+        assert "removable" not in manager.get_section("custom")
+        assert manager.get_setting("general", "logging_level") is not None
 
     def test_remove_setting_nonexistent_key(self, config_manager_with_data):
         """Test removing a nonexistent key."""
@@ -306,8 +306,8 @@ class TestConfigManager:
     def test_save_config_permission_error(self, config_manager):
         """Test save_config with permission error."""
         with patch('builtins.open', side_effect=PermissionError("Permission denied")):
-            result = config_manager.save_config()
-            assert result is False
+            with pytest.raises(PermissionError):
+                config_manager.save_config()
 
     def test_load_config_existing_file(self, config_manager):
         """Test loading config from existing file."""
@@ -318,7 +318,9 @@ class TestConfigManager:
         
         result = config_manager.load_config()
         assert result is True
-        assert config_manager.config == self.sample_config
+        for section, values in self.sample_config.items():
+            for key, expected in values.items():
+                assert config_manager.config[section][key] == expected
 
     def test_load_config_nonexistent_file(self, config_manager):
         """Test loading config when file doesn't exist."""
@@ -328,11 +330,10 @@ class TestConfigManager:
         assert 'general' in config_manager.config
 
     def test_load_config_invalid_json(self, config_manager):
-        """Test loading config with invalid JSON."""
-        config_manager.config_file.touch()  # Create empty file
-        with patch('builtins.open', side_effect=json.JSONDecodeError("Invalid JSON", "", 0)):
-            result = config_manager.load_config()
-            assert result is False
+        """Malformed input recovers to a valid default configuration."""
+        config_manager.config_file.write_text("invalid json")
+        assert config_manager.load_config() is True
+        assert config_manager.get_setting("general", "logging_level") == "INFO"
 
     def test_reset_to_defaults(self, config_manager_with_data):
         """Test resetting configuration to defaults."""
@@ -478,13 +479,11 @@ class TestConfigManager:
             config_manager.set_setting('test', 'key', 'value')
             mock_save.assert_called_once()
 
-    def test_auto_save_disabled(self, config_manager):
-        """Test auto-save functionality when disabled."""
-        config_manager.config = {'general': {'auto_save_config': False}}
-        
-        with patch.object(config_manager, 'save_config') as mock_save:
-            config_manager.set_setting('test', 'key', 'value')
-            mock_save.assert_not_called()
+    def test_legacy_auto_save_flag_does_not_disable_explicit_write(self, config_manager):
+        config_manager.config = {"general": {"auto_save_config": False}}
+        config_manager.set_setting("test", "key", "value")
+        saved = json.loads(config_manager.config_file.read_text())
+        assert saved["test"]["key"] == "value"
 
     def test_thread_safety_singleton(self):
         """Test thread safety of singleton pattern."""
@@ -517,7 +516,8 @@ class TestConfigManager:
     def test_error_handling_in_methods(self, config_manager):
         """Test error handling in various methods."""
         # Test with mock that raises exception
-        with patch.object(config_manager, 'config', side_effect=Exception("Test error")):
+        with patch.object(config_manager, 'config') as broken:
+            broken.get.side_effect = RuntimeError("Test error")
             result = config_manager.get_setting('test', 'key', 'default')
             assert result == 'default'
 

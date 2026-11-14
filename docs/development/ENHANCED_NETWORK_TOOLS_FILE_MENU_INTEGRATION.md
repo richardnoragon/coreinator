@@ -55,7 +55,7 @@ This document describes the successful integration of File menu functionality wi
 - ✅ Standard keyboard shortcuts (Ctrl+Q, F5)
 
 **Key Features:**
-- Secure file transfer between RFU clients
+- Secure file transfer between Core-inator clients
 - Configuration transfer
 - File collection management
 - Transfer history tracking
@@ -90,7 +90,7 @@ All tools now follow the File Finder menu integration pattern:
 class ToolGUI(StandardWindow):
     def __init__(self):
         super().__init__(
-            title="Tool Name - Richard's File Utilities",
+            title="Tool Name - Core-inator",
             window_type="utility"
         )
         self.init_ui()
@@ -256,4 +256,4 @@ A comprehensive demo script (`enhanced_network_tools_demo.py`) showcases:
 
 The File menu integration has been successfully implemented across all four network tools and the bookmark manager. The implementation follows the established File Finder template, ensuring consistency and maintainability. All tools now provide a professional, unified experience with standard menu functionality, keyboard shortcuts, and help integration.
 
-The enhanced tools maintain their original functionality while adding the requested File menu features, creating a cohesive user experience across the entire Richard's File Utilities suite.
+The enhanced tools maintain their original functionality while adding the requested File menu features, creating a cohesive user experience across the entire Core-inator suite.

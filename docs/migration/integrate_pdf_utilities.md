@@ -1,25 +1,25 @@
 # PDF Utilities Integration Roadmap
-**Project:** Richard's File Utilities Hub - PDF Tools Integration
+**Project:** Core-inator Hub - PDF Tools Integration
 **Created:** 2025-07-25T17:30:00Z
 **Status:** Phase 5 Completed - Integration Successfully Delivered ✅
 **Last Updated:** 2025-07-25T18:04:00Z
 
 ## Executive Summary
 
-This document outlines the comprehensive integration plan for incorporating the PDF utilities from folder `pdf_utilities` into the main Richard's File Utilities (RFU) Hub as a new "PDF Tools" section. The integration maintains the existing main project architecture while converting all PDF modules to use the centralized configuration and logging systems.
+This document outlines the comprehensive integration plan for incorporating the PDF utilities from folder `pdf_utilities` into the main Core-inator Hub as a new "PDF Tools" section. The integration maintains the existing main project architecture while converting all PDF modules to use the centralized configuration and logging systems.
 
 ### 🎯 INTEGRATION STATUS: PHASE 4 COMPLETED ✅
 
 **Major Achievements:**
 - ✅ **Critical Infrastructure Barriers Resolved:** Missing `config_manager.py` dependency created, unblocking 4 modules
 - ✅ **Bridge Architecture Implemented:** Seamless integration between PDF utilities and main project systems
-- ✅ **Hub Integration Completed:** PDF Tools accessible from main RFU Hub interface
+- ✅ **Hub Integration Completed:** PDF Tools accessible from main Core-inator Hub interface
 - ✅ **End-to-End Workflow Established:** Users can now access PDF tools directly from the main application
 
 **Current State:**
 - **Phases 1-4:** Fully completed with all critical integration points working
 - **Phase 5:** Ready to begin comprehensive testing and documentation
-- **PDF Tools Access:** Available via "PDF Tools" button in main RFU Hub
+- **PDF Tools Access:** Available via "PDF Tools" button in main Core-inator Hub
 - **System Integration:** Configuration, logging, and error handling fully unified
 
 ## Project Scope
@@ -29,7 +29,7 @@ This document outlines the comprehensive integration plan for incorporating the 
 - Conversion to main project's configuration system (`core/config_manager.py`)
 - Migration to centralized logging system (`core/logging_manager.py`)
 - UI standardization using `gui/common/base_window.py`
-- Addition of PDF Tools section to main RFU Hub interface
+- Addition of PDF Tools section to main Core-inator Hub interface
 - Dependency consolidation and requirements management
 - Comprehensive testing and validation
 - Documentation updates
@@ -101,7 +101,7 @@ This document outlines the comprehensive integration plan for incorporating the 
 
 ### Phase 4: Hub Integration and Testing
 **Duration:** 2-3 days  
-**Objective:** Integrate PDF Tools section into main RFU Hub
+**Objective:** Integrate PDF Tools section into main Core-inator Hub
 
 ### Phase 5: Validation and Documentation
 **Duration:** 2-3 days  
@@ -296,8 +296,8 @@ This document outlines the comprehensive integration plan for incorporating the 
 
 ### ✅ PHASE 4: HUB INTEGRATION AND TESTING
 
-#### 4.1 RFU Hub Integration
-- [x] **Add PDF Tools section to main RFU Hub**
+#### 4.1 Core-inator Hub Integration
+- [x] **Add PDF Tools section to main Core-inator Hub**
   - [x] Update `rfuhub.py` to include PDF Tools section
   - [x] Create PDF Tools button with proper styling
   - [x] Implement PDF module launching functionality
@@ -434,7 +434,7 @@ This document outlines the comprehensive integration plan for incorporating the 
 ## Success Criteria
 
 ### Technical Success Criteria
-- [ ] All 23 PDF utility modules successfully integrated into main RFU Hub
+- [ ] All 23 PDF utility modules successfully integrated into main Core-inator Hub
 - [ ] Single, unified configuration system managing all settings
 - [ ] Centralized logging system capturing all PDF operations
 - [ ] Consistent UI/UX across all PDF tools matching main project standards

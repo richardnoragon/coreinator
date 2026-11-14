@@ -1,14 +1,14 @@
 """
-Advanced Folders Database Schema Extension for RFU.
+Advanced Folders Database Schema Extension for coreinator.
 
-This module extends the existing RFU database schema with tables
+This module extends the existing coreinator database schema with tables
 specifically designed for the Advanced Folders feature, following
 enterprise-grade database design patterns.
 """
 
 import logging
 import sqlite3
-from typing import Any, Dict
+from typing import Any
 
 logger = logging.getLogger("RFU.AdvancedFolders.Schema")
 
@@ -254,114 +254,6 @@ class AdvancedFoldersSchema:
 
         indexes = [
             # Folder Configurations Indexes
-            """CREATE INDEX IF NOT EXISTS idx_folder_config_name
-               ON folder_configurations(folder_name)""",
-            """CREATE INDEX IF NOT EXISTS idx_folder_config_active
-               ON folder_configurations(is_active, created_at)""",
-            """CREATE INDEX IF NOT EXISTS idx_folder_config_scan_status
-               ON folder_configurations(scan_status, last_scan_at)""",
-            # Search Parameters Indexes
-            """CREATE INDEX IF NOT EXISTS idx_search_params_folder
-               ON search_parameters(folder_id, is_enabled)""",
-            """CREATE INDEX IF NOT EXISTS idx_search_params_type
-               ON search_parameters(parameter_type, parameter_key)""",
-            """CREATE INDEX IF NOT EXISTS idx_search_params_priority
-               ON search_parameters(folder_id, priority_order)""",
-            # File Metadata Index - Critical for performance
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_folder
-               ON file_metadata_index(folder_id, file_name)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_path
-               ON file_metadata_index(file_path)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_ext
-               ON file_metadata_index(file_extension, file_size)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_modified
-               ON file_metadata_index(modified_date DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_size
-               ON file_metadata_index(file_size DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_hash
-               ON file_metadata_index(file_hash)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_mime
-               ON file_metadata_index(mime_type)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_scan
-               ON file_metadata_index(scan_session_id)""",
-            # Composite indexes for common queries
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_folder_type
-               ON file_metadata_index(folder_id, file_extension,
-                                      modified_date DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_metadata_folder_size
-               ON file_metadata_index(folder_id, file_size DESC,
-                                      file_name)""",
-            # File Metadata Extended Indexes
-            """CREATE INDEX IF NOT EXISTS idx_file_ext_hash
-               ON file_metadata_extended(file_path_hash)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_ext_rating
-               ON file_metadata_extended(user_rating DESC,
-                                        last_opened_at DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_file_ext_opens
-               ON file_metadata_extended(open_count DESC)""",
-            # Search Cache Indexes
-            """CREATE INDEX IF NOT EXISTS idx_search_cache_folder
-               ON search_results_cache(folder_id, cache_created_at DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_search_cache_hash
-               ON search_results_cache(search_hash)""",
-            """CREATE INDEX IF NOT EXISTS idx_search_cache_expires
-               ON search_results_cache(cache_expires_at)""",
-            """CREATE INDEX IF NOT EXISTS idx_search_cache_access
-               ON search_results_cache(last_accessed_at DESC,
-                                      access_count DESC)""",
-            # Performance Metrics Indexes
-            """CREATE INDEX IF NOT EXISTS idx_perf_metrics_folder
-               ON performance_metrics(folder_id, recorded_at DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_perf_metrics_operation
-               ON performance_metrics(operation_type, recorded_at DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_perf_metrics_execution_time
-               ON performance_metrics(execution_time_ms DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_perf_metrics_session
-               ON performance_metrics(session_id)""",
-            # UI Preferences Indexes
-            """CREATE INDEX IF NOT EXISTS idx_ui_pref_user
-               ON ui_preferences(user_id, component_name)""",
-            """CREATE INDEX IF NOT EXISTS idx_ui_pref_component
-               ON ui_preferences(component_name, preference_category)""",
-            # Audit Log Indexes
-            """CREATE INDEX IF NOT EXISTS idx_audit_folder
-               ON folder_configuration_audit(folder_id, performed_at DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_audit_operation
-               ON folder_configuration_audit(operation_type,
-                                             performed_at DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_audit_user
-               ON folder_configuration_audit(user_id, performed_at DESC)""",
-            """CREATE INDEX IF NOT EXISTS idx_audit_session
-               ON folder_configuration_audit(session_id)""",
-            """CREATE INDEX IF NOT EXISTS idx_audit_status
-               ON folder_configuration_audit(operation_status,
-                                             performed_at DESC)""",
-        ]
-
-        for index_sql in indexes:
-            try:
-                conn.execute(index_sql)
-                index_name = index_sql.split()[4]  # Extract index name
-                logger.debug(f"Created index: {index_name}")
-            except Exception as e:
-                logger.error(f"Failed to create index {index_sql}: {e}")
-
-        logger.info("Advanced Folders indexes created successfully")
-
-    @staticmethod
-    def create_advanced_folders_indexes(conn: sqlite3.Connection) -> None:
-        """
-        Create optimized indexes for Advanced Folders tables.
-
-        Implements comprehensive indexing strategy for:
-        - Primary query patterns
-        - Join optimization
-        - Sort operations
-        - Range queries
-        """
-
-        indexes = [
-            # Folder Configurations Indexes
             "CREATE INDEX IF NOT EXISTS idx_folder_config_name ON folder_configurations(folder_name)",
             "CREATE INDEX IF NOT EXISTS idx_folder_config_active ON folder_configurations(is_active, created_at)",
             "CREATE INDEX IF NOT EXISTS idx_folder_config_scan_status ON folder_configurations(scan_status, last_scan_at)",
@@ -410,8 +302,8 @@ class AdvancedFoldersSchema:
             try:
                 conn.execute(index_sql)
                 logger.debug(f"Created index: {index_sql.split()[-1]}")
-            except Exception as e:
-                logger.error(f"Failed to create index {index_sql}: {e}")
+            except Exception:
+                logger.exception(f'Failed to create index {index_sql}')
 
         logger.info("Advanced Folders indexes created successfully")
 
@@ -528,13 +420,13 @@ class AdvancedFoldersSchema:
                 conn.execute(trigger_sql)
                 trigger_name = trigger_sql.split("\n")[1].strip().split()[-1]
                 logger.debug(f"Created trigger: {trigger_name}")
-            except Exception as e:
-                logger.error(f"Failed to create trigger: {e}")
+            except Exception:
+                logger.exception('Failed to create trigger')
 
         logger.info("Advanced Folders triggers created successfully")
 
     @staticmethod
-    def get_schema_info() -> Dict[str, Any]:
+    def get_schema_info() -> dict[str, Any]:
         """
         Get comprehensive schema information.
 

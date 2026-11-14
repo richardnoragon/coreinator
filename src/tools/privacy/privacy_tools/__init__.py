@@ -1,5 +1,5 @@
 """
-Privacy Tools Module for Richard's File Utilities
+Privacy Tools Module for coreinator
 
 This module provides comprehensive privacy cleaning tools that work across
 Windows, macOS, and Linux platforms with support for all major browsers.

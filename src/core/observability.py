@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, Mapping, Optional
+from typing import Any
+
+_module_logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -19,12 +22,12 @@ class ObservabilityRecord:
     operation: str = "unknown"
     status: str = "info"
     message: str = ""
-    tool_name: Optional[str] = None
-    file_path: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    tool_name: str | None = None
+    file_path: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
     occurred_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "record_id": self.record_id,
             "type": self.type,
@@ -42,16 +45,16 @@ class ObservabilityRecord:
 class ObservabilityService:
     """Consolidated event emitter for GUI, service, and background diagnostics."""
 
-    def __init__(self, logger: Optional[logging.Logger] = None, audit_trail: Optional[Any] = None):
+    def __init__(self, logger: logging.Logger | None = None, audit_trail: Any | None = None):
         self.logger = logger or logging.getLogger("RFU.Observability")
         self.audit_trail = audit_trail
 
-    def _emit(self, record: ObservabilityRecord) -> Dict[str, Any]:
+    def _emit(self, record: ObservabilityRecord) -> dict[str, Any]:
         payload = record.to_dict()
         try:
             self.logger.log(self._level_for_status(record.status), "%s", payload)
-        except Exception:
-            pass
+        except Exception:  # telemetry must never break the caller
+            _module_logger.debug("Observability log emit failed", exc_info=True)
         if self.audit_trail is not None and hasattr(self.audit_trail, "log_event"):
             try:
                 self.audit_trail.log_event(
@@ -63,8 +66,8 @@ class ObservabilityService:
                     tool_name=record.tool_name,
                     metadata=record.metadata,
                 )
-            except Exception:
-                pass
+            except Exception:  # telemetry must never break the caller
+                _module_logger.debug("Observability audit emit failed", exc_info=True)
         return payload
 
     @staticmethod
@@ -82,11 +85,11 @@ class ObservabilityService:
         component: str,
         operation: str,
         message: str,
-        exception: Optional[Exception] = None,
-        metadata: Optional[Mapping[str, Any]] = None,
-        tool_name: Optional[str] = None,
-        file_path: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        exception: Exception | None = None,
+        metadata: Mapping[str, Any] | None = None,
+        tool_name: str | None = None,
+        file_path: str | None = None,
+    ) -> dict[str, Any]:
         payload = dict(metadata or {})
         if exception is not None:
             payload.setdefault("exception_type", type(exception).__name__)
@@ -109,10 +112,10 @@ class ObservabilityService:
         component: str,
         operation: str,
         message: str,
-        metadata: Optional[Mapping[str, Any]] = None,
-        tool_name: Optional[str] = None,
-        file_path: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        metadata: Mapping[str, Any] | None = None,
+        tool_name: str | None = None,
+        file_path: str | None = None,
+    ) -> dict[str, Any]:
         record = ObservabilityRecord(
             type="warning",
             component=component,
@@ -131,10 +134,10 @@ class ObservabilityService:
         component: str,
         operation: str,
         message: str,
-        metadata: Optional[Mapping[str, Any]] = None,
-        tool_name: Optional[str] = None,
-        file_path: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        metadata: Mapping[str, Any] | None = None,
+        tool_name: str | None = None,
+        file_path: str | None = None,
+    ) -> dict[str, Any]:
         record = ObservabilityRecord(
             type="info",
             component=component,
@@ -154,8 +157,8 @@ class ObservabilityService:
         status: str,
         operation: str,
         details: str,
-        metadata: Optional[Mapping[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        metadata: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
         record = ObservabilityRecord(
             type="tool_event",
             component="tool",

@@ -176,7 +176,7 @@ def pytest_collection_modifyitems(config, items):
 
 # Test data and utilities
 TEST_DATA = {
-    "window_title": "Data Anonymizer - Richard's File Utilities",
+    "window_title": "Data Anonymizer - coreinator",
     "error_dialog_title": "Data Anonymizer Error",
     "pyqt5_error_msg": "Error: PyQt5 is required to run the Data Anonymizer.",
     "install_msg": "Please install PyQt5: pip install PyQt5",

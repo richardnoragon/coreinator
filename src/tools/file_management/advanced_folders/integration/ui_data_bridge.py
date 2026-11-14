@@ -14,16 +14,13 @@ Features:
 """
 
 import logging
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
 from ..core.folder_models import ValidationResult
-from ..models.folder_models import (
-    FileMetadata,
-    FolderConfiguration,
-    SearchParameter,
-)
+from ..validation.validator_framework import ValidationError
 from .backend_integration import BackendIntegrationManager
 from .realtime_search import RealtimeSearchManager
 
@@ -51,7 +48,7 @@ class UIDataBridge(QObject):
         self,
         backend_manager: BackendIntegrationManager,
         search_manager: RealtimeSearchManager,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ):
         """Initialize UI data bridge.
 
@@ -71,16 +68,20 @@ class UIDataBridge(QObject):
         self.search_manager = search_manager
 
         # Data caches for UI optimization
-        self.folder_data_cache: Dict[str, Dict[str, Any]] = {}
-        self.search_data_cache: Dict[str, Dict[str, Any]] = {}
-        self.configuration_cache: Dict[str, Any] = {}
+        self.folder_data_cache: dict[str, Any] = {}
+        self.search_data_cache: dict[str, dict[str, Any]] = {}
+        self.configuration_cache: dict[str, Any] = {}
 
         # Data transformation functions
-        self.folder_transformers: Dict[str, Callable] = {}
-        self.search_transformers: Dict[str, Callable] = {}
+        self.folder_transformers: dict[
+            str, Callable[[dict[str, Any]], Any]
+        ] = {}
+        self.search_transformers: dict[
+            str, Callable[[dict[str, Any]], Any]
+        ] = {}
 
         # Validation state
-        self.validation_state: Dict[str, ValidationResult] = {}
+        self.validation_state: dict[str, ValidationResult] = {}
 
         # Connect backend signals
         self._connect_backend_signals()
@@ -131,7 +132,7 @@ class UIDataBridge(QObject):
 
     def get_folder_data(
         self, folder_id: str, format_type: str = "ui_display"
-    ) -> Dict[str, Any]:
+    ) -> Any:
         """Get folder data in specified format.
 
         Args:
@@ -139,7 +140,7 @@ class UIDataBridge(QObject):
             format_type: Data format type
 
         Returns:
-            Formatted folder data
+            Formatted folder data (a dict, or a list for ``table_row``)
         """
         # Check cache first
         cache_key = f"{folder_id}_{format_type}"
@@ -147,8 +148,8 @@ class UIDataBridge(QObject):
             return self.folder_data_cache[cache_key]
 
         try:
-            # Get data from backend (this would trigger an async operation)
-            operation_id = self.backend_manager.get_folder_configurations()
+            # Get data from backend (this triggers an async operation)
+            self.backend_manager.get_folder_configurations()
 
             # For now, return empty data structure
             # Real implementation would wait for async result or use cached data
@@ -166,13 +167,11 @@ class UIDataBridge(QObject):
             return transformed_data
 
         except Exception as e:
-            self.logger.error(
-                f"Failed to get folder data for {folder_id}: {e}"
-            )
+            self.logger.exception(f'Failed to get folder data for {folder_id}')
             self.dataErrorOccurred.emit("FolderData", "RetrievalError", str(e))
             return {}
 
-    def update_folder_data(self, folder_id: str, data: Dict[str, Any]) -> bool:
+    def update_folder_data(self, folder_id: str, data: dict[str, Any]) -> bool:
         """Update folder data.
 
         Args:
@@ -188,14 +187,15 @@ class UIDataBridge(QObject):
             if not validation_result.is_valid:
                 self.validationResultChanged.emit(
                     folder_id,
-                    {"valid": False, "errors": validation_result.errors},
+                    {
+                        "valid": False,
+                        "errors": self._error_messages(validation_result),
+                    },
                 )
                 return False
 
             # Update backend
-            operation_id = self.backend_manager.update_folder_configuration(
-                folder_id, data
-            )
+            self.backend_manager.update_folder_configuration(folder_id, data)
 
             # Clear cache for this folder
             self._clear_folder_cache(folder_id)
@@ -208,13 +208,11 @@ class UIDataBridge(QObject):
             return True
 
         except Exception as e:
-            self.logger.error(
-                f"Failed to update folder data for {folder_id}: {e}"
-            )
+            self.logger.exception(f'Failed to update folder data for {folder_id}')
             self.dataErrorOccurred.emit("FolderData", "UpdateError", str(e))
             return False
 
-    def create_folder_data(self, data: Dict[str, Any]) -> Optional[str]:
+    def create_folder_data(self, data: dict[str, Any]) -> str | None:
         """Create new folder configuration.
 
         Args:
@@ -229,7 +227,10 @@ class UIDataBridge(QObject):
             if not validation_result.is_valid:
                 self.validationResultChanged.emit(
                     "new_folder",
-                    {"valid": False, "errors": validation_result.errors},
+                    {
+                        "valid": False,
+                        "errors": self._error_messages(validation_result),
+                    },
                 )
                 return None
 
@@ -250,7 +251,7 @@ class UIDataBridge(QObject):
             return operation_id
 
         except Exception as e:
-            self.logger.error(f"Failed to create folder data: {e}")
+            self.logger.exception('Failed to create folder data')
             self.dataErrorOccurred.emit("FolderData", "CreationError", str(e))
             return None
 
@@ -258,7 +259,7 @@ class UIDataBridge(QObject):
 
     def get_search_data(
         self, query: str, folder_id: str, format_type: str = "ui_display"
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Get search data in specified format.
 
         Args:
@@ -277,7 +278,7 @@ class UIDataBridge(QObject):
         return self._get_default_search_data()
 
     def perform_ui_search(
-        self, query: str, folder_id: str, parameters: Dict[str, Any]
+        self, query: str, folder_id: str, parameters: dict[str, Any]
     ):
         """Perform search operation for UI.
 
@@ -294,14 +295,14 @@ class UIDataBridge(QObject):
             self.search_manager.perform_incremental_search(query)
 
         except Exception as e:
-            self.logger.error(f"Failed to perform UI search: {e}")
+            self.logger.exception('Failed to perform UI search')
             self.dataErrorOccurred.emit("SearchData", "SearchError", str(e))
 
     # Data Transformation Functions
 
     def _transform_folder_for_ui(
-        self, folder_data: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        self, folder_data: dict[str, Any]
+    ) -> dict[str, Any]:
         """Transform folder data for UI display.
 
         Args:
@@ -323,8 +324,8 @@ class UIDataBridge(QObject):
         }
 
     def _transform_folder_for_tree(
-        self, folder_data: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        self, folder_data: dict[str, Any]
+    ) -> dict[str, Any]:
         """Transform folder data for tree view.
 
         Args:
@@ -346,8 +347,8 @@ class UIDataBridge(QObject):
         }
 
     def _transform_folder_for_table(
-        self, folder_data: Dict[str, Any]
-    ) -> List[Any]:
+        self, folder_data: dict[str, Any]
+    ) -> list[Any]:
         """Transform folder data for table display.
 
         Args:
@@ -366,8 +367,8 @@ class UIDataBridge(QObject):
         ]
 
     def _transform_search_for_ui(
-        self, search_data: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        self, search_data: dict[str, Any]
+    ) -> dict[str, Any]:
         """Transform search data for UI display.
 
         Args:
@@ -386,8 +387,8 @@ class UIDataBridge(QObject):
         }
 
     def _transform_search_for_table(
-        self, search_data: Dict[str, Any]
-    ) -> List[List[Any]]:
+        self, search_data: dict[str, Any]
+    ) -> list[list[Any]]:
         """Transform search data for table model.
 
         Args:
@@ -414,8 +415,8 @@ class UIDataBridge(QObject):
         return table_data
 
     def _transform_search_for_export(
-        self, search_data: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        self, search_data: dict[str, Any]
+    ) -> dict[str, Any]:
         """Transform search data for export.
 
         Args:
@@ -434,7 +435,7 @@ class UIDataBridge(QObject):
 
     # Helper Functions
 
-    def _get_default_folder_data(self) -> Dict[str, Any]:
+    def _get_default_folder_data(self) -> dict[str, Any]:
         """Get default folder data structure."""
         return {
             "id": "",
@@ -448,7 +449,7 @@ class UIDataBridge(QObject):
             "last_scan_date": None,
         }
 
-    def _get_default_search_data(self) -> Dict[str, Any]:
+    def _get_default_search_data(self) -> dict[str, Any]:
         """Get default search data structure."""
         return {
             "query": "",
@@ -459,7 +460,7 @@ class UIDataBridge(QObject):
             "metadata": {},
         }
 
-    def _validate_folder_data(self, data: Dict[str, Any]) -> ValidationResult:
+    def _validate_folder_data(self, data: dict[str, Any]) -> ValidationResult:
         """Validate folder configuration data.
 
         Args:
@@ -468,7 +469,7 @@ class UIDataBridge(QObject):
         Returns:
             Validation result
         """
-        errors = []
+        errors: list[str] = []
 
         # Check required fields
         if not data.get("name", "").strip():
@@ -482,9 +483,20 @@ class UIDataBridge(QObject):
             if not isinstance(directory, str) or not directory.strip():
                 errors.append("Invalid directory path")
 
-        return ValidationResult(is_valid=len(errors) == 0, errors=errors)
+        return ValidationResult(
+            is_valid=len(errors) == 0,
+            errors=[
+                ValidationError(message=message, code="invalid_folder_data")
+                for message in errors
+            ],
+        )
 
-    def _get_folder_icon(self, folder_data: Dict[str, Any]) -> str:
+    @staticmethod
+    def _error_messages(validation_result: ValidationResult) -> list[str]:
+        """Return the plain error messages of a validation result."""
+        return [error.message for error in validation_result.errors or []]
+
+    def _get_folder_icon(self, folder_data: dict[str, Any]) -> str:
         """Get appropriate icon for folder.
 
         Args:
@@ -501,7 +513,7 @@ class UIDataBridge(QObject):
         else:
             return "folder-inactive"
 
-    def _get_folder_display_text(self, folder_data: Dict[str, Any]) -> str:
+    def _get_folder_display_text(self, folder_data: dict[str, Any]) -> str:
         """Get display text for folder.
 
         Args:
@@ -514,7 +526,7 @@ class UIDataBridge(QObject):
         count = folder_data.get("file_count", 0)
         return f"{name} ({count:,} files)"
 
-    def _get_folder_tooltip(self, folder_data: Dict[str, Any]) -> str:
+    def _get_folder_tooltip(self, folder_data: dict[str, Any]) -> str:
         """Get tooltip text for folder.
 
         Args:
@@ -542,7 +554,7 @@ class UIDataBridge(QObject):
         """
         keys_to_remove = [
             key
-            for key in self.folder_data_cache.keys()
+            for key in self.folder_data_cache
             if key.startswith(folder_id)
         ]
         for key in keys_to_remove:
@@ -551,7 +563,7 @@ class UIDataBridge(QObject):
     # Signal Handlers
 
     def _handle_folder_configuration_changed(
-        self, folder_id: str, config_data: Dict[str, Any]
+        self, folder_id: str, config_data: dict[str, Any]
     ):
         """Handle folder configuration change.
 
@@ -569,7 +581,7 @@ class UIDataBridge(QObject):
         self.folderDataChanged.emit(folder_id, ui_data)
 
     def _handle_search_results_changed(
-        self, query: str, results: List[Any], metadata: Dict[str, Any]
+        self, query: str, results: list[Any], metadata: dict[str, Any]
     ):
         """Handle search results change.
 
@@ -578,16 +590,7 @@ class UIDataBridge(QObject):
             results: Search results
             metadata: Result metadata
         """
-        # Transform data for UI
-        search_data = {
-            "query": query,
-            "results": results,
-            "metadata": metadata,
-        }
-
-        ui_data = self._transform_search_for_ui(search_data)
-
-        # Emit UI data change
+        # Emit UI data change (consumers apply their own transformers)
         self.searchDataChanged.emit(query, results, metadata)
 
     def _handle_search_status_changed(self, status_type: str, message: str):
@@ -598,10 +601,9 @@ class UIDataBridge(QObject):
             message: Status message
         """
         # Could emit specific status signals if needed
-        pass
 
     def _handle_operation_completed(
-        self, operation_type: str, operation_id: str, result: Dict[str, Any]
+        self, operation_type: str, operation_id: str, result: dict[str, Any]
     ):
         """Handle operation completion.
 
@@ -637,7 +639,7 @@ class UIDataBridge(QObject):
         self.configuration_cache.clear()
         self.logger.debug("All data caches cleared")
 
-    def get_cache_statistics(self) -> Dict[str, Any]:
+    def get_cache_statistics(self) -> dict[str, Any]:
         """Get cache statistics.
 
         Returns:

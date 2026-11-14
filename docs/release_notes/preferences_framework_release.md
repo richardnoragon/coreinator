@@ -8,7 +8,7 @@ This release note is part of the repo-authoritative UI/preferences/documentation
 
 ## 1. Overview
 
-Richard's File Utilities now routes preference writes/reads through the unified `PreferencesStore`/`PreferenceManager` stack with export/import tooling for user portability. This document captures the release-ready state, migration progress, validation evidence, known gaps, and telemetry checkpoints required for rollout.
+Core-inator now routes preference writes/reads through the unified `PreferencesStore`/`PreferenceManager` stack with export/import tooling for user portability. This document captures the release-ready state, migration progress, validation evidence, known gaps, and telemetry checkpoints required for rollout.
 
 ## 2. Release Readiness Snapshot
 

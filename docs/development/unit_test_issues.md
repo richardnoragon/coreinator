@@ -2,7 +2,7 @@
 
 **Document:** Comprehensive Unit Test Quality Assessment  
 **Generated:** September 3, 2025  
-**Project:** Richard's File Utilities - Quality Assurance Initiative  
+**Project:** Core-inator - Quality Assurance Initiative  
 **Analysis Scope:** All test execution results, coverage data, logs, and quality metrics  
 **Assessment Period:** August 1 - September 2, 2025  
 

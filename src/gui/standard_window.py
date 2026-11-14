@@ -3,10 +3,10 @@
 import logging
 import os
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QAction,
     QDialog,
@@ -14,6 +14,7 @@ from PyQt5.QtWidgets import (
     QGroupBox,
     QLabel,
     QMainWindow,
+    QMenuBar,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -21,29 +22,18 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-try:
-    from src.gui.menu_manager import MenuManager
-except ImportError:  # pragma: no cover - fallback for direct execution
-    from gui.menu_manager import MenuManager  # type: ignore
-try:
-    from src.gui.themes import Colors, Dimensions, ThemeManager
-except ImportError:  # pragma: no cover - fallback for direct execution
-    from gui.themes import Colors, Dimensions, ThemeManager  # type: ignore
+from src.gui.menu_manager import MenuManager
+from src.gui.themes import Colors, Dimensions, ThemeManager
 
-try:  # pragma: no cover - fallback for standalone execution
-    from src.core.tool_interface_validator import (  # type: ignore
+try:  # pragma: no cover - optional validation layer
+    from src.core.tool_interface_validator import (
         ToolInterfaceError,
         validate_tool_class,
     )
-except ImportError:  # pragma: no cover - optional fallback path
-    try:
-        from core.tool_interface_validator import (  # type: ignore
-            ToolInterfaceError,
-            validate_tool_class,
-        )
-    except ImportError:  # pragma: no cover - validation unavailable
-        ToolInterfaceError = None  # type: ignore
-        validate_tool_class = None  # type: ignore
+except ImportError:  # pragma: no cover - validation unavailable
+    if not TYPE_CHECKING:
+        ToolInterfaceError = None
+        validate_tool_class = None
 
 
 class StandardWindow(QMainWindow):
@@ -51,7 +41,7 @@ class StandardWindow(QMainWindow):
 
     def __init__(
         self,
-        title="Richard's File Utilities",
+        title="coreinator",
         icon_path=None,
         enable_menu=True,
         window_type="utility",
@@ -98,7 +88,7 @@ class StandardWindow(QMainWindow):
             self._connect_uap_signals(svc)
         except Exception as exc:
             logging.getLogger(__name__).warning(
-                "UAP apply failed (%s) — window will use default size", exc
+                "UAP apply failed (%s) — window will use default size", exc, exc_info=True
             )
 
     def set_browse_root(self, path: str) -> None:
@@ -148,7 +138,7 @@ class StandardWindow(QMainWindow):
             )
         except Exception as exc:
             logging.getLogger(__name__).warning(
-                "UAP save_last_used failed on close: %s", exc
+                "UAP save_last_used failed on close: %s", exc, exc_info=True
             )
         super().closeEvent(event)
 
@@ -263,7 +253,7 @@ class StandardWindow(QMainWindow):
         """Create a standard header label."""
         header = QLabel(text)
         ThemeManager.style_label(header, is_header=True)
-        header.setAlignment(Qt.AlignCenter)
+        header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         return header
 
     def create_button(self, text, callback=None, primary=True):
@@ -300,7 +290,7 @@ class StandardWindow(QMainWindow):
     # ------------------------------------------------------------------
     #  Exit action helpers
     # ------------------------------------------------------------------
-    def ensure_exit_action_reference(self) -> Optional[QAction]:
+    def ensure_exit_action_reference(self) -> QAction | None:
         """Expose both legacy (actionexit) and modern (actionExit) handles."""
         menubar = self.menuBar() if hasattr(self, "menuBar") else None
         if not menubar:
@@ -327,13 +317,13 @@ class StandardWindow(QMainWindow):
             file_menu.addAction(exit_action)
 
         if exit_action and not hasattr(self, "actionExit"):
-            setattr(self, "actionExit", exit_action)
+            self.actionExit = exit_action
         if exit_action and not hasattr(self, "actionexit"):
-            setattr(self, "actionexit", exit_action)
+            self.actionexit = exit_action
 
         return exit_action
 
-    def _find_exit_action_by_text(self, menubar) -> Optional[QAction]:
+    def _find_exit_action_by_text(self, menubar: QMenuBar) -> QAction | None:
         for top_action in menubar.actions():
             menu = top_action.menu()
             if menu is None:
@@ -434,7 +424,7 @@ class StandardDialog(QDialog):
         """Create a standard header label."""
         header = QLabel(text)
         ThemeManager.style_label(header, is_header=True)
-        header.setAlignment(Qt.AlignCenter)
+        header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         return header
 
     def create_button(self, text, callback=None, primary=True):

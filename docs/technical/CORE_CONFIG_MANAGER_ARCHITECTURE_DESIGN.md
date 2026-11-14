@@ -9,7 +9,7 @@
 
 ## Architecture Overview
 
-The core.config_manager represents a comprehensive enterprise-grade configuration management system designed to resolve critical dependency blockers in the Richard's File Utilities network connectivity modules.
+The core.config_manager represents a comprehensive enterprise-grade configuration management system designed to resolve critical dependency blockers in the Core-inator network connectivity modules.
 
 ### System Architecture Diagram
 
@@ -812,4 +812,4 @@ gantt
 
 ---
 
-This architecture design provides a robust, scalable foundation for resolving the critical test execution blockers while establishing a enterprise-grade configuration management system for the Richard's File Utilities project.
+This architecture design provides a robust, scalable foundation for resolving the critical test execution blockers while establishing a enterprise-grade configuration management system for the Core-inator project.

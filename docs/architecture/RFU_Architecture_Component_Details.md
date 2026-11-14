@@ -1,4 +1,4 @@
-# Richard's File Utilities - Detailed Component Analysis
+# Core-inator - Detailed Component Analysis
 
 ## Component Interaction Matrix
 
@@ -262,7 +262,7 @@ Security Action → SecurityPreferences → SecurityConfig → Security Framewor
 
 #### Package-Level Architecture Contract
 
-The RFU runtime is intentionally decomposed into a small number of package responsibilities so that tool launch and lifecycle logic are centralized instead of duplicated across individual GUI classes.
+The Core-inator runtime is intentionally decomposed into a small number of package responsibilities so that tool launch and lifecycle logic are centralized instead of duplicated across individual GUI classes.
 
 - `src/core` owns shared runtime contracts: configuration/state assembly, tool metadata, tool lifecycle tracking, observability, and audit flows.
 - `src/gui` owns presentation logic, styling, shared dialogs, and window shell behavior.
@@ -382,4 +382,4 @@ This is the package-level architecture standard referenced by issue #79.
 - Responsive design principles
 - Efficient event handling
 
-This detailed component analysis provides a comprehensive understanding of how each part of the Richard's File Utilities system works together to deliver a cohesive and powerful file management experience.
+This detailed component analysis provides a comprehensive understanding of how each part of the Core-inator system works together to deliver a cohesive and powerful file management experience.

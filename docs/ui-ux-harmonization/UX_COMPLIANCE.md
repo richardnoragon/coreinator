@@ -5,7 +5,7 @@
 
 ## Scope
 
-This document records the compliance posture for the shared RFU UI modernization pass that underpins the P3 workstream. It is specifically scoped to the framework-level controls and hub-launched surfaces that most tool windows inherit.
+This document records the compliance posture for the shared Core-inator UI modernization pass that underpins the P3 workstream. It is specifically scoped to the framework-level controls and hub-launched surfaces that most tool windows inherit.
 
 ## Compliance checks
 

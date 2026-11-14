@@ -1,6 +1,6 @@
 """Centralized audit trail service for security-sensitive operations.
 
-The audit trail emits structured records through the RFU logging stack with a
+The audit trail emits structured records through the coreinator logging stack with a
 consistent event schema and conservative metadata redaction.
 """
 
@@ -10,10 +10,11 @@ import logging
 import os
 import re
 import uuid
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any
 
 SENSITIVE_KEY_PATTERN = re.compile(
     r"password|passphrase|secret|token|api[_-]?key|private[_-]?key|credential|cookie|authorization|auth",
@@ -31,30 +32,30 @@ class AuditEvent:
     occurred_at: str
     component: str
     operation: str
-    actor: Optional[str] = None
-    resource: Optional[str] = None
-    tool_name: Optional[str] = None
-    session_id: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    actor: str | None = None
+    resource: str | None = None
+    tool_name: str | None = None
+    session_id: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 class AuditTrailService:
     """Centralized audit logger with best-effort redaction."""
 
-    def __init__(self, logger: Optional[logging.Logger] = None):
+    def __init__(self, logger: logging.Logger | None = None):
         self.logger = logger or logging.getLogger("RFU.AuditTrail")
         self.session_id = os.getenv("RFU_AUDIT_SESSION_ID") or str(uuid.uuid4())
-        self._default_actor: Optional[str] = None
-        self._default_session_id: Optional[str] = None
+        self._default_actor: str | None = None
+        self._default_session_id: str | None = None
 
     def set_context(
         self,
         *,
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
+        actor: str | None = None,
+        session_id: str | None = None,
     ) -> None:
         """Set default actor/session values for subsequent audit events."""
 
@@ -76,11 +77,11 @@ class AuditTrailService:
         operation: str,
         status: str,
         component: str,
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        resource: Optional[str] = None,
-        tool_name: Optional[str] = None,
-        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str | None = None,
+        session_id: str | None = None,
+        resource: str | None = None,
+        tool_name: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
     ) -> AuditEvent:
         metadata_dict = dict(metadata or {})
         resolved_actor = actor or self._default_actor or self._resolve_actor(
@@ -114,11 +115,11 @@ class AuditTrailService:
         operation: str,
         *,
         status: str = "success",
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        resource: Optional[str] = None,
-        tool_name: Optional[str] = None,
-        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str | None = None,
+        session_id: str | None = None,
+        resource: str | None = None,
+        tool_name: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
     ) -> AuditEvent:
         return self.log_event(
             event_type="file_operation",
@@ -137,10 +138,10 @@ class AuditTrailService:
         operation: str,
         *,
         status: str = "success",
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        resource: Optional[str] = None,
-        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str | None = None,
+        session_id: str | None = None,
+        resource: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
     ) -> AuditEvent:
         return self.log_event(
             event_type="config_operation",
@@ -158,11 +159,11 @@ class AuditTrailService:
         operation: str,
         *,
         status: str = "success",
-        actor: Optional[str] = None,
-        session_id: Optional[str] = None,
-        resource: Optional[str] = None,
-        tool_name: Optional[str] = None,
-        metadata: Optional[Mapping[str, Any]] = None,
+        actor: str | None = None,
+        session_id: str | None = None,
+        resource: str | None = None,
+        tool_name: str | None = None,
+        metadata: Mapping[str, Any] | None = None,
     ) -> AuditEvent:
         return self.log_event(
             event_type="security_operation",
@@ -199,8 +200,8 @@ class AuditTrailService:
             return logging.WARNING
         return logging.INFO
 
-    def _sanitize_metadata(self, metadata: Dict[str, Any]) -> Dict[str, Any]:
-        sanitized: Dict[str, Any] = {}
+    def _sanitize_metadata(self, metadata: dict[str, Any]) -> dict[str, Any]:
+        sanitized: dict[str, Any] = {}
         for key, value in metadata.items():
             if SENSITIVE_KEY_PATTERN.search(key):
                 sanitized[key] = "***redacted***"
@@ -210,7 +211,7 @@ class AuditTrailService:
         return sanitized
 
     @staticmethod
-    def _resolve_actor(metadata: Mapping[str, Any]) -> Optional[str]:
+    def _resolve_actor(metadata: Mapping[str, Any]) -> str | None:
         """Resolve actor identity from explicit metadata or environment."""
 
         metadata_actor = metadata.get("actor")
@@ -225,7 +226,7 @@ class AuditTrailService:
         return None
 
     @staticmethod
-    def _resolve_session_id(metadata: Mapping[str, Any]) -> Optional[str]:
+    def _resolve_session_id(metadata: Mapping[str, Any]) -> str | None:
         """Resolve session identifier from metadata when present."""
 
         session_id = metadata.get("session_id")
@@ -235,7 +236,7 @@ class AuditTrailService:
 
     def _sanitize_value(self, value: Any) -> Any:
         if isinstance(value, Mapping):
-            nested: Dict[str, Any] = {}
+            nested: dict[str, Any] = {}
             for sub_key, sub_value in value.items():
                 sub_key_str = str(sub_key)
                 if SENSITIVE_KEY_PATTERN.search(sub_key_str):
@@ -259,7 +260,7 @@ class AuditTrailService:
         return value
 
 
-_shared_audit_trail: Optional[AuditTrailService] = None
+_shared_audit_trail: AuditTrailService | None = None
 
 
 def get_audit_trail() -> AuditTrailService:

@@ -3,15 +3,10 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Iterable, Mapping
-
-try:  # pragma: no cover - fallback when executed outside package context
-    from src.log_manager import get_log_manager
-except ImportError:  # pragma: no cover
-    from log_manager import get_log_manager  # type: ignore
 
 from src.core.auth.models import UserAccount
 from src.core.auth.models.admin_action_audit import AdminActionType
@@ -35,6 +30,7 @@ from src.core.preferences.repositories import (
 from src.core.preferences.repositories import (
     preference_profile_repository as profile_repo,
 )
+from src.log_manager import get_log_manager
 
 LOGGER = get_log_manager().get_logger("Preferences.RecoveryService")
 
@@ -46,7 +42,7 @@ NotificationHook = Callable[
     None,
 ]
 
-_DEFAULT_TEMPLATE_PAYLOAD: Dict[str, object] = {
+_DEFAULT_TEMPLATE_PAYLOAD: dict[str, object] = {
     "layout": "default",
     "favorite_tools": ["file_finder", "size_analyzer"],
     "shortcuts": ["Ctrl+Shift+F"],
@@ -65,7 +61,7 @@ class RecoveryResult:
     created_profile: bool
     reason: str
 
-    def to_dict(self) -> Dict[str, object]:
+    def to_dict(self) -> dict[str, object]:
         return {
             "username": self.username,
             "preferences_id": self.preferences_id,
@@ -125,7 +121,7 @@ class PreferenceRecoveryService:
         notes: str | None = None,
         metadata: Mapping[str, object] | None = None,
         template_payload: Mapping[str, object] | None = None,
-    ) -> Dict[str, object]:
+    ) -> dict[str, object]:
         sanitized_username = self._validator.validate_username(username)
         actor = actor_username or self._default_actor
         account = self._require_account(sanitized_username)
@@ -224,8 +220,8 @@ class PreferenceRecoveryService:
         preferences_id: str,
         created_profile: bool,
         extra: Mapping[str, object] | None = None,
-    ) -> Dict[str, object]:
-        payload: Dict[str, object] = {
+    ) -> dict[str, object]:
+        payload: dict[str, object] = {
             "reason": reason,
             "preferences_id": preferences_id,
             "created_profile": created_profile,
@@ -245,7 +241,9 @@ class PreferenceRecoveryService:
             try:
                 hook(alert, context)
             except Exception as exc:  # pragma: no cover - defensive
-                LOGGER.warning("Preference recovery hook failed: %s", exc)
+                LOGGER.warning(
+                    "Preference recovery hook failed: %s", exc, exc_info=True
+                )
 
 
-__all__ = ["PreferenceRecoveryService", "RecoveryResult", "NotificationHook"]
+__all__ = ["NotificationHook", "PreferenceRecoveryService", "RecoveryResult"]

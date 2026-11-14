@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bookmark Manager GUI for Richard's File Utilities
+Bookmark Manager GUI for coreinator
 
 A comprehensive bookmark management tool that supports:
 - Add, edit, delete bookmarks
@@ -9,74 +9,34 @@ A comprehensive bookmark management tool that supports:
 - Tag-based organization
 - Cross-platform storage with SQLite
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
-import csv
-import html
-import json
 import logging
+
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 # String constant to avoid duplication (SonarQube S1192)
 BOOKMARK_MANAGER_TEXT = "Bookmark Manager"
-import os
-import re
-import sqlite3
 import sys
-from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
 
 # Import centralized logging manager
 try:
-    from src.core.log_manager import LogManager
+    from src.log_manager import LogManager
 
     LOGGING_AVAILABLE = True
 except ImportError:
     LOGGING_AVAILABLE = False
 
 try:
-    from PyQt5.QtCore import QDate, Qt, QThread, QTimer, pyqtSignal
-    from PyQt5.QtGui import (
-        QFont,
-        QIcon,
-        QPixmap,
-        QStandardItem,
-        QStandardItemModel,
-    )
     from PyQt5.QtWidgets import (
         QApplication,
-        QCheckBox,
-        QComboBox,
-        QDateEdit,
-        QDialog,
-        QDialogButtonBox,
-        QFileDialog,
-        QFrame,
         QGridLayout,
         QGroupBox,
         QHBoxLayout,
-        QHeaderView,
-        QInputDialog,
         QLabel,
-        QListWidget,
-        QListWidgetItem,
         QMainWindow,
-        QMenu,
         QMessageBox,
-        QProgressBar,
-        QScrollArea,
-        QSpinBox,
-        QSplitter,
-        QStatusBar,
-        QTableWidget,
-        QTableWidgetItem,
-        QTabWidget,
         QTextEdit,
-        QToolBar,
-        QTreeWidget,
-        QTreeWidgetItem,
         QVBoxLayout,
         QWidget,
     )
@@ -123,7 +83,6 @@ class BookmarkManagerGUI(QMainWindow):
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
         # Basic implementation without full menu manager
-        pass
 
     def show_preferences(self):
         """Show Bookmark Manager preferences."""
@@ -152,8 +111,8 @@ class BookmarkManagerGUI(QMainWindow):
         # Create header
         header_label = QLabel(BOOKMARK_MANAGER_TEXT)
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -161,7 +120,7 @@ class BookmarkManagerGUI(QMainWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -263,8 +222,8 @@ class BookmarkManagerGUI(QMainWindow):
         self.main_layout.addWidget(results_group)
 
         # Style the buttons
-        button_style = """
-            QPushButton {
+        button_style = f"""
+            QPushButton {{
                 background-color: {token('accent')};
                 color: white;
                 border: none;
@@ -272,10 +231,10 @@ class BookmarkManagerGUI(QMainWindow):
                 border-radius: 4px;
                 font-weight: bold;
                 margin: 2px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('button_primary_hover')};
-            }
+            }}
         """
         for button in [
             add_button,
@@ -300,7 +259,7 @@ class BookmarkManagerGUI(QMainWindow):
             )
             return
 
-        self.results_text.append(f"\n=== Adding Bookmark ===")
+        self.results_text.append("\n=== Adding Bookmark ===")
         self.results_text.append(f"Title: {title}")
         self.results_text.append(f"URL: {url}")
         self.results_text.append(f"Category: {category}")

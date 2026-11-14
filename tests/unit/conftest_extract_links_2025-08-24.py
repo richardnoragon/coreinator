@@ -21,7 +21,7 @@ from PyQt5.QtWidgets import QApplication
 def qapp():
     """Create QApplication instance for testing"""
     if not QApplication.instance():
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     else:
         app = QApplication.instance()
     yield app

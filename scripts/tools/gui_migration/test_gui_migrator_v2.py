@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import shutil
 
-from tools.gui_migration.gui_migrator_v2 import GUIMigrationAutomator
+from scripts.tools.gui_migration.gui_migrator_v2 import GUIMigrationAutomator
 
 
 class TestGUIMigrationAutomator(unittest.TestCase):

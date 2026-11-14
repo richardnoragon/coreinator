@@ -18,6 +18,7 @@ from ..core.maintenance_base import MaintenanceToolBase
 from ..core.software_detector import SoftwareDetector, SoftwareInfo
 from ..core.update_sources import UpdateSourceManager, UpdateInfo
 from ..core.security_manager import SecurityManager
+from ..core.package_commands import plan_update
 
 
 @dataclass
@@ -119,6 +120,8 @@ class SoftwareUpdater(MaintenanceToolBase):
         self._load_schedules()
 
         self.require_admin = True
+        # Exact command lines the user confirmed in the GUI; nothing else runs.
+        self.approved_commands: set = set()
 
     _PREFERENCE_DEFAULTS = {'auto_check_enabled': True, 'check_interval_hours': 24, 'auto_install_security': False, 'create_restore_points': True, 'backup_before_update': True}
 
@@ -399,6 +402,15 @@ class SoftwareUpdater(MaintenanceToolBase):
             self.log_error(f"No update available for {software_name}")
             return False
 
+        plan = plan_update(software_name, self.available_updates[software_name])
+        if plan is None or plan.description not in self.approved_commands:
+            self.log_error(
+                f"Not updating {software_name}: "
+                + ("no safe update command is available" if plan is None
+                   else f"the command was not confirmed ({plan.description})")
+            )
+            return False
+
         try:
             self.update_status(f"Updating {software_name}...")
 
@@ -419,8 +431,13 @@ class SoftwareUpdater(MaintenanceToolBase):
             ):
                 backup_id = self.create_pre_update_backup(software_name)
 
-            # Perform the update
-            success = self.update_manager.execute_update(software_name)
+            # Perform the update with exactly the confirmed command
+            self.update_manager.available_updates.setdefault(
+                software_name, self.available_updates[software_name]
+            )
+            success = self.update_manager.execute_update(
+                software_name, self.approved_commands
+            )
 
             if success:
                 self.log_info(f"Successfully updated {software_name}")

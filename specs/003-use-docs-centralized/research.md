@@ -2,8 +2,8 @@
 
 ## Source of Magic Numbers & Signatures
 
-- **Decision**: Curate an internal signature registry seeded from RFU's existing tools (`corruption_detector`, `enhanced_file_model`) and verified against authoritative sources such as fileformat.info.
-- **Rationale**: Maintains control over supported formats, enables rapid updates without external dependencies, and aligns with current RFU modules already using signature checks.
+- **Decision**: Curate an internal signature registry seeded from Core-inator's existing tools (`corruption_detector`, `enhanced_file_model`) and verified against authoritative sources such as fileformat.info.
+- **Rationale**: Maintains control over supported formats, enables rapid updates without external dependencies, and aligns with current Core-inator modules already using signature checks.
 - **Alternatives Considered**:
   - **Use python-magic/libmagic bindings**: rejected due to platform-specific dependencies and heavier runtime footprint.
   - **Fully manual per-team maintenance**: rejected because duplicating logic across tools caused drift and inconsistent safety policies.
@@ -11,7 +11,7 @@
 ## Container Format Inspection Strategy
 
 - **Decision**: Perform ZIP-based container inspection (DOCX, ODT, EPUB, JAR) using `zipfile` with early-abort after identifying characteristic entries; fall back to signature heuristics if container unreadable.
-- **Rationale**: Aligns with existing RFU patterns (e.g., archive analyzers), respects performance constraint by scanning only entry names, and avoids full extraction.
+- **Rationale**: Aligns with existing Core-inator patterns (e.g., archive analyzers), respects performance constraint by scanning only entry names, and avoids full extraction.
 - **Alternatives Considered**:
   - **External libraries (python-docx, ebooklib)**: rejected because they require full parsing and introduce heavier dependencies.
   - **Skip container inspection**: rejected due to inability to disambiguate zipped Office formats reliably.
@@ -34,7 +34,7 @@
 ## Performance Considerations
 
 - **Decision**: Limit header reads to 2048 bytes, cache repeated evaluations per session, and offload batch scans to worker threads to avoid GUI blockage.
-- **Rationale**: Meets Principle IV targets and matches prior implementation strategies in RFU's batch tools.
+- **Rationale**: Meets Principle IV targets and matches prior implementation strategies in Core-inator's batch tools.
 - **Alternatives Considered**:
   - **Full file hashing for verification**: rejected due to significant performance penalty without additional detection benefit.
 

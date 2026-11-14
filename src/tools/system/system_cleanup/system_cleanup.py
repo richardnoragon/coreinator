@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """
-System Cleanup GUI for Richard's File Utilities
+System Cleanup GUI for coreinator
 
 This module provides a comprehensive system cleanup interface that integrates
 with the existing diagnostics framework while providing
 cleanup-specific functionality.
 """
 from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
+from src.gui.scroll_layout import make_central_widget_scrollable
 
 import logging
 import sys
+from typing import Any
 
 try:
     from PyQt5.QtCore import pyqtSignal
@@ -33,49 +35,65 @@ except ImportError:
     PYQT5_AVAILABLE = False
     print("PyQt5 not available. System Cleanup GUI will not be functional.")
 
+Modal: Any = None
+ConfirmationModal: Any = None
 try:
     from PyQt5.QtWidgets import QDialog
 
-    from src.gui.components.modal import ConfirmationModal, Modal
+    from src.gui.components.modal import (
+        ConfirmationModal as _ConfirmationModal,
+        Modal as _Modal,
+    )
+
+    Modal = _Modal
+    ConfirmationModal = _ConfirmationModal
 except ImportError:
-    Modal = None
-    ConfirmationModal = None
-    QDialog = None
+    QDialog = None  # type: ignore[misc,assignment]
 
 # Import the comprehensive SystemDiagnosticsGUI as base class
+_SystemDiagnosticsGUI: Any
 try:
     from src.tools.system.diagnostics_monitoring.system_diagnostics_gui import (  # noqa: E501
-        SystemDiagnosticsGUI,
+        SystemDiagnosticsGUI as _SystemDiagnosticsGUI,
     )
 
     DIAGNOSTICS_GUI_AVAILABLE = True
 except ImportError:
     DIAGNOSTICS_GUI_AVAILABLE = False
     if PYQT5_AVAILABLE:
-        SystemDiagnosticsGUI = QMainWindow
+        _SystemDiagnosticsGUI = QMainWindow
     else:
-        SystemDiagnosticsGUI = object
+        _SystemDiagnosticsGUI = object
+
+SystemDiagnosticsGUI: Any = _SystemDiagnosticsGUI
 
 # Import cleanup tools
+_TempFilesCleaner: Any = None
+_CleanupOperationResult: Any = None
+_SafetyManager: Any = None
+_WindowsUtils: Any = None
 try:
     from src.tools.system.system_cleanup.core.cleanup_base import (
-        CleanupOperationResult,
+        CleanupOperationResult as _CleanupOperationResult,
     )
     from src.tools.system.system_cleanup.core.safety_manager import (
-        SafetyManager,
+        SafetyManager as _SafetyManager,
     )
-    from src.tools.system.system_cleanup.core.windows_utils import WindowsUtils
+    from src.tools.system.system_cleanup.core.windows_utils import (
+        WindowsUtils as _WindowsUtils,
+    )
     from src.tools.system.system_cleanup.tools.temp_cleaner import (
-        TempFilesCleaner,
+        TempFilesCleaner as _TempFilesCleaner,
     )
 
     CLEANUP_TOOLS_AVAILABLE = True
 except ImportError:
     CLEANUP_TOOLS_AVAILABLE = False
-    TempFilesCleaner = None
-    CleanupOperationResult = None
-    SafetyManager = None
-    WindowsUtils = None
+
+TempFilesCleaner: Any = _TempFilesCleaner
+CleanupOperationResult: Any = _CleanupOperationResult
+SafetyManager: Any = _SafetyManager
+WindowsUtils: Any = _WindowsUtils
 
 
 class SystemCleanupGUI(SystemDiagnosticsGUI):
@@ -116,17 +134,18 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
 
         # Customize the interface for cleanup
         self.customize_for_cleanup()
+        make_central_widget_scrollable(self)
 
     def init_cleanup_tools(self):
         """Initialize available cleanup tools."""
         try:
             if CLEANUP_TOOLS_AVAILABLE:
                 # Initialize safety manager
-                if SafetyManager:
+                if SafetyManager is not None:
                     self.safety_manager = SafetyManager()
 
                 # Initialize cleanup tools
-                if TempFilesCleaner:
+                if TempFilesCleaner is not None:
                     self.cleanup_tools["temp_files"] = TempFilesCleaner()
 
                 self.logger.info(f"Initialized {len(self.cleanup_tools)} cleanup tools")
@@ -275,8 +294,6 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
                 f"Space freed: {self._format_size(result.space_freed)}",
                 ["OK"],
                 self,
-            ).exec_(
-                self,
             ).exec_()
 
         except Exception as e:
@@ -286,18 +303,16 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
                 f"An error occurred during cleanup:\n{str(e)}",
                 ["OK"],
                 self,
-            ).exec_(
-                ["OK"],
-                self,
             ).exec_()
 
     def _format_size(self, size_bytes: int) -> str:
         """Format size in bytes to human-readable format."""
+        size_value = float(size_bytes)
         for unit in ["B", "KB", "MB", "GB", "TB"]:
-            if size_bytes < 1024.0:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024.0
-        return f"{size_bytes:.1f} PB"
+            if size_value < 1024.0:
+                return f"{size_value:.1f} {unit}"
+            size_value /= 1024.0
+        return f"{size_value:.1f} PB"
 
 
 def main():

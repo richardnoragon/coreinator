@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-RFU Hub Launcher - Runs the consolidated hub with proper path setup
+Core-inator Hub Launcher - Runs the consolidated hub with proper path setup
 
 This launcher ensures that the hub can find all its dependencies
 regardless of where it's run from.
@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 def main():
-    """Launch the RFU Hub with proper path setup."""
+    """Launch the Core-inator Hub with proper path setup."""
     # Get the directory containing this script
     script_dir = Path(__file__).parent.absolute()
 

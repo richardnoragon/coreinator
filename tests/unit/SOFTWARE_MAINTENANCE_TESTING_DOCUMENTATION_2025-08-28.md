@@ -316,4 +316,4 @@ def mock_software_data():
 **Documentation Generated:** 2025-08-28  
 **Test Suite Version:** 1.0  
 **Framework:** pytest with comprehensive reporting  
-**Maintenance:** Richard's File Utilities Testing Team
+**Maintenance:** Core-inator Testing Team

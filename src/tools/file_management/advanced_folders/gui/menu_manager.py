@@ -11,25 +11,23 @@ Features:
 - Dynamic menu construction based on application state
 - Menu customization and user preferences
 """
-from src.rfu import font_tokens
-from src.gui import menu_surfaces
-
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Union
 
-from PyQt5.QtCore import QObject, QSettings, Qt, pyqtSignal
+from PyQt5.QtCore import QObject, Qt, pyqtSignal
 from PyQt5.QtGui import QIcon, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction,
     QActionGroup,
-    QApplication,
     QMenu,
     QMenuBar,
     QWidget,
 )
 
+from src.gui import menu_surfaces
 from src.gui.themes import token
+from src.rfu import font_tokens
 
 
 @dataclass
@@ -39,14 +37,14 @@ class MenuItemDefinition:
     item_id: str
     title: str
     tooltip: str = ""
-    icon_path: Optional[str] = None
-    shortcut: Optional[str] = None
-    callback: Optional[Callable] = None
+    icon_path: str | None = None
+    shortcut: str | None = None
+    callback: Callable | None = None
     enabled: bool = True
     checkable: bool = False
     checked: bool = False
     separator_after: bool = False
-    submenu_items: Optional[List["MenuItemDefinition"]] = None
+    submenu_items: list["MenuItemDefinition"] | None = None
 
 
 @dataclass
@@ -55,7 +53,7 @@ class MenuDefinition:
 
     menu_id: str
     title: str
-    items: List[MenuItemDefinition]
+    items: list[MenuItemDefinition]
     visible: bool = True
     position: int = 0
 
@@ -68,7 +66,7 @@ class AdvancedFoldersMenuManager(QObject):
     contextMenuRequested = pyqtSignal(str, object)  # context, position
     menuConfigChanged = pyqtSignal(dict)  # configuration
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize menu manager.
 
         Args:
@@ -80,13 +78,13 @@ class AdvancedFoldersMenuManager(QObject):
         self.parent_widget = parent
 
         # Menu configuration
-        self.menu_definitions: Dict[str, MenuDefinition] = {}
-        self.menu_items: Dict[str, MenuItemDefinition] = {}
-        self.action_groups: Dict[str, QActionGroup] = {}
+        self.menu_definitions: dict[str, MenuDefinition] = {}
+        self.menu_items: dict[str, MenuItemDefinition] = {}
+        self.action_groups: dict[str, QActionGroup] = {}
 
         # UI components
-        self.menu_bar: Optional[QMenuBar] = None
-        self.context_menus: Dict[str, QMenu] = {}
+        self.menu_bar: QMenuBar | None = None
+        self.context_menus: dict[str, QMenu] = {}
 
         # State management
         self.menu_visible = True
@@ -607,7 +605,7 @@ class AdvancedFoldersMenuManager(QObject):
 
         self.logger.debug(f"Registered menu: {menu_def.menu_id}")
 
-    def _register_menu_items(self, items: List[MenuItemDefinition]):
+    def _register_menu_items(self, items: list[MenuItemDefinition]):
         """Register menu items recursively.
 
         Args:
@@ -634,6 +632,8 @@ class AdvancedFoldersMenuManager(QObject):
             return self.menu_bar
 
         self.menu_bar = menu_surfaces.menu_bar(parent_widget)
+        if self.menu_bar is None:
+            raise RuntimeError("Unable to create Advanced Folders menu bar")
         self.menu_bar.setObjectName("AdvancedFoldersMenuBar")
 
         # Sort menus by position
@@ -660,7 +660,7 @@ class AdvancedFoldersMenuManager(QObject):
         Returns:
             Created menu
         """
-        menu = menu_surfaces.menu(menu_def.title, self.parent_widget)
+        menu: QMenu = menu_surfaces.menu(menu_def.title, self.menu_bar or self.parent_widget)
         menu.setObjectName(f"menu_{menu_def.menu_id}")
 
         # Build menu items
@@ -668,7 +668,7 @@ class AdvancedFoldersMenuManager(QObject):
 
         return menu
 
-    def _build_menu_items(self, menu: QMenu, items: List[MenuItemDefinition]):
+    def _build_menu_items(self, menu: QMenu, items: list[MenuItemDefinition]):
         """Build menu items in a menu.
 
         Args:
@@ -749,7 +749,7 @@ class AdvancedFoldersMenuManager(QObject):
         # If icon is null, create a simple fallback
         if icon.isNull():
             pixmap = QPixmap(16, 16)
-            pixmap.fill(Qt.gray)
+            pixmap.fill(Qt.GlobalColor.gray)
             icon = QIcon(pixmap)
 
         return icon
@@ -832,7 +832,7 @@ class AdvancedFoldersMenuManager(QObject):
         font_tokens.bind(menu_bar, "font.body")
 
     def create_context_menu(
-        self, context_id: str, items: List[MenuItemDefinition]
+        self, context_id: str, items: list[MenuItemDefinition]
     ) -> QMenu:
         """Create a context menu.
 
@@ -843,7 +843,7 @@ class AdvancedFoldersMenuManager(QObject):
         Returns:
             Created context menu
         """
-        menu = menu_surfaces.menu(self.parent_widget)
+        menu: QMenu = menu_surfaces.menu(self.parent_widget)
         menu.setObjectName(f"context_menu_{context_id}")
 
         self._build_menu_items(menu, items)
@@ -921,7 +921,7 @@ class AdvancedFoldersMenuManager(QObject):
             else:
                 self.menuItemTriggered.emit(item_id, None)
 
-    def get_menu_shortcuts(self) -> Dict[str, str]:
+    def get_menu_shortcuts(self) -> dict[str, str]:
         """Get all menu keyboard shortcuts.
 
         Returns:

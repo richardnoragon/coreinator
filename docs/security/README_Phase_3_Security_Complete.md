@@ -1,8 +1,8 @@
-# RFU Hub Security Implementation - Updated README
+# Core-inator Hub Security Implementation - Updated README
 
 ## Project Overview
 
-The RFU Hub Preferences Security Implementation is a comprehensive multi-phase project designed to establish enterprise-grade security controls for the RFU (Rapid File Utilities) Hub system. This project implements defense-in-depth security principles to protect user preferences, directory configurations, and sensitive data throughout the application lifecycle.
+The Core-inator Hub Preferences Security Implementation is a comprehensive multi-phase project designed to establish enterprise-grade security controls for the Core-inator (Rapid File Utilities) Hub system. This project implements defense-in-depth security principles to protect user preferences, directory configurations, and sensitive data throughout the application lifecycle.
 
 ## Current Hardening Baseline
 

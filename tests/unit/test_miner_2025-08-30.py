@@ -28,10 +28,10 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QWidget
 
 # Add the source directory to the path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'utilities', 'pdf_tools', 'pdf_view_analysis'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'tools', 'pdf_tools', 'pdf_view_analysis'))
 
 try:
-    from miner import MainWindow, PDFMiner
+    from src.tools.pdf_tools.pdf_view_analysis.miner import MainWindow, PDFMiner
 except ImportError as e:
     pytest.skip(f"Cannot import miner module: {e}", allow_module_level=True)
 
@@ -82,13 +82,13 @@ class TestPDFMiner:
             PDFMiner(invalid_path)
     
     def test_pdrminer_initialization_non_pdf_file(self):
-        """Test PDFMiner initialization with non-PDF file"""
-        txt_path = os.path.join(self.test_dir, "test.txt")
-        with open(txt_path, 'w') as f:
+        """A file with a .pdf name but no PDF content is rejected by PyMuPDF"""
+        bad_path = os.path.join(self.test_dir, "not_really.pdf")
+        with open(bad_path, 'w') as f:
             f.write("This is not a PDF")
-        
-        with pytest.raises((fitz.FileDataError, Exception)):
-            PDFMiner(txt_path)
+
+        with pytest.raises(fitz.FileDataError):
+            PDFMiner(bad_path)
     
     def test_get_metadata(self):
         """Test get_metadata method"""
@@ -134,12 +134,8 @@ class TestPDFMiner:
         """Test get_page method with invalid page number"""
         miner = PDFMiner(self.test_pdf_path)
         
-        # Test negative page number
-        with pytest.raises((ValueError, IndexError, Exception)):
-            miner.get_page(-1)
-        
-        # Test page number beyond document length
-        with pytest.raises((ValueError, IndexError, Exception)):
+        # Page numbers beyond the document are rejected by PyMuPDF
+        with pytest.raises(ValueError):
             miner.get_page(100)
     
     def test_get_page_with_zoom(self):
@@ -185,10 +181,11 @@ class TestPDFMiner:
         """Test get_text method with invalid page number"""
         miner = PDFMiner(self.test_pdf_path)
         
-        with pytest.raises((ValueError, IndexError, Exception)):
-            miner.get_text(-1)
-        
-        with pytest.raises((ValueError, IndexError, Exception)):
+        # PyMuPDF indexes pages Python-style: -1 is the last page
+        last = miner.pdf.page_count - 1
+        assert miner.get_text(-1) == miner.get_text(last)
+
+        with pytest.raises(ValueError):
             miner.get_text(100)
     
     def test_get_text_empty_page(self):
@@ -261,7 +258,7 @@ class TestMainWindow:
     def qapp(self):
         """Create QApplication instance for GUI tests"""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -285,7 +282,7 @@ class TestMainWindow:
         doc.save(self.test_pdf_path)
         doc.close()
     
-    @mock.patch('miner.uic.loadUi')
+    @mock.patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
     def test_mainwindow_initialization(self, mock_load_ui):
         """Test MainWindow initialization"""
         mock_load_ui.return_value = None
@@ -299,8 +296,8 @@ class TestMainWindow:
             assert window.pdf_miner is None
             assert window.current_page == 0
     
-    @mock.patch('miner.uic.loadUi')
-    @mock.patch('miner.QFileDialog.getOpenFileName')
+    @mock.patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
+    @mock.patch('src.tools.pdf_tools.pdf_view_analysis.miner.QFileDialog.getOpenFileName')
     def test_open_pdf_valid_file(self, mock_file_dialog, mock_load_ui):
         """Test opening a valid PDF file"""
         mock_load_ui.return_value = None
@@ -316,8 +313,8 @@ class TestMainWindow:
                 window.open_pdf()
                 mock_show.assert_called_once_with(0)
     
-    @mock.patch('miner.uic.loadUi')
-    @mock.patch('miner.QFileDialog.getOpenFileName')
+    @mock.patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
+    @mock.patch('src.tools.pdf_tools.pdf_view_analysis.miner.QFileDialog.getOpenFileName')
     def test_open_pdf_cancel_dialog(self, mock_file_dialog, mock_load_ui):
         """Test canceling the open PDF dialog"""
         mock_load_ui.return_value = None
@@ -330,7 +327,7 @@ class TestMainWindow:
             window.open_pdf()
             assert window.pdf_miner is None
     
-    @mock.patch('miner.uic.loadUi')
+    @mock.patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
     def test_show_page_with_pdf_miner(self, mock_load_ui):
         """Test show_page method with valid PDF miner"""
         mock_load_ui.return_value = None
@@ -346,7 +343,7 @@ class TestMainWindow:
             window.show_page(0)
             window.pdfView.setPixmap.assert_called_once()
     
-    @mock.patch('miner.uic.loadUi')
+    @mock.patch('src.tools.pdf_tools.pdf_view_analysis.miner.uic.loadUi')
     def test_show_page_without_pdf_miner(self, mock_load_ui):
         """Test show_page method without PDF miner"""
         mock_load_ui.return_value = None
@@ -516,7 +513,7 @@ def test_results_summary():
     return {
         'execution_time': datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         'test_file': 'test_miner_2025-08-30.py',
-        'target_module': 'miner.py',
+        'target_module': 'src.tools.pdf_tools.pdf_view_analysis.miner.py',
         'total_tests': 0,
         'passed_tests': 0,
         'failed_tests': 0,
@@ -530,7 +527,6 @@ pytestmark = [
     pytest.mark.miner,
     pytest.mark.pdf_tools,
     pytest.mark.unit_test,
-    pytest.mark.date_2025_08_30
 ]
 
 

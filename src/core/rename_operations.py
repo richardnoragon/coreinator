@@ -1,8 +1,8 @@
 """Validated file renames with exclusive destinations and reversible results."""
-from dataclasses import dataclass
-from pathlib import Path
 import os
 import stat
+from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,8 @@ def plan_renames(directory, pairs):
 
 def execute_renames(plan, cancel=None):
     """Return completed reverse steps even after cancellation or partial failure."""
-    reverse, errors = [], []
+    reverse: list[RenameItem] = []
+    errors: list[str] = []
     for item in plan:
         if cancel is not None and cancel.is_set():
             break

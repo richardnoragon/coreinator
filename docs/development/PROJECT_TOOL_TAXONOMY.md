@@ -1,10 +1,10 @@
-# Richard's File Utilities - Complete Tool Taxonomy & Visual Documentation
+# Core-inator - Complete Tool Taxonomy & Visual Documentation
 
 ---
 
 ## 📊 **Executive Summary**
 
-**Project:** Richard's File Utilities v3.0.0  
+**Project:** Core-inator v3.0.0  
 **Architecture:** PyQt5-based GUI Application  
 **Total Tools:** 40+ Specialized Utilities  
 **Categories:** 9 Major Tool Categories  
@@ -34,7 +34,7 @@
 ## 🌳 **Hierarchical Tool Tree Structure**
 
 ```
-Richard's File Utilities v3.0.0
+Core-inator v3.0.0
 ├── 📁 File Management Tools
 │   ├── 🔍 File Finder
 │   │   ├── Advanced Search Criteria
@@ -793,4 +793,4 @@ PDF Analysis → PDF Enhancement → PDF Security → PDF Export
 
 ---
 
-_This documentation provides a comprehensive overview of the Richard's File Utilities tool ecosystem. For detailed implementation information, refer to the individual module documentation and source code._
+_This documentation provides a comprehensive overview of the Core-inator tool ecosystem. For detailed implementation information, refer to the individual module documentation and source code._

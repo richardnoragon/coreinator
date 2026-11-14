@@ -1,10 +1,11 @@
 """
-Advanced Folders integration with RFU Hub.
+Advanced Folders integration with coreinator Hub.
 
 This module provides the main integration point for Advanced Folders
-feature within the Richard's File Utilities hub system.
+feature within the coreinator hub system.
 """
 
+import logging
 import sys
 from pathlib import Path
 
@@ -22,6 +23,8 @@ except ImportError:
     PYQT5_AVAILABLE = False
 
 from .ui.advanced_folders_widget import AdvancedFoldersGUI
+
+logger = logging.getLogger(__name__)
 
 
 def main():
@@ -56,6 +59,7 @@ def main():
         return int(result)
 
     except Exception as e:
+        logger.exception("Failed to launch Advanced Folders")
         print(f"Failed to launch Advanced Folders: {e}")
         return 1
 

@@ -12,7 +12,7 @@
 
 | Test Category | Tests Passed | Tests Failed | Success Rate |
 |---------------|--------------|--------------|--------------|
-| RFU Hub Integration | 4/4 | 0/4 | 100% |
+| Core-inator Hub Integration | 4/4 | 0/4 | 100% |
 | UI Components | 6/6 | 0/6 | 100% |
 | Signal Connections | 5/5 | 0/5 | 100% |
 | Test Suite Compatibility | 3/3 | 0/3 | 100% |
@@ -23,7 +23,7 @@
 
 ## Detailed Test Results
 
-### 1. RFU Hub Integration Testing ✅ PASS
+### 1. Core-inator Hub Integration Testing ✅ PASS
 
 #### Test 1.1: Import Statement Update
 **Status:** ✅ PASS  
@@ -260,9 +260,9 @@ except ImportError as e:
 
 ## Integration Points Verification
 
-### RFU Hub → FileFinderWindow Integration ✅ VERIFIED
+### Core-inator Hub → FileFinderWindow Integration ✅ VERIFIED
 **Integration Flow:**
-1. ✅ User clicks "Find Files" button in RFU Hub
+1. ✅ User clicks "Find Files" button in Core-inator Hub
 2. ✅ `open_file_finder()` method called
 3. ✅ `from file_utilities_1 import FileFinderWindow` executes
 4. ✅ `FileFinderWindow()` instantiated
@@ -341,7 +341,7 @@ except ImportError as e:
 
 All integration testing objectives have been achieved:
 
-1. ✅ **RFU Hub Integration:** File Finder launches correctly from hub
+1. ✅ **Core-inator Hub Integration:** File Finder launches correctly from hub
 2. ✅ **UI Components:** All UI elements load and function properly
 3. ✅ **Signal Connections:** All button clicks and events work correctly
 4. ✅ **Icon Loading:** Icons display correctly in UI

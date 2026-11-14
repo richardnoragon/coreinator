@@ -5,6 +5,7 @@ implementations live in ``models`` and ``validation``; these re-exports keep
 legacy imports stable.
 """
 
+from ..models.folder_configuration import FolderConfiguration
 from .folder_models import (
     ConfigurationManager,
     FileMetadata,
@@ -12,7 +13,6 @@ from .folder_models import (
     SearchParameter,
     ValidationResult,
 )
-from ..models.folder_configuration import FolderConfiguration
 
 __all__ = [
     "ConfigurationManager",

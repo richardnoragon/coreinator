@@ -102,8 +102,8 @@ class WindowStandardizer:
 
             # Update imports
             new_imports = [
-                "from gui.common.standard_window import StandardWindow, StandardDialog",
-                "from gui.themes import ThemeManager",
+                "from src.gui.common.standard_window import StandardWindow, StandardDialog",
+                "from src.gui.themes import ThemeManager",
             ]
 
             # Add imports after existing PyQt5 imports
@@ -222,7 +222,7 @@ Example of using StandardWindow for a new utility.
 This demonstrates how to create a new utility with consistent styling.
 """
 
-from gui.common.standard_window import StandardWindow
+from src.gui.common.standard_window import StandardWindow
 from PyQt5.QtWidgets import QLabel, QVBoxLayout, QPushButton
 
 

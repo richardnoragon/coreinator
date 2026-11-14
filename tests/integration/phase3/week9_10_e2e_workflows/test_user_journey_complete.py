@@ -1,6 +1,6 @@
 """
 User Journey Complete Tests - Phase 3 Week 9-10
-Comprehensive end-to-end user journey testing for all RFU Hub tool combinations
+Comprehensive end-to-end user journey testing for all coreinator Hub tool combinations
 
 Test Categories:
 - Complete user workflow testing across all tool categories
@@ -19,7 +19,7 @@ from unittest.mock import Mock
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
 try:
@@ -27,7 +27,7 @@ try:
     from src.log_manager import LogManager as RFULogManager
     from tabbed_hub import RFUHub
 except ImportError as e:
-    print(f"Warning: Could not import RFU components: {e}")
+    print(f"Warning: Could not import coreinator components: {e}")
 
     # Create comprehensive mock classes for testing
     class MockTool:

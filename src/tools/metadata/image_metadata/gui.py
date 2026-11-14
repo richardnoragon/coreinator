@@ -5,17 +5,19 @@ This module provides a comprehensive GUI wrapper for image metadata operations,
 using the enhanced utilities logic while maintaining compatibility with the
 existing tools interface.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
 import os
 import sys
-from typing import Any, Dict, List, Optional
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 try:
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
-    from PyQt5.QtGui import QFont
     from PyQt5.QtWidgets import (
         QApplication,
         QFileDialog,
@@ -51,25 +53,36 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 # Import GUI framework
-try:
+if TYPE_CHECKING:
     from src.gui.standard_window import StandardWindow
 
     HAS_STANDARD_WINDOW = True
-except ImportError:
-    # Fallback for standalone execution
-    StandardWindow = QMainWindow
-    HAS_STANDARD_WINDOW = False
+else:
+    try:
+        from src.gui.standard_window import StandardWindow
+
+        HAS_STANDARD_WINDOW = True
+    except ImportError:
+        # Fallback for standalone execution
+        StandardWindow = QMainWindow
+        HAS_STANDARD_WINDOW = False
 
 from src.gui.themes import Typography
+from src.log_manager import LogManager
 
 # Import enhanced image metadata logic
-from .image_metadata_logic import (  # noqa: E402
+from .image_metadata_logic import (
     ImageMetadataLogic,
     format_exif_value,
 )
 
+logger = logging.getLogger(__name__)
+
+_get_log_manager: Callable[[], LogManager] | None
 try:
-    from src.log_manager import get_log_manager as _get_log_manager
+    from src.log_manager import get_log_manager as _get_log_manager_impl
+
+    _get_log_manager = _get_log_manager_impl
 except ImportError:
     _get_log_manager = None
 
@@ -77,11 +90,11 @@ try:
     from src.rfu.ui_strings import ImageMetadata as _IMStrings
 except ImportError:
 
-    class _IMStrings:
+    class _IMStrings:  # type: ignore[no-redef]
         """Fallback string constants — mirrors src/rfu/ui_strings.ImageMetadata."""
 
         TITLE = "Image Metadata Editor"
-        WINDOW_TITLE = "Image Metadata Editor — RFU"
+        WINDOW_TITLE = "Image Metadata Editor — coreinator"
         LOADING = "Loading Image Metadata Editor…"
         MODAL_ERROR_TITLE = "Image Metadata Editor"
         ERR_INIT_FAILED = (
@@ -102,14 +115,21 @@ except ImportError:
 # CP: Shared UI components (graceful fallback when unavailable)
 # ---------------------------------------------------------------------------
 try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.modal import ConfirmationModal, Modal
-    from src.gui.components.toast import ToastNotification
+    from src.gui.components.buttons import PrimaryButton as _PrimaryButton
+    from src.gui.components.buttons import SecondaryButton as _SecondaryButton
+    from src.gui.components.modal import ConfirmationModal as _ConfirmationModal
+    from src.gui.components.modal import Modal as _Modal
+    from src.gui.components.toast import ToastNotification as _ToastNotification
 
+    PrimaryButton: type[_PrimaryButton] | None = _PrimaryButton
+    SecondaryButton: type[_SecondaryButton] | None = _SecondaryButton
+    Modal: type[_Modal] | None = _Modal
+    ConfirmationModal: type[_ConfirmationModal] | None = _ConfirmationModal
+    ToastNotification: type[_ToastNotification] | None = _ToastNotification
     _CP_AVAILABLE = True
 except ImportError:
-    PrimaryButton = SecondaryButton = None  # type: ignore[assignment,misc]
-    Modal = ConfirmationModal = None  # type: ignore[assignment,misc]
+    PrimaryButton = SecondaryButton = None
+    Modal = ConfirmationModal = None
     ToastNotification = None
     _CP_AVAILABLE = False
 
@@ -125,9 +145,9 @@ class ImageMetadataWorkerThread(QThread):
 
     def __init__(
         self,
-        files: List[str],
+        files: list[str],
         operation: str,
-        metadata_updates: Optional[Dict] = None,
+        metadata_updates: dict | None = None,
     ):
         """Initialize worker thread.
 
@@ -175,7 +195,8 @@ class ImageMetadataWorkerThread(QThread):
         except (
             Exception
         ) as e:  # ERR: non-fatal — surfaced via operation_completed signal
-            self.operation_completed.emit(False, f"Error: {str(e)}")
+            logger.exception("Image metadata worker failed")
+            self.operation_completed.emit(False, f"Error: {e!s}")
 
     def stop(self):
         """Stop the worker thread."""
@@ -199,15 +220,16 @@ class ImageMetadataEditorGUI(StandardWindow):
             try:
                 self._logger = _get_log_manager().get_logger("ImageMetadataEditorGUI")
             except Exception:  # ERR: non-fatal — logger fallback to module logger
+                logger.debug("get_log_manager failed", exc_info=True)
                 self._logger = logging.getLogger("ImageMetadataEditorGUI")
         else:
             self._logger = logging.getLogger("ImageMetadataEditorGUI")
 
         # Initialize instance variables
-        self.worker: Optional[ImageMetadataWorkerThread] = None
-        self.selected_files: List[str] = []
-        self.current_metadata: Dict[str, Any] = {}
-        self.current_file_metadata: Dict[str, Any] = {}
+        self.worker: ImageMetadataWorkerThread | None = None
+        self.selected_files: list[str] = []
+        self.current_metadata: dict[str, Any] = {}
+        self.current_file_metadata: dict[str, Any] = {}
         self.metadata_logic = ImageMetadataLogic()
 
         # Setup UI after parent initialization is complete
@@ -220,44 +242,55 @@ class ImageMetadataEditorGUI(StandardWindow):
             recovery_callback=self.degraded_fallback,
         )
         self._emit_telemetry("ui_view_load", tool_id="image_metadata")
+        make_central_widget_scrollable(self)
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply deferred (TH-4c/4d)
+        # stylesheets applied at init; live re-apply deferred (TH-4c/4d)
 
     # ── GRD : ComponentGuardian integration ──────────────────────────
-    def register_gui_component(self, tool_id: str, recovery_callback=None) -> None:
+    def register_gui_component(
+        self, tool_id: str, recovery_callback: Callable[[], bool] | None = None
+    ) -> None:
         """Register this widget with ComponentGuardian (no-op if unavailable)."""
         try:
-            from src.core.guardian.component_guardian import ComponentGuardian
-
-            ComponentGuardian.instance().register(
-                tool_id, self, recovery_callback=recovery_callback
+            from src.core.guardian.component_guardian import (
+                register_gui_component as _register_gui_component,
             )
-        except Exception:
-            pass
+
+            _register_gui_component(self, tool_id, recovery_callback)
+        except Exception:  # best-effort: guardian registration must never break the tool
+            logger.debug("Guardian registration failed", exc_info=True)
 
     # ── TEL : telemetry stub ──────────────────────────────────────────
-    def _emit_telemetry(self, event_type: str, **kwargs) -> None:
-        """Emit a telemetry event (no-op stub until TEL infrastructure lands)."""
+    def _emit_telemetry(self, event_type: str, **kwargs: Any) -> None:
+        """Emit a telemetry event through the shared telemetry service."""
         try:
-            from src.core.telemetry import emit_telemetry
+            from src.core.services import get_service
+
+            emit_telemetry = get_service("telemetry")
 
             emit_telemetry(event_type, **kwargs)
-        except Exception:
-            pass
+        except Exception:  # best-effort telemetry
+            logger.debug("Telemetry emit failed", exc_info=True)
 
     def health_check(self) -> bool:
         """Return True if core widgets are present and functional."""
         return hasattr(self, "metadata_tabs") and self.metadata_tabs is not None
 
-    def degraded_fallback(self) -> None:
-        """Disable editing immediately without blocking Guardian recovery."""
-        self.statusBar().showMessage(_IMStrings.ERR_INIT_FAILED)
+    def degraded_fallback(self) -> bool:
+        """Disable editing immediately without blocking Guardian recovery.
+
+        Returns ``False``: entering the degraded state is not a recovery.
+        """
+        status_bar = self.statusBar()
+        if status_bar is not None:
+            status_bar.showMessage(_IMStrings.ERR_INIT_FAILED)
         body = self.centralWidget()
         if body is not None:
             body.setEnabled(False)
+        return False
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -294,7 +327,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         layout.addWidget(header_label)
 
         # Create main content area
-        content_splitter = QSplitter(Qt.Horizontal)
+        content_splitter = QSplitter(Qt.Orientation.Horizontal)
 
         # Left panel - File selection and navigation
         left_panel = self._create_file_panel()
@@ -324,7 +357,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         file_layout = QVBoxLayout(file_group)
 
         # Browse button
-        _SB = SecondaryButton if SecondaryButton else QPushButton
+        _SB = SecondaryButton if SecondaryButton is not None else QPushButton
         self.browse_button = _SB("Browse for Images")
         self.browse_button.clicked.connect(self.browse_files)
         file_layout.addWidget(self.browse_button)
@@ -347,7 +380,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         actions_group = _ui_widget(QGroupBox, 'Legacy.s2cc2b6f7f200e65c', 'setTitle')
         actions_layout = QVBoxLayout(actions_group)
 
-        _SB2 = SecondaryButton if SecondaryButton else QPushButton
+        _SB2 = SecondaryButton if SecondaryButton is not None else QPushButton
         self.load_metadata_button = _SB2("Load Metadata")
         self.load_metadata_button.clicked.connect(self.load_current_metadata)
         self.load_metadata_button.setEnabled(False)
@@ -522,13 +555,13 @@ class ImageMetadataEditorGUI(StandardWindow):
         button_layout = QHBoxLayout()
 
         # Save button
-        _PB = PrimaryButton if PrimaryButton else QPushButton
+        _PB = PrimaryButton if PrimaryButton is not None else QPushButton
         self.save_button = _PB("Save Metadata")
         self.save_button.clicked.connect(self.save_current_metadata)
         self.save_button.setEnabled(False)
         button_layout.addWidget(self.save_button)
 
-        _SB3 = SecondaryButton if SecondaryButton else QPushButton
+        _SB3 = SecondaryButton if SecondaryButton is not None else QPushButton
         self.clear_button = _SB3("Clear Fields")
         self.clear_button.clicked.connect(self.clear_metadata_fields)
         button_layout.addWidget(self.clear_button)
@@ -553,8 +586,8 @@ class ImageMetadataEditorGUI(StandardWindow):
         if HAS_STANDARD_WINDOW:
             # Use StandardWindow styling if available
             header.setStyleSheet(
-                """
-                QLabel {
+                f"""
+                QLabel {{
 
                     font-weight: bold;
                     color: {token('text_primary')};
@@ -562,7 +595,7 @@ class ImageMetadataEditorGUI(StandardWindow):
                     background-color: {token('background')};
                     border-radius: 5px;
                     margin-bottom: 10px;
-                }
+                }}
             """
             )
             font_tokens.bind(header, "font.toolHeader")
@@ -609,12 +642,12 @@ class ImageMetadataEditorGUI(StandardWindow):
 
         for file_path in self.selected_files:
             item = QTreeWidgetItem([os.path.basename(file_path), "Ready"])
-            item.setData(0, Qt.UserRole, file_path)
+            item.setData(0, Qt.ItemDataRole.UserRole, file_path)
             self.file_list.addTopLevelItem(item)
 
     def _on_file_selected(self, item):
         """Handle file selection."""
-        file_path = item.data(0, Qt.UserRole)
+        file_path = item.data(0, Qt.ItemDataRole.UserRole)
         if file_path:
             self.current_file_path = file_path
             self._update_file_info(file_path)
@@ -634,22 +667,23 @@ class ImageMetadataEditorGUI(StandardWindow):
             info += f"Path: {file_path}"
 
             self.file_info_label.setText(info)
-        except Exception as e:  # ERR: non-fatal — surfaced via file_info_label
-            self._logger.error(f"Error reading file info: {e}", exc_info=True)
+        except Exception:  # ERR: non-fatal — surfaced via file_info_label
+            self._logger.exception('Error reading file info')
             self.file_info_label.setText(_IMStrings.ERR_LOAD_FAILED)
 
-    def _format_file_size(self, size_bytes: int) -> str:
+    def _format_file_size(self, size_bytes: float) -> str:
         """Format file size in human readable format."""
+        size = float(size_bytes)
         for unit in ["B", "KB", "MB", "GB"]:
-            if size_bytes < 1024.0:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024.0
-        return f"{size_bytes:.1f} TB"
+            if size < 1024.0:
+                return f"{size:.1f} {unit}"
+            size /= 1024.0
+        return f"{size:.1f} TB"
 
     def load_current_metadata(self):
         """Load metadata for the currently selected file."""
         if not hasattr(self, "current_file_path"):
-            if Modal:
+            if Modal is not None:
                 Modal("Warning", "No file selected.", ["OK"], self).exec_()
             else:
                 QMessageBox.warning(self, "Warning", "No file selected.")
@@ -662,11 +696,11 @@ class ImageMetadataEditorGUI(StandardWindow):
         try:
             metadata = self.metadata_logic.load_image_metadata(self.current_file_path)
             self._on_metadata_loaded(metadata)
-        except Exception as e:  # ERR: non-fatal — surfaced via _on_error dialog
-            self._logger.error(f"Failed to load metadata: {e}", exc_info=True)
+        except Exception:  # ERR: non-fatal — surfaced via _on_error dialog
+            self._logger.exception('Failed to load metadata')
             self._on_error(_IMStrings.ERR_LOAD_FAILED)
 
-    def _on_metadata_loaded(self, metadata: Dict[str, Any]):
+    def _on_metadata_loaded(self, metadata: dict[str, Any]):
         """Handle metadata loaded signal."""
         self.current_metadata = metadata
         self._populate_metadata_fields(metadata)
@@ -674,7 +708,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         self.save_button.setEnabled(True)
         self.status_label.setText("Metadata loaded successfully")
 
-    def _populate_metadata_fields(self, metadata: Dict[str, Any]):
+    def _populate_metadata_fields(self, metadata: dict[str, Any]):
         """Populate the metadata editing fields."""
         # Clear existing data
         self.clear_metadata_fields()
@@ -702,7 +736,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         # Populate raw data
         self._populate_raw_data(metadata)
 
-    def _populate_raw_data(self, metadata: Dict[str, Any]):
+    def _populate_raw_data(self, metadata: dict[str, Any]):
         """Populate the raw metadata display."""
         raw_text = "=== IMAGE METADATA ===\n\n"
 
@@ -720,7 +754,7 @@ class ImageMetadataEditorGUI(StandardWindow):
     def save_current_metadata(self):
         """Save the current metadata modifications."""
         if not hasattr(self, "current_file_path"):
-            if Modal:
+            if Modal is not None:
                 Modal("Warning", "No file selected.", ["OK"], self).exec_()
             else:
                 QMessageBox.warning(self, "Warning", "No file selected.")
@@ -730,7 +764,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         modified_data = self._collect_metadata_updates()
 
         if not modified_data:
-            if Modal:
+            if Modal is not None:
                 Modal("Information", "No changes to save.", ["OK"], self).exec_()
             else:
                 QMessageBox.information(self, "Information", "No changes to save.")
@@ -744,11 +778,11 @@ class ImageMetadataEditorGUI(StandardWindow):
                 self.current_file_path, modified_data
             )
             self._on_metadata_saved(success, "Metadata saved successfully")
-        except Exception as e:  # ERR: non-fatal — surfaced via _on_error dialog
-            self._logger.error(f"Failed to save metadata: {e}", exc_info=True)
+        except Exception:  # ERR: non-fatal — surfaced via _on_error dialog
+            self._logger.exception('Failed to save metadata')
             self._on_error(_IMStrings.ERR_SAVE_FAILED)
 
-    def _collect_metadata_updates(self) -> Dict[str, Any]:
+    def _collect_metadata_updates(self) -> dict[str, Any]:
         """Collect metadata updates from the form fields."""
         updates = {}
 
@@ -780,7 +814,7 @@ class ImageMetadataEditorGUI(StandardWindow):
 
         if success:
             self.status_label.setText("Metadata saved successfully")
-            if ToastNotification:
+            if ToastNotification is not None:
                 ToastNotification(parent=self).show_message(message, "success")
             else:
                 QMessageBox.information(self, "Success", message)
@@ -788,7 +822,7 @@ class ImageMetadataEditorGUI(StandardWindow):
             self.load_current_metadata()
         else:
             self.status_label.setText("Failed to save metadata")
-            if Modal:
+            if Modal is not None:
                 Modal("Error", message, ["OK"], self).exec_()
             else:
                 QMessageBox.warning(self, "Error", message)
@@ -797,7 +831,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         """Handle error signal."""
         self._set_ui_enabled(True)
         self.status_label.setText("Error occurred")
-        if Modal:
+        if Modal is not None:
             Modal("Error", error_message, ["OK"], self).exec_()
         else:
             QMessageBox.critical(self, "Error", error_message)
@@ -826,7 +860,7 @@ class ImageMetadataEditorGUI(StandardWindow):
     def batch_process_files(self):
         """Process multiple files in batch."""
         if not self.selected_files:
-            if Modal:
+            if Modal is not None:
                 Modal("Warning", "No files selected.", ["OK"], self).exec_()
             else:
                 QMessageBox.warning(self, "Warning", "No files selected.")
@@ -835,7 +869,7 @@ class ImageMetadataEditorGUI(StandardWindow):
         # Get metadata updates
         updates = self._collect_metadata_updates()
         if not updates:
-            if Modal:
+            if Modal is not None:
                 Modal(
                     "Information",
                     "No metadata changes to apply in batch.",
@@ -849,7 +883,7 @@ class ImageMetadataEditorGUI(StandardWindow):
             return
 
         # Confirm batch operation
-        if ConfirmationModal:
+        if ConfirmationModal is not None:
             dlg = ConfirmationModal(
                 "Confirm Batch Operation",
                 f"Apply metadata changes to {len(self.selected_files)} files?",
@@ -875,9 +909,9 @@ class ImageMetadataEditorGUI(StandardWindow):
 
     def _start_batch_operation(
         self,
-        files: List[str],
+        files: list[str],
         operation: str,
-        metadata_updates: Optional[Dict] = None,
+        metadata_updates: dict | None = None,
     ):
         """Start a batch operation."""
         self._set_ui_enabled(False)
@@ -892,12 +926,12 @@ class ImageMetadataEditorGUI(StandardWindow):
 
         self.worker.start()
 
-    def _on_file_processed(self, file_path: str, metadata: Dict[str, Any]):
+    def _on_file_processed(self, file_path: str, metadata: dict[str, Any]):
         """Handle individual file processed in batch."""
         # Update file list status
         for i in range(self.file_list.topLevelItemCount()):
             item = self.file_list.topLevelItem(i)
-            if item.data(0, Qt.UserRole) == file_path:
+            if item is not None and item.data(0, Qt.ItemDataRole.UserRole) == file_path:
                 item.setText(1, "Processed")
                 break
 
@@ -910,12 +944,12 @@ class ImageMetadataEditorGUI(StandardWindow):
         self._cleanup_operation()
 
         if success:
-            if ToastNotification:
+            if ToastNotification is not None:
                 ToastNotification(parent=self).show_message(message, "success")
             else:
                 QMessageBox.information(self, "Batch Complete", message)
         else:
-            if Modal:
+            if Modal is not None:
                 Modal("Batch Error", message, ["OK"], self).exec_()
             else:
                 QMessageBox.warning(self, "Batch Error", message)

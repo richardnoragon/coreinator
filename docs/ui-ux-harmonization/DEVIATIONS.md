@@ -1,6 +1,6 @@
 # UI/UX Harmonization — Deviations Register
 
-**Project:** RFU (Richard's File Utilities)  
+**Project:** Core-inator (Core-inator)  
 **Last updated:** April 2026  
 **Scope:** Project-wide deviations from the UI/UX Harmonization Specification (constitutional or spec-level).  
 **Storage:** This file is the single authoritative DEVIATIONS.md for the project. Per-tool deviations are added as per-tool sections below.

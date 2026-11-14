@@ -203,7 +203,7 @@ def parse_args() -> argparse.Namespace:
         "--log",
         type=Path,
         default=Path("logs") / "rfu.log",
-        help="Path to the RFU log file (default: logs/rfu.log)",
+        help="Path to the Core-inator log file (default: logs/rfu.log)",
     )
     parser.add_argument(
         "--output-dir",

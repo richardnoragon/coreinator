@@ -20,37 +20,29 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, call, patch
 
 import pytest
+from PyQt5.QtWidgets import QDialog
 
-# Add the source directory to the Python path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+from src.tools.system.system_cleanup.system_cleanup import (
+    CLEANUP_TOOLS_AVAILABLE,
+    DIAGNOSTICS_GUI_AVAILABLE,
+    PYQT5_AVAILABLE,
+    SystemCleanupGUI,
+    main,
+)
 
-# Import the module under test
-try:
-    from src.tools.system.system_cleanup import (CLEANUP_TOOLS_AVAILABLE,
-                                                     DIAGNOSTICS_GUI_AVAILABLE,
-                                                     PYQT5_AVAILABLE,
-                                                     SystemCleanupGUI, main)
-    IMPORT_SUCCESS = True
-except ImportError:
-    try:
-        # Try alternative import path
-        sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
-        from src.tools.system.system_cleanup import (
-            CLEANUP_TOOLS_AVAILABLE, DIAGNOSTICS_GUI_AVAILABLE,
-            PYQT5_AVAILABLE, SystemCleanupGUI, main)
-        IMPORT_SUCCESS = True
-    except ImportError as e:
-        print(f"Import failed: {e}")
-        IMPORT_SUCCESS = False
-        # Create dummy classes for testing
-        class SystemCleanupGUI:
-            pass
-        def main():
-            pass
-        PYQT5_AVAILABLE = False
-        DIAGNOSTICS_GUI_AVAILABLE = False
-        CLEANUP_TOOLS_AVAILABLE = False
+IMPORT_SUCCESS = True
 
+
+@pytest.fixture(autouse=True)
+def _qt_app_and_dialogs(qapp, monkeypatch):
+    """The cleanup window is a real QMainWindow: provide a QApplication and
+    replace blocking QMessageBox statics with recorders."""
+    from PyQt5.QtWidgets import QMessageBox
+
+    for name in ("information", "warning", "critical"):
+        monkeypatch.setattr(QMessageBox, name, Mock(return_value=QMessageBox.Ok))
+    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.No))
+    yield qapp
 
 class TestSystemCleanupGUIInitialization:
     """Test cases for SystemCleanupGUI initialization."""
@@ -66,8 +58,8 @@ class TestSystemCleanupGUIInitialization:
         if os.path.exists(self.test_temp_dir):
             shutil.rmtree(self.test_temp_dir, ignore_errors=True)
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_init_with_pyqt5_available(self, mock_base_class):
         """Test initialization when PyQt5 is available."""
         # Setup
@@ -85,19 +77,19 @@ class TestSystemCleanupGUIInitialization:
         assert isinstance(gui.logger, logging.Logger)
         assert gui.logger.name == 'RFU.SystemCleanup'
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', False)
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', False)
     def test_init_without_pyqt5_raises_error(self):
         """Test that initialization raises ImportError when PyQt5 is not available."""
         with pytest.raises(ImportError, match="PyQt5 is required"):
             SystemCleanupGUI()
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_init_cleanup_tools_with_available_tools(self, mock_base_class):
         """Test initialization of cleanup tools when they are available."""
-        with patch('utilities.system.system_cleanup.CLEANUP_TOOLS_AVAILABLE', True), \
-             patch('utilities.system.system_cleanup.SafetyManager') as mock_safety, \
-             patch('utilities.system.system_cleanup.TempFilesCleaner') as mock_temp:
+        with patch('src.tools.system.system_cleanup.system_cleanup.CLEANUP_TOOLS_AVAILABLE', True), \
+             patch('src.tools.system.system_cleanup.system_cleanup.SafetyManager') as mock_safety, \
+             patch('src.tools.system.system_cleanup.system_cleanup.TempFilesCleaner') as mock_temp:
             
             mock_safety_instance = Mock()
             mock_temp_instance = Mock()
@@ -111,23 +103,23 @@ class TestSystemCleanupGUIInitialization:
             assert 'temp_files' in gui.cleanup_tools
             assert gui.cleanup_tools['temp_files'] == mock_temp_instance
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_init_cleanup_tools_without_available_tools(self, mock_base_class):
         """Test initialization when cleanup tools are not available."""
-        with patch('utilities.system.system_cleanup.CLEANUP_TOOLS_AVAILABLE', False), \
+        with patch('src.tools.system.system_cleanup.system_cleanup.CLEANUP_TOOLS_AVAILABLE', False), \
              patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
             gui = SystemCleanupGUI()
             
             assert gui.cleanup_tools == {}
             assert gui.safety_manager is None
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_init_cleanup_tools_with_exception(self, mock_base_class):
         """Test handling of exceptions during cleanup tools initialization."""
-        with patch('utilities.system.system_cleanup.CLEANUP_TOOLS_AVAILABLE', True), \
-             patch('utilities.system.system_cleanup.SafetyManager', side_effect=Exception("Test error")), \
+        with patch('src.tools.system.system_cleanup.system_cleanup.CLEANUP_TOOLS_AVAILABLE', True), \
+             patch('src.tools.system.system_cleanup.system_cleanup.SafetyManager', side_effect=Exception("Test error")), \
              patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
             
             gui = SystemCleanupGUI()
@@ -144,79 +136,62 @@ class TestSystemCleanupGUICustomization:
         """Set up test fixtures before each test method."""
         self.mock_tab_widget = Mock()
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    def test_customize_for_cleanup_with_tab_widget(self, mock_base_class):
-        """Test customization when tab widget is available."""
-        with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
-             patch.object(SystemCleanupGUI, 'add_cleanup_tab') as mock_add_tab:
-            
-            gui = SystemCleanupGUI()
-            gui.tab_widget = self.mock_tab_widget
-            gui.setWindowTitle = Mock()
-            
-            gui.customize_for_cleanup()
-            
-            gui.setWindowTitle.assert_called_once_with(
-                "System Cleanup - Richard's File Utilities"
-            )
-            mock_add_tab.assert_called_once()
-    
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    def test_customize_for_cleanup_without_tab_widget(self, mock_base_class):
-        """Test customization when tab widget is not available."""
-        with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
-             patch.object(SystemCleanupGUI, 'add_cleanup_tab') as mock_add_tab:
-            
-            gui = SystemCleanupGUI()
-            gui.tab_widget = None
-            gui.setWindowTitle = Mock()
-            
-            gui.customize_for_cleanup()
-            
-            gui.setWindowTitle.assert_called_once()
-            mock_add_tab.assert_not_called()
-    
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    @patch('utilities.system.system_cleanup.QWidget')
-    @patch('utilities.system.system_cleanup.QVBoxLayout')
-    @patch('utilities.system.system_cleanup.QLabel')
-    @patch('utilities.system.system_cleanup.QGroupBox')
-    @patch('utilities.system.system_cleanup.QPushButton')
-    @patch('utilities.system.system_cleanup.QTextEdit')
-    def test_add_cleanup_tab_with_temp_tool(self, mock_text_edit, mock_button, 
-                                          mock_group_box, mock_label, mock_layout,
-                                          mock_widget, mock_base_class):
-        """Test adding cleanup tab when temp tool is available."""
+    def test_customize_for_cleanup_with_tab_widget(self):
+        """Customization retitles the window and adds the cleanup tab."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
              patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
-            
+            gui = SystemCleanupGUI()  # constructed without the automatic customization
+        gui.tab_widget = self.mock_tab_widget
+
+        with patch('src.tools.system.system_cleanup.system_cleanup._ui_bind') as mock_bind, \
+             patch.object(SystemCleanupGUI, 'add_cleanup_tab') as mock_add_tab:
+            gui.customize_for_cleanup()
+
+        mock_bind.assert_called_once_with(gui, 'setWindowTitle', 'Legacy.sdd6c5b5c5c1e05e3')
+        mock_add_tab.assert_called_once()
+
+    def test_customize_for_cleanup_without_tab_widget(self):
+        """Without a tab widget only the title changes."""
+        with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
+             patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
             gui = SystemCleanupGUI()
-            gui.tab_widget = Mock()
-            gui.cleanup_tools = {'temp_files': Mock()}
-            
-            # Mock Qt objects
-            mock_cleanup_widget = Mock()
-            mock_widget.return_value = mock_cleanup_widget
-            mock_layout_instance = Mock()
-            mock_layout.return_value = mock_layout_instance
-            mock_button_instance = Mock()
-            mock_button.return_value = mock_button_instance
-            mock_text_edit_instance = Mock()
-            mock_text_edit.return_value = mock_text_edit_instance
-            
+        gui.tab_widget = None
+
+        with patch('src.tools.system.system_cleanup.system_cleanup._ui_bind') as mock_bind, \
+             patch.object(SystemCleanupGUI, 'add_cleanup_tab') as mock_add_tab:
+            gui.customize_for_cleanup()
+
+        mock_bind.assert_called_once()
+        mock_add_tab.assert_not_called()
+
+    def test_add_cleanup_tab_with_temp_tool(self):
+        """The cleanup tab offers the temp-file action and a results area."""
+        from PyQt5.QtWidgets import QPushButton, QTabWidget
+
+        with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
+             patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
+            gui = SystemCleanupGUI()
+        gui.tab_widget = QTabWidget()
+        gui.cleanup_tools = {'temp_files': Mock()}
+
+        gui.add_cleanup_tab()
+
+        assert gui.tab_widget.count() == 1
+        assert gui.tab_widget.tabText(0) == "System Cleanup"
+        tab = gui.tab_widget.widget(0)
+        assert len(tab.findChildren(QPushButton)) == 1
+        assert gui.results_text.toPlainText() == "No cleanup operations performed yet."
+        assert gui.results_text.isReadOnly()
+
+        with patch.object(gui, 'run_temp_cleanup') as mock_run:
+            # rebuild so the button connects to the patched slot
+            gui.tab_widget.clear()
             gui.add_cleanup_tab()
-            
-            # Verify widget creation and configuration
-            mock_widget.assert_called()
-            mock_layout.assert_called()
-            mock_button_instance.clicked.connect.assert_called_once()
-            gui.tab_widget.addTab.assert_called_once()
-    
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+            gui.tab_widget.widget(0).findChildren(QPushButton)[0].click()
+        mock_run.assert_called_once()
+
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_add_cleanup_tab_with_exception(self, mock_base_class):
         """Test handling of exceptions during tab addition."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -227,7 +202,7 @@ class TestSystemCleanupGUICustomization:
             gui.cleanup_tools = {}
             
             # Mock exception during widget creation
-            with patch('utilities.system.system_cleanup.QWidget', 
+            with patch('src.tools.system.system_cleanup.system_cleanup.QWidget', 
                       side_effect=Exception("Widget creation error")):
                 # Should not raise exception
                 gui.add_cleanup_tab()
@@ -241,10 +216,11 @@ class TestSystemCleanupGUITempCleanup:
         self.mock_temp_tool = Mock()
         self.mock_message_box = Mock()
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    @patch('utilities.system.system_cleanup.QMessageBox')
-    def test_run_temp_cleanup_tool_not_available(self, mock_qmsg, mock_base_class):
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.ConfirmationModal')
+    @patch('src.tools.system.system_cleanup.system_cleanup.Modal')
+    def test_run_temp_cleanup_tool_not_available(self, mock_modal, mock_confirm, mock_base_class):
         """Test temp cleanup when tool is not available."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
              patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
@@ -254,12 +230,14 @@ class TestSystemCleanupGUITempCleanup:
             
             gui.run_temp_cleanup()
             
-            mock_qmsg.warning.assert_called_once()
+            mock_modal.assert_called_once()
+            assert mock_modal.call_args[0][0] == "Tool Not Available"
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    @patch('utilities.system.system_cleanup.QMessageBox')
-    def test_run_temp_cleanup_user_cancels(self, mock_qmsg, mock_base_class):
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.ConfirmationModal')
+    @patch('src.tools.system.system_cleanup.system_cleanup.Modal')
+    def test_run_temp_cleanup_user_cancels(self, mock_modal, mock_confirm, mock_base_class):
         """Test temp cleanup when user cancels operation."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
              patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
@@ -268,17 +246,18 @@ class TestSystemCleanupGUITempCleanup:
             gui.cleanup_tools = {'temp_files': self.mock_temp_tool}
             
             # Mock user clicking "No"
-            mock_qmsg.question.return_value = mock_qmsg.No
+            mock_confirm.return_value.exec_.return_value = QDialog.Rejected
             
             gui.run_temp_cleanup()
             
             # Should not execute cleanup
             self.mock_temp_tool.execute_operation.assert_not_called()
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    @patch('utilities.system.system_cleanup.QMessageBox')
-    def test_run_temp_cleanup_successful_operation(self, mock_qmsg, mock_base_class):
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.ConfirmationModal')
+    @patch('src.tools.system.system_cleanup.system_cleanup.Modal')
+    def test_run_temp_cleanup_successful_operation(self, mock_modal, mock_confirm, mock_base_class):
         """Test successful temp cleanup operation."""
         # Import CleanupOperationResult for testing
         from src.tools.system.system_cleanup.core.cleanup_base import \
@@ -292,7 +271,7 @@ class TestSystemCleanupGUITempCleanup:
             gui.results_text = Mock()
             
             # Mock user clicking "Yes"
-            mock_qmsg.question.return_value = mock_qmsg.Yes
+            mock_confirm.return_value.exec_.return_value = QDialog.Accepted
             
             # Mock successful operation result
             success_result = CleanupOperationResult(
@@ -317,12 +296,14 @@ class TestSystemCleanupGUITempCleanup:
             
             # Verify results display
             gui.results_text.setPlainText.assert_called()
-            mock_qmsg.information.assert_called_once()
+            mock_modal.assert_called_once()
+            assert mock_modal.call_args[0][0] == "Cleanup Complete"
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    @patch('utilities.system.system_cleanup.QMessageBox')
-    def test_run_temp_cleanup_with_errors(self, mock_qmsg, mock_base_class):
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.ConfirmationModal')
+    @patch('src.tools.system.system_cleanup.system_cleanup.Modal')
+    def test_run_temp_cleanup_with_errors(self, mock_modal, mock_confirm, mock_base_class):
         """Test temp cleanup operation with errors."""
         from src.tools.system.system_cleanup.core.cleanup_base import \
             CleanupOperationResult
@@ -335,7 +316,7 @@ class TestSystemCleanupGUITempCleanup:
             gui.results_text = Mock()
             
             # Mock user clicking "Yes"
-            mock_qmsg.question.return_value = mock_qmsg.Yes
+            mock_confirm.return_value.exec_.return_value = QDialog.Accepted
             
             # Mock operation result with errors
             error_result = CleanupOperationResult(
@@ -355,10 +336,11 @@ class TestSystemCleanupGUITempCleanup:
             assert "Cannot delete file1.tmp" in call_args
             assert "Access denied for file2.tmp" in call_args
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    @patch('utilities.system.system_cleanup.QMessageBox')
-    def test_run_temp_cleanup_failed_operation(self, mock_qmsg, mock_base_class):
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.ConfirmationModal')
+    @patch('src.tools.system.system_cleanup.system_cleanup.Modal')
+    def test_run_temp_cleanup_failed_operation(self, mock_modal, mock_confirm, mock_base_class):
         """Test failed temp cleanup operation."""
         from src.tools.system.system_cleanup.core.cleanup_base import \
             CleanupOperationResult
@@ -371,7 +353,7 @@ class TestSystemCleanupGUITempCleanup:
             gui.results_text = Mock()
             
             # Mock user clicking "Yes"
-            mock_qmsg.question.return_value = mock_qmsg.Yes
+            mock_confirm.return_value.exec_.return_value = QDialog.Accepted
             
             # Mock failed operation result
             failed_result = CleanupOperationResult(
@@ -389,12 +371,14 @@ class TestSystemCleanupGUITempCleanup:
             call_args = gui.results_text.setPlainText.call_args[0][0]
             assert "cleanup failed" in call_args
             assert "Access denied" in call_args
-            mock_qmsg.critical.assert_not_called()  # Since it's a controlled failure
+            # a controlled failure still ends with the completion summary, not an error
+            assert [c[0][0] for c in mock_modal.call_args_list] == ["Cleanup Complete"]
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
-    @patch('utilities.system.system_cleanup.QMessageBox')
-    def test_run_temp_cleanup_with_exception(self, mock_qmsg, mock_base_class):
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.ConfirmationModal')
+    @patch('src.tools.system.system_cleanup.system_cleanup.Modal')
+    def test_run_temp_cleanup_with_exception(self, mock_modal, mock_confirm, mock_base_class):
         """Test temp cleanup when an exception occurs."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
              patch.object(SystemCleanupGUI, 'customize_for_cleanup'):
@@ -404,25 +388,25 @@ class TestSystemCleanupGUITempCleanup:
             gui.results_text = Mock()
             
             # Mock user clicking "Yes"
-            mock_qmsg.question.return_value = mock_qmsg.Yes
+            mock_confirm.return_value.exec_.return_value = QDialog.Accepted
             
             # Mock exception during operation
             self.mock_temp_tool.execute_operation.side_effect = RuntimeError("Test exception")
             
             gui.run_temp_cleanup()
             
-            # Verify exception handling
-            call_args = gui.results_text.setPlainText.call_args[0][0]
-            assert "Error during temporary files cleanup" in call_args
-            assert "Test exception" in call_args
-            mock_qmsg.critical.assert_called_once()
+            # Verify exception handling: logged and surfaced in an error modal
+            gui.results_text.setPlainText.assert_called_with("Starting temporary files cleanup...")
+            mock_modal.assert_called_once()
+            assert mock_modal.call_args[0][0] == "Cleanup Error"
+            assert "Test exception" in mock_modal.call_args[0][1]
 
 
 class TestSystemCleanupGUIHelperMethods:
     """Test cases for helper methods in SystemCleanupGUI."""
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_format_size_bytes(self, mock_base_class):
         """Test size formatting for bytes."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -434,8 +418,8 @@ class TestSystemCleanupGUIHelperMethods:
             assert gui._format_size(512) == "512.0 B"
             assert gui._format_size(0) == "0.0 B"
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_format_size_kilobytes(self, mock_base_class):
         """Test size formatting for kilobytes."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -448,8 +432,8 @@ class TestSystemCleanupGUIHelperMethods:
             assert gui._format_size(1536) == "1.5 KB"
             assert gui._format_size(2048) == "2.0 KB"
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_format_size_megabytes(self, mock_base_class):
         """Test size formatting for megabytes."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -462,8 +446,8 @@ class TestSystemCleanupGUIHelperMethods:
             assert gui._format_size(1024*1024*5) == "5.0 MB"
             assert gui._format_size(1024*1024*100) == "100.0 MB"
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_format_size_gigabytes(self, mock_base_class):
         """Test size formatting for gigabytes."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -475,8 +459,8 @@ class TestSystemCleanupGUIHelperMethods:
             assert gui._format_size(1024*1024*1024) == "1.0 GB"
             assert gui._format_size(1024*1024*1024*2) == "2.0 GB"
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_format_size_large_values(self, mock_base_class):
         """Test size formatting for very large values."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -495,9 +479,9 @@ class TestSystemCleanupGUIHelperMethods:
 class TestMainFunction:
     """Test cases for the main function."""
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.QApplication')
-    @patch('utilities.system.system_cleanup.SystemCleanupGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.QApplication')
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemCleanupGUI')
     def test_main_with_pyqt5_available(self, mock_gui_class, mock_qapp_class):
         """Test main function when PyQt5 is available."""
         # Setup mocks
@@ -518,7 +502,7 @@ class TestMainFunction:
         mock_app.exec_.assert_called_once()
         mock_exit.assert_called_once_with(0)
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', False)
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', False)
     @patch('builtins.print')
     def test_main_without_pyqt5(self, mock_print):
         """Test main function when PyQt5 is not available."""
@@ -528,9 +512,9 @@ class TestMainFunction:
         mock_print.assert_any_call("PyQt5 is required to run the System Cleanup GUI.")
         mock_print.assert_any_call("Please install PyQt5: pip install PyQt5")
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.QApplication')
-    @patch('utilities.system.system_cleanup.SystemCleanupGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.QApplication')
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemCleanupGUI')
     @patch('builtins.print')
     def test_main_with_exception(self, mock_print, mock_gui_class, mock_qapp_class):
         """Test main function when an exception occurs."""
@@ -546,8 +530,8 @@ class TestMainFunction:
 class TestEdgeCasesAndErrorHandling:
     """Test cases for edge cases and error handling scenarios."""
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_missing_attributes_handling(self, mock_base_class):
         """Test handling of missing attributes."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -565,8 +549,8 @@ class TestEdgeCasesAndErrorHandling:
             except AttributeError:
                 pytest.fail("Should handle missing results_text gracefully")
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_logger_configuration(self, mock_base_class):
         """Test logger configuration and usage."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \
@@ -579,8 +563,8 @@ class TestEdgeCasesAndErrorHandling:
             assert gui.logger.name == 'RFU.SystemCleanup'
             assert isinstance(gui.logger, logging.Logger)
     
-    @patch('utilities.system.system_cleanup.PYQT5_AVAILABLE', True)
-    @patch('utilities.system.system_cleanup.SystemDiagnosticsGUI')
+    @patch('src.tools.system.system_cleanup.system_cleanup.PYQT5_AVAILABLE', True)
+    @patch('src.tools.system.system_cleanup.system_cleanup.SystemDiagnosticsGUI')
     def test_signals_availability(self, mock_base_class):
         """Test signal availability when PyQt5 is present."""
         with patch.object(SystemCleanupGUI, 'init_cleanup_tools'), \

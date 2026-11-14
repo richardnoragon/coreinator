@@ -92,7 +92,9 @@ class MockDatabaseManager:
                 granted_at TEXT NOT NULL,
                 expires_at TEXT,
                 restrictions TEXT,
-                active BOOLEAN NOT NULL DEFAULT 1
+                active BOOLEAN NOT NULL DEFAULT 1,
+                revoked_at TEXT,
+                revoked_by TEXT
             )
         ''')
         
@@ -207,9 +209,11 @@ class TestPathSanitizer(unittest.TestCase):
     def test_basic_sanitization(self):
         """Test basic path sanitization"""
         test_cases = [
-            ("C:\\Users\\test<user>", "C:\\Users\\test_user"),
+            # Separators are normalised to os.sep; every dangerous
+            # character is replaced, including the closing ">".
+            ("C:\\Users\\test<user>", os.sep.join(["C:", "Users", "test_user_"])),
             ("/home/user|pipe", "/home/user_pipe"),
-            ("C:\\test*wildcard", "C:\\test_wildcard"),
+            ("C:\\test*wildcard", os.sep.join(["C:", "test_wildcard"])),
             ("/home/user?query", "/home/user_query")
         ]
         
@@ -661,13 +665,24 @@ class TestDirectorySecurityManagerIntegration(unittest.TestCase):
     def setUp(self):
         self.db_manager = MockDatabaseManager()
         self.security_manager = DirectorySecurityManager(self.db_manager)
+        # Stored paths are validated for accessibility on retrieval, so the
+        # integration tests use real directories.
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = os.path.join(self._tmp.name, "testuser")
+        os.makedirs(self.home)
+
+    def _make_dir(self, *parts):
+        path = os.path.join(self.home, *parts)
+        os.makedirs(path, exist_ok=True)
+        return path
     
     def test_complete_directory_storage_cycle(self):
         """Test complete directory storage and retrieval cycle"""
         user_id = "testuser"
         tool_name = "file_browser"
         directory_type = "favorite"
-        directory_path = "C:\\Users\\testuser\\Documents\\Personal"
+        directory_path = self._make_dir("Documents", "Personal")
         
         # Store directory
         storage_result = self.security_manager.store_directory_preference(
@@ -686,12 +701,27 @@ class TestDirectorySecurityManagerIntegration(unittest.TestCase):
         self.assertTrue(retrieval_result.success)
         self.assertEqual(retrieval_result.tool_name, tool_name)
         self.assertEqual(retrieval_result.directory_type, directory_type)
-        self.assertIn("Documents", retrieval_result.directory_path)
+        self.assertEqual(retrieval_result.directory_path, directory_path)
+
+    def test_retrieval_fails_when_directory_disappears(self):
+        """A stored path that no longer exists is reported as inaccessible"""
+        directory_path = self._make_dir("Projects")
+        storage_result = self.security_manager.store_directory_preference(
+            "testuser", "file_browser", "recent", directory_path
+        )
+        self.assertTrue(storage_result.success)
+        os.rmdir(directory_path)
+
+        retrieval_result = self.security_manager.retrieve_directory_preference(
+            "testuser", storage_result.path_hash
+        )
+        self.assertFalse(retrieval_result.success)
+        self.assertTrue(retrieval_result.path_inaccessible)
     
     def test_pii_sensitive_path_handling(self):
         """Test handling of PII-sensitive paths"""
         user_id = "testuser"
-        sensitive_path = "/home/testuser/.ssh/private_keys"
+        sensitive_path = self._make_dir("Documents", "Personal", "Financial")
         
         storage_result = self.security_manager.store_directory_preference(
             user_id, "security_tool", "config", sensitive_path
@@ -706,8 +736,9 @@ class TestDirectorySecurityManagerIntegration(unittest.TestCase):
         user_id = "testuser"
         malicious_paths = [
             "../../../etc/passwd",
-            "C:\\Windows\\System32\\sensitive.dll",
-            "/etc/shadow"
+            "..\\..\\Windows\\System32",
+            "/etc/shadow",
+            "/home/testuser/.ssh/private_keys",
         ]
         
         for path in malicious_paths:
@@ -717,6 +748,15 @@ class TestDirectorySecurityManagerIntegration(unittest.TestCase):
                 )
                 self.assertFalse(result.success)
                 self.assertTrue(result.security_violation)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows system directories only exist on Windows")
+    def test_windows_system_directory_rejection(self):
+        """Windows system directories are blocked"""
+        result = self.security_manager.store_directory_preference(
+            "testuser", "test_tool", "test", "C:\\Windows\\System32\\sensitive.dll"
+        )
+        self.assertFalse(result.success)
+        self.assertTrue(result.security_violation)
     
     def test_user_directory_listing(self):
         """Test user directory listing functionality"""
@@ -750,13 +790,25 @@ class TestDirectorySecurityManagerIntegration(unittest.TestCase):
     def test_directory_deletion(self):
         """Test directory preference deletion"""
         user_id = "testuser"
-        path = "C:\\Users\\testuser\\test"
+        path = self._make_dir("test")
         
         # Store directory
         storage_result = self.security_manager.store_directory_preference(
             user_id, "test_tool", "test", path
         )
         self.assertTrue(storage_result.success)
+
+        # Plain users may read/write their preferences; deleting needs the
+        # power_user role.
+        self.assertFalse(
+            self.security_manager.delete_directory_preference(
+                user_id, storage_result.path_hash
+            )
+        )
+        self.db_manager.execute_query(
+            "INSERT INTO directory_user_roles (user_id, role, assigned_by, assigned_at) VALUES (?, ?, ?, ?)",
+            (user_id, "power_user", "system", datetime.now(timezone.utc).isoformat())
+        )
         
         # Delete directory
         delete_success = self.security_manager.delete_directory_preference(

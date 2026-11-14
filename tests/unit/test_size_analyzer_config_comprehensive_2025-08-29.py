@@ -28,7 +28,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 try:
-    from src.tools.analysis.config.size_analyzer_config import (
+    from src.tools.analysis.size_analyzer.size_analyzer_config import (
         SizeAnalyzerConfig,
         get_config_manager,
         get_log_manager,
@@ -36,7 +36,7 @@ try:
 except ImportError:
     # Fallback import path
     try:
-        from src.tools.analysis.config.size_analyzer_config import (
+        from src.tools.analysis.size_analyzer.size_analyzer_config import (
             SizeAnalyzerConfig,
             get_config_manager,
             get_log_manager,
@@ -64,6 +64,11 @@ except ImportError:
         SizeAnalyzerConfig = size_analyzer_config.SizeAnalyzerConfig
         get_config_manager = size_analyzer_config.get_config_manager
         get_log_manager = size_analyzer_config.get_log_manager
+
+
+@pytest.fixture(autouse=True)
+def _isolated_preferences(isolated_app_state):
+    yield
 
 
 class TestExecutionTracker:
@@ -340,7 +345,7 @@ class TestSizeAnalyzerConfigInitialization:
 
         try:
             with patch(
-                "src.tools.analysis.config.size_analyzer_config.get_config_manager",
+                "src.tools.analysis.size_analyzer.size_analyzer_config.get_config_manager",
                 return_value=None,
             ):
                 config = SizeAnalyzerConfig()
@@ -364,10 +369,11 @@ class TestSizeAnalyzerConfigInitialization:
 
         try:
             mock_log_manager = Mock()
+            mock_log_manager.return_value = mock_log_manager
             mock_log_manager.get_logger = Mock(return_value=Mock())
 
             with patch(
-                "src.tools.analysis.config.size_analyzer_config.get_log_manager",
+                "src.tools.analysis.size_analyzer.size_analyzer_config.get_log_manager",
                 return_value=mock_log_manager,
             ):
                 config = SizeAnalyzerConfig(config_manager=mock_config_manager)
@@ -455,6 +461,7 @@ class TestSizeAnalyzerConfigCore:
 
         try:
             size_analyzer_config.config_manager.config = {}
+            size_analyzer_config.config_manager.save_config.reset_mock()
 
             size_analyzer_config._ensure_configuration_exists()
 
@@ -701,6 +708,9 @@ class TestSizeAnalyzerConfigSettings:
                     }
                 }
             }
+
+            for directory in reversed(["/path1", "/path2", "/path3"]):
+                size_analyzer_config.add_recent_directory(directory)
 
             # Test adding new directory
             result = size_analyzer_config.add_recent_directory("/new/path")
@@ -1068,7 +1078,7 @@ class TestSizeAnalyzerConfigEdgeCases:
 
             # Should handle gracefully
             result = config.get_setting("general", "module_path", "fallback")
-            assert result == "fallback"
+            assert result == config.defaults["general"]["module_path"]
 
             duration = time.time() - start_time
             test_tracker.log_test_result(test_name, "passed", duration)

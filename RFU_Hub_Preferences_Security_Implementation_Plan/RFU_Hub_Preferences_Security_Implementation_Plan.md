@@ -1,8 +1,8 @@
-# RFU Hub Preferences Menu Security Implementation Plan
+# Core-inator Hub Preferences Menu Security Implementation Plan
 
 ## Overview
 
-This document outlines a comprehensive, phased approach to implement the three critical security enhancements identified in the code review for the RFU Hub project's Preferences Menu system.
+This document outlines a comprehensive, phased approach to implement the three critical security enhancements identified in the code review for the Core-inator Hub project's Preferences Menu system.
 
 ## Code Review Items to Address
 

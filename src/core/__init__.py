@@ -1,4 +1,4 @@
-"""Core functionality for Richard's File Utilities."""
+"""Core functionality for coreinator."""
 
 import importlib
 import sys
@@ -12,22 +12,22 @@ __all__ = [
     "JSON_FILES_FILTER_SIMPLE",
     "SUGGESTED_SOLUTIONS_HEADER",
     "SUGGESTED_SOLUTIONS_HEADER_PLAIN",
-    "ErrorHandler",
-    "error_handler",
-    "get_error_handler",
-    "handle_gui_error",
-    "safe_execute",
     "ApplicationState",
-    "build_application_state",
     "AuditTrailService",
-    "get_audit_trail",
+    "ErrorHandler",
     "LogManager",
     "ObservabilityService",
     "ToolLaunchRequest",
     "ToolRuntimeRecord",
     "ToolRuntimeTracker",
+    "build_application_state",
+    "error_handler",
+    "get_audit_trail",
+    "get_error_handler",
+    "handle_gui_error",
     "resolve_tool_class",
     "resolve_tool_launch_request",
+    "safe_execute",
 ]
 
 _LAZY_EXPORTS = {

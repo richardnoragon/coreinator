@@ -245,7 +245,7 @@ class CleanupToolBase(QObject):
         self, directory: Path, recursive: bool = True, file_pattern: str = "*"
     ) -> List[Path]:
         """Scan a directory for files matching a pattern."""
-        files = []
+        files: List[Path] = []
 
         try:
             if not directory.exists():
@@ -264,13 +264,14 @@ class CleanupToolBase(QObject):
 
         return files
 
-    def _format_size(self, size_bytes: int) -> str:
+    def _format_size(self, size_bytes: float) -> str:
         """Format size in bytes to human-readable format."""
+        size = float(size_bytes)
         for unit in ["B", "KB", "MB", "GB", "TB"]:
-            if size_bytes < 1024.0:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024.0
-        return f"{size_bytes:.1f} PB"
+            if size < 1024.0:
+                return f"{size:.1f} {unit}"
+            size /= 1024.0
+        return f"{size:.1f} PB"
 
     def _validate_operation_parameters(self, **kwargs) -> bool:
         """Validate operation parameters. Override in subclasses."""

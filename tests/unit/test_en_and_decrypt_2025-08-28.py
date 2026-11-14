@@ -1,150 +1,184 @@
 #!/usr/bin/env python3
+"""Unit tests for the Encrypt/Decrypt tool window (en_and_decrypt.py)."""
 
-# Comprehensive pytest unit tests for en_and_decrypt.py
-import os
-import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
-from PyQt5.QtWidgets import QApplication
 
-# Import the target module and class
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../src/utilities/security')))
-from en_and_decrypt import EnAndDecryptGUI
+from src.tools.security.encryption import en_and_decrypt
+from src.tools.security.encryption.en_and_decrypt import EnAndDecryptGUI
 
+MODULE = "src.tools.security.encryption.en_and_decrypt"
 
-@pytest.fixture(scope="module")
-def app():
-    """Setup QApplication for GUI tests."""
-    app = QApplication.instance()
-    if app is None:
-        app = QApplication([])
-    yield app
-    # Teardown: QApplication does not need explicit cleanup
 
 @pytest.fixture
-def gui(app):
-    """Setup and teardown for EnAndDecryptGUI."""
-    window = EnAndDecryptGUI()
-    yield window
-    window.close()
+def gui(qapp):
+    """A real window; dialogs (Modal) are replaced so nothing blocks."""
+    with patch(f"{MODULE}.Modal") as modal:
+        window = EnAndDecryptGUI()
+        window.modal = modal
+        yield window
+        window.close()
+        window.deleteLater()
 
-# --- Tests for UI Initialization ---
+
+def _modal_texts(gui):
+    """(title, message) of every Modal the window opened."""
+    return [(c.args[0], c.args[1]) for c in gui.modal.call_args_list]
+
+
+# --- UI initialization ---
 def test_ui_initialization(gui):
-    assert gui.windowTitle() == "Encrypt/Decrypt - Richard's File Utilities"
-    assert hasattr(gui, 'selected_files')
-    assert hasattr(gui, 'operation_mode')
-    assert hasattr(gui, 'files_list')
-    assert hasattr(gui, 'password_edit')
-    assert hasattr(gui, 'status_label')
-    assert hasattr(gui, 'encrypt_button')
-    assert hasattr(gui, 'decrypt_button')
-    assert hasattr(gui, 'clear_button')
+    assert gui.windowTitle() == "Encrypt / Decrypt — coreinator"
+    for name in ("selected_files", "files_list", "password_edit", "status_label",
+                 "encrypt_button", "decrypt_button", "clear_button"):
+        assert hasattr(gui, name)
+    assert gui.selected_files == []
 
-# --- Tests for File Selection ---
+
+# --- File selection ---
 def test_select_encrypt_files(gui):
-    with patch('PyQt5.QtWidgets.QFileDialog.getOpenFileNames', return_value=(['/tmp/test1.txt', '/tmp/test2.txt'], None)):
+    with patch(f"{MODULE}.QFileDialog.getOpenFileNames",
+               return_value=(["/tmp/test1.txt", "/tmp/test2.txt"], None)):
         gui.select_encrypt_files()
-        assert gui.selected_files == ['/tmp/test1.txt', '/tmp/test2.txt']
-        assert gui.operation_mode == 'encrypt'
-        assert gui.status_label.text().startswith('Selected 2 file(s) for encryption')
+    assert gui.selected_files == ["/tmp/test1.txt", "/tmp/test2.txt"]
+    assert gui.operation_mode == "encrypt"
+    assert gui.files_list.count() == 2
+    assert gui.status_label.text().startswith("Selected 2 file(s) for encryption")
+
 
 def test_select_decrypt_files(gui):
-    with patch('PyQt5.QtWidgets.QFileDialog.getOpenFileNames', return_value=(['/tmp/test1.enc', '/tmp/test2.enc'], None)):
+    with patch(f"{MODULE}.QFileDialog.getOpenFileNames",
+               return_value=(["/tmp/test1.enc", "/tmp/test2.enc"], None)):
         gui.select_decrypt_files()
-        assert gui.selected_files == ['/tmp/test1.enc', '/tmp/test2.enc']
-        assert gui.operation_mode == 'decrypt'
-        assert gui.status_label.text().startswith('Selected 2 file(s) for decryption')
+    assert gui.selected_files == ["/tmp/test1.enc", "/tmp/test2.enc"]
+    assert gui.operation_mode == "decrypt"
+    assert gui.status_label.text().startswith("Selected 2 file(s) for decryption")
 
-# --- Tests for Clear Operation ---
+
+def test_select_files_cancelled_keeps_selection(gui):
+    gui.selected_files = ["/tmp/keep.txt"]
+    with patch(f"{MODULE}.QFileDialog.getOpenFileNames", return_value=([], None)):
+        gui.select_encrypt_files()
+        gui.select_decrypt_files()
+    assert gui.selected_files == ["/tmp/keep.txt"]
+
+
+# --- Clear / refresh ---
 def test_clear_operation(gui):
-    gui.selected_files = ['/tmp/test1.txt']
-    gui.password_edit.setText('secret')
-    gui.files_list.addItem('dummy')
-    gui.status_label.setText('Busy')
+    gui.selected_files = ["/tmp/test1.txt"]
+    gui.password_edit.setText("secret")
+    gui.files_list.addItem("dummy")
+    gui.status_label.setText("Busy")
     gui.clear_operation()
     assert gui.selected_files == []
-    assert gui.password_edit.text() == ''
+    assert gui.password_edit.text() == ""
     assert gui.files_list.count() == 0
-    assert gui.status_label.text().startswith('Ready')
+    assert gui.status_label.text().startswith("Ready")
 
-# --- Tests for Encrypt/Decrypt Buttons ---
-def test_encrypt_files_no_selection(gui):
+
+def test_refresh_view_calls_clear(gui):
+    with patch.object(gui, "clear_operation") as mock_clear:
+        gui.refresh_view()
+    mock_clear.assert_called_once()
+
+
+# --- Validation ---
+@pytest.mark.parametrize("operation", ["encrypt", "decrypt"])
+def test_operation_requires_selection(gui, operation):
     gui.selected_files = []
-    with patch('PyQt5.QtWidgets.QMessageBox.warning') as mock_warn:
-        gui.encrypt_files()
-        mock_warn.assert_called_once()
+    getattr(gui, f"{operation}_files")()
+    assert _modal_texts(gui) == [("Warning", f"Please select files to {operation} first.")]
 
-def test_encrypt_files_no_password(gui):
-    gui.selected_files = ['/tmp/test1.txt']
-    gui.password_edit.setText('')
-    with patch('PyQt5.QtWidgets.QMessageBox.warning') as mock_warn:
-        gui.encrypt_files()
-        mock_warn.assert_called_once()
 
-def test_encrypt_files_success(gui):
-    gui.selected_files = ['/tmp/test1.txt']
-    gui.password_edit.setText('supersecret')
-    with patch('PyQt5.QtWidgets.QMessageBox.information') as mock_info:
-        gui.encrypt_files()
-        mock_info.assert_called_once()
+@pytest.mark.parametrize("operation", ["encrypt", "decrypt"])
+def test_operation_requires_password(gui, operation):
+    gui.selected_files = ["/tmp/test1.txt"]
+    gui.password_edit.setText("")
+    getattr(gui, f"{operation}_files")()
+    assert _modal_texts(gui) == [("Warning", f"Please enter a password to {operation} files.")]
 
-def test_decrypt_files_no_selection(gui):
-    gui.selected_files = []
-    with patch('PyQt5.QtWidgets.QMessageBox.warning') as mock_warn:
-        gui.decrypt_files()
-        mock_warn.assert_called_once()
 
-def test_decrypt_files_no_password(gui):
-    gui.selected_files = ['/tmp/test1.enc']
-    gui.password_edit.setText('')
-    with patch('PyQt5.QtWidgets.QMessageBox.warning') as mock_warn:
-        gui.decrypt_files()
-        mock_warn.assert_called_once()
+# --- Real round trip ---
+def test_encrypt_then_decrypt_round_trip(gui, tmp_path):
+    plain = tmp_path / "secret.txt"
+    plain.write_bytes(b"top secret payload")
 
-def test_decrypt_files_success(gui):
-    gui.selected_files = ['/tmp/test1.enc']
-    gui.password_edit.setText('supersecret')
-    with patch('PyQt5.QtWidgets.QMessageBox.information') as mock_info:
-        gui.decrypt_files()
-        mock_info.assert_called_once()
+    gui.selected_files = [str(plain)]
+    gui.password_edit.setText("supersecret")
+    gui.encrypt_files()
 
-# --- Edge Cases ---
-def test_select_files_empty(gui):
-    with patch('PyQt5.QtWidgets.QFileDialog.getOpenFileNames', return_value=([], None)):
-        gui.select_encrypt_files()
-        assert gui.selected_files == []
-        gui.select_decrypt_files()
-        assert gui.selected_files == []
+    encrypted = tmp_path / "secret.txt.encrypted"
+    assert encrypted.exists()
+    assert b"top secret payload" not in encrypted.read_bytes()
+    title, summary = _modal_texts(gui)[-1]
+    assert "Successful: 1" in summary and "Failed: 0" in summary
 
-# --- Help and Preferences ---
+    plain.unlink()
+    gui.selected_files = [str(encrypted)]
+    gui.password_edit.setText("supersecret")
+    gui.decrypt_files()
+
+    assert plain.read_bytes() == b"top secret payload"
+    assert "Successful: 1" in _modal_texts(gui)[-1][1]
+
+
+def test_encrypt_skips_already_encrypted(gui, tmp_path):
+    already = tmp_path / "data.encrypted"
+    already.write_bytes(b"x")
+    gui.selected_files = [str(already)]
+    gui.password_edit.setText("pw")
+    gui.encrypt_files()
+    summary = _modal_texts(gui)[-1][1]
+    assert "Failed: 1" in summary
+    assert "already encrypted" in summary
+
+
+def test_decrypt_with_wrong_password_fails(gui, tmp_path):
+    plain = tmp_path / "a.txt"
+    plain.write_bytes(b"abc")
+    gui.selected_files = [str(plain)]
+    gui.password_edit.setText("right")
+    gui.encrypt_files()
+
+    gui.selected_files = [str(tmp_path / "a.txt.encrypted")]
+    gui.password_edit.setText("wrong")
+    gui.decrypt_files()
+    assert "Failed: 1" in _modal_texts(gui)[-1][1]
+
+
+def test_dry_run_does_not_touch_files(gui, tmp_path):
+    plain = tmp_path / "keep.txt"
+    plain.write_bytes(b"data")
+    gui.dry_run_checkbox.setChecked(True)
+    gui.selected_files = [str(plain)]
+    gui.password_edit.setText("pw")
+    gui.encrypt_files()
+    assert not (tmp_path / "keep.txt.encrypted").exists()
+    assert _modal_texts(gui)[-1][0].startswith("Dry Run Preview")
+
+
+# --- Help and preferences ---
 def test_show_help(gui):
-    with patch('PyQt5.QtWidgets.QMessageBox.exec_') as mock_exec:
+    with patch(f"{MODULE}.QMessageBox.exec_") as mock_exec:
         gui.show_help()
-        mock_exec.assert_called_once()
+    mock_exec.assert_called_once()
+
 
 def test_show_preferences(gui):
-    with patch('PyQt5.QtWidgets.QMessageBox.information') as mock_info:
-        gui.show_preferences()
-        mock_info.assert_called_once()
+    gui.show_preferences()
+    assert _modal_texts(gui)[-1][0] == "Encrypt/Decrypt Preferences"
 
-# --- Refresh View ---
-def test_refresh_view_calls_clear(gui):
-    with patch.object(gui, 'clear_operation') as mock_clear:
-        gui.refresh_view()
-        mock_clear.assert_called_once()
 
-# --- Main Function ---
+# --- main() ---
 def test_main_runs(monkeypatch):
-    # Patch QApplication and window.show/sys.exit
-    monkeypatch.setattr('PyQt5.QtWidgets.QApplication', MagicMock())
-    monkeypatch.setattr('en_and_decrypt.EnAndDecryptGUI', MagicMock())
-    monkeypatch.setattr('sys.exit', lambda x: None)
-    import en_and_decrypt
+    app = MagicMock()
+    app.exec_.return_value = 0
+    window_cls = MagicMock()
+    exits = []
+    monkeypatch.setattr(en_and_decrypt, "QApplication", MagicMock(return_value=app))
+    monkeypatch.setattr(en_and_decrypt, "EnAndDecryptGUI", window_cls)
+    monkeypatch.setattr(en_and_decrypt.sys, "exit", exits.append)
     en_and_decrypt.main()
-
-# --- Timestamped Output ---
-def test_timestamped_output():
-    import datetime
-    now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-    assert isinstance(now, str)
+    window_cls.return_value.show.assert_called_once()
+    assert exits == [0]

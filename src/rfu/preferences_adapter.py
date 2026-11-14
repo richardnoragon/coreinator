@@ -7,8 +7,8 @@ This adapter now uses simplified string-based interface mode handling.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from enum import Enum
-from typing import Callable, Optional
 
 from src.core.preferences.manager import PreferenceManager
 
@@ -24,7 +24,7 @@ class HubInterfaceMode(Enum):
     MULTI_PANE = "multi_pane"
 
     @classmethod
-    def from_string(cls, value: str) -> "HubInterfaceMode":
+    def from_string(cls, value: str) -> HubInterfaceMode:
         """Convert a string value to HubInterfaceMode."""
         try:
             return cls(value.lower())
@@ -44,8 +44,8 @@ class HubPreferencesAdapter:
     def __init__(
         self,
         *,
-        manager_factory: Optional[ManagerFactory] = None,
-        legacy_factory: Optional[Callable] = None,
+        manager_factory: ManagerFactory | None = None,
+        legacy_factory: Callable | None = None,
     ) -> None:
         self._logger = logging.getLogger("RFU.HubPreferencesAdapter")
         self._manager_factory = manager_factory or PreferenceManager
@@ -53,11 +53,11 @@ class HubPreferencesAdapter:
         self._legacy_factory = None
         self._manager = self._create_manager(self._manager_factory)
 
-    def _create_manager(self, factory: ManagerFactory) -> Optional[PreferenceManager]:
+    def _create_manager(self, factory: ManagerFactory) -> PreferenceManager | None:
         try:
             manager = factory()
         except Exception as exc:
-            self._logger.debug("PreferenceManager unavailable: %s", exc)
+            self._logger.debug("PreferenceManager unavailable: %s", exc, exc_info=True)
             return None
         return manager
 
@@ -74,7 +74,7 @@ class HubPreferencesAdapter:
             try:
                 values = self._manager.get_category(self._CATEGORY)
             except Exception as exc:
-                self._logger.debug("Unable to inspect hub preferences: %s", exc)
+                self._logger.debug("Unable to inspect hub preferences: %s", exc, exc_info=True)
             else:
                 return self._INTERFACE_KEY in values
         return False
@@ -90,7 +90,7 @@ class HubPreferencesAdapter:
                 )
                 return HubInterfaceMode(raw_value)
             except Exception as exc:
-                self._logger.warning("Failed to read hub interface mode: %s", exc)
+                self._logger.warning("Failed to read hub interface mode: %s", exc, exc_info=True)
         return default
 
     def save_interface_mode(self, mode: HubInterfaceMode) -> None:
@@ -103,4 +103,4 @@ class HubPreferencesAdapter:
                     mode.value,
                 )
             except Exception as exc:
-                self._logger.warning("Unable to persist hub interface mode: %s", exc)
+                self._logger.warning("Unable to persist hub interface mode: %s", exc, exc_info=True)

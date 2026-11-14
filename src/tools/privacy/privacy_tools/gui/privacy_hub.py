@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
-from PyQt5.QtGui import QFont, QIcon
+from PyQt5.QtGui import QColor, QFont, QIcon
 from PyQt5.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -120,7 +120,7 @@ except ImportError:
 
     class _PrivStrings:  # type: ignore[no-redef]
         TITLE = "Privacy Tools"
-        WINDOW_TITLE = "Privacy Tools — RFU"
+        WINDOW_TITLE = "Privacy Tools — coreinator"
         LOADING = "Loading Privacy Tools…"
         MODAL_ERROR_TITLE = "Privacy Tools"
         ERR_INIT_FAILED = (
@@ -159,6 +159,9 @@ except ImportError:
 from ..core.browser_detector import BrowserDetector
 from ..core.platform_utils import PlatformUtils
 from ..tools.delete_cookies import DeleteCookiesTool
+from ..tools.delete_downloads import DeleteDownloadsTool
+from ..tools.delete_file_history import DeleteFileHistoryTool
+from ..tools.delete_history import DeleteHistoryTool
 
 # Import privacy tools
 from ..tools.secure_empty_trash import SecureEmptyTrashTool
@@ -170,7 +173,7 @@ class PrivacyToolsHub(StandardWindow):
     def __init__(self, hub_instance=None):
         self._hub = hub_instance
         if STANDARD_WINDOW_AVAILABLE:
-            super().__init__("Privacy Tools - Richard's File Utilities")
+            super().__init__("Privacy Tools - coreinator")
         else:
             super().__init__()
             self.setWindowTitle(_PrivStrings.WINDOW_TITLE)
@@ -188,6 +191,9 @@ class PrivacyToolsHub(StandardWindow):
         self.tools = {
             "trash": SecureEmptyTrashTool(),
             "cookies": DeleteCookiesTool(),
+            "history": DeleteHistoryTool(),
+            "file_history": DeleteFileHistoryTool(),
+            "downloads": DeleteDownloadsTool(),
         }
 
         # Initialize browser detector
@@ -458,7 +464,7 @@ class PrivacyToolsHub(StandardWindow):
         self.tab_widget.addTab(cookies_widget, "Delete Cookies")
 
     def _create_history_tab(self):
-        """Create delete history tab (placeholder)."""
+        """Create delete history tab."""
         history_widget = QWidget()
         layout = QVBoxLayout(history_widget)
 
@@ -466,13 +472,35 @@ class PrivacyToolsHub(StandardWindow):
         layout.addWidget(header)
 
         info_label = _ui_widget(QLabel, 'Legacy.sa032849be8fe9ee6', 'setText')
+        info_label.setText(
+            "Preview and execute browser history cleanup through the privacy shim."
+        )
         ThemeManager.style_label(info_label)
         layout.addWidget(info_label)
+
+        self.history_preview_text = QTextEdit()
+        self.history_preview_text.setReadOnly(True)
+        self.history_preview_text.setMaximumHeight(150)
+        layout.addWidget(self.history_preview_text)
+
+        preview_btn = self.create_button(
+            "Preview Operation",
+            self._preview_history_operation,
+            primary=False,
+        )
+        layout.addWidget(preview_btn)
+
+        execute_btn = self.create_button(
+            "Delete History",
+            self._execute_history_operation,
+            primary=True,
+        )
+        layout.addWidget(execute_btn)
 
         self.tab_widget.addTab(history_widget, "Delete History")
 
     def _create_file_history_tab(self):
-        """Create delete file history tab (placeholder)."""
+        """Create delete file history tab."""
         file_history_widget = QWidget()
         layout = QVBoxLayout(file_history_widget)
 
@@ -480,13 +508,35 @@ class PrivacyToolsHub(StandardWindow):
         layout.addWidget(header)
 
         info_label = _ui_widget(QLabel, 'Legacy.s1d96289264b27f9d', 'setText')
+        info_label.setText(
+            "Preview and execute cached file-history cleanup through the privacy shim."
+        )
         ThemeManager.style_label(info_label)
         layout.addWidget(info_label)
+
+        self.file_history_preview_text = QTextEdit()
+        self.file_history_preview_text.setReadOnly(True)
+        self.file_history_preview_text.setMaximumHeight(150)
+        layout.addWidget(self.file_history_preview_text)
+
+        preview_btn = self.create_button(
+            "Preview Operation",
+            self._preview_file_history_operation,
+            primary=False,
+        )
+        layout.addWidget(preview_btn)
+
+        execute_btn = self.create_button(
+            "Delete File History",
+            self._execute_file_history_operation,
+            primary=True,
+        )
+        layout.addWidget(execute_btn)
 
         self.tab_widget.addTab(file_history_widget, "Delete File History")
 
     def _create_downloads_tab(self):
-        """Create delete downloads tab (placeholder)."""
+        """Create delete downloads tab."""
         downloads_widget = QWidget()
         layout = QVBoxLayout(downloads_widget)
 
@@ -494,8 +544,30 @@ class PrivacyToolsHub(StandardWindow):
         layout.addWidget(header)
 
         info_label = _ui_widget(QLabel, 'Legacy.s6406272e28f416d3', 'setText')
+        info_label.setText(
+            "Preview and execute browser download cleanup through the privacy shim."
+        )
         ThemeManager.style_label(info_label)
         layout.addWidget(info_label)
+
+        self.downloads_preview_text = QTextEdit()
+        self.downloads_preview_text.setReadOnly(True)
+        self.downloads_preview_text.setMaximumHeight(150)
+        layout.addWidget(self.downloads_preview_text)
+
+        preview_btn = self.create_button(
+            "Preview Operation",
+            self._preview_downloads_operation,
+            primary=False,
+        )
+        layout.addWidget(preview_btn)
+
+        execute_btn = self.create_button(
+            "Delete Downloads",
+            self._execute_downloads_operation,
+            primary=True,
+        )
+        layout.addWidget(execute_btn)
 
         self.tab_widget.addTab(downloads_widget, "Delete Downloads")
 
@@ -520,15 +592,15 @@ class PrivacyToolsHub(StandardWindow):
 
             item = QListWidgetItem(item_text)
             if browser in running_browsers:
-                item.setForeground(Colors.WARNING)
+                item.setForeground(QColor(Colors.WARNING))
             else:
-                item.setForeground(Colors.SUCCESS)
+                item.setForeground(QColor(Colors.SUCCESS))
 
             self.browser_list.addItem(item)
 
         if not detected_browsers:
             item = QListWidgetItem("No supported browsers detected")
-            item.setForeground(Colors.TEXT_DISABLED)
+            item.setForeground(QColor(Colors.TEXT_DISABLED))
             self.browser_list.addItem(item)
 
     def _preview_trash_operation(self):
@@ -616,6 +688,69 @@ class PrivacyToolsHub(StandardWindow):
                     ["OK"],
                     self,
                 ).exec_()
+
+    def _preview_simple_operation(self, tool_key: str, preview_text_widget: QTextEdit, title: str) -> None:
+        try:
+            preview = self.tools[tool_key].preview_operation()
+            preview_lines = [f"{title} preview:"]
+            for key, value in preview.items():
+                preview_lines.append(f"  {key}: {value}")
+            preview_text_widget.setPlainText("\n".join(preview_lines))
+        except Exception as e:  # ERR: non-fatal — surfaced via Modal
+            self._logger.error(f"{title} preview failed", exc_info=True)
+            if Modal:
+                Modal(
+                    _PrivStrings.MODAL_ERROR_TITLE,
+                    _PrivStrings.ERR_PREVIEW_FAILED,
+                    ["OK"],
+                    self,
+                ).exec_()
+
+    def _execute_simple_operation(self, tool_key: str, success_title: str) -> None:
+        try:
+            result = self.tools[tool_key].execute_operation()
+            self._operation_complete(result)
+            if result.success:
+                self.show_status_message(f"{success_title} completed")
+        except Exception as e:  # ERR: non-fatal — surfaced via Modal
+            self._logger.error(f"{success_title} execution failed", exc_info=True)
+            self.show_error_dialog(success_title, str(e))
+
+    def _preview_history_operation(self):
+        """Preview browser history cleanup."""
+        self._preview_simple_operation(
+            "history",
+            self.history_preview_text,
+            "Delete History",
+        )
+
+    def _execute_history_operation(self):
+        """Execute browser history cleanup."""
+        self._execute_simple_operation("history", "Delete History")
+
+    def _preview_file_history_operation(self):
+        """Preview file history cleanup."""
+        self._preview_simple_operation(
+            "file_history",
+            self.file_history_preview_text,
+            "Delete File History",
+        )
+
+    def _execute_file_history_operation(self):
+        """Execute file history cleanup."""
+        self._execute_simple_operation("file_history", "Delete File History")
+
+    def _preview_downloads_operation(self):
+        """Preview browser downloads cleanup."""
+        self._preview_simple_operation(
+            "downloads",
+            self.downloads_preview_text,
+            "Delete Downloads",
+        )
+
+    def _execute_downloads_operation(self):
+        """Execute browser downloads cleanup."""
+        self._execute_simple_operation("downloads", "Delete Downloads")
 
     def _execute_trash_operation(self):
         """Execute trash emptying operation."""

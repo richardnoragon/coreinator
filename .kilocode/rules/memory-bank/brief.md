@@ -1,6 +1,6 @@
-# Richard's File Utilities (RFU) - Comprehensive Project Brief
+# coreinator - Comprehensive Project Brief
 
-**Project Name:** Richard's File Utilities (RFU)
+**Project Name:** coreinator
 **Version:** 3.1.0
 **Classification:** Enterprise File Management Suite
 **Development Status:** Post-Cleanup Pre-Beta Preparation
@@ -10,7 +10,7 @@
 
 ## Project Overview
 
-Richard's File Utilities (RFU) is a comprehensive, enterprise-grade Python GUI application designed for advanced file management, analysis, and operations. Built with PyQt5, the system provides a dual interface approach with intelligent startup selection, serving both individual users and enterprise environments with sophisticated file processing requirements.
+coreinator is a comprehensive, enterprise-grade Python GUI application designed for advanced file management, analysis, and operations. Built with PyQt5, the system provides a dual interface approach with intelligent startup selection, serving both individual users and enterprise environments with sophisticated file processing requirements.
 
 ### Core Mission Statement
 
@@ -40,7 +40,7 @@ src/
 ├── core/                   # Foundation services
 │   ├── constants.py        # Application constants
 │   └── error_handler.py    # Global exception handling
-├── core/                  # Advanced RFU core systems
+├── core/                  # Advanced coreinator core systems
 │   └── theme_security/     # Comprehensive security framework
 ├── tools/                  # Organized tool categories (current structure)
 │   ├── metadata/          # Image and office metadata tools
@@ -976,7 +976,7 @@ def process_large_dataset(file_path: str, chunk_size: int = 8192,
 
 ## Conclusion
 
-This comprehensive brief establishes Richard's File Utilities as a sophisticated, enterprise-grade file management platform with a clear trajectory toward becoming the industry standard for comprehensive file operations. The combination of robust architecture, comprehensive testing, advanced security, and innovative roadmap positions RFU for sustained growth and technological leadership.
+This comprehensive brief establishes coreinator as a sophisticated, enterprise-grade file management platform with a clear trajectory toward becoming the industry standard for comprehensive file operations. The combination of robust architecture, comprehensive testing, advanced security, and innovative roadmap positions coreinator for sustained growth and technological leadership.
 
 **Key Success Factors:**
 
@@ -993,11 +993,11 @@ This comprehensive brief establishes Richard's File Utilities as a sophisticated
 - **Innovation Pipeline**: Continuous advancement through R&D initiatives
 - **Community Driven**: Open architecture supporting ecosystem growth
 
-This brief serves as the foundation for all development decisions and strategic initiatives, ensuring consistent direction and measurable progress toward establishing RFU as the definitive file management solution for both individual users and enterprise environments.
+This brief serves as the foundation for all development decisions and strategic initiatives, ensuring consistent direction and measurable progress toward establishing coreinator as the definitive file management solution for both individual users and enterprise environments.
 
 ---
 
-_This document represents the comprehensive strategic and technical foundation for Richard's File Utilities and the Kilocode Memory Bank system integration._
+_This document represents the comprehensive strategic and technical foundation for coreinator and the Kilocode Memory Bank system integration._
 
 **Document Version:** 1.0.0
 **Last Updated:** September 26, 2025

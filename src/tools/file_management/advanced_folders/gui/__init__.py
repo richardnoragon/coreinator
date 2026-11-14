@@ -21,8 +21,8 @@ __author__ = "RFU Development Team"
 
 __all__ = [
     "AdvancedFoldersMainWidget",
+    "AdvancedFoldersMenuManager",
+    "AdvancedFoldersToolbar",
     "FolderTreeView",
     "SearchResultsTable",
-    "AdvancedFoldersToolbar",
-    "AdvancedFoldersMenuManager",
 ]

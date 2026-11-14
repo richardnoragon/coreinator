@@ -1,4 +1,4 @@
-# RFU Qt Help System - Critical Status Reality Assessment
+# Core-inator Qt Help System - Critical Status Reality Assessment
 
 **Document Version:** 1.0.0  
 **Assessment Date:** September 6, 2025  
@@ -17,7 +17,7 @@
 |---------------------|-------------------|--------------|
 | **Phase 1: 100% Complete** | **0% Implemented** | 🔴 **CRITICAL** |
 | **Infrastructure Ready** | **No Infrastructure Exists** | 🔴 **CRITICAL** |
-| **96% RFU Compatibility Validated** | **No Integration Attempted** | 🔴 **CRITICAL** |
+| **96% Core-inator Compatibility Validated** | **No Integration Attempted** | 🔴 **CRITICAL** |
 | **Enterprise-Grade Quality** | **Planning Documents Only** | 🔴 **CRITICAL** |
 | **Phase 2 Implementation Ready** | **No Foundation to Build Upon** | 🔴 **CRITICAL** |
 
@@ -53,7 +53,7 @@
 - 📄 **No Integration Code**: No help manager or Qt Help integration
 - 📄 **No Testing Framework**: No actual test implementation
 
-#### 3. RFU Integration "Compatibility" ❌ **NO INTEGRATION ATTEMPTED**
+#### 3. Core-inator Integration "Compatibility" ❌ **NO INTEGRATION ATTEMPTED**
 
 **Claimed Status:** ✅ "96% compatibility with minimal modifications required"
 
@@ -154,12 +154,12 @@ def show_help(self):
    - **Effort:** 20-30 hours
 
 3. **Tool Documentation Creation** ❌ **REQUIRED**
-   - Document all 33 RFU tools with professional quality
+   - Document all 33 Core-inator tools with professional quality
    - Create screenshots and technical diagrams
    - Implement cross-references and API documentation
    - **Effort:** 100-120 hours
 
-### Phase 3: RFU Integration (BLOCKED BY PHASES 1-2)
+### Phase 3: Core-inator Integration (BLOCKED BY PHASES 1-2)
 
 **Reality-Based Effort Estimate:** 80-100 hours
 
@@ -171,7 +171,7 @@ def show_help(self):
    - Setup help dialog and browser widget
    - **Effort:** 30-40 hours
 
-2. **RFU Application Integration** ❌ **REQUIRED**
+2. **Core-inator Application Integration** ❌ **REQUIRED**
    - Modify [`main.py`](main.py) to integrate help system
    - Implement F1 key handling and help menu
    - Create context mapping for all tools
@@ -209,7 +209,7 @@ def show_help(self):
 
 #### Risk 4: Integration Complexity 🟡 **HIGH**
 
-- **Issue**: RFU integration more complex than documented
+- **Issue**: Core-inator integration more complex than documented
 - **Impact**: Existing help content needs complete restructuring
 - **Mitigation**: Preserve existing help content during migration
 
@@ -234,7 +234,7 @@ def show_help(self):
 - **Effort:** 160-200 hours
 - **Status:** ❌ **BLOCKED BY PHASE 1**
 
-#### Phase 3: RFU Integration (DEPENDS ON PHASE 2)
+#### Phase 3: Core-inator Integration (DEPENDS ON PHASE 2)
 
 - **Duration:** 4-5 weeks
 - **Effort:** 80-100 hours

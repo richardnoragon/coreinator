@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Union
+from typing import Any
 
 from ..exceptions import ConfigurationException, ValidationException
 from ..validation.validator_framework import ValidationFramework
@@ -52,8 +52,8 @@ class DirectoryTarget:
     path: str
     include_subdirectories: bool = True
     follow_symlinks: bool = False
-    max_depth: Optional[int] = None
-    exclude_patterns: List[str] = field(default_factory=list)
+    max_depth: int | None = None
+    exclude_patterns: list[str] = field(default_factory=list)
 
     def __post_init__(self):
         """Validate directory target after initialization."""
@@ -75,12 +75,12 @@ class DirectoryTarget:
                 field_value=self.max_depth,
             )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "DirectoryTarget":
+    def from_dict(cls, data: dict[str, Any]) -> "DirectoryTarget":
         """Create instance from dictionary."""
         return cls(**data)
 
@@ -150,14 +150,14 @@ class SecuritySettings:
     include_system_files: bool = False
     encrypted_paths_only: bool = False
     require_authentication: bool = False
-    access_control_list: List[str] = field(default_factory=list)
+    access_control_list: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "SecuritySettings":
+    def from_dict(cls, data: dict[str, Any]) -> "SecuritySettings":
         """Create instance from dictionary."""
         return cls(**data)
 
@@ -172,13 +172,13 @@ class FolderConfiguration:
 
     def __init__(
         self,
-        name: Optional[str] = None,
+        name: str | None = None,
         description: str = "",
         folder_type: FolderType = FolderType.SMART_FOLDER,
-        folder_id: Optional[str] = None,
-        path: Optional[str] = None,
+        folder_id: str | None = None,
+        path: str | None = None,
         enabled: bool = True,
-        created_date: Optional[datetime] = None,
+        created_date: datetime | None = None,
         **kwargs,
     ):
         """
@@ -204,7 +204,7 @@ class FolderConfiguration:
         self.last_accessed_at = self.created_at
 
         # Configuration components
-        self.target_directories: List[DirectoryTarget] = []
+        self.target_directories: list[DirectoryTarget] = []
         self.performance_settings = PerformanceSettings()
         self.security_settings = SecuritySettings()
 
@@ -215,10 +215,10 @@ class FolderConfiguration:
         self.auto_refresh_interval_minutes = 15
 
         # Metadata and statistics
-        self.metadata: Dict[str, Any] = {}
-        self.tags: Set[str] = set()
+        self.metadata: dict[str, Any] = {}
+        self.tags: set[str] = set()
         self.last_scan_count = 0
-        self.last_scan_time: Optional[datetime] = None
+        self.last_scan_time: datetime | None = None
         self.total_size_bytes = 0
 
         # State management
@@ -272,16 +272,16 @@ class FolderConfiguration:
             raise
         except Exception as e:
             raise ValidationException(
-                f"Configuration validation failed: {str(e)}", cause=e
-            )
+                f"Configuration validation failed: {e!s}", cause=e
+            ) from e
 
     def add_target_directory(
         self,
-        path: Union[str, Path],
+        path: str | Path,
         include_subdirectories: bool = True,
         follow_symlinks: bool = False,
-        max_depth: Optional[int] = None,
-        exclude_patterns: Optional[List[str]] = None,
+        max_depth: int | None = None,
+        exclude_patterns: list[str] | None = None,
     ) -> DirectoryTarget:
         """
         Add a target directory to the configuration.
@@ -321,7 +321,7 @@ class FolderConfiguration:
 
         return target
 
-    def remove_target_directory(self, path: Union[str, Path]) -> bool:
+    def remove_target_directory(self, path: str | Path) -> bool:
         """
         Remove a target directory from the configuration.
 
@@ -458,7 +458,7 @@ class FolderConfiguration:
         self.modified_at = datetime.now(timezone.utc)
         self.version += 1
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """
         Convert configuration to dictionary representation.
 
@@ -506,7 +506,7 @@ class FolderConfiguration:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "FolderConfiguration":
+    def from_dict(cls, data: dict[str, Any]) -> "FolderConfiguration":
         """
         Create configuration from dictionary representation.
 
@@ -527,7 +527,7 @@ class FolderConfiguration:
                 folder_id=data.get("folder_id") or data.get("id"),
                 path=data.get("path", ""),
                 enabled=data.get("enabled", True),
-                created_date=datetime.fromisoformat(data["created_at"]) if "created_at" in data and data["created_at"] else None,
+                created_date=datetime.fromisoformat(data["created_at"]) if data.get("created_at") else None,
             )
 
             # Restore timestamps
@@ -591,11 +591,11 @@ class FolderConfiguration:
 
         except Exception as e:
             raise ConfigurationException(
-                f"Failed to create configuration from dictionary: {str(e)}",
+                f"Failed to create configuration from dictionary: {e!s}",
                 cause=e,
-            )
+            ) from e
 
-    def to_json(self, indent: Optional[int] = 2) -> str:
+    def to_json(self, indent: int | None = 2) -> str:
         """
         Convert configuration to JSON string.
 
@@ -611,8 +611,8 @@ class FolderConfiguration:
             )
         except Exception as e:
             raise ConfigurationException(
-                f"Failed to serialize configuration to JSON: {str(e)}", cause=e
-            )
+                f"Failed to serialize configuration to JSON: {e!s}", cause=e
+            ) from e
 
     @classmethod
     def from_json(cls, json_str: str) -> "FolderConfiguration":
@@ -630,14 +630,14 @@ class FolderConfiguration:
             return cls.from_dict(data)
         except json.JSONDecodeError as e:
             raise ConfigurationException(
-                f"Invalid JSON format: {str(e)}", cause=e
+                f"Invalid JSON format: {e!s}", cause=e
             )
         except Exception as e:
             raise ConfigurationException(
-                f"Failed to create configuration from JSON: {str(e)}", cause=e
-            )
+                f"Failed to create configuration from JSON: {e!s}", cause=e
+            ) from e
 
-    def clone(self, new_name: Optional[str] = None) -> "FolderConfiguration":
+    def clone(self, new_name: str | None = None) -> "FolderConfiguration":
         """
         Create a copy of this configuration.
 
@@ -709,10 +709,10 @@ class FolderConfiguration:
             raise
         except Exception as e:
             raise ValidationException(
-                f"Integrity validation failed: {str(e)}", cause=e
-            )
+                f"Integrity validation failed: {e!s}", cause=e
+            ) from e
 
-    def get_summary(self) -> Dict[str, Any]:
+    def get_summary(self) -> dict[str, Any]:
         """
         Get a summary of the configuration.
 

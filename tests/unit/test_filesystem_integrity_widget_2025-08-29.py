@@ -31,14 +31,14 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 # Test imports with mocking for PyQt5
-with patch.dict('sys.modules', {
-    'PyQt5': Mock(),
-    'PyQt5.QtWidgets': Mock(),
-    'PyQt5.QtCore': Mock(),
-    'PyQt5.QtGui': Mock(),
-}):
-    from src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget import (
-        PYQT_AVAILABLE, FilesystemIntegrityWidget, ScanWorker)
+from src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget import (
+    PYQT_AVAILABLE, FilesystemIntegrityWidget, ScanWorker)
+
+
+@pytest.fixture(autouse=True)
+def _qt_app(qapp):
+    """Every test here builds real Qt objects."""
+    yield qapp
 
 
 class TestScanWorker:
@@ -87,7 +87,7 @@ class TestScanWorker:
         assert hasattr(worker, 'scan_completed')
         assert hasattr(worker, 'scan_error')
     
-    @patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
+    @patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
     def test_scan_worker_successful_run(self, mock_qthread, mock_integrity_monitor, scan_config):
         """Test successful scan execution."""
         worker = ScanWorker(mock_integrity_monitor, scan_config)
@@ -110,7 +110,7 @@ class TestScanWorker:
         # Verify no error was emitted
         worker.scan_error.emit.assert_not_called()
     
-    @patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
+    @patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
     def test_scan_worker_start_scan_failure(self, mock_qthread, mock_integrity_monitor, scan_config):
         """Test scan worker when start_scan fails."""
         mock_integrity_monitor.start_scan.return_value = False
@@ -125,7 +125,7 @@ class TestScanWorker:
         worker.scan_error.emit.assert_called_once_with("Failed to start scan")
         worker.scan_completed.emit.assert_not_called()
     
-    @patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
+    @patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
     def test_scan_worker_get_status_failure(self, mock_qthread, mock_integrity_monitor, scan_config):
         """Test scan worker when get_scan_status fails."""
         mock_integrity_monitor.get_scan_status.return_value = None
@@ -141,7 +141,7 @@ class TestScanWorker:
         worker.scan_error.emit.assert_called_once_with("Failed to get scan results")
         worker.scan_completed.emit.assert_not_called()
     
-    @patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
+    @patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QThread')
     def test_scan_worker_exception_handling(self, mock_qthread, mock_integrity_monitor, scan_config):
         """Test scan worker exception handling."""
         mock_integrity_monitor.start_scan.side_effect = Exception("Test exception")
@@ -160,40 +160,19 @@ class TestFilesystemIntegrityWidget:
     
     @pytest.fixture
     def mock_pyqt_components(self):
-        """Mock PyQt5 components."""
+        """Real Qt widgets; only the modal dialog statics are replaced."""
         with patch.multiple(
-            'utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget',
-            PYQT_AVAILABLE=True,
-            QWidget=Mock,
-            QVBoxLayout=Mock,
-            QHBoxLayout=Mock,
-            QSplitter=Mock,
-            QTabWidget=Mock,
-            QGroupBox=Mock,
-            QGridLayout=Mock,
-            QLabel=Mock,
-            QProgressBar=Mock,
-            QPushButton=Mock,
-            QTextEdit=Mock,
-            QTableWidget=Mock,
-            QTableWidgetItem=Mock,
-            QHeaderView=Mock,
-            QComboBox=Mock,
-            QCheckBox=Mock,
-            QSpinBox=Mock,
-            QTreeWidget=Mock,
-            QTreeWidgetItem=Mock,
-            QTimer=Mock,
-            QMessageBox=Mock,
-            QFileDialog=Mock
+            'src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget',
+            QMessageBox=Mock(),
+            QFileDialog=Mock(),
         ):
             yield
-    
+
     @pytest.fixture
     def mock_dependencies(self):
         """Mock external dependencies."""
         with patch.multiple(
-            'utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget',
+            'src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget',
             IntegrityMonitor=Mock,
             get_platform_detector=Mock
         ):
@@ -252,14 +231,14 @@ class TestFilesystemIntegrityWidget:
     
     def test_widget_initialization_without_pyqt(self):
         """Test widget initialization when PyQt5 is not available."""
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.PYQT_AVAILABLE', False):
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.PYQT_AVAILABLE', False):
             widget = FilesystemIntegrityWidget()
             # Should not raise an exception, just log an error
             assert widget is not None
     
     def test_setup_ui_without_pyqt(self, widget):
         """Test setup_ui when PyQt5 is not available."""
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.PYQT_AVAILABLE', False):
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.PYQT_AVAILABLE', False):
             # Should return early without errors
             widget.setup_ui()
     
@@ -270,7 +249,7 @@ class TestFilesystemIntegrityWidget:
         mock_dialog.exec_.return_value = True
         mock_dialog.selectedFiles.return_value = ['/test/path1', '/test/path2']
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
             widget.select_scan_paths()
             
             assert hasattr(widget, 'scan_paths')
@@ -287,7 +266,7 @@ class TestFilesystemIntegrityWidget:
         widget.max_depth_spin.value.return_value = 10
         widget.scan_paths = ['/test/path']
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.ScanWorker') as mock_worker_class:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.ScanWorker') as mock_worker_class:
             mock_worker = Mock()
             mock_worker_class.return_value = mock_worker
             
@@ -300,7 +279,7 @@ class TestFilesystemIntegrityWidget:
             # Verify UI state updates
             widget.start_scan_button.setEnabled.assert_called_with(False)
             widget.stop_scan_button.setEnabled.assert_called_with(True)
-            widget.progress_bar.setValue.assert_called_with(0)
+            widget.progress_bar.set_progress.assert_called_with(0)
             widget.progress_label.setText.assert_called_with("Starting scan...")
             widget.status_label.setText.assert_called_with("Scan in progress...")
     
@@ -308,7 +287,7 @@ class TestFilesystemIntegrityWidget:
         """Test scan start with exception."""
         widget.scan_type_combo.currentText.side_effect = Exception("Test exception")
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             widget.start_scan()
             mock_msgbox.critical.assert_called_once()
     
@@ -334,8 +313,10 @@ class TestFilesystemIntegrityWidget:
     def test_stop_scan_exception(self, widget):
         """Test stop scan with exception."""
         widget.integrity_monitor.stop_scan.side_effect = Exception("Test exception")
-        
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        widget.current_scan_worker = Mock()
+        widget.current_scan_worker.isRunning.return_value = True
+
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             widget.stop_scan()
             mock_msgbox.warning.assert_called_once()
     
@@ -351,14 +332,14 @@ class TestFilesystemIntegrityWidget:
         widget.update_scan_progress(progress_data)
         
         # Verify UI updates
-        widget.progress_bar.setValue.assert_called_with(75)
+        widget.progress_bar.set_progress.assert_called_with(75)
         widget.progress_label.setText.assert_called_with("Scanning: /test/current/file.txt")
         widget.files_scanned_label.setText.assert_called_with("Files scanned: 500")
         widget.errors_found_label.setText.assert_called_with("Errors found: 3")
     
     def test_update_scan_progress_exception(self, widget):
         """Test scan progress update with exception."""
-        widget.progress_bar.setValue.side_effect = Exception("Test exception")
+        widget.progress_bar.set_progress.side_effect = Exception("Test exception")
         
         progress_data = {'progress_percent': 50}
         
@@ -384,14 +365,14 @@ class TestFilesystemIntegrityWidget:
             }
         }
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             widget.scan_completed(scan_result)
             
             # Verify scan result was added to history
             assert scan_result in widget.scan_history
             
             # Verify UI updates
-            widget.progress_bar.setValue.assert_called_with(100)
+            widget.progress_bar.set_progress.assert_called_with(100)
             widget.progress_label.setText.assert_called_with("Scan completed")
             widget.status_label.setText.assert_called_with("Scan completed successfully")
             
@@ -402,7 +383,7 @@ class TestFilesystemIntegrityWidget:
         """Test scan error handling."""
         error_message = "Test scan error"
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             widget.scan_error(error_message)
             
             # Verify UI updates
@@ -584,7 +565,7 @@ class TestFilesystemIntegrityWidget:
     
     def test_schedule_scan(self, widget):
         """Test scan scheduling dialog."""
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             widget.schedule_scan()
             mock_msgbox.information.assert_called_once()
     
@@ -592,7 +573,7 @@ class TestFilesystemIntegrityWidget:
         """Test apply recommendations with no selection."""
         widget.recommendations_table.selectedItems.return_value = []
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             widget.apply_selected_recommendations()
             mock_msgbox.warning.assert_called_once()
     
@@ -606,7 +587,7 @@ class TestFilesystemIntegrityWidget:
         
         widget.recommendations_table.selectedItems.return_value = [mock_item1, mock_item2]
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             mock_msgbox.question.return_value = mock_msgbox.Yes
             
             widget.apply_selected_recommendations()
@@ -620,8 +601,8 @@ class TestFilesystemIntegrityWidget:
         mock_dialog = Mock()
         mock_dialog.getSaveFileName.return_value = ("/test/script.sh", "Shell Scripts (*.sh)")
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
-            with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
+            with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
                 widget.generate_repair_script()
                 mock_msgbox.information.assert_called_once()
     
@@ -630,8 +611,8 @@ class TestFilesystemIntegrityWidget:
         mock_dialog = Mock()
         mock_dialog.getSaveFileName.return_value = ("/test/results.json", "JSON Files (*.json)")
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
-            with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
+            with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
                 widget.export_results()
                 mock_msgbox.information.assert_called_once()
     
@@ -639,7 +620,7 @@ class TestFilesystemIntegrityWidget:
         """Test scan history clearing when confirmed."""
         widget.scan_history = [{'test': 'data'}]
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             mock_msgbox.question.return_value = mock_msgbox.Yes
             
             widget.clear_scan_history()
@@ -652,7 +633,7 @@ class TestFilesystemIntegrityWidget:
         original_history = [{'test': 'data'}]
         widget.scan_history = original_history.copy()
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
             mock_msgbox.question.return_value = mock_msgbox.No
             
             widget.clear_scan_history()
@@ -665,8 +646,8 @@ class TestFilesystemIntegrityWidget:
         mock_dialog = Mock()
         mock_dialog.getSaveFileName.return_value = ("/test/history.json", "JSON Files (*.json)")
         
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
-            with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QFileDialog', return_value=mock_dialog):
+            with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox') as mock_msgbox:
                 widget.export_scan_history()
                 mock_msgbox.information.assert_called_once()
     
@@ -715,14 +696,18 @@ class TestIntegration:
     """Integration tests for the complete widget functionality."""
     
     @pytest.fixture
-    def full_widget_setup(self, mock_pyqt_components, mock_dependencies):
+    def full_widget_setup(self):
         """Setup a fully configured widget for integration testing."""
-        widget = FilesystemIntegrityWidget()
-        
-        # Setup all UI components
-        widget.setup_ui()
-        
-        return widget
+        with patch.multiple(
+            'src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget',
+            QMessageBox=Mock(),
+            QFileDialog=Mock(),
+            IntegrityMonitor=Mock,
+            get_platform_detector=Mock,
+        ):
+            widget = FilesystemIntegrityWidget()
+            yield widget
+            widget.deleteLater()
     
     def test_complete_scan_workflow(self, full_widget_setup):
         """Test a complete scan workflow from start to finish."""
@@ -749,7 +734,7 @@ class TestIntegration:
         widget.status_label = Mock()
         
         # Start scan
-        with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.ScanWorker') as mock_worker_class:
+        with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.ScanWorker') as mock_worker_class:
             mock_worker = Mock()
             mock_worker_class.return_value = mock_worker
             
@@ -795,7 +780,7 @@ class TestIntegration:
                 }
             }
             
-            with patch('utilities.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox'):
+            with patch('src.tools.system.diagnostics_monitoring.gui.filesystem_integrity_widget.QMessageBox'):
                 widget.scan_completed(scan_result)
             
             # Verify complete workflow

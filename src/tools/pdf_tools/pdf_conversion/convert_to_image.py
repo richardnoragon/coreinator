@@ -1,16 +1,18 @@
-import sys
 import os
-from PyQt5 import QtWidgets, uic
-from PyQt5.QtWidgets import QFileDialog, QMessageBox
+import sys
+
 import fitz  # PyMuPDF
 from PIL import Image
-from log_config import setup_logger
+from PyQt5 import QtWidgets, uic
+from PyQt5.QtWidgets import QFileDialog, QMessageBox
+
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
 
 
-def convert_pdf2img(input_file: str, pages: tuple = None) -> list:
+def convert_pdf2img(input_file: str, pages: tuple | None = None) -> list:
     """Convert PDF to images"""
     try:
         logger.info("Starting PDF to image conversion: %s", input_file)
@@ -32,10 +34,9 @@ def convert_pdf2img(input_file: str, pages: tuple = None) -> list:
         output_files = []
 
         # Get pages to process
-        if pages:
-            page_list = list(pages)
-        else:
-            page_list = range(len(pdf_file))
+        page_list: list[int] = (
+            list(pages) if pages else list(range(len(pdf_file)))
+        )
 
         logger.info("Converting %d pages", len(page_list))
 
@@ -55,7 +56,7 @@ def convert_pdf2img(input_file: str, pages: tuple = None) -> list:
 
                 # Convert to PIL Image
                 img = Image.frombytes(
-                    "RGB", [pix.width, pix.height], pix.samples
+                    "RGB", (pix.width, pix.height), pix.samples
                 )
 
                 # Save image
@@ -68,9 +69,9 @@ def convert_pdf2img(input_file: str, pages: tuple = None) -> list:
                     "Converted page %d to %s", page_num + 1, output_file
                 )
 
-            except Exception as e:
-                logger.error(
-                    "Error converting page %d: %s", page_num + 1, str(e)
+            except Exception:
+                logger.exception(
+                    "Error converting page %d", page_num + 1
                 )
                 continue
 
@@ -88,7 +89,7 @@ def convert_pdf2img(input_file: str, pages: tuple = None) -> list:
 class ConvertToImageUI(QtWidgets.QMainWindow):
     def __init__(self):
         try:
-            super(ConvertToImageUI, self).__init__()
+            super().__init__()
             uic.loadUi("convert_to_image.ui", self)
 
             # Connect signals
@@ -113,9 +114,9 @@ class ConvertToImageUI(QtWidgets.QMainWindow):
                 logger.info("Selected input file: %s", filename)
                 self.inputFileEdit.setText(filename)
         except Exception as e:
-            logger.error("Error browsing for file: %s", str(e))
+            logger.exception('Error browsing for file')
             QMessageBox.critical(
-                self, "Error", f"Error selecting file: {str(e)}"
+                self, "Error", f"Error selecting file: {e!s}"
             )
 
     def convert_file(self):
@@ -154,26 +155,26 @@ class ConvertToImageUI(QtWidgets.QMainWindow):
                 logger.info("Conversion successful")
                 self.outputText.setText(success_msg)
             except Exception as e:
-                logger.error("Error during conversion: %s", str(e))
+                logger.exception('Error during conversion')
                 QMessageBox.critical(
-                    self, "Error", f"Error during conversion: {str(e)}"
+                    self, "Error", f"Error during conversion: {e!s}"
                 )
 
         except Exception as e:
-            logger.error("Error in convert operation: %s", str(e))
+            logger.exception('Error in convert operation')
             QMessageBox.critical(
-                self, "Error", f"Error in convert operation: {str(e)}"
+                self, "Error", f"Error in convert operation: {e!s}"
             )
 
 
 def main():
     try:
         app = QtWidgets.QApplication(sys.argv)
-        window = ConvertToImageUI()
+        _window = ConvertToImageUI()  # keep a reference so the window is not garbage-collected
         logger.info("Application started")
         sys.exit(app.exec_())
     except Exception as e:
-        logger.critical("Application failed to start: %s", str(e))
+        logger.critical("Application failed to start: %s", str(e), exc_info=True)
         sys.exit(1)
 
 

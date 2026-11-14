@@ -108,7 +108,7 @@ def test_hub_tool_discovery():
 
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
 
             # Create hub instance
             hub = RFUHub()
@@ -519,7 +519,7 @@ def test_hub_tool_launching():
 
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
 
             hub = RFUHub()
 

@@ -14,16 +14,10 @@ Features:
 
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from PyQt5.QtCore import QObject, QTimer, pyqtSignal
 
-from ..core.folder_models import SearchFilter
-from ..models.folder_models import (
-    FileMetadata,
-    FolderConfiguration,
-    SearchParameter,
-)
 from .backend_integration import BackendIntegrationManager
 
 
@@ -49,7 +43,7 @@ class RealtimeSearchManager(QObject):
     def __init__(
         self,
         backend_manager: BackendIntegrationManager,
-        parent: Optional[QObject] = None,
+        parent: QObject | None = None,
     ):
         """Initialize real-time search manager.
 
@@ -69,8 +63,8 @@ class RealtimeSearchManager(QObject):
         # Search state management
         self.current_query = ""
         self.current_folder_id = ""
-        self.current_parameters: Dict[str, Any] = {}
-        self.active_search_operation = None
+        self.current_parameters: dict[str, Any] = {}
+        self.active_search_operation: str | None = None
 
         # Debounce timer for search queries
         self.search_timer = QTimer()
@@ -79,12 +73,12 @@ class RealtimeSearchManager(QObject):
         self.search_delay_ms = 300  # 300ms delay for debouncing
 
         # Search result cache
-        self.search_cache: Dict[str, Dict[str, Any]] = {}
+        self.search_cache: dict[str, dict[str, Any]] = {}
         self.cache_max_size = 100
         self.cache_ttl_seconds = 300  # 5 minutes
 
         # Search suggestions cache
-        self.suggestions_cache: Dict[str, List[str]] = {}
+        self.suggestions_cache: dict[str, list[str]] = {}
 
         # Performance metrics
         self.performance_metrics = {
@@ -114,7 +108,7 @@ class RealtimeSearchManager(QObject):
         )
 
     def set_search_parameters(
-        self, folder_id: str, parameters: Dict[str, Any]
+        self, folder_id: str, parameters: dict[str, Any]
     ):
         """Set search parameters for subsequent searches.
 
@@ -181,7 +175,6 @@ class RealtimeSearchManager(QObject):
             self.backend_manager.cancel_search(self.active_search_operation)
 
         # Start new search
-        start_time = time.time()
         self.performance_metrics["active_searches"] += 1
 
         self.active_search_operation = self.backend_manager.perform_search(
@@ -196,7 +189,7 @@ class RealtimeSearchManager(QObject):
         )
 
     def _handle_search_results_updated(
-        self, query_id: str, results: List[Any]
+        self, query_id: str, results: list[Any]
     ):
         """Handle search results update from backend.
 
@@ -254,7 +247,7 @@ class RealtimeSearchManager(QObject):
             self.active_search_operation = None
 
     def _handle_operation_completed(
-        self, operation_type: str, operation_id: str, result: Dict[str, Any]
+        self, operation_type: str, operation_id: str, result: dict[str, Any]
     ):
         """Handle operation completion from backend.
 
@@ -294,7 +287,7 @@ class RealtimeSearchManager(QObject):
             self.active_search_operation = None
 
     def _generate_cache_key(
-        self, query: str, folder_id: str, parameters: Dict[str, Any]
+        self, query: str, folder_id: str, parameters: dict[str, Any]
     ) -> str:
         """Generate cache key for search results.
 
@@ -325,10 +318,10 @@ class RealtimeSearchManager(QObject):
         cache_entry = self.search_cache[cache_key]
         age = time.time() - cache_entry["timestamp"]
 
-        return age < self.cache_ttl_seconds
+        return bool(age < self.cache_ttl_seconds)
 
     def _cache_search_results(
-        self, cache_key: str, results: List[Any], metadata: Dict[str, Any]
+        self, cache_key: str, results: list[Any], metadata: dict[str, Any]
     ):
         """Cache search results.
 
@@ -373,7 +366,7 @@ class RealtimeSearchManager(QObject):
         # Emit suggestions
         self.searchSuggestionsUpdated.emit(query, suggestions)
 
-    def _generate_basic_suggestions(self, query: str) -> List[str]:
+    def _generate_basic_suggestions(self, query: str) -> list[str]:
         """Generate basic search suggestions.
 
         Args:
@@ -437,7 +430,7 @@ class RealtimeSearchManager(QObject):
             100, min(1000, delay_ms)
         )  # Clamp between 100-1000ms
 
-    def get_performance_metrics(self) -> Dict[str, Any]:
+    def get_performance_metrics(self) -> dict[str, Any]:
         """Get search performance metrics.
 
         Returns:

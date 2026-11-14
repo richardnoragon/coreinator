@@ -1,17 +1,22 @@
 """Declarative commands, typed preferences and telemetry for local plugins."""
 import re
-from src.core.preferences.contracts import PreferenceContract, PreferenceField
+
 from src.core.operations import operation
+from src.core.preferences.contracts import PreferenceContract, PreferenceField
 
 TYPES = {'string': str, 'integer': int, 'number': float, 'boolean': bool}
 NAME = re.compile(r'[a-z][a-z0-9_]*\Z')
+
+
+class PluginContractError(ValueError):
+    """Raised when plugin metadata violates the declared contract."""
 
 
 def validate_contracts(row):
     """Validate all metadata before registration; never import plugin code."""
     commands = row.get('commands', [])
     if not isinstance(commands, list):
-        raise ValueError('Plugin commands must be a list')
+        raise PluginContractError('Plugin commands must be a list')
     seen, shortcuts, mnemonics = set(), set(), set()
     for command in commands:
         if not isinstance(command, dict) or set(command) != {'id', 'label', 'menu', 'shortcut', 'method'}:
@@ -33,21 +38,21 @@ def validate_contracts(row):
         mnemonics.add(key)
     preferences = row.get('preferences', {})
     if not isinstance(preferences, dict):
-        raise ValueError('Plugin preferences must be an object')
+        raise PluginContractError('Plugin preferences must be an object')
     if preferences:
         if set(preferences) != {'schema_version', 'fields'} or preferences['schema_version'] != 1 or type(preferences['schema_version']) is not int:
             raise ValueError('Unsupported plugin preference schema')
         if not isinstance(preferences['fields'], dict):
             raise ValueError('Invalid plugin preference fields')
-        for key, field in preferences['fields'].items():
-            if not NAME.fullmatch(key) or not isinstance(field, dict) or set(field) != {'type', 'default'}:
+        for preference_key, field in preferences['fields'].items():
+            if not isinstance(preference_key, str) or not NAME.fullmatch(preference_key) or not isinstance(field, dict) or set(field) != {'type', 'default'}:
                 raise ValueError('Invalid plugin preference declaration')
             if not isinstance(field['type'], str) or field['type'] not in TYPES or type(field['default']) is not TYPES[field['type']]:
                 raise ValueError('Invalid plugin preference type')
         preference_contract(row['tool_id'], preferences)
     events = row.get('telemetry', {})
     if not isinstance(events, dict):
-        raise ValueError('Plugin telemetry must be an object')
+        raise PluginContractError('Plugin telemetry must be an object')
     for event, fields in events.items():
         if not NAME.fullmatch(event) or not isinstance(fields, dict):
             raise ValueError('Invalid plugin telemetry event')
@@ -80,7 +85,8 @@ class PluginServices:
             raise ValueError('Plugin telemetry does not match its declaration')
         import json
         json.dumps(values, allow_nan=False)
-        from src.gui.telemetry import emit_telemetry
+        from src.core.services import get_service
+        emit_telemetry = get_service("telemetry")
         emit_telemetry('ui_user_action', tool_id=self.entry.tool_id,
                        action='plugin_event', plugin_event=name, plugin_fields=values,
                        schema_version=1)
@@ -95,7 +101,7 @@ def install_contracts(window, widget, entry):
     for command in entry.commands:
         callback = getattr(widget, command['method'], None)
         if not callable(callback):
-            raise ValueError('Plugin command method is unavailable')
+            raise PluginContractError('Plugin command method is unavailable')
         def activate(callback=callback, command=command):
             with operation(entry.tool_id, command['id']):
                 callback()

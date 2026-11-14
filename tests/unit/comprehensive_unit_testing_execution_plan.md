@@ -1,4 +1,4 @@
-# Comprehensive Unit Testing Execution Plan - RFU
+# Comprehensive Unit Testing Execution Plan - Core-inator
 
 **Generated:** September 8, 2025  
 **Purpose:** Systematic execution of unit testing workflow for simplified parameters flagged review  
@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-This plan provides a systematic approach to executing the comprehensive unit testing workflow for Richard's File Utilities, addressing the 47 critical instances of oversimplified testing identified in the flagged review. The infrastructure assessment shows that import system issues have been largely resolved, enabling proper comprehensive testing.
+This plan provides a systematic approach to executing the comprehensive unit testing workflow for Core-inator, addressing the 47 critical instances of oversimplified testing identified in the flagged review. The infrastructure assessment shows that import system issues have been largely resolved, enabling proper comprehensive testing.
 
 ## Phase 3: Existing Test Review and Adaptation
 
@@ -40,7 +40,7 @@ This plan provides a systematic approach to executing the comprehensive unit tes
 **Test Categories to Validate:**
 
 ```bash
-# Core RFU modules
+# Core Core-inator modules
 python -c "import rfu.dev_hub; print('✅ rfu.dev_hub')"
 python -c "import rfu.log_manager; print('✅ rfu.log_manager')"
 

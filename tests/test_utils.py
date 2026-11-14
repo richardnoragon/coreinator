@@ -19,7 +19,7 @@ class TestUtils:
             # Create QApplication if it doesn't exist
             cls._app = QApplication.instance()
             if cls._app is None:
-                cls._app = QApplication(sys.argv)
+                cls._app = (QApplication.instance() or QApplication(sys.argv))
         return cls._app
 
     @staticmethod

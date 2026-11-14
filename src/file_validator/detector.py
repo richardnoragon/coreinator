@@ -1,8 +1,8 @@
 """Core detection and validation pipeline for centralized file validator."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, List, Optional
 
 from .heuristics import (
     detect_pdf_by_token,
@@ -36,7 +36,7 @@ _CANONICAL_EXTENSIONS = {
 }
 
 
-def _match_signature(header: bytes) -> Optional[DetectionResult]:
+def _match_signature(header: bytes) -> DetectionResult | None:
     for rule in iter_signatures():
         for magic in rule.magic:
             if header.startswith(magic):
@@ -60,7 +60,9 @@ def _refine_zip_detection(
         refined_type,
         detection.canonical_extension,
     )
-    evidence = list(detection.evidence) + [container_evidence]
+    evidence = list(detection.evidence)
+    if container_evidence:
+        evidence.append(container_evidence)
     confidence = "high" if refined_type != "zip" else detection.confidence
     return DetectionResult(
         detected_type=refined_type,
@@ -71,7 +73,7 @@ def _refine_zip_detection(
 
 
 def _fallback_detection(path: Path, header: bytes) -> DetectionResult:
-    evidence: List[str] = []
+    evidence: list[str] = []
     if detect_pdf_by_token(header):
         evidence.append("heuristic: %PDF token")
         detected_type = "pdf"
@@ -115,7 +117,7 @@ def validate_file_type(
     *,
     allowed_types: Iterable[str] | None = None,
     mode: str = "reject",
-    workflow: Optional[str] = None,
+    workflow: str | None = None,
     emit_event: bool = True,
 ) -> ValidationResult:
     file_path = Path(path)

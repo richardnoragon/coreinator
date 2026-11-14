@@ -1,6 +1,6 @@
 """
 Phase 2 Integration Tests Runner
-Comprehensive test execution runner for RFU Phase 2 Core Integration Tests
+Comprehensive test execution runner for coreinator Phase 2 Core Integration Tests
 
 Features:
 - Executes both Week 5-6 Component Tests and Week 7-8 Cross-Component Tests
@@ -64,7 +64,7 @@ class Phase2TestRunner:
     ):
         """Run specified test categories or all tests"""
         print("=" * 70)
-        print("RFU Phase 2 Core Integration Tests")
+        print("coreinator Phase 2 Core Integration Tests")
         print("=" * 70)
 
         # Determine which tests to run
@@ -402,7 +402,7 @@ class Phase2TestRunner:
 <!DOCTYPE html>
 <html>
 <head>
-    <title>RFU Phase 2 Integration Test Report</title>
+    <title>coreinator Phase 2 Integration Test Report</title>
     <style>
         body {{ font-family: Arial, sans-serif; margin: 40px; }}
         .header {{ background-color: #f8f9fa; padding: 20px; border-radius: 5px; }}
@@ -427,7 +427,7 @@ class Phase2TestRunner:
 </head>
 <body>
     <div class="header">
-        <h1>RFU Phase 2 Core Integration Test Report</h1>
+        <h1>coreinator Phase 2 Core Integration Test Report</h1>
         <p><strong>Generated:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
         <p><strong>Duration:</strong> {summary['total_duration']:.2f} seconds</p>
     </div>
@@ -511,7 +511,7 @@ class Phase2TestRunner:
 def main():
     """Main entry point for the test runner"""
     parser = argparse.ArgumentParser(
-        description="RFU Phase 2 Integration Test Runner"
+        description="coreinator Phase 2 Integration Test Runner"
     )
 
     parser.add_argument(

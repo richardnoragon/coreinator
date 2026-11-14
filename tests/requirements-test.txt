@@ -1,4 +1,4 @@
-# Test Requirements for RFU Integration Testing
+# Test Requirements for Core-inator Integration Testing
 # Phase 1: Foundation Setup - Testing Dependencies
 
 # Core testing framework

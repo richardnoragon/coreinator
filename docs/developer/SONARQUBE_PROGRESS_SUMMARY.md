@@ -19,7 +19,7 @@
 - **Files Affected:** main.py, simple_hub.py, constants.py (new)
 - **Key Achievements:**
   - Created centralized `constants.py` module
-  - Replaced all "Richard's File Utilities" references (9x total)
+  - Replaced all "Core-inator" references (9x total)
   - Replaced all JSON file filters (4x)
   - Replaced all error message constants (7x)
   - Replaced CSS style constants (15x)

@@ -436,7 +436,7 @@ class SimplifiedSecurityTestSuite:
                 timestamp = datetime.now().isoformat()
 
                 # Create integrity hash
-                hash_data = f"{timestamp}:{event_type}:{username}:{success}:{details}"
+                hash_data = f"{timestamp}:{event_type}:{username}:{bool(success)}:{details}"
                 integrity_hash = hmac.new(
                     b"audit_secret_key", hash_data.encode(), hashlib.sha256
                 ).hexdigest()
@@ -471,7 +471,7 @@ class SimplifiedSecurityTestSuite:
                 timestamp, event_type, username, success, details, stored_hash = row
 
                 # Recalculate hash
-                hash_data = f"{timestamp}:{event_type}:{username}:{success}:{details}"
+                hash_data = f"{timestamp}:{event_type}:{username}:{bool(success)}:{details}"
                 expected_hash = hmac.new(
                     b"audit_secret_key", hash_data.encode(), hashlib.sha256
                 ).hexdigest()

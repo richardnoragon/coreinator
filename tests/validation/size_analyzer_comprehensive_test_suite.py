@@ -307,7 +307,7 @@ class TestSuiteRunner:
 
             # Create QApplication if needed
             if not QApplication.instance():
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
 
             # Create GUI (with mock hub)
             class MockHub:

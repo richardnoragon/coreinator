@@ -978,7 +978,7 @@ class ConfigManager:
             self.logger.error(f"Failed to trigger callbacks: {e}")
 
     def validate_configuration(
-        self, config: Dict = None
+        self, config: Optional[Dict] = None
     ) -> List[ValidationError]:
         """Validate configuration against all schemas.
 
@@ -1174,7 +1174,7 @@ class NetworkModuleRegistry:
         self.initialization_order: List[str] = []
 
     def register_module(
-        self, name: str, module_class: type, dependencies: List[str] = None
+        self, name: str, module_class: type, dependencies: Optional[List[str]] = None
     ) -> bool:
         """Register a network module.
 

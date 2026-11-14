@@ -17,7 +17,7 @@ def test_conversion_integration():
         print("✓ Successfully imported PDFFunctionalIntegration")
         
         # Create a mock parent widget
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
         
         class MockParentWidget:
             def __init__(self):

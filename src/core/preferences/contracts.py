@@ -4,10 +4,20 @@ Bundles are validated completely and saved as one JSON value. Import cannot
 change the signed-in user, category or schema, and never partially applies keys.
 """
 
-from dataclasses import dataclass
 import copy
 import json
 import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+
+class PreferenceStorage(Protocol):
+    """Storage operations required by versioned preference contracts."""
+
+    def get(self, category: str, key: str, default: Any = None) -> Any: ...
+
+    def set(self, category: str, key: str, value: Any) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -17,7 +27,10 @@ class PreferenceField:
 
 
 class PreferenceContract:
-    def __init__(self, category, version, fields, *, migrations=None):
+    def __init__(
+        self, category: str, version: int, fields: Mapping[str, PreferenceField],
+        *, migrations: Mapping[int, Callable[[Any], dict[str, Any]]] | None = None,
+    ) -> None:
         if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", category):
             raise ValueError("Preference category must use kebab-case")
         if type(version) is not int or version < 1:
@@ -29,7 +42,7 @@ class PreferenceContract:
         self.migrations = dict(migrations or {})
         self.validate({key: field.default for key, field in self.fields.items()})
 
-    def validate(self, values):
+    def validate(self, values: object) -> dict[str, Any]:
         if not isinstance(values, dict) or values.keys() - self.fields.keys():
             raise ValueError("Unknown preference keys")
         result = {key: copy.deepcopy(values.get(key, field.default)) for key, field in self.fields.items()}
@@ -39,10 +52,10 @@ class PreferenceContract:
         json.dumps(result, allow_nan=False)
         return result
 
-    def bundle(self, values):
+    def bundle(self, values: object) -> dict[str, Any]:
         return {"category": self.category, "schema_version": self.version, "values": self.validate(values)}
 
-    def decode(self, bundle):
+    def decode(self, bundle: object) -> dict[str, Any]:
         if not isinstance(bundle, dict) or set(bundle) != {"category", "schema_version", "values"}:
             raise ValueError("Invalid preference bundle")
         if bundle["category"] != self.category:
@@ -58,12 +71,12 @@ class PreferenceContract:
             version += 1
         return self.validate(values)
 
-    def load(self, manager):
+    def load(self, manager: PreferenceStorage) -> dict[str, Any]:
         bundle = manager.get(self.category, "configuration", None)
         return self.validate({}) if bundle is None else self.decode(bundle)
 
-    def save(self, manager, values):
+    def save(self, manager: PreferenceStorage, values: object) -> None:
         manager.set(self.category, "configuration", self.bundle(values))
 
-    def import_bundle(self, manager, bundle):
+    def import_bundle(self, manager: PreferenceStorage, bundle: object) -> None:
         self.save(manager, self.decode(bundle))

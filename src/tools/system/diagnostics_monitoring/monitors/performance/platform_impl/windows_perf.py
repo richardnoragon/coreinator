@@ -35,7 +35,7 @@ except ImportError:
     PSUTIL_AVAILABLE = False
     psutil = None
 
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class WindowsPerformanceImpl:
@@ -52,7 +52,7 @@ class WindowsPerformanceImpl:
         )
 
         # WMI connection
-        self._wmi_conn = None
+        self._wmi_conn: Any = None
         self._wmi_available = WMI_AVAILABLE
 
         # Performance counters

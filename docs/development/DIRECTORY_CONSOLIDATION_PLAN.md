@@ -1,4 +1,4 @@
-# Directory Consolidation Plan: RFU Tools → Utilities Migration
+# Directory Consolidation Plan: Core-inator Tools → Utilities Migration
 
 ## Objective
 

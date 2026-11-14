@@ -8,7 +8,7 @@ min_window_height).  User-state fields (window_x, window_y) MUST NOT appear here
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import ClassVar
 
 
 def _normalize_tool_key(value: str) -> str:
@@ -42,12 +42,12 @@ class ToolManifestEntry:
     category: str
     min_window_width: int = 400
     min_window_height: int = 300
-    tool_version: Optional[str] = None
+    tool_version: str | None = None
     uap_exempt: bool = False
     headless_incompatible: bool = False
-    headless_reason: Optional[str] = None
+    headless_reason: str | None = None
     # None means not yet declared; it must never be presented as supported.
-    undo_supported: Optional[bool] = None
+    undo_supported: bool | None = None
     aliases: tuple[str, ...] = ()
     builtin: bool = False
     commands: tuple = ()
@@ -62,7 +62,7 @@ class ToolManifestRegistry:
     T041 MUST fail if ``all()`` returns fewer than two entries.
     """
 
-    _entries: Dict[str, ToolManifestEntry] = {}
+    _entries: ClassVar[dict[str, ToolManifestEntry]] = {}
 
     @classmethod
     def register(cls, entry: ToolManifestEntry) -> None:
@@ -70,12 +70,12 @@ class ToolManifestRegistry:
         cls._entries[entry.tool_id] = entry
 
     @classmethod
-    def get(cls, tool_id: str) -> Optional[ToolManifestEntry]:
+    def get(cls, tool_id: str) -> ToolManifestEntry | None:
         """Return the entry for *tool_id*, or None if not found."""
         return cls._entries.get(tool_id) or cls.lookup(tool_id)
 
     @classmethod
-    def lookup(cls, tool_name: str) -> Optional[ToolManifestEntry]:
+    def lookup(cls, tool_name: str) -> ToolManifestEntry | None:
         """Find an entry by tool_id or human-readable display name."""
 
         normalized = _normalize_tool_key(tool_name)
@@ -89,12 +89,12 @@ class ToolManifestRegistry:
         return None
 
     @classmethod
-    def all(cls) -> List[ToolManifestEntry]:
+    def all(cls) -> list[ToolManifestEntry]:
         """Return a snapshot list of all registered entries."""
         return list(cls._entries.values())
 
     @classmethod
-    def builtins(cls) -> List[ToolManifestEntry]:
+    def builtins(cls) -> list[ToolManifestEntry]:
         """The governed built-in tools; user-loaded plugins are kept separate."""
         return [entry for entry in cls._entries.values() if entry.builtin]
 

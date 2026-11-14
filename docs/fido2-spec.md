@@ -3,7 +3,7 @@
 
 ## 1. Purpose
 
-This document is the canonical specification for FIDO2 MFA in RFU. It
+This document is the canonical specification for FIDO2 MFA in Core-inator. It
 prescribes authenticator classification (roaming vs platform), enrollment and
 verification requirements, pairing rules, recovery rules, export/import
 behaviour, UI labelling requirements, and CI enforcement criteria.

@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Mapping, Sequence
+from typing import Any, NoReturn
 
-try:  # pragma: no cover - imported lazily for direct execution scenarios
-    from src.log_manager import get_log_manager
-except ImportError:  # pragma: no cover - fallback for script execution
-    from log_manager import get_log_manager  # type: ignore
+from src.log_manager import get_log_manager
 
 
 @dataclass(frozen=True)
@@ -36,12 +34,12 @@ class MFAHookService:
         self._logger = get_log_manager().get_logger("Auth.MFAHookService")
 
     # ------------------------------------------------------------------
-    def describe_capabilities(self) -> Dict[str, Any]:
+    def describe_capabilities(self) -> dict[str, Any]:
         self._raise_unavailable("describe_capabilities")
 
     def enroll_user(
         self, username: str, metadata: Mapping[str, Any] | None = None
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         metadata_keys = sorted(metadata.keys()) if metadata else []
         self._raise_unavailable(
             "enroll_user",
@@ -58,7 +56,7 @@ class MFAHookService:
 
     def disable_mfa(
         self, username: str, justification: str | None = None
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         self._raise_unavailable(
             "disable_mfa",
             username=username,
@@ -79,12 +77,12 @@ class MFAHookService:
             payload_keys=sorted(payload.keys()),
         )
 
-    def export_audit_snapshot(self, usernames: Iterable[str]) -> Dict[str, Any]:
+    def export_audit_snapshot(self, usernames: Iterable[str]) -> dict[str, Any]:
         total = len(list(usernames))
         self._raise_unavailable("export_audit_snapshot", user_count=total)
 
     # ------------------------------------------------------------------
-    def _raise_unavailable(self, operation: str, **context: Any) -> None:
+    def _raise_unavailable(self, operation: str, **context: Any) -> NoReturn:
         if context:
             self._logger.warning(
                 "MFA placeholder invoked: %s context=%s",
@@ -96,4 +94,4 @@ class MFAHookService:
         raise MFAFeatureUnavailableError(operation=operation)
 
 
-__all__ = ["MFAHookService", "MFAFeatureUnavailableError"]
+__all__ = ["MFAFeatureUnavailableError", "MFAHookService"]

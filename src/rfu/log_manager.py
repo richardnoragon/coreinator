@@ -10,8 +10,8 @@ from src.log_manager import (
 )
 
 __all__ = [
+    "CustomRotatingFileHandler",
     "LogManager",
     "get_log_manager",
     "get_log_manager_instance",
-    "CustomRotatingFileHandler",
 ]

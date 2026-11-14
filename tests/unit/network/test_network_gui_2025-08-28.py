@@ -14,6 +14,8 @@ import threading
 import time
 from unittest.mock import Mock, patch, MagicMock, call
 from datetime import datetime
+from types import SimpleNamespace
+from src.tools.network.wifi_scanner import WifiNetwork
 from typing import Dict, Any
 import ipaddress
 import socket
@@ -25,7 +27,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../.
 
 # PyQt5 imports for testing
 try:
-    from PyQt5.QtWidgets import QApplication, QWidget
+    from PyQt5.QtWidgets import QApplication, QWidget, QTableWidgetItem
     from PyQt5.QtCore import QThread, pyqtSignal, QMutex, QMutexLocker
     from PyQt5.QtTest import QTest
     HAS_PYQT5 = True
@@ -36,6 +38,7 @@ except ImportError:
 # Target module imports with fallback handling
 try:
     from src.tools.network.gui import (
+        DEFAULT_SPEED_LABEL,
         NetworkScanResult,
         BandwidthData,
         NetworkWorkerThread,
@@ -56,7 +59,7 @@ def qapp():
     
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     yield app
     # Don't quit here to avoid issues with other tests
 
@@ -64,23 +67,27 @@ def qapp():
 @pytest.fixture
 def mock_network_tools():
     """Mock network tool dependencies."""
-    with patch('utilities.network.gui.PortScanner') as mock_port_scanner, \
-         patch('utilities.network.gui.BandwidthMonitor') as mock_bandwidth_monitor, \
-         patch('utilities.network.gui.WiFiAnalyzer') as mock_wifi_analyzer, \
-         patch('utilities.network.gui.LANFileTransfer') as mock_lan_transfer:
-        
-        # Configure mocks to return mock instances
-        mock_port_scanner.return_value = Mock()
-        mock_bandwidth_monitor.return_value = Mock()
-        mock_wifi_analyzer.return_value = Mock()
-        mock_lan_transfer.return_value = Mock()
-        
-        yield {
-            'port_scanner': mock_port_scanner,
-            'bandwidth_monitor': mock_bandwidth_monitor,
-            'wifi_analyzer': mock_wifi_analyzer,
-            'lan_transfer': mock_lan_transfer
-        }
+    with patch('src.tools.network.gui.BandwidthMonitor') as bandwidth, \
+         patch('src.tools.network.gui.get_wifi_scanner') as wifi, \
+         patch('src.tools.network.network_connectivity_complex.tools.bandwidth_monitor.SpeedCalculator') as calculator:
+        bandwidth.return_value.platform_detector.get_active_interfaces.return_value = [SimpleNamespace(name="test0")]
+        calculator.return_value.calculate_speed.return_value = SimpleNamespace(
+            download_speed_mbps=1.0, upload_speed_mbps=0.5,
+            total_bytes_recv=1024, total_bytes_sent=512,
+        )
+        wifi.return_value.unavailable_reason = None
+        wifi.return_value.scan.return_value = [
+            WifiNetwork(f"Test {i}", f"00:00:00:00:00:{i:02d}", 75, "WPA2") for i in range(3)
+        ]
+        yield {'bandwidth_monitor': bandwidth, 'wifi_scanner': wifi}
+        app = QApplication.instance()
+        if app is not None:
+            for window in app.topLevelWidgets():
+                if isinstance(window, NetworkToolsWindow):
+                    worker = getattr(window, "worker_thread", None)
+                    if isinstance(worker, Mock):
+                        window.worker_thread = None
+                    window.close()
 
 
 @pytest.fixture
@@ -264,14 +271,16 @@ class TestNetworkWorkerThread:
         worker.cancel()
         assert worker.is_cancelled
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_open(self, mock_socket, mock_network_tools):
         """Test port scanning for open port."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
         # Mock socket to return successful connection (port open)
-        mock_sock_instance = Mock()
+        mock_sock_instance = MagicMock()
+        mock_sock_instance.__enter__.return_value = mock_sock_instance
+        mock_sock_instance.__exit__.side_effect = lambda *args: mock_sock_instance.close()
         mock_sock_instance.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock_instance
         
@@ -283,14 +292,16 @@ class TestNetworkWorkerThread:
         mock_sock_instance.connect_ex.assert_called_once_with(("192.168.1.1", 80))
         mock_sock_instance.close.assert_called_once()
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_closed(self, mock_socket, mock_network_tools):
         """Test port scanning for closed port."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
         # Mock socket to return failed connection (port closed)
-        mock_sock_instance = Mock()
+        mock_sock_instance = MagicMock()
+        mock_sock_instance.__enter__.return_value = mock_sock_instance
+        mock_sock_instance.__exit__.side_effect = lambda *args: mock_sock_instance.close()
         mock_sock_instance.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock_instance
         
@@ -300,14 +311,14 @@ class TestNetworkWorkerThread:
         assert result['state'] == 'closed'
         assert result['service'] == ''
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_filtered(self, mock_socket, mock_network_tools):
         """Test port scanning for filtered port (exception)."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
         # Mock socket to raise exception (port filtered)
-        mock_socket.side_effect = Exception("Connection error")
+        mock_socket.side_effect = OSError("Connection error")
         
         worker = NetworkWorkerThread("port_scan", {})
         result = worker._scan_port("192.168.1.1", 22, "tcp_connect")
@@ -328,13 +339,15 @@ class TestNetworkWorkerThread:
         assert worker._get_service_name(21) == 'FTP'
         assert worker._get_service_name(9999) == 'Unknown'
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_alive(self, mock_socket, mock_network_tools):
         """Test ping host when alive."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        mock_sock_instance = Mock()
+        mock_sock_instance = MagicMock()
+        mock_sock_instance.__enter__.return_value = mock_sock_instance
+        mock_sock_instance.__exit__.side_effect = lambda *args: mock_sock_instance.close()
         mock_sock_instance.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock_instance
         
@@ -343,13 +356,15 @@ class TestNetworkWorkerThread:
         
         assert result is True
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_dead(self, mock_socket, mock_network_tools):
         """Test ping host when dead."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        mock_sock_instance = Mock()
+        mock_sock_instance = MagicMock()
+        mock_sock_instance.__enter__.return_value = mock_sock_instance
+        mock_sock_instance.__exit__.side_effect = lambda *args: mock_sock_instance.close()
         mock_sock_instance.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock_instance
         
@@ -358,26 +373,28 @@ class TestNetworkWorkerThread:
         
         assert result is False
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_exception(self, mock_socket, mock_network_tools):
         """Test ping host with exception."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        mock_socket.side_effect = Exception("Network error")
+        mock_socket.side_effect = OSError("Network error")
         
         worker = NetworkWorkerThread("network_discovery", {})
         result = worker._ping_host("invalid.host")
         
         assert result is False
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_success(self, mock_socket, mock_network_tools):
         """Test connectivity test success."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        mock_sock_instance = Mock()
+        mock_sock_instance = MagicMock()
+        mock_sock_instance.__enter__.return_value = mock_sock_instance
+        mock_sock_instance.__exit__.side_effect = lambda *args: mock_sock_instance.close()
         mock_sock_instance.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock_instance
         
@@ -388,13 +405,15 @@ class TestNetworkWorkerThread:
         assert result['response_time'] > 0
         assert 'error' not in result
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_failure(self, mock_socket, mock_network_tools):
         """Test connectivity test failure."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        mock_sock_instance = Mock()
+        mock_sock_instance = MagicMock()
+        mock_sock_instance.__enter__.return_value = mock_sock_instance
+        mock_sock_instance.__exit__.side_effect = lambda *args: mock_sock_instance.close()
         mock_sock_instance.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock_instance
         
@@ -404,13 +423,13 @@ class TestNetworkWorkerThread:
         assert result['reachable'] is False
         assert result['response_time'] >= 0
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_exception(self, mock_socket, mock_network_tools):
         """Test connectivity test with exception."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        mock_socket.side_effect = Exception("DNS resolution failed")
+        mock_socket.side_effect = OSError("DNS resolution failed")
         
         worker = NetworkWorkerThread("connectivity_test", {})
         result = worker._test_connectivity("invalid.domain")
@@ -506,7 +525,7 @@ class TestNetworkWorkerThreadOperations:
             worker._run_network_discovery()
             
             # Verify operation completed
-            worker.operation_completed.emit.assert_called_once_with(True, "Network discovery completed")
+            worker.operation_completed.emit.assert_called_once_with(True, "Network discovery completed (TCP port 22; up to 20 hosts)")
     
     def test_run_connectivity_test(self, mock_network_tools, worker_thread_params):
         """Test connectivity test operation."""
@@ -577,10 +596,10 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
-            assert window.windowTitle() == "Network Tools - Enhanced"
+            assert window.windowTitle() == "Network Tools — coreinator"
             assert window.worker_thread is None
             assert window.scan_results == []
             assert window.bandwidth_data == []
@@ -591,7 +610,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Check that all tabs are created
@@ -612,7 +631,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Check that control elements exist
@@ -627,7 +646,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Set valid input
@@ -648,13 +667,13 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Set empty target
             window.edit_target.setText("")
             
-            with patch('utilities.network.gui.QMessageBox.warning') as mock_warning:
+            with patch('src.tools.network.gui.Modal') as mock_warning:
                 window.start_port_scan()
                 mock_warning.assert_called_once()
     
@@ -663,14 +682,14 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Set valid target but invalid ports
             window.edit_target.setText("192.168.1.1")
             window.edit_ports.setText("invalid,ports")
             
-            with patch('utilities.network.gui.QMessageBox.warning') as mock_warning:
+            with patch('src.tools.network.gui.Modal') as mock_warning:
                 window.start_port_scan()
                 mock_warning.assert_called_once()
     
@@ -679,7 +698,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Set values
@@ -700,7 +719,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             window.edit_network.setText("192.168.1.0/24")
@@ -718,12 +737,12 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             window.edit_network.setText("")
             
-            with patch('utilities.network.gui.QMessageBox.warning') as mock_warning:
+            with patch('src.tools.network.gui.Modal') as mock_warning:
                 window.start_network_discovery()
                 mock_warning.assert_called_once()
     
@@ -732,7 +751,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             window.text_targets.setPlainText("8.8.8.8\ngoogle.com\nbing.com")
@@ -750,12 +769,12 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             window.text_targets.setPlainText("")
             
-            with patch('utilities.network.gui.QMessageBox.warning') as mock_warning:
+            with patch('src.tools.network.gui.Modal') as mock_warning:
                 window.start_connectivity_test()
                 mock_warning.assert_called_once()
     
@@ -764,7 +783,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             window.chk_show_hidden.setChecked(True)
@@ -782,7 +801,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Mock running thread
@@ -790,7 +809,7 @@ class TestNetworkToolsWindow:
             mock_thread.isRunning.return_value = True
             window.worker_thread = mock_thread
             
-            with patch('utilities.network.gui.QMessageBox.warning') as mock_warning:
+            with patch('src.tools.network.gui.Modal') as mock_warning:
                 window.start_operation("port_scan", {})
                 mock_warning.assert_called_once()
     
@@ -799,7 +818,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Mock running thread
@@ -810,15 +829,15 @@ class TestNetworkToolsWindow:
                 window.cancel_operation()
                 
                 mock_thread.cancel.assert_called_once()
-                mock_thread.wait.assert_called_once()
-                mock_finished.assert_called_once()
+                mock_thread.wait.assert_not_called()
+                mock_finished.assert_not_called()
     
     def test_on_progress_updated(self, qapp, mock_network_tools):
         """Test progress update handling."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             window.on_progress_updated(50, "Test status")
@@ -831,7 +850,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             with patch.object(window, 'add_port_scan_result') as mock_add:
@@ -843,7 +862,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             with patch.object(window, 'add_wifi_result') as mock_add:
@@ -855,7 +874,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             with patch.object(window, 'add_host_result') as mock_add:
@@ -867,7 +886,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             with patch.object(window, 'add_connectivity_result') as mock_add:
@@ -879,7 +898,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             window.on_bandwidth_data(sample_network_data['bandwidth_data'])
@@ -893,7 +912,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             with patch.object(window, 'on_operation_finished') as mock_finished:
@@ -907,11 +926,11 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             with patch.object(window, 'on_operation_finished') as mock_finished, \
-                 patch('utilities.network.gui.QMessageBox.warning') as mock_warning:
+                 patch('src.tools.network.gui.Modal') as mock_warning:
                 
                 window.on_operation_completed(False, "Test failed")
                 
@@ -923,11 +942,11 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             with patch.object(window, 'on_operation_finished') as mock_finished, \
-                 patch('utilities.network.gui.QMessageBox.critical') as mock_critical:
+                 patch('src.tools.network.gui.Modal') as mock_critical:
                 
                 window.on_error_occurred("Test error")
                 
@@ -939,7 +958,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Set up initial state
@@ -958,7 +977,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Add some data to tables first
@@ -982,7 +1001,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Add data to port scan table
@@ -1000,7 +1019,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             initial_rows = window.table_scan_results.rowCount()
@@ -1017,7 +1036,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             initial_rows = window.table_wifi.rowCount()
@@ -1032,7 +1051,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             initial_rows = window.table_hosts.rowCount()
@@ -1047,7 +1066,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             initial_rows = window.table_connectivity.rowCount()
@@ -1062,17 +1081,17 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Add some test data
             window.table_scan_results.insertRow(0)
-            window.table_scan_results.setItem(0, 0, window.table_scan_results.item.__class__("192.168.1.1"))
+            window.table_scan_results.setItem(0, 0, QTableWidgetItem("192.168.1.1"))
             
             test_file = tmp_path / "test_export.txt"
             
-            with patch('utilities.network.gui.QFileDialog.getSaveFileName') as mock_dialog, \
-                 patch('utilities.network.gui.QMessageBox.information') as mock_info:
+            with patch('src.tools.network.gui.QFileDialog.getSaveFileName') as mock_dialog, \
+                 patch('src.tools.network.gui.Modal') as mock_info:
                 
                 mock_dialog.return_value = (str(test_file), "")
                 
@@ -1087,10 +1106,10 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
-            with patch('utilities.network.gui.QFileDialog.getSaveFileName') as mock_dialog:
+            with patch('src.tools.network.gui.QFileDialog.getSaveFileName') as mock_dialog:
                 mock_dialog.return_value = ("", "")  # User cancelled
                 
                 window.export_results()
@@ -1102,12 +1121,12 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
-            with patch('utilities.network.gui.QFileDialog.getSaveFileName') as mock_dialog, \
+            with patch('src.tools.network.gui.QFileDialog.getSaveFileName') as mock_dialog, \
                  patch('builtins.open', side_effect=IOError("Permission denied")), \
-                 patch('utilities.network.gui.QMessageBox.critical') as mock_critical:
+                 patch('src.tools.network.gui.Modal') as mock_critical:
                 
                 mock_dialog.return_value = ("test.txt", "")
                 
@@ -1120,7 +1139,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             mock_event = Mock()
@@ -1133,7 +1152,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Mock running thread
@@ -1143,13 +1162,11 @@ class TestNetworkToolsWindow:
             
             mock_event = Mock()
             
-            with patch('utilities.network.gui.QMessageBox.question') as mock_question, \
+            with patch('src.tools.network.gui.Modal') as mock_question, \
                  patch.object(window, 'cancel_operation') as mock_cancel:
                 
-                mock_question.return_value = mock_question.return_value = getattr(
-                    Mock(), 'Yes', 16384
-                )  # QMessageBox.Yes
-                
+                mock_question.return_value.exec_.return_value = 1
+
                 window.closeEvent(mock_event)
                 
                 mock_question.assert_called_once()
@@ -1161,7 +1178,7 @@ class TestNetworkToolsWindow:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Mock running thread
@@ -1171,9 +1188,9 @@ class TestNetworkToolsWindow:
             
             mock_event = Mock()
             
-            with patch('utilities.network.gui.QMessageBox.question') as mock_question:
-                mock_question.return_value = getattr(Mock(), 'No', 65536)  # QMessageBox.No
-                
+            with patch('src.tools.network.gui.Modal') as mock_question:
+                mock_question.return_value.exec_.return_value = 0
+
                 window.closeEvent(mock_event)
                 
                 mock_question.assert_called_once()
@@ -1189,28 +1206,25 @@ class TestNetworkGUIIntegration:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Start an operation to create worker thread
             window.edit_target.setText("192.168.1.1")
             window.edit_ports.setText("80")
             
-            with patch.object(NetworkWorkerThread, '__init__', return_value=None) as mock_init, \
-                 patch.object(NetworkWorkerThread, 'start') as mock_start:
-                
+            with patch.object(NetworkWorkerThread, 'start') as mock_start:
                 window.start_port_scan()
-                
-                # Verify worker thread was created and started
-                mock_init.assert_called_once()
+                assert isinstance(window.worker_thread, NetworkWorkerThread)
                 mock_start.assert_called_once()
-    
+                window.worker_thread = None
+
     def test_complete_port_scan_workflow(self, qapp, mock_network_tools):
         """Test complete port scan workflow."""
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Start port scan
@@ -1242,7 +1256,7 @@ class TestNetworkGUIIntegration:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Mock bandwidth data
@@ -1366,7 +1380,7 @@ class TestNetworkGUIPerformance:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Add many results
@@ -1392,7 +1406,7 @@ class TestNetworkGUIPerformance:
         if not TARGET_MODULE_AVAILABLE:
             pytest.skip("Target module not available")
         
-        with patch('utilities.network.gui.StandardWindow', QWidget):
+        with patch('src.tools.network.gui.StandardWindow', QWidget):
             window = NetworkToolsWindow()
             
             # Add many bandwidth data points
@@ -1420,10 +1434,8 @@ class TestTestingInfrastructure:
     
     def test_mock_network_tools_fixture(self, mock_network_tools):
         """Test mock network tools fixture."""
-        assert 'port_scanner' in mock_network_tools
         assert 'bandwidth_monitor' in mock_network_tools
-        assert 'wifi_analyzer' in mock_network_tools
-        assert 'lan_transfer' in mock_network_tools
+        assert 'wifi_scanner' in mock_network_tools
     
     def test_sample_network_data_fixture(self, sample_network_data):
         """Test sample network data fixture."""

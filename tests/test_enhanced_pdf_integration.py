@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Test script for Enhanced PDF Tools Integration in RFU Hub
+Test script for Enhanced PDF Tools Integration in coreinator Hub
 
 This script tests the comprehensive integration of the enhanced PDF Tools
-tabbed interface within the main Richard's File Utilities hub.
+tabbed interface within the main coreinator hub.
 """
 
 import sys
@@ -18,7 +18,7 @@ try:
     from PyQt5.QtWidgets import QApplication, QMainWindow
     from PyQt5.QtCore import QTimer
     
-    # Import the main RFU window and enhanced PDF tools
+    # Import the main coreinator window and enhanced PDF tools
     from main import RFUMainWindow
     from enhanced_pdf_tools_widget import EnhancedPDFToolsWidget
     
@@ -58,7 +58,7 @@ class PDFIntegrationTester:
         tests = [
             ("Import Tests", self.test_imports),
             ("Widget Creation", self.test_widget_creation),
-            ("RFU Hub Integration", self.test_rfu_integration),
+            ("coreinator Hub Integration", self.test_rfu_integration),
             ("State Management", self.test_state_management),
             ("Error Handling", self.test_error_handling),
             ("Performance", self.test_performance),
@@ -119,7 +119,7 @@ class PDFIntegrationTester:
         try:
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
                 
             # Create widget
             widget = EnhancedPDFToolsWidget()
@@ -158,20 +158,20 @@ class PDFIntegrationTester:
             }
             
     def test_rfu_integration(self):
-        """Test integration with main RFU hub"""
+        """Test integration with main coreinator hub"""
         try:
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
                 
-            # Create main RFU window
+            # Create main coreinator window
             main_window = RFUMainWindow()
             
             # Check if enhanced PDF widget is available
             if hasattr(main_window, 'enhanced_pdf_widget'):
                 return {
                     'success': True,
-                    'message': "Enhanced PDF widget integrated into RFU hub"
+                    'message': "Enhanced PDF widget integrated into coreinator hub"
                 }
             else:
                 # Check if PDF tab exists at all
@@ -179,18 +179,18 @@ class PDFIntegrationTester:
                 if central_widget:
                     return {
                         'success': True,
-                        'message': "RFU hub created, PDF integration may be using fallback"
+                        'message': "coreinator hub created, PDF integration may be using fallback"
                     }
                 else:
                     return {
                         'success': False,
-                        'message': "RFU hub creation failed"
+                        'message': "coreinator hub creation failed"
                     }
                     
         except Exception as e:
             return {
                 'success': False,
-                'message': "RFU integration test failed",
+                'message': "coreinator integration test failed",
                 'details': str(e)
             }
             
@@ -334,7 +334,7 @@ class PDFIntegrationTester:
         try:
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
                 
             widget = EnhancedPDFToolsWidget()
             
@@ -396,7 +396,7 @@ class PDFIntegrationTester:
         try:
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
                 
             widget = EnhancedPDFToolsWidget()
             

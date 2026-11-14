@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Last Updated:** September 4, 2025  
-**Maintained By:** RFU Testing Team
+**Maintained By:** Core-inator Testing Team
 
 ## Quick Reference
 

@@ -1,4 +1,4 @@
-# RFU Onboarding System - Implementation Guide
+# Core-inator Onboarding System - Implementation Guide
 
 **Document Version:** 1.1  
 **Last Updated:** September 6, 2025  
@@ -6,7 +6,7 @@
 
 ## Executive Summary
 
-This document serves as the comprehensive implementation guide for the Richard's File Utilities (RFU) onboarding system. The system is designed to bridge the gap between RFU's enterprise-grade complexity and user-friendly adoption, providing clear progressive learning paths for different user personas while establishing the foundational structure for future help documentation systems.
+This document serves as the comprehensive implementation guide for the Core-inator onboarding system. The system is designed to bridge the gap between Core-inator's enterprise-grade complexity and user-friendly adoption, providing clear progressive learning paths for different user personas while establishing the foundational structure for future help documentation systems.
 
 ## Implementation Overview
 
@@ -206,7 +206,7 @@ This document serves as the comprehensive implementation guide for the Richard's
 **Quality Achievements**:
 
 - **2,437 total lines** of professional persona documentation across 4 comprehensive guides
-- **100% persona coverage** for primary RFU user types
+- **100% persona coverage** for primary Core-inator user types
 - **Seamless integration** with Foundation and Core Workflow layers
 - **Cross-persona navigation** enabling users to discover relevant workflows across personas
 
@@ -356,8 +356,8 @@ Required documents:
 **Success Scenarios**:
 
 - Total Commander workflow migration with enhanced automation
-- Directory Opus collection conversion to RFU organization rules
-- Beyond Compare session enhancement with RFU capabilities
+- Directory Opus collection conversion to Core-inator organization rules
+- Beyond Compare session enhancement with Core-inator capabilities
 - Basic file manager transformation to enterprise-grade workflows
 
 ## Screenshot Implementation Strategy
@@ -408,7 +408,7 @@ Developer (5):
 
 Migration (5):
 - total_commander_migration: TC feature mapping and conversion
-- directory_opus_migration: Opus collection to RFU rules conversion
+- directory_opus_migration: Opus collection to Core-inator rules conversion
 - beyond_compare_migration: Session conversion to automated workflows
 - workflow_migration_analysis: Historical pattern analysis
 - migration_safety_framework: Backup and validation procedures
@@ -442,7 +442,7 @@ Data: Use realistic sample data, avoid empty interfaces
 UI State: Show active, engaged interfaces with realistic progress
 User Actions: Highlight interactive elements (buttons, fields, checkboxes)
 Data Examples: Use professional, realistic file names and content
-Branding: Consistent RFU branding and color scheme
+Branding: Consistent Core-inator branding and color scheme
 Accessibility: High contrast annotations, clear text
 ```
 
@@ -505,7 +505,7 @@ Core Workflows (Tier 2):
 Persona Journeys (Tier 3):
 - 80% of content creators complete photography workflow in 45 minutes
 - 75% of enterprise admins deploy basic security framework in 60 minutes
-- 70% of developers integrate RFU with CI/CD pipeline in 45 minutes
+- 70% of developers integrate Core-inator with CI/CD pipeline in 45 minutes
 - 65% of migrating users successfully transition primary workflows in 30 minutes
 ```
 
@@ -616,7 +616,7 @@ Progressive Learning Paths:
 
 ### Medium-term Vision (Months 4-12)
 
-- Integrate with RFU help system
+- Integrate with Core-inator help system
 - Implement multimedia enhancements
 - Establish community contribution framework
 - Deploy analytics and optimization systems
@@ -661,6 +661,6 @@ Progressive Learning Paths:
 
 ---
 
-This implementation guide provides the comprehensive roadmap for completing and maintaining the RFU onboarding system. The foundation established through this work will serve both immediate user onboarding needs and future help system development, ensuring RFU's enterprise-grade capabilities are accessible to all user personas while maintaining the depth required for sophisticated use cases.
+This implementation guide provides the comprehensive roadmap for completing and maintaining the Core-inator onboarding system. The foundation established through this work will serve both immediate user onboarding needs and future help system development, ensuring Core-inator's enterprise-grade capabilities are accessible to all user personas while maintaining the depth required for sophisticated use cases.
 
 **Next Phase**: Proceed with screenshot production and advanced features documentation, building on the solid foundation established by the completed Foundation, Core Workflows, and Persona Journeys layers.

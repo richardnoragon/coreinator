@@ -7,14 +7,14 @@ import string
 import weakref
 from pathlib import Path
 
-from src.rfu import ui_strings
 from src.core.preferences.contracts import PreferenceContract, PreferenceField
+from src.rfu import ui_strings
 
 PREFERENCES = PreferenceContract("localization", 1, {
     "locale": PreferenceField(str, "en"), "packs": PreferenceField(dict, {})})
 
 
-_plugin_strings = {}
+_plugin_strings: dict[str, str] = {}
 _legacy_strings = json.loads(Path(__file__).with_name("legacy_strings.json").read_text(encoding="utf-8"))
 
 
@@ -39,6 +39,8 @@ def _fields(text):
 
 
 class LocalizedText(str):
+    key: str
+
     def __new__(cls, value, key):
         instance = super().__new__(cls, value)
         instance.key = key
@@ -49,8 +51,8 @@ class LocaleService:
     def __init__(self):
         self.locale = "en"
         self.packs = {}
-        self._bindings = weakref.WeakKeyDictionary()
-        self._listeners = weakref.WeakKeyDictionary()
+        self._bindings: weakref.WeakKeyDictionary[object, dict[str, str]] = weakref.WeakKeyDictionary()
+        self._listeners: weakref.WeakKeyDictionary[object, str] = weakref.WeakKeyDictionary()
         self._preferences = None
 
     def load(self, path, *, require_complete=False):

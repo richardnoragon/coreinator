@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Pattern, Set, Union
+from typing import Any
 
 from ..exceptions import ValidationException
 from ..validation.validator_framework import ValidationFramework
@@ -75,10 +75,10 @@ class LogicalOperator(Enum):
 class FileTypeFilter:
     """File type filtering configuration."""
 
-    include_extensions: Set[str] = field(default_factory=set)
-    exclude_extensions: Set[str] = field(default_factory=set)
-    include_mime_types: Set[str] = field(default_factory=set)
-    exclude_mime_types: Set[str] = field(default_factory=set)
+    include_extensions: set[str] = field(default_factory=set)
+    exclude_extensions: set[str] = field(default_factory=set)
+    include_mime_types: set[str] = field(default_factory=set)
+    exclude_mime_types: set[str] = field(default_factory=set)
 
     # Predefined categories
     include_documents: bool = False
@@ -106,7 +106,7 @@ class FileTypeFilter:
             mime.lower().strip() for mime in self.exclude_mime_types
         }
 
-    def get_category_extensions(self) -> Set[str]:
+    def get_category_extensions(self) -> set[str]:
         """Get extensions for selected categories."""
         extensions = set()
 
@@ -225,7 +225,7 @@ class FileTypeFilter:
         # Must be in included and not in excluded
         return ext in all_included and ext not in self.exclude_extensions
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "include_extensions": list(self.include_extensions),
@@ -241,7 +241,7 @@ class FileTypeFilter:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "FileTypeFilter":
+    def from_dict(cls, data: dict[str, Any]) -> "FileTypeFilter":
         """Create instance from dictionary."""
         return cls(
             include_extensions=set(data.get("include_extensions", [])),
@@ -261,8 +261,8 @@ class FileTypeFilter:
 class SizeFilter:
     """File size filtering configuration."""
 
-    min_size: Optional[int] = None  # Size in bytes
-    max_size: Optional[int] = None  # Size in bytes
+    min_size: int | None = None  # Size in bytes
+    max_size: int | None = None  # Size in bytes
     unit: SizeUnit = SizeUnit.BYTES
 
     def __post_init__(self):
@@ -295,8 +295,8 @@ class SizeFilter:
     @classmethod
     def from_human_readable(
         cls,
-        min_size_str: Optional[str] = None,
-        max_size_str: Optional[str] = None,
+        min_size_str: str | None = None,
+        max_size_str: str | None = None,
     ) -> "SizeFilter":
         """
         Create size filter from human-readable strings.
@@ -309,7 +309,7 @@ class SizeFilter:
             SizeFilter instance
         """
 
-        def parse_size(size_str: str) -> int:
+        def parse_size(size_str: str) -> int | None:
             """Parse human-readable size to bytes."""
             if not size_str:
                 return None
@@ -351,12 +351,9 @@ class SizeFilter:
         if self.min_size is not None and size_bytes < self.min_size:
             return False
 
-        if self.max_size is not None and size_bytes > self.max_size:
-            return False
+        return not (self.max_size is not None and size_bytes > self.max_size)
 
-        return True
-
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "min_size": self.min_size,
@@ -365,7 +362,7 @@ class SizeFilter:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "SizeFilter":
+    def from_dict(cls, data: dict[str, Any]) -> "SizeFilter":
         """Create instance from dictionary."""
         return cls(
             min_size=data.get("min_size"),
@@ -379,9 +376,9 @@ class DateFilter:
     """Date-based filtering configuration."""
 
     field: DateField = DateField.MODIFIED
-    from_date: Optional[datetime] = None
-    to_date: Optional[datetime] = None
-    relative_days: Optional[int] = None  # Last N days
+    from_date: datetime | None = None
+    to_date: datetime | None = None
+    relative_days: int | None = None  # Last N days
 
     def __post_init__(self):
         """Validate and process date filter."""
@@ -425,12 +422,9 @@ class DateFilter:
         if self.from_date and file_date < self.from_date:
             return False
 
-        if self.to_date and file_date > self.to_date:
-            return False
+        return not (self.to_date and file_date > self.to_date)
 
-        return True
-
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "field": self.field.value,
@@ -442,7 +436,7 @@ class DateFilter:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "DateFilter":
+    def from_dict(cls, data: dict[str, Any]) -> "DateFilter":
         """Create instance from dictionary."""
         from_date = None
         to_date = None
@@ -474,12 +468,12 @@ class ContentSearchOptions:
         100  # Don't search content of files larger than this
     )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "ContentSearchOptions":
+    def from_dict(cls, data: dict[str, Any]) -> "ContentSearchOptions":
         """Create instance from dictionary."""
         return cls(**data)
 
@@ -496,7 +490,7 @@ class SearchParameters:
         self,
         search_type: SearchType = SearchType.FILE_NAME,
         query: str = "",
-        folder_id: Optional[str] = None,
+        folder_id: str | None = None,
     ):
         """
         Initialize search parameters.
@@ -520,13 +514,13 @@ class SearchParameters:
 
         # Filter configurations
         self.file_type_filter = FileTypeFilter()
-        self.size_filter: Optional[SizeFilter] = None
-        self.date_filters: List[DateFilter] = []
+        self.size_filter: SizeFilter | None = None
+        self.date_filters: list[DateFilter] = []
 
         # Path filtering
-        self.include_paths: List[str] = []
-        self.exclude_paths: List[str] = []
-        self.exclude_patterns: List[str] = []
+        self.include_paths: list[str] = []
+        self.exclude_paths: list[str] = []
+        self.exclude_patterns: list[str] = []
 
         # Content search options
         self.content_search_options = ContentSearchOptions()
@@ -564,7 +558,7 @@ class SearchParameters:
                     re.compile(self.query)
                 except re.error as e:
                     raise ValidationException(
-                        f"Invalid regular expression: {str(e)}",
+                        f"Invalid regular expression: {e!s}",
                         field_name="query",
                         field_value=self.query,
                     )
@@ -613,8 +607,8 @@ class SearchParameters:
             raise
         except Exception as e:
             raise ValidationException(
-                f"Parameter validation failed: {str(e)}", cause=e
-            )
+                f"Parameter validation failed: {e!s}", cause=e
+            ) from e
 
     def set_query(self, query: str, use_regex: bool = False) -> None:
         """
@@ -659,7 +653,7 @@ class SearchParameters:
                 setattr(self.file_type_filter, f"include_{category}", value)
 
     def set_size_filter(
-        self, min_size: Optional[str] = None, max_size: Optional[str] = None
+        self, min_size: str | None = None, max_size: str | None = None
     ) -> None:
         """
         Set size filter using human-readable strings.
@@ -678,9 +672,9 @@ class SearchParameters:
     def add_date_filter(
         self,
         field: DateField = DateField.MODIFIED,
-        from_date: Optional[datetime] = None,
-        to_date: Optional[datetime] = None,
-        relative_days: Optional[int] = None,
+        from_date: datetime | None = None,
+        to_date: datetime | None = None,
+        relative_days: int | None = None,
     ) -> None:
         """
         Add date filter to search parameters.
@@ -791,7 +785,7 @@ class SearchParameters:
         self.max_results = max_results
         self._validate_parameters()
 
-    def matches_file(self, file_info: Dict[str, Any]) -> bool:
+    def matches_file(self, file_info: dict[str, Any]) -> bool:
         """
         Check if file matches all search criteria.
 
@@ -802,16 +796,18 @@ class SearchParameters:
             True if file matches all criteria
         """
         # Check file type filter
-        if "extension" in file_info:
-            if not self.file_type_filter.matches_extension(
-                file_info["extension"]
-            ):
-                return False
+        if "extension" in file_info and not self.file_type_filter.matches_extension(
+            file_info["extension"]
+        ):
+            return False
 
         # Check size filter
-        if self.size_filter and "size" in file_info:
-            if not self.size_filter.matches_size(file_info["size"]):
-                return False
+        if (
+            self.size_filter
+            and "size" in file_info
+            and not self.size_filter.matches_size(file_info["size"])
+        ):
+            return False
 
         # Check date filters
         for date_filter in self.date_filters:
@@ -869,7 +865,7 @@ class SearchParameters:
 
         return hashlib.md5(param_str.encode()).hexdigest()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """
         Convert search parameters to dictionary representation.
 
@@ -917,7 +913,7 @@ class SearchParameters:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "SearchParameters":
+    def from_dict(cls, data: dict[str, Any]) -> "SearchParameters":
         """
         Create search parameters from dictionary representation.
 
@@ -942,12 +938,12 @@ class SearchParameters:
         params.fuzzy_threshold = data.get("fuzzy_threshold", 0.8)
 
         # Restore filters
-        if "file_type_filter" in data and data["file_type_filter"]:
+        if data.get("file_type_filter"):
             params.file_type_filter = FileTypeFilter.from_dict(
                 data["file_type_filter"]
             )
 
-        if "size_filter" in data and data["size_filter"]:
+        if data.get("size_filter"):
             params.size_filter = SizeFilter.from_dict(data["size_filter"])
 
         if "date_filters" in data:
@@ -995,7 +991,7 @@ class SearchParameters:
         """
         return self.from_dict(self.to_dict())
 
-    def get_summary(self) -> Dict[str, Any]:
+    def get_summary(self) -> dict[str, Any]:
         """
         Get a summary of the search parameters.
 

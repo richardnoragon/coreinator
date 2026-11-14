@@ -25,7 +25,7 @@
 - [x] T012 Implement core detection pipeline in `src/file_validator/detector.py`, returning structured results and evidence trail
 - [x] T013 Add `src/file_validator/exceptions.py` defining validator-specific error types [P]
 - [x] T014 Implement policy orchestration and risk stratification logic in `src/file_validator/policy.py`
-- [x] T015 Integrate centralized validator into representative RFU tool (e.g., `src/utilities/file_management/advanced_folders/core/content_search_engine.py`) to replace legacy checks
+- [x] T015 Integrate centralized validator into representative Core-inator tool (e.g., `src/utilities/file_management/advanced_folders/core/content_search_engine.py`) to replace legacy checks
 - [x] T016 Provide logging hooks and telemetry emission via existing log manager in `src/file_validator/telemetry.py`
 
 ## Phase 3.4: Integration

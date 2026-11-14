@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script for the consolidated RFU Hub to verify basic functionality.
+Test script for the consolidated Core-inator Hub to verify basic functionality.
 """
 
 import sys
@@ -81,7 +81,7 @@ def test_menu_system():
 
 def main():
     """Run all tests."""
-    print("=== RFU Hub Consolidation Test ===\n")
+    print("=== Core-inator Hub Consolidation Test ===\n")
     
     # Test basic functionality
     print("--- Testing Basic Functionality ---")

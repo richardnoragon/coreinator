@@ -29,7 +29,7 @@ def test_tool_import(module_name, class_name):
 
         import_paths = {
             "file_finder": [
-                "src.tools.file_operations.file_finder",
+                "src.tools.file_management.finder",
                 "src.tools.file_management.finder.file_finder",
                 "file_finder",
             ],
@@ -43,13 +43,13 @@ def test_tool_import(module_name, class_name):
                 "empty_folders",
             ],
             "catalog": [
-                "src.tools.file_operations.catalog",
+                "src.tools.file_management.advanced_catalog.catalog_tool",
                 "src.tools.file_management.advanced_catalog.catalog_tool",
                 "src.tools.file_management.advanced_catalog.catalog.catalog",
                 "catalog",
             ],
             "organize": [
-                "src.tools.file_operations.organize",
+                "src.tools.file_management.organizer",
                 "src.tools.file_management.organizer.organize",
                 "organize",
             ],

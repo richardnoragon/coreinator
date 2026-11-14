@@ -23,7 +23,7 @@ The Critical level definition is normative for Guide §5.5 ("critical regression
 - An assistive-technology user (screen reader, keyboard-only) cannot complete the tool's primary function
 - A security control is bypassed or a security-sensitive operation is exposed without confirmation
 
-**RFU examples:**
+**Core-inator examples:**
 - Secure Delete silently fails to delete files without informing the user
 - The Duplicate Finder crashes when a scan directory is unmounted mid-scan
 - A confirmation dialog is missing before an irreversible batch delete
@@ -47,7 +47,7 @@ The Critical level definition is normative for Guide §5.5 ("critical regression
 - Keyboard navigation skips a significant set of controls
 - The tool overrides a Hub theme token, causing a visible theming conflict
 
-**RFU examples:**
+**Core-inator examples:**
 - File Finder shows "AttributeError: 'NoneType' object has no attribute 'path'" to the user
 - Size Analyzer has no progress indicator during a large directory scan
 - Rename operation is missing a dry-run control (user cannot preview renames)
@@ -72,7 +72,7 @@ The Critical level definition is normative for Guide §5.5 ("critical regression
 - Animation does not respect the OS reduced-motion preference (but the animation is non-essential)
 - A toast notification color does not map to the correct semantic token
 
-**RFU examples:**
+**Core-inator examples:**
 - The Metadata editor "Save" button is 36×28 px
 - The Log Viewer uses a hard-coded font size of 9pt instead of `Typography.caption()`
 - The Password Generator tooltip does not have `setAccessibleDescription()` set
@@ -93,7 +93,7 @@ The Critical level definition is normative for Guide §5.5 ("critical regression
 - A deprecated legacy color constant is still imported but not rendered
 - Spacing deviation from the 8-point grid for a decorative element
 
-**RFU examples:**
+**Core-inator examples:**
 - The System Info tool uses 6 px padding instead of 8 px for a decorative icon
 - A `KEY_ACTIONS.md` entry lists `Ctrl+R` as the refresh shortcut but the actual shortcut is `F5`
 - `LightColors.ACCENT` is imported in the Organizer source but unused since token() was adopted

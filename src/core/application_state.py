@@ -4,30 +4,33 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from .audit_trail import get_audit_trail
+
+_module_logger = logging.getLogger(__name__)
 
 
 def _build_logger(logger_name: str) -> logging.Logger:
     try:
-        from ..log_manager import get_log_manager
+        from src.log_manager import get_log_manager
 
         log_manager = get_log_manager()
         if hasattr(log_manager, "get_logger"):
             return log_manager.get_logger(logger_name)
-    except Exception:
-        pass
+    except Exception:  # optional service probe; fall back to stdlib logging
+        _module_logger.debug("Log manager unavailable", exc_info=True)
 
     return logging.getLogger(logger_name)
 
 
 def _build_config_manager() -> Any:
     try:
-        from ..config_manager import get_config_manager
+        from src.config.config_manager import get_config_manager
 
         return get_config_manager()
-    except Exception:
+    except Exception:  # optional service probe
+        _module_logger.debug("Config manager unavailable", exc_info=True)
         return None
 
 
@@ -36,7 +39,8 @@ def _build_preference_manager() -> Any:
         from .preferences.manager import PreferenceManager
 
         return PreferenceManager()
-    except Exception:
+    except Exception:  # optional service probe
+        _module_logger.debug("Preference manager unavailable", exc_info=True)
         return None
 
 

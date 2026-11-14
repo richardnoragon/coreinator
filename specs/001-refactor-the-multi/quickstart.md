@@ -6,7 +6,7 @@
 
 ## Prerequisites
 
-- RFU application installed and configured
+- Core-inator application installed and configured
 - Python 3.8+ environment
 - pytest and pytest-qt installed
 - Sample test data (provided in `tests/fixtures/`)
@@ -30,7 +30,7 @@ pytest tests/file_explorer/ui/test_smoke.py -v
 
 **Manual Verification**:
 
-1. Launch RFU
+1. Launch Core-inator
 2. Verify Multi-Pane Explorer is default interface
 3. Count panes: 1 left + 2 center + 1 right = 4 total
 4. Check left pane has tabs: Bookmarks, Recent (selected), Tools
@@ -304,7 +304,7 @@ pytest tests/performance/test_layout_switching_speed.py -v
 
 **Steps**:
 
-1. Launch RFU (Multi-Pane Explorer default)
+1. Launch Core-inator (Multi-Pane Explorer default)
 2. Configure 3-pane grid layout
 3. Navigate panes to:
    - Pane 1: C:\\Projects\\RFU
@@ -384,7 +384,7 @@ python -m src.rfu.main --reset-config
 
 **Check**:
 
-- RFU tool registry populated (main.py)
+- Core-inator tool registry populated (main.py)
 - ToolsDiscoveryService has reference to main app
 - Tool discovery cache not stale
 

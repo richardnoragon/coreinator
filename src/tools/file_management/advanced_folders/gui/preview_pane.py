@@ -11,60 +11,45 @@ Features:
 - Performance optimization
 - Error handling and fallbacks
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
 import mimetypes
-import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from PyQt5.QtCore import (
     QMutex,
     QObject,
-    QPropertyAnimation,
-    QRect,
-    QSize,
     Qt,
     QThread,
-    QTimer,
     pyqtSignal,
 )
 from PyQt5.QtGui import (
-    QFont,
-    QFontMetrics,
-    QIcon,
-    QMovie,
-    QPainter,
-    QPalette,
     QPixmap,
-    QTextCharFormat,
-    QTextDocument,
 )
 from PyQt5.QtWidgets import (
-    QApplication,
     QFrame,
-    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
-    QPlainTextEdit,
     QScrollArea,
-    QSizePolicy,
-    QSplitter,
     QTabWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
-from src.tools.advanced_folders.models.folder_models import FileMetadata
+from src.core.clock import local_fromtimestamp
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 try:
     from src.gui.themes import token
 except ImportError:
-    def token(_key: str) -> str:
+    def token(key: str) -> str:
         return "#2c3e50"
+
+
+logger = logging.getLogger(__name__)
 
 
 class PreviewContentLoader(QThread):
@@ -74,19 +59,19 @@ class PreviewContentLoader(QThread):
     loadingFailed = pyqtSignal(str, str)  # file_path, error_message
     loadingProgress = pyqtSignal(str, int)  # file_path, progress_percent
 
-    def __init__(self, parent: Optional[QObject] = None):
+    def __init__(self, parent: QObject | None = None):
         """Initialize content loader.
 
         Args:
             parent: Parent QObject
         """
         super().__init__(parent)
-        self.file_queue: List[str] = []
+        self.file_queue: list[str] = []
         self.mutex = QMutex()
         self.should_stop = False
 
         # Preview cache
-        self.content_cache: Dict[str, Dict[str, Any]] = {}
+        self.content_cache: dict[str, dict[str, Any]] = {}
         self.cache_max_size = 50  # Maximum cached previews
 
     def queue_file_for_preview(self, file_path: str):
@@ -154,9 +139,10 @@ class PreviewContentLoader(QThread):
             self.contentLoaded.emit(file_path, content_data)
 
         except Exception as e:
+            logger.debug("Preview content loading failed", exc_info=True)
             self.loadingFailed.emit(file_path, str(e))
 
-    def _determine_and_load_content(self, file_path: str) -> Dict[str, Any]:
+    def _determine_and_load_content(self, file_path: str) -> dict[str, Any]:
         """Determine file type and load appropriate content.
 
         Args:
@@ -201,7 +187,7 @@ class PreviewContentLoader(QThread):
 
         return content_data
 
-    def _load_text_content(self, file_path: str) -> Dict[str, Any]:
+    def _load_text_content(self, file_path: str) -> dict[str, Any]:
         """Load text file content.
 
         Args:
@@ -244,12 +230,13 @@ class PreviewContentLoader(QThread):
             }
 
         except Exception as e:
+            logger.debug("Text preview failed", exc_info=True)
             return {
                 "preview_type": "error",
                 "error": f"Failed to load text content: {e}",
             }
 
-    def _load_image_content(self, file_path: str) -> Dict[str, Any]:
+    def _load_image_content(self, file_path: str) -> dict[str, Any]:
         """Load image file content.
 
         Args:
@@ -270,8 +257,8 @@ class PreviewContentLoader(QThread):
                 pixmap = pixmap.scaled(
                     max_size,
                     max_size,
-                    Qt.KeepAspectRatio,
-                    Qt.SmoothTransformation,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
                 )
 
             return {
@@ -286,12 +273,13 @@ class PreviewContentLoader(QThread):
             }
 
         except Exception as e:
+            logger.debug("Image preview failed", exc_info=True)
             return {
                 "preview_type": "error",
                 "error": f"Failed to load image: {e}",
             }
 
-    def _load_pdf_content(self, file_path: str) -> Dict[str, Any]:
+    def _load_pdf_content(self, file_path: str) -> dict[str, Any]:
         """Load PDF file metadata and first page preview.
 
         Args:
@@ -315,12 +303,13 @@ class PreviewContentLoader(QThread):
             }
 
         except Exception as e:
+            logger.debug("PDF preview failed", exc_info=True)
             return {
                 "preview_type": "error",
                 "error": f"Failed to load PDF: {e}",
             }
 
-    def _load_audio_metadata(self, file_path: str) -> Dict[str, Any]:
+    def _load_audio_metadata(self, file_path: str) -> dict[str, Any]:
         """Load audio file metadata.
 
         Args:
@@ -345,12 +334,13 @@ class PreviewContentLoader(QThread):
             }
 
         except Exception as e:
+            logger.debug("Audio metadata preview failed", exc_info=True)
             return {
                 "preview_type": "error",
                 "error": f"Failed to load audio metadata: {e}",
             }
 
-    def _load_video_metadata(self, file_path: str) -> Dict[str, Any]:
+    def _load_video_metadata(self, file_path: str) -> dict[str, Any]:
         """Load video file metadata.
 
         Args:
@@ -374,12 +364,13 @@ class PreviewContentLoader(QThread):
             }
 
         except Exception as e:
+            logger.debug("Video metadata preview failed", exc_info=True)
             return {
                 "preview_type": "error",
                 "error": f"Failed to load video metadata: {e}",
             }
 
-    def _cache_content(self, file_path: str, content_data: Dict[str, Any]):
+    def _cache_content(self, file_path: str, content_data: dict[str, Any]):
         """Cache content data.
 
         Args:
@@ -417,7 +408,7 @@ class PreviewPaneWidget(QWidget):
     previewLoaded = pyqtSignal(str, dict)  # file_path, content_data
     previewError = pyqtSignal(str, str)  # file_path, error_message
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize preview pane widget.
 
         Args:
@@ -432,7 +423,7 @@ class PreviewPaneWidget(QWidget):
 
         # Current preview state
         self.current_file_path = ""
-        self.current_content_data: Dict[str, Any] = {}
+        self.current_content_data: dict[str, Any] = {}
 
         # Initialize content loader
         self.content_loader = PreviewContentLoader(self)
@@ -528,21 +519,21 @@ class PreviewPaneWidget(QWidget):
         # Scroll area for preview content
         self.preview_scroll = QScrollArea()
         self.preview_scroll.setWidgetResizable(True)
-        self.preview_scroll.setAlignment(Qt.AlignCenter)
+        self.preview_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         # Preview content widget
         self.preview_content = _ui_widget(QLabel, 'Legacy.s2a7677d4a522ac3e', 'setText')
-        self.preview_content.setAlignment(Qt.AlignCenter)
+        self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview_content.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
                 color: {token('text_muted')};
                 font-style: italic;
                 padding: 40px;
                 border: 2px dashed {token('border')};
                 background-color: {token('surface')};
                 border-radius: 8px;
-            }
+            }}
         """
         )
 
@@ -665,8 +656,8 @@ class PreviewPaneWidget(QWidget):
         _ui_bind(self.properties_widget, 'setAccessibleName', 'Legacy.s4d04451a8f4f6d04')
 
         # Set keyboard focus policy
-        self.setFocusPolicy(Qt.StrongFocus)
-        self.content_tabs.setFocusPolicy(Qt.StrongFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.content_tabs.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def preview_file(self, file_path: str):
         """Preview a file.
@@ -696,7 +687,7 @@ class PreviewPaneWidget(QWidget):
         # Emit signal
         self.previewRequested.emit(file_path)
 
-    def _handle_content_loaded(self, file_path: str, content_data: Dict[str, Any]):
+    def _handle_content_loaded(self, file_path: str, content_data: dict[str, Any]):
         """Handle content loaded from background thread.
 
         Args:
@@ -787,7 +778,7 @@ class PreviewPaneWidget(QWidget):
 
         self.status_label.setText(f"Loading preview... {progress_percent}%")
 
-    def _display_text_preview(self, content_data: Dict[str, Any]):
+    def _display_text_preview(self, content_data: dict[str, Any]):
         """Display text file preview.
 
         Args:
@@ -810,7 +801,7 @@ class PreviewPaneWidget(QWidget):
         if metadata.get("truncated", False):
             self.status_label.setText("Preview truncated (showing first 64KB)")
 
-    def _display_image_preview(self, content_data: Dict[str, Any]):
+    def _display_image_preview(self, content_data: dict[str, Any]):
         """Display image preview.
 
         Args:
@@ -823,7 +814,7 @@ class PreviewPaneWidget(QWidget):
             if not isinstance(self.preview_content, QLabel):
                 self.preview_content.deleteLater()
                 self.preview_content = QLabel()
-                self.preview_content.setAlignment(Qt.AlignCenter)
+                self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.preview_scroll.setWidget(self.preview_content)
 
             self.preview_content.setPixmap(pixmap)
@@ -837,7 +828,7 @@ class PreviewPaneWidget(QWidget):
         else:
             self._display_error_preview({"error": "Failed to load image"})
 
-    def _display_pdf_preview(self, content_data: Dict[str, Any]):
+    def _display_pdf_preview(self, content_data: dict[str, Any]):
         """Display PDF preview.
 
         Args:
@@ -846,7 +837,7 @@ class PreviewPaneWidget(QWidget):
         # For now, just show PDF info
         self._display_info_preview("PDF Document", content_data)
 
-    def _display_audio_preview(self, content_data: Dict[str, Any]):
+    def _display_audio_preview(self, content_data: dict[str, Any]):
         """Display audio file preview.
 
         Args:
@@ -854,7 +845,7 @@ class PreviewPaneWidget(QWidget):
         """
         self._display_info_preview("Audio File", content_data)
 
-    def _display_video_preview(self, content_data: Dict[str, Any]):
+    def _display_video_preview(self, content_data: dict[str, Any]):
         """Display video file preview.
 
         Args:
@@ -862,7 +853,7 @@ class PreviewPaneWidget(QWidget):
         """
         self._display_info_preview("Video File", content_data)
 
-    def _display_info_preview(self, file_type: str, content_data: Dict[str, Any]):
+    def _display_info_preview(self, file_type: str, content_data: dict[str, Any]):
         """Display info-based preview.
 
         Args:
@@ -873,7 +864,7 @@ class PreviewPaneWidget(QWidget):
         if not isinstance(self.preview_content, QLabel):
             self.preview_content.deleteLater()
             self.preview_content = QLabel()
-            self.preview_content.setAlignment(Qt.AlignCenter)
+            self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.preview_scroll.setWidget(self.preview_content)
 
         file_name = content_data.get("file_name", "Unknown")
@@ -907,7 +898,7 @@ class PreviewPaneWidget(QWidget):
         """
         )
 
-    def _display_error_preview(self, content_data: Dict[str, Any]):
+    def _display_error_preview(self, content_data: dict[str, Any]):
         """Display error preview.
 
         Args:
@@ -917,7 +908,7 @@ class PreviewPaneWidget(QWidget):
         if not isinstance(self.preview_content, QLabel):
             self.preview_content.deleteLater()
             self.preview_content = QLabel()
-            self.preview_content.setAlignment(Qt.AlignCenter)
+            self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.preview_scroll.setWidget(self.preview_content)
 
         error = content_data.get("error", "Unknown error")
@@ -934,7 +925,7 @@ class PreviewPaneWidget(QWidget):
         """
         )
 
-    def _display_unsupported_preview(self, content_data: Dict[str, Any]):
+    def _display_unsupported_preview(self, content_data: dict[str, Any]):
         """Display unsupported file preview.
 
         Args:
@@ -942,7 +933,7 @@ class PreviewPaneWidget(QWidget):
         """
         self._display_info_preview("Unsupported File Type", content_data)
 
-    def _update_metadata_display(self, content_data: Dict[str, Any]):
+    def _update_metadata_display(self, content_data: dict[str, Any]):
         """Update metadata display.
 
         Args:
@@ -968,7 +959,7 @@ class PreviewPaneWidget(QWidget):
 
         self.metadata_text.setPlainText(metadata_text)
 
-    def _update_properties_display(self, content_data: Dict[str, Any]):
+    def _update_properties_display(self, content_data: dict[str, Any]):
         """Update properties display.
 
         Args:
@@ -1017,9 +1008,7 @@ class PreviewPaneWidget(QWidget):
         if timestamp == 0:
             return "Unknown"
 
-        from datetime import datetime
-
-        dt = datetime.fromtimestamp(timestamp)
+        dt = local_fromtimestamp(timestamp)
         return dt.strftime("%Y-%m-%d %H:%M:%S")
 
     def clear_preview(self):
@@ -1035,20 +1024,20 @@ class PreviewPaneWidget(QWidget):
         if not isinstance(self.preview_content, QLabel):
             self.preview_content.deleteLater()
             self.preview_content = _ui_widget(QLabel, 'Legacy.s2a7677d4a522ac3e', 'setText')
-            self.preview_content.setAlignment(Qt.AlignCenter)
+            self.preview_content.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.preview_scroll.setWidget(self.preview_content)
 
         self.preview_content.setText("Select a file to preview")
         self.preview_content.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
                 color: {token('text_muted')};
                 font-style: italic;
                 padding: 40px;
                 border: 2px dashed {token('border')};
                 background-color: {token('surface')};
                 border-radius: 8px;
-            }
+            }}
         """
         )
 
@@ -1067,7 +1056,7 @@ class PreviewPaneWidget(QWidget):
         """
         return self.current_file_path
 
-    def get_current_content_data(self) -> Dict[str, Any]:
+    def get_current_content_data(self) -> dict[str, Any]:
         """Get current content data.
 
         Returns:

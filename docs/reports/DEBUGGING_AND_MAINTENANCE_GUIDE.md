@@ -1,5 +1,5 @@
 # 🔧 Debugging and Maintenance Guide
-## Richard's File Utilities - Comprehensive Error Handling & Best Practices
+## Core-inator - Comprehensive Error Handling & Best Practices
 
 ### 📋 **Quick Reference**
 
@@ -193,7 +193,7 @@ class ToolNameGUI(QMainWindow):
         
     def init_ui(self):
         """Initialize the user interface."""
-        self.setWindowTitle("Tool Name - Richard's File Utilities")
+        self.setWindowTitle("Tool Name - Core-inator")
         self.setGeometry(100, 100, 800, 600)
         
         # Create central widget and layout

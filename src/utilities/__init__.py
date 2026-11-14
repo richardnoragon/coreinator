@@ -11,4 +11,4 @@ from pathlib import Path
 _TARGET = (Path(__file__).resolve().parent.parent / "tools").resolve()
 __path__ = [str(_TARGET)]
 
-__all__ = []
+__all__: list[str] = []

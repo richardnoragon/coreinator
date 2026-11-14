@@ -161,7 +161,7 @@ def test_gui_initialization():
         # Create QApplication if it doesn't exist
         app = QApplication.instance()
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
 
         # Try to create GUI instance
         gui = EncryptionGUI()

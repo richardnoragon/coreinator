@@ -62,7 +62,7 @@ try:
     from src.config.config_manager import get_config_manager
     from src.file_explorer.multi_pane_explorer import MultiPaneFileExplorer
 except ImportError as e:
-    print(f"CRITICAL: RFU components missing: {e}")
+    print(f"CRITICAL: coreinator components missing: {e}")
     sys.exit(1)
 
 
@@ -190,7 +190,7 @@ class EnterpriseMemoryManagementTester:
         try:
             # Create QApplication if not exists
             if not QApplication.instance():
-                self.app = QApplication(sys.argv)
+                self.app = (QApplication.instance() or QApplication(sys.argv))
             else:
                 self.app = QApplication.instance()
 

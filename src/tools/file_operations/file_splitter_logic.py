@@ -5,18 +5,34 @@ This keeps the historical import contract
 implementation lives under ``src/tools/file_operations/file_splitter/``.
 """
 
-from .file_splitter.file_splitter_logic import *  # noqa: F401,F403
+# Re-export the package's canonical module contents for compatibility imports.
+from .file_splitter.file_splitter_logic import *
+from .file_splitter.file_splitter_logic import (
+    CHUNK_RW_SIZE,
+    METADATA_FILENAME,
+    PART_EXTENSION,
+    FileSplitterError,
+    FileSplitterIOError,
+    FileSplitterLogic,
+    FileSplitterSecurityError,
+    FileSplitterValidationError,
+    FileSplitterWorkerThread,
+    _create_secure_temp_dir,
+    _is_safe_path,
+    _validate_and_sanitize_path,
+)
 
-# Re-export the package's canonical module path for compatibility imports.
-from .file_splitter import file_splitter_logic as _canonical_module
-
-__all__ = getattr(_canonical_module, "__all__", []) or [
+__all__ = [
+    "CHUNK_RW_SIZE",
+    "METADATA_FILENAME",
+    "PART_EXTENSION",
     "FileSplitterError",
-    "FileSplitterValidationError",
     "FileSplitterIOError",
-    "FileSplitterSecurityError",
     "FileSplitterLogic",
-    "_validate_and_sanitize_path",
-    "_is_safe_path",
+    "FileSplitterSecurityError",
+    "FileSplitterValidationError",
+    "FileSplitterWorkerThread",
     "_create_secure_temp_dir",
+    "_is_safe_path",
+    "_validate_and_sanitize_path",
 ]

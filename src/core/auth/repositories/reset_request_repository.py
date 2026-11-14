@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from datetime import datetime, timezone
-from typing import Iterable
+from typing import cast
 
 from src.core.auth.models.reset_request import ResetRequest, ResetStatus
 from src.core.auth.models.utils import datetime_to_iso
@@ -89,8 +90,8 @@ class ResetRequestRepository(SQLiteRepository):
                     "origin_surface": record["origin_surface"],
                     "dispatcher_channel": record["dispatcher_channel"],
                     "status": record["status"],
-                    "temporary_secret": _blob(record.get("temporary_secret")),
-                    "secret_nonce": _blob(record.get("secret_nonce")),
+                    "temporary_secret": _blob(cast(bytes | memoryview | None, record.get("temporary_secret"))),
+                    "secret_nonce": _blob(cast(bytes | memoryview | None, record.get("secret_nonce"))),
                     "secret_displayed_at": record.get("secret_displayed_at"),
                     "expires_at": expires_at,
                     "created_at": created_at,

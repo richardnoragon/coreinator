@@ -1,4 +1,4 @@
-"""UI telemetry infrastructure for RFU (spec §9.3, DEV-001).
+"""UI telemetry infrastructure for coreinator (spec §9.3, DEV-001).
 
 All UI tools emit structured telemetry events via :func:`emit_telemetry`.
 
@@ -32,11 +32,11 @@ _LOGGER = logging.getLogger("rfu.ui_telemetry")
 
 # Lazy module-level import so tests can patch src.gui.telemetry.get_database_manager
 try:
-    from src.database.database_manager import (  # noqa: E402
+    from src.database.database_manager import (
         get_database_manager,
     )
 except ImportError:
-    get_database_manager = None  # type: ignore[assignment, misc]
+    get_database_manager = None  # type: ignore[assignment]
 
 # DEV-001: these fields must never appear in a UI telemetry event
 _PROHIBITED_FIELDS: frozenset[str] = frozenset({"device_id", "app_instance_id"})
@@ -72,8 +72,8 @@ def _resolve_actor_username() -> str:
         uid = getpass.getuser().strip()
         if uid:
             return uid
-    except Exception:  # noqa: BLE001
-        pass
+    except (OSError, KeyError, ImportError):
+        _LOGGER.debug("OS account name unavailable for telemetry", exc_info=True)
     return "anonymous"
 
 
@@ -85,7 +85,8 @@ def _resolve_session_id() -> str:
         )
 
         return DatabaseManager().session_id
-    except Exception:  # noqa: BLE001
+    except Exception:
+        _LOGGER.debug("Telemetry session id unavailable", exc_info=True)
         return ""
 
 
@@ -128,8 +129,8 @@ def _route_to_audit_log(payload: dict[str, Any]) -> None:
                 json.dumps(metadata_fields),
             ),
         )
-    except Exception:  # noqa: BLE001 — graceful fallback (TEL-7a)
-        pass
+    except Exception:
+        _LOGGER.debug("Telemetry audit-log routing failed", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -194,5 +195,5 @@ def emit_telemetry(
         # SQLite audit-log routing (TEL-7a)
         _route_to_audit_log(payload)
 
-    except Exception:  # noqa: BLE001 — telemetry must never crash the UI
-        pass
+    except Exception:
+        _LOGGER.debug("Telemetry emission failed", exc_info=True)

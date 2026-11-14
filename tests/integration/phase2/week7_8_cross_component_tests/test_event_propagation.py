@@ -1,6 +1,6 @@
 """
 Event Propagation Tests - Phase 2 Week 7-8
-Cross-component event propagation testing for RFU system
+Cross-component event propagation testing for coreinator system
 
 Test Categories:
 - Event-driven architecture validation
@@ -24,7 +24,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..', 
                              '..'))
 
@@ -34,7 +34,7 @@ try:
     from events.message_queue import MessageQueue
     from utils.logging_utils import setup_logger
 except ImportError as e:
-    print(f"Warning: Could not import RFU event components: {e}")
+    print(f"Warning: Could not import coreinator event components: {e}")
     
     # Create mock event system for testing
     class Event:

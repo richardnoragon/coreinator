@@ -37,7 +37,7 @@ def demonstrate_database_integration():
 
         # Store various types of settings
         config_manager.set_setting(
-            "demo", "application_name", "Richard's File Utilities"
+            "demo", "application_name", "coreinator"
         )
         config_manager.set_setting("demo", "version", "1.0.0")
         config_manager.set_setting("demo", "debug_mode", True)

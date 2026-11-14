@@ -1,8 +1,8 @@
-# Richard's File Utilities - Dual Interface System Implementation
+# Core-inator - Dual Interface System Implementation
 
 ## 🎯 **STRATEGIC IMPLEMENTATION OVERVIEW**
 
-This document provides comprehensive documentation for the **Enterprise-Grade Dual Interface System** implemented for Richard's File Utilities (RFU), delivering a user-configurable interface selection system that allows seamless switching between Dialog Hub and Multi-Pane Explorer environments.
+This document provides comprehensive documentation for the **Enterprise-Grade Dual Interface System** implemented for Core-inator, delivering a user-configurable interface selection system that allows seamless switching between Dialog Hub and Multi-Pane Explorer environments.
 
 ## 📋 **EXECUTIVE SUMMARY**
 

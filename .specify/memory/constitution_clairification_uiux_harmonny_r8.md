@@ -280,7 +280,7 @@ counts as a side effect. The following scenarios are genuinely ambiguous:
 
 1. Reading a file modifies its filesystem access timestamp — a side effect, but
    one the user may not consider meaningful.
-2. Writing to RFU's internal index or audit log when processing user files —
+2. Writing to Core-inator's internal index or audit log when processing user files —
    an internal side effect, not a user-facing one.
 3. Network operations that check availability or fetch metadata — external
    side effects.
@@ -295,7 +295,7 @@ making dry-run coverage an uncheckable gate.
   confirmation purposes? Is it:
   - **(a)** Any operation that modifies files, directories, or metadata
     visible to the user (user-facing filesystem changes only)?
-  - **(b)** Any persistent write operation, including to RFU's internal
+  - **(b)** Any persistent write operation, including to Core-inator's internal
     database, index, or audit log?
   - **(c)** Only irreversible or hard-to-reverse operations (delete,
     overwrite, secure wipe, anonymization)?
@@ -311,7 +311,7 @@ Tier 1: Side‑effect operations → dry‑run required
 Tier 2: Destructive operations → dry‑run + explicit confirmation required
 
 The correct definition is:
-A side effect is any persistent change to user‑visible state, including file mutations, metadata writes, network writes, or external system changes — but excluding internal RFU bookkeeping.
+A side effect is any persistent change to user‑visible state, including file mutations, metadata writes, network writes, or external system changes — but excluding internal Core-inator bookkeeping.
 
 This resolves all four ambiguous scenarios cleanly.
 
@@ -340,7 +340,7 @@ testable in CI
 consistent across all apps
 
 Proposed definition (ready for Glossary §G)
-Side effect — Any persistent change to user‑visible state, including creation, deletion, modification, or metadata mutation of files, directories, or external resources. Internal RFU bookkeeping (indexes, caches, audit logs) is not considered a side effect.
+Side effect — Any persistent change to user‑visible state, including creation, deletion, modification, or metadata mutation of files, directories, or external resources. Internal Core-inator bookkeeping (indexes, caches, audit logs) is not considered a side effect.
 
 This definition intentionally excludes internal writes because:
 
@@ -423,7 +423,7 @@ Let’s resolve your four examples explicitly.
 Not a side effect.  
 Reason: not user-visible, not meaningful, not persistent in a user-facing sense.
 
-2. Writing to RFU’s internal index or audit log
+2. Writing to Core-inator’s internal index or audit log
 Not a side effect.  
 Reason: internal, implementation detail, not user-visible.
 
@@ -453,7 +453,7 @@ Without this taxonomy, every PR becomes a philosophical debate.
 
 6. Proposed constitutional text (ready to paste)
 §G.3 — Side effect
-Side effect — Any persistent change to user-visible state, including creation, deletion, modification, or metadata mutation of files, directories, or external resources. Internal RFU bookkeeping (indexes, caches, audit logs) is not considered a side effect.
+Side effect — Any persistent change to user-visible state, including creation, deletion, modification, or metadata mutation of files, directories, or external resources. Internal Core-inator bookkeeping (indexes, caches, audit logs) is not considered a side effect.
 
 §G.4 — Destructive operation
 Destructive operation — A side-effect operation that is irreversible or hard to reverse, including deletion, overwrite, secure wipe, anonymization, or lossy transformation.
@@ -500,7 +500,7 @@ MUST summarize the irreversible consequences of the operation
 MUST list all affected items
 
 §II.3 — Internal Operations Excluded
-Internal RFU bookkeeping — including indexes, caches, audit logs, and other non‑user‑visible persistent writes — MUST NOT be classified as side‑effect operations and MUST NOT require dry‑run or confirmation.
+Internal Core-inator bookkeeping — including indexes, caches, audit logs, and other non‑user‑visible persistent writes — MUST NOT be classified as side‑effect operations and MUST NOT require dry‑run or confirmation.
 
 §II.4 — CI Enforcement
 CI MUST verify that:
@@ -545,7 +545,7 @@ the summary is consistent across all apps in the suite
 These patches assume the following glossary entries exist:
 
 §G.3 — Side effect
-Any persistent change to user-visible state, including creation, deletion, modification, or metadata mutation of files, directories, or external resources. Internal RFU bookkeeping (indexes, caches, audit logs) is not considered a side effect.
+Any persistent change to user-visible state, including creation, deletion, modification, or metadata mutation of files, directories, or external resources. Internal Core-inator bookkeeping (indexes, caches, audit logs) is not considered a side effect.
 
 §G.4 — Destructive operation
 A side-effect operation that is irreversible or hard to reverse, including deletion, overwrite, secure wipe, anonymization, or lossy transformation.
@@ -5962,10 +5962,10 @@ Tests for PII‑scan UX behavior are missing or incomplete.
 
 ## §IX — File Validation & Content Integrity
 
-### Q16 — "Written by RFU itself": boundary definition for the validation exemption
+### Q16 — "Written by Core-inator itself": boundary definition for the validation exemption
 
 §IX exempts "internal temporary files written and subsequently read back by
-RFU itself" from per-`open()` validation. The boundary of "written by RFU
+Core-inator itself" from per-`open()` validation. The boundary of "written by Core-inator
 itself" is not formally defined.
 
 **Problem**: Several edge cases are genuinely ambiguous:
@@ -5974,26 +5974,26 @@ itself" is not formally defined.
    via inter-process communication. Tool B reads it. Tool B did not write it.
 2. **Plugin-written files**: A third-party plugin registered with
    ComponentGuardian writes a temp file that the core pipeline reads.
-3. **Cross-session files**: An RFU tool writes a temp file in session 1; RFU
+3. **Cross-session files**: An Core-inator tool writes a temp file in session 1; Core-inator
    reads it back in session 2.
-4. **Shared temp directories**: Two RFU tool instances write to the OS temp
+4. **Shared temp directories**: Two Core-inator tool instances write to the OS temp
    directory; each reads files it did not write.
 
 In edge cases 2–4, relaxing validation could allow a malicious file in a
 shared temp directory to bypass detection.
 
 **Questions**:
-- Does "written by RFU itself" apply only when the reading and writing code
+- Does "written by Core-inator itself" apply only when the reading and writing code
   paths are within the *same tool instance* in the *same process*?
-- Or does it extend to any file written by any component of RFU within the
+- Or does it extend to any file written by any component of Core-inator within the
   same application session?
-- Are plugin-written files considered "by RFU" if the plugin is registered
+- Are plugin-written files considered "by Core-inator" if the plugin is registered
   with ComponentGuardian?
 - Must files that cross process or session boundaries always be validated
   regardless of their origin?
 
 **Anwser**: Takeaway
-“Written by RFU itself” MUST mean written by the same tool instance, in the same process, during the same session, and consumed by the same instance without crossing any boundary.
+“Written by Core-inator itself” MUST mean written by the same tool instance, in the same process, during the same session, and consumed by the same instance without crossing any boundary.
 
 Anything that crosses:
 
@@ -6029,7 +6029,7 @@ This is the narrowest safe definition.
 
 Anything broader becomes a privilege escalation vector.
 
-2. Does it extend to any file written by any RFU component in the same session?
+2. Does it extend to any file written by any Core-inator component in the same session?
 No — MUST NOT.
 Session‑wide trust is unsafe because:
 
@@ -6046,7 +6046,7 @@ Therefore:
 Session‑wide trust is forbidden.  
 Only same‑process, same‑instance trust is allowed.
 
-3. Are plugin‑written files considered “by RFU”?
+3. Are plugin‑written files considered “by Core-inator”?
 No — MUST NOT.
 Even if a plugin is registered with ComponentGuardian:
 
@@ -6083,7 +6083,7 @@ temp directory boundary
 
 IPC boundary
 
-MUST be validated, even if originally written by RFU.
+MUST be validated, even if originally written by Core-inator.
 
 This includes:
 
@@ -6104,13 +6104,13 @@ plugin interactions
 If the file leaves the originating process, the exemption evaporates.
 
 Proposed Constitutional Text (ready to paste)
-§IX.X — Definition of “Written by RFU Itself” (New Section)
+§IX.X — Definition of “Written by Core-inator Itself” (New Section)
 §IX.X.1 — Purpose  
-The exemption for “internal temporary files written and subsequently read back by RFU itself” applies only to files that never cross trust boundaries. This section defines the limits of that exemption.
+The exemption for “internal temporary files written and subsequently read back by Core-inator itself” applies only to files that never cross trust boundaries. This section defines the limits of that exemption.
 
 §IX.X.2 — Same‑Process, Same‑Instance Requirement  
 A file qualifies for the exemption only if:
-– it is written by the same RFU tool instance;
+– it is written by the same Core-inator tool instance;
 – in the same process;
 – during the same application session;
 – and read back by that same instance without being exposed to any other component.
@@ -6154,7 +6154,7 @@ same application session
 
 file written and read by that same instance
 
-Fail if: Any code treats “written by RFU” as:
+Fail if: Any code treats “written by Core-inator” as:
 
 “same session”
 
@@ -6162,7 +6162,7 @@ Fail if: Any code treats “written by RFU” as:
 
 “same temp directory”
 
-“any RFU component”
+“any Core-inator component”
 
 B. Cross‑boundary files always validated
 
@@ -6194,7 +6194,7 @@ D. Cross‑tool IPC and shared temp
 
 Check: When Tool A writes a file and Tool B reads it (via path, IPC, or shared temp), Tool B always validates before reading.
 
-Fail if: Tool B assumes trust because Tool A is “also RFU”.
+Fail if: Tool B assumes trust because Tool A is “also Core-inator”.
 
 E. Cross‑session reuse
 
@@ -6302,7 +6302,7 @@ def is_same_instance_internal_temp(path: Path) -> bool:
     return key in _internal_temp_registry
 
 def write_internal_temp_file(path: Path, data: bytes) -> None:
-    # Only used by core RFU tool instance
+    # Only used by core Core-inator tool instance
     path.write_bytes(data)
     register_internal_temp_file(path)
 

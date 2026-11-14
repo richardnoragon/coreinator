@@ -6,7 +6,7 @@
 
 ## Executive Summary
 
-This document provides the complete architectural plan for implementing end-to-end testing for Richard's File Utilities Analysis Tools category. Based on analysis of existing File Management and File Operations E2E testing patterns, this plan extends the sophisticated testing infrastructure to cover Duplicate Finder, Checksum, Empty Folders, and Size Analyzer tools.
+This document provides the complete architectural plan for implementing end-to-end testing for Core-inator Analysis Tools category. Based on analysis of existing File Management and File Operations E2E testing patterns, this plan extends the sophisticated testing infrastructure to cover Duplicate Finder, Checksum, Empty Folders, and Size Analyzer tools.
 
 **Target:** Increase Analysis Tools E2E coverage from 10% to 95%  
 **Timeline:** 4-6 weeks implementation  
@@ -526,7 +526,7 @@ class TestAnalysisToolsConcurrentOperations:
 
 ```python
 class TestAnalysisToolsHubIntegration:
-    """Test integration with RFU Hub and other tool categories"""
+    """Test integration with Core-inator Hub and other tool categories"""
     
     def test_cross_category_integration_workflow(self):
         """
@@ -631,7 +631,7 @@ class TestAnalysisToolsHubIntegration:
 ### Integration Success
 
 - **Cross-Tool Compatibility**: Seamless integration with File Management and File Operations
-- **Hub Integration**: Full coordination with RFU Hub
+- **Hub Integration**: Full coordination with Core-inator Hub
 - **Performance Harmony**: No conflicts with concurrent operations
 - **Resource Efficiency**: Optimal resource utilization across tool categories
 
@@ -657,4 +657,4 @@ This comprehensive implementation plan provides the architectural foundation for
 
 The phased approach allows for incremental delivery and validation, while the focus on performance, integration, and user journey testing ensures practical business value and long-term maintainability.
 
-**Expected Outcome**: Analysis Tools E2E coverage increase from 10% to 95%, with full performance validation and comprehensive workflow testing, establishing Analysis Tools as a fully validated component of the Richard's File Utilities suite.
+**Expected Outcome**: Analysis Tools E2E coverage increase from 10% to 95%, with full performance validation and comprehensive workflow testing, establishing Analysis Tools as a fully validated component of the Core-inator suite.

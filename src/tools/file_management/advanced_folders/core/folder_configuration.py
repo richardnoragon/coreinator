@@ -8,16 +8,26 @@ folder configurations, search parameters, and persistent storage.
 import json
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Union
+from typing import Any
 
-try:
-    from src.config.config_manager import get_config_manager
-except Exception:  # pragma: no cover
-    get_config_manager = None
+from src.core.clock import local_now
+
+
+def _load_config_manager_factory() -> Callable[[], Any] | None:
+    """Return the shared config-manager factory if it can be imported."""
+    try:
+        from src.config.config_manager import get_config_manager as factory
+    except ImportError:  # pragma: no cover
+        return None
+    return factory
+
+
+get_config_manager: Callable[[], Any] | None = _load_config_manager_factory()
 
 
 class SortCriteria(Enum):
@@ -54,18 +64,18 @@ class SearchParameters:
     search_scope: SearchScope = SearchScope.FILE_NAME
 
     # Date filtering
-    date_from: Optional[datetime] = None
-    date_to: Optional[datetime] = None
+    date_from: datetime | None = None
+    date_to: datetime | None = None
     date_criteria: str = "modified"  # modified, created, accessed
 
     # Size filtering
     size_min: int = 0  # bytes
-    size_max: Optional[int] = None  # bytes
+    size_max: int | None = None  # bytes
 
     # File type filtering
-    include_extensions: Set[str] = field(default_factory=set)
-    exclude_extensions: Set[str] = field(default_factory=set)
-    include_mime_types: Set[str] = field(default_factory=set)
+    include_extensions: set[str] = field(default_factory=set)
+    exclude_extensions: set[str] = field(default_factory=set)
+    include_mime_types: set[str] = field(default_factory=set)
 
     # Advanced options
     include_subdirectories: bool = True
@@ -83,9 +93,9 @@ class SearchParameters:
 
     # Legacy compatibility fields
     path: str = ""
-    file_extensions: List[str] = field(default_factory=list)
-    modified_after: Optional[datetime] = None
-    modified_before: Optional[datetime] = None
+    file_extensions: list[str] = field(default_factory=list)
+    modified_after: datetime | None = None
+    modified_before: datetime | None = None
     recursive: bool = True
     include_hidden: bool = False
     max_depth: int = -1
@@ -108,7 +118,7 @@ class SearchParameters:
         if self.recursive and self.search_depth == -1:
             self.search_depth = -1
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         data = asdict(self)
 
@@ -140,7 +150,7 @@ class SearchParameters:
         return data
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "SearchParameters":
+    def from_dict(cls, data: dict[str, Any]) -> "SearchParameters":
         """Create instance from dictionary."""
         normalized = dict(data)
 
@@ -187,16 +197,16 @@ class FolderStatistics:
 
     total_files: int = 0
     total_size: int = 0  # bytes
-    last_scan_time: Optional[datetime] = None
+    last_scan_time: datetime | None = None
     scan_duration: float = 0.0  # seconds
-    file_type_breakdown: Dict[str, int] = field(default_factory=dict)
-    size_breakdown: Dict[str, int] = field(default_factory=dict)
-    growth_trends: Dict[str, Any] = field(default_factory=dict)
-    last_scan: Optional[datetime] = None
+    file_type_breakdown: dict[str, int] = field(default_factory=dict)
+    size_breakdown: dict[str, int] = field(default_factory=dict)
+    growth_trends: dict[str, Any] = field(default_factory=dict)
+    last_scan: datetime | None = None
     average_file_size: int = 0
     largest_file_size: int = 0
     smallest_file_size: int = 0
-    file_types: Dict[str, int] = field(default_factory=dict)
+    file_types: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self):
         """Backward-compatible alias normalization."""
@@ -209,7 +219,7 @@ class FolderStatistics:
         if not self.file_types and self.file_type_breakdown:
             self.file_types = dict(self.file_type_breakdown)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         data = asdict(self)
         if self.last_scan_time:
@@ -223,7 +233,7 @@ class FolderStatistics:
         return data
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "FolderStatistics":
+    def from_dict(cls, data: dict[str, Any]) -> "FolderStatistics":
         """Create instance from dictionary."""
         normalized = dict(data)
         for key in ("last_scan_time", "last_scan"):
@@ -249,7 +259,7 @@ class FolderConfiguration:
     enabled: bool = True
 
     # Directory configuration
-    directory_paths: List[str] = field(default_factory=list)
+    directory_paths: list[str] = field(default_factory=list)
 
     # Search configuration
     search_parameters: SearchParameters = field(default_factory=SearchParameters)
@@ -261,7 +271,7 @@ class FolderConfiguration:
     # Metadata
     created_date: datetime = field(default_factory=datetime.now)
     modified_date: datetime = field(default_factory=datetime.now)
-    last_accessed: Optional[datetime] = None
+    last_accessed: datetime | None = None
 
     # Statistics
     statistics: FolderStatistics = field(default_factory=FolderStatistics)
@@ -287,7 +297,7 @@ class FolderConfiguration:
         if not self.path and self.directory_paths:
             self.path = self.directory_paths[0]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         data = {
             "folder_id": self.folder_id,
@@ -314,7 +324,7 @@ class FolderConfiguration:
         return data
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "FolderConfiguration":
+    def from_dict(cls, data: dict[str, Any]) -> "FolderConfiguration":
         """Create instance from dictionary."""
         normalized = dict(data)
         folder_id = normalized.get("folder_id") or normalized.get("id") or str(uuid.uuid4())
@@ -328,10 +338,10 @@ class FolderConfiguration:
 
         # Handle datetime fields
         for key in ("created_date", "modified_date", "last_accessed"):
-            if key in normalized and normalized[key]:
+            if normalized.get(key):
                 normalized[key] = datetime.fromisoformat(normalized[key])
 
-        if "search_parameters" in normalized and normalized["search_parameters"]:
+        if normalized.get("search_parameters"):
             normalized["search_parameters"] = SearchParameters.from_dict(
                 normalized["search_parameters"]
             )
@@ -342,17 +352,17 @@ class FolderConfiguration:
         else:
             normalized["statistics"] = FolderStatistics()
 
-        if "sort_criteria" in normalized and normalized["sort_criteria"]:
+        if normalized.get("sort_criteria"):
             normalized["sort_criteria"] = SortCriteria(normalized["sort_criteria"])
 
         return cls(**normalized)
 
     def update_access_time(self):
         """Update last accessed timestamp."""
-        self.last_accessed = datetime.now()
-        self.modified_date = datetime.now()
+        self.last_accessed = local_now()
+        self.modified_date = local_now()
 
-    def validate(self) -> List[str]:
+    def validate(self) -> list[str]:
         """Validate configuration and return list of validation errors."""
         errors = []
 
@@ -385,7 +395,7 @@ class FolderConfiguration:
 class FolderConfigurationManager:
     """Manager for folder configurations with persistence."""
 
-    def __init__(self, config_manager=None, config_file: Union[str, Path, None] = None):
+    def __init__(self, config_manager=None, config_file: str | Path | None = None):
         """Initialize the configuration manager.
 
         Args:
@@ -398,25 +408,31 @@ class FolderConfigurationManager:
 
                 config_manager = config_manager_module.get_config_manager()
             except Exception:
+                logging.getLogger("AdvancedFolders.ConfigManager").debug(
+                    "Default config manager unavailable", exc_info=True
+                )
                 if get_config_manager is not None:
                     try:
                         config_manager = get_config_manager()
                     except Exception:
+                        logging.getLogger("AdvancedFolders.ConfigManager").debug(
+                            "Fallback config manager unavailable", exc_info=True
+                        )
                         config_manager = None
                 else:
                     config_manager = None
 
         self.config_manager = config_manager
         self.logger = logging.getLogger("AdvancedFolders.ConfigManager")
-        self._configurations: Dict[str, FolderConfiguration] = {}
+        self._configurations: dict[str, FolderConfiguration] = {}
         self._config_file = Path(config_file) if config_file else Path("config/advanced_folders.json")
         self.config_file = self._config_file
 
         # Load existing configurations
         self.load_configurations()
 
-    def _load_from_config_manager(self) -> List[FolderConfiguration]:
-        """Load folder configurations from the shared RFU config manager."""
+    def _load_from_config_manager(self) -> list[FolderConfiguration]:
+        """Load folder configurations from the shared coreinator config manager."""
         if self.config_manager is None:
             return list(self._configurations.values())
 
@@ -426,7 +442,7 @@ class FolderConfigurationManager:
         if not isinstance(raw_configs, list):
             return list(self._configurations.values())
 
-        loaded: List[FolderConfiguration] = []
+        loaded: list[FolderConfiguration] = []
         for item in raw_configs:
             if not isinstance(item, dict):
                 continue
@@ -436,14 +452,14 @@ class FolderConfigurationManager:
             except Exception as exc:
                 self.logger.warning(
                     "Failed to decode advanced folder configuration from config manager: %s",
-                    exc,
+                    exc, exc_info=True,
                 )
 
         self._configurations = {config.folder_id: config for config in loaded}
         return loaded
 
-    def _save_to_config_manager(self, configurations: Optional[List[FolderConfiguration]] = None) -> None:
-        """Persist folder configurations back into the RFU config manager."""
+    def _save_to_config_manager(self, configurations: list[FolderConfiguration] | None = None) -> None:
+        """Persist folder configurations back into the coreinator config manager."""
         if self.config_manager is None:
             return
 
@@ -483,7 +499,7 @@ class FolderConfigurationManager:
         self,
         name: str,
         description: str = "",
-        directory_paths: List[str] = None,
+        directory_paths: list[str] | None = None,
     ) -> FolderConfiguration:
         """Create a new folder configuration.
 
@@ -507,7 +523,7 @@ class FolderConfigurationManager:
         self.logger.info(f"Created folder configuration: {name}")
         return config
 
-    def get_folder(self, folder_id: str) -> Optional[FolderConfiguration]:
+    def get_folder(self, folder_id: str) -> FolderConfiguration | None:
         """Get folder configuration by ID.
 
         Args:
@@ -522,7 +538,7 @@ class FolderConfigurationManager:
             self.save_configurations()
         return config
 
-    def get_folder_by_name(self, name: str) -> Optional[FolderConfiguration]:
+    def get_folder_by_name(self, name: str) -> FolderConfiguration | None:
         """Get folder configuration by name.
 
         Args:
@@ -538,7 +554,7 @@ class FolderConfigurationManager:
                 return config
         return None
 
-    def list_folders(self) -> List[FolderConfiguration]:
+    def list_folders(self) -> list[FolderConfiguration]:
         """Get list of all folder configurations.
 
         Returns:
@@ -546,7 +562,7 @@ class FolderConfigurationManager:
         """
         return list(self._configurations.values())
 
-    def update_folder(self, folder_id: str, updates: Dict[str, Any]) -> bool:
+    def update_folder(self, folder_id: str, updates: dict[str, Any]) -> bool:
         """Update folder configuration.
 
         Args:
@@ -567,7 +583,7 @@ class FolderConfigurationManager:
             if hasattr(config, key):
                 setattr(config, key, value)
 
-        config.modified_date = datetime.now()
+        config.modified_date = local_now()
         self.save_configurations()
 
         self.logger.info(f"Updated folder configuration: {config.name}")
@@ -616,7 +632,7 @@ class FolderConfigurationManager:
                     folder_id: config.to_dict()
                     for folder_id, config in self._configurations.items()
                 },
-                "export_timestamp": datetime.now().isoformat(),
+                "export_timestamp": local_now().isoformat(),
             }
 
             if dry_run:
@@ -636,11 +652,11 @@ class FolderConfigurationManager:
             self.logger.debug("Configurations saved successfully")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to save configurations: {e}")
+        except Exception:
+            self.logger.exception('Failed to save configurations')
             return False
 
-    def load_configurations(self) -> List[FolderConfiguration]:
+    def load_configurations(self) -> list[FolderConfiguration]:
         """Load configurations from file.
 
         Returns:
@@ -663,17 +679,17 @@ class FolderConfigurationManager:
                 try:
                     config = FolderConfiguration.from_dict(config_data)
                     self._configurations[folder_id] = config
-                except Exception as e:
-                    self.logger.error(f"Failed to load configuration {folder_id}: {e}")
+                except Exception:
+                    self.logger.exception(f'Failed to load configuration {folder_id}')
 
             self.logger.info(f"Loaded {len(self._configurations)} configurations")
             return list(self._configurations.values())
 
-        except Exception as e:
-            self.logger.error(f"Failed to load configurations: {e}")
+        except Exception:
+            self.logger.exception('Failed to load configurations')
             return list(self._configurations.values())
 
-    def export_configurations(self, export_path: Union[str, Path]) -> bool:
+    def export_configurations(self, export_path: str | Path) -> bool:
         """Export configurations to a file.
 
         Args:
@@ -688,7 +704,7 @@ class FolderConfigurationManager:
 
             data = {
                 "version": "1.0",
-                "export_timestamp": datetime.now().isoformat(),
+                "export_timestamp": local_now().isoformat(),
                 "configurations": {
                     folder_id: config.to_dict()
                     for folder_id, config in self._configurations.items()
@@ -701,12 +717,12 @@ class FolderConfigurationManager:
             self.logger.info(f"Configurations exported to {export_file}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to export configurations: {e}")
+        except Exception:
+            self.logger.exception('Failed to export configurations')
             return False
 
     def import_configurations(
-        self, import_path: Union[str, Path], merge: bool = True
+        self, import_path: str | Path, merge: bool = True
     ) -> bool:
         """Import configurations from a file.
 
@@ -739,10 +755,8 @@ class FolderConfigurationManager:
                 try:
                     config = FolderConfiguration.from_dict(config_data)
                     imported_configs[folder_id] = config
-                except Exception as e:
-                    self.logger.error(
-                        f"Failed to import configuration {folder_id}: {e}"
-                    )
+                except Exception:
+                    self.logger.exception(f'Failed to import configuration {folder_id}')
 
             # Apply configurations
             if not merge:
@@ -756,11 +770,11 @@ class FolderConfigurationManager:
             self.logger.info(f"Imported {len(imported_configs)} configurations")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to import configurations: {e}")
+        except Exception:
+            self.logger.exception('Failed to import configurations')
             return False
 
-    def backup_configurations(self, backup_path: Union[str, Path] = None) -> bool:
+    def backup_configurations(self, backup_path: str | Path | None = None) -> bool:
         """Create backup of configurations.
 
         Args:
@@ -770,14 +784,14 @@ class FolderConfigurationManager:
             bool: True if backup was successful
         """
         if backup_path is None:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            timestamp = local_now().strftime("%Y%m%d_%H%M%S")
             backup_path = (
                 self._config_file.parent / f"advanced_folders_backup_{timestamp}.json"
             )
 
         return self.export_configurations(backup_path)
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get configuration statistics.
 
         Returns:

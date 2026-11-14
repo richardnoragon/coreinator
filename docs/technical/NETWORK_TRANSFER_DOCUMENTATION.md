@@ -2,7 +2,7 @@
 
 ## 🎯 **FEATURE OVERVIEW**
 
-The Network Transfer Tool is a comprehensive file and configuration transfer system that allows users to transfer files, settings, and predefined collections between Richard's File Utilities (RFU) clients over a network.
+The Network Transfer Tool is a comprehensive file and configuration transfer system that allows users to transfer files, settings, and predefined collections between Core-inator clients over a network.
 
 ### **Key Features Implemented**
 ✅ **File Transfer**: Send individual files or entire folders  
@@ -11,7 +11,7 @@ The Network Transfer Tool is a comprehensive file and configuration transfer sys
 ✅ **Backup Integration**: Include backup configurations in transfers  
 ✅ **Real-time Monitoring**: Progress tracking and transfer status  
 ✅ **Database Integration**: Complete transfer history and analytics  
-✅ **Peer-to-Peer Protocol**: Custom transfer protocol for RFU clients  
+✅ **Peer-to-Peer Protocol**: Custom transfer protocol for Core-inator clients  
 
 ---
 
@@ -22,7 +22,7 @@ The Network Transfer Tool is a comprehensive file and configuration transfer sys
 #### **1. Transfer Protocol (`TransferProtocol` class)**
 - **Custom Protocol**: JSON-based message format with length prefixes
 - **Message Types**: HELLO, FILE_INFO, FILE_DATA, CONFIG_DATA, COLLECTION_DATA, ACK, ERROR, COMPLETE
-- **Port Range**: Reserved ports 12000-12099 for RFU transfers
+- **Port Range**: Reserved ports 12000-12099 for Core-inator transfers
 - **Chunk Size**: 8KB chunks for efficient file transfer
 - **Version Control**: Protocol version tracking for compatibility
 
@@ -119,7 +119,7 @@ The Network Transfer tool uses a modern tab-based interface with four main secti
 
 ### **Setting Up Network Transfer**
 
-1. **Open Richard's File Utilities**
+1. **Open Core-inator**
 2. **Navigate to Network Tools tab**
 3. **Click "Network Transfer" button**
 
@@ -169,7 +169,7 @@ The Network Transfer tool uses a modern tab-based interface with four main secti
 #### **Using Collections**
 - Collections can contain any number of files and folders
 - Collections are saved persistently in the database
-- Collections can be transferred between RFU clients
+- Collections can be transferred between Core-inator clients
 - Use collections for frequently transferred file sets
 
 ---
@@ -178,7 +178,7 @@ The Network Transfer tool uses a modern tab-based interface with four main secti
 
 ### **Network Settings**
 - **Default Port**: 12000 (configurable 1024-65535)
-- **Port Range**: 12000-12099 reserved for RFU transfers
+- **Port Range**: 12000-12099 reserved for Core-inator transfers
 - **Timeout**: 30 seconds for connection attempts
 - **Chunk Size**: 8KB for file transfers
 
@@ -216,7 +216,7 @@ The Network Transfer tool uses a modern tab-based interface with four main secti
 {
     "type": "HELLO",
     "data": {
-        "client_name": "Richard's File Utilities",
+        "client_name": "Core-inator",
         "version": "1.0"
     }
 }
@@ -285,7 +285,7 @@ The Network Transfer tool uses a modern tab-based interface with four main secti
 
 #### **Connection Failed**
 - **Check Network**: Ensure both computers are on same network
-- **Firewall**: Add RFU to firewall exceptions for ports 12000-12099
+- **Firewall**: Add Core-inator to firewall exceptions for ports 12000-12099
 - **Port Conflicts**: Try different port numbers
 - **Host Address**: Verify correct IP address entry
 
@@ -380,7 +380,7 @@ The Network Transfer tool uses a modern tab-based interface with four main secti
 ✅ **Protocol**: Robust network protocol with error handling  
 ✅ **UI**: Professional interface with modern design  
 
-**The Network Transfer Tool is now fully implemented and ready for production use in Richard's File Utilities! 🚀**
+**The Network Transfer Tool is now fully implemented and ready for production use in Core-inator! 🚀**
 
 ---
 

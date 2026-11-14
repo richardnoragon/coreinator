@@ -6,41 +6,35 @@ corruption handling capabilities, and comprehensive logging.
 """
 
 import logging
-from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any
+
+from src.core.clock import local_now
+
+module_logger = logging.getLogger(__name__)
 
 try:
-    from PyQt5.QtCore import Qt, pyqtSignal
-    from PyQt5.QtWidgets import (
-        QDialog,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QMessageBox,
-        QProgressDialog,
-        QPushButton,
-        QVBoxLayout,
-        QWidget,
-    )
+    from PyQt5.QtCore import pyqtSignal
+    from PyQt5.QtWidgets import QGroupBox, QLabel, QMessageBox, QVBoxLayout, QWidget
 
     PYQT_AVAILABLE = True
 except ImportError:
     PYQT_AVAILABLE = False
 
-    # Create dummy classes for when PyQt5 is not available
-    class QWidget:
-        def __init__(self, parent=None):
-            pass
+    if not TYPE_CHECKING:
+        # Create dummy classes for when PyQt5 is not available
+        class QWidget:
+            def __init__(self, parent=None):
+                pass
 
-    class pyqtSignal:
-        def __init__(self, *args):
-            pass
+        class pyqtSignal:
+            def __init__(self, *args):
+                pass
 
-        def connect(self, func):
-            pass
+            def connect(self, func):
+                pass
 
 
-# Import theme security components (these would be implemented separately)
+# Import theme security components
 try:
     from ..core.theme_security.theme_recovery_manager import (
         ThemeRecoveryManager,
@@ -50,46 +44,33 @@ try:
     )
     from ..database.database_manager import get_database_manager
 except ImportError:
-    # Mock classes for development
-    class ThemeSecurityManager:
-        def __init__(self, db_manager):
-            pass
+    if not TYPE_CHECKING:
+        # Minimal stand-ins mirroring the real manager APIs used below.
+        class ThemeSecurityManager:
+            def __init__(self, config_path=None):
+                pass
 
-        def validate_theme_integrity(self, user_id, theme_name):
-            from collections import namedtuple
+            def load_theme_secure(self, theme_name, user_id="default"):
+                return {}
 
-            ValidationResult = namedtuple(
-                "ValidationResult", ["success", "corruption_type", "error"]
-            )
-            return ValidationResult(True, None, None)
+        class ThemeRecoveryManager:
+            def __init__(self, database_path="data/theme_security.db"):
+                pass
 
-        def retrieve_theme_securely(self, user_id, theme_name):
-            from collections import namedtuple
+            def attempt_recovery(self, theme_name, user_id="default", corruption_details=None):
+                from collections import namedtuple
 
-            RetrievalResult = namedtuple(
-                "RetrievalResult", ["success", "theme_data", "error"]
-            )
-            return RetrievalResult(True, {}, None)
+                RecoveryResult = namedtuple("RecoveryResult", ["success", "error"])
+                return RecoveryResult(True, None)
 
-    class ThemeRecoveryManager:
-        def __init__(self, db_manager):
-            pass
-
-        def recover_corrupted_theme(self, user_id, theme_name, corruption_type):
-            from collections import namedtuple
-
-            RecoveryResult = namedtuple("RecoveryResult", ["success", "error"])
-            return RecoveryResult(True, None)
-
-    def get_database_manager():
-        return None
+        def get_database_manager():
+            return None
 
 
 # Create the base class depending on PyQt5 availability
 if PYQT_AVAILABLE:
-    from PyQt5.QtCore import pyqtSignal
     from PyQt5.QtWidgets import QWidget as BaseWidget
-else:
+elif not TYPE_CHECKING:
 
     class BaseWidget:
         """Dummy base widget when PyQt5 is not available"""
@@ -128,6 +109,11 @@ class SecureThemeSettingsWidget(BaseWidget):
     Note: This class can function with or without PyQt5 for testing purposes.
     """
 
+    if PYQT_AVAILABLE:
+        # Qt signals must be declared on the class to be bindable/emittable.
+        theme_changed = pyqtSignal(str)  # Emitted when theme changes
+        security_event = pyqtSignal(dict)  # Emitted for security events
+
     def __init__(self, parent=None):
         """
         Initialize the SecureThemeSettingsWidget.
@@ -146,21 +132,26 @@ class SecureThemeSettingsWidget(BaseWidget):
         # Initialize parent widget
         super().__init__(parent)
 
-        # Initialize signals
-        if PYQT_AVAILABLE:
-            self.theme_changed = pyqtSignal(str)  # Emitted when theme changes
-            self.security_event = pyqtSignal(dict)  # Emitted for security events
-        else:
-            self.theme_changed = PyQtSignal(str)
-            self.security_event = PyQtSignal(dict)
+        # Initialize signals (PyQt5 signals are declared on the class)
+        if not PYQT_AVAILABLE and not TYPE_CHECKING:
+            self.theme_changed = globals()["PyQtSignal"](str)
+            self.security_event = globals()["PyQtSignal"](dict)
 
         # Initialize security managers
+        self.theme_security_manager: ThemeSecurityManager | None = None
+        self.recovery_manager: ThemeRecoveryManager | None = None
         try:
-            self.theme_security_manager = ThemeSecurityManager(get_database_manager())
-            self.recovery_manager = ThemeRecoveryManager(get_database_manager())
+            self.theme_security_manager = ThemeSecurityManager()
+            database_manager = get_database_manager()
+            recovery_db = getattr(database_manager, "db_file", None)
+            self.recovery_manager = (
+                ThemeRecoveryManager(str(recovery_db))
+                if recovery_db is not None
+                else ThemeRecoveryManager()
+            )
             self.logger.info("Security managers initialized successfully")
-        except Exception as e:
-            self.logger.error(f"Failed to initialize security managers: {e}")
+        except Exception:
+            self.logger.exception('Failed to initialize security managers')
             self.theme_security_manager = None
             self.recovery_manager = None
 
@@ -173,7 +164,6 @@ class SecureThemeSettingsWidget(BaseWidget):
     def _setup_logging(self):
         """Setup logging configuration for the widget."""
         try:
-            import os
             from pathlib import Path
 
             # Create log directory
@@ -210,7 +200,7 @@ class SecureThemeSettingsWidget(BaseWidget):
             console_handler.setFormatter(formatter)
             self.logger.addHandler(console_handler)
             self.logger.warning(
-                f"Could not setup file logging, using console only: {e}"
+                f"Could not setup file logging, using console only: {e}", exc_info=True
             )
 
     def setup_ui(self):
@@ -295,7 +285,7 @@ class SecureThemeSettingsWidget(BaseWidget):
 
         # Initialize security event tracking
         self.security_events = []
-        self.last_security_check = datetime.now()
+        self.last_security_check = local_now()
 
         # Setup monitoring timer (if PyQt5 is available)
         if PYQT_AVAILABLE:
@@ -319,43 +309,30 @@ class SecureThemeSettingsWidget(BaseWidget):
         self.logger.info(f"Theme selection requested: {theme_name}")
 
         try:
-            # Validate theme integrity before loading
             if self.theme_security_manager:
-                validation_result = (
-                    self.theme_security_manager.validate_theme_integrity(
-                        self.get_current_user_id(), theme_name
-                    )
+                # load_theme_secure performs access control, integrity
+                # validation and recovery; it returns None on any failure.
+                theme_data = self.theme_security_manager.load_theme_secure(
+                    theme_name, self.get_current_user_id()
                 )
 
-                if not validation_result.success:
-                    self.logger.warning(
-                        f"Theme validation failed for {theme_name}: {validation_result.error}"
-                    )
-                    self.handle_corrupted_theme(theme_name, validation_result)
-                    return
-
-                # Load theme securely
-                retrieval_result = self.theme_security_manager.retrieve_theme_securely(
-                    self.get_current_user_id(), theme_name
-                )
-
-                if retrieval_result.success:
-                    self.apply_theme_safely(retrieval_result.theme_data)
+                if theme_data is not None:
+                    self.apply_theme_safely(theme_data)
                     self.update_security_status("secure", "Theme loaded successfully")
                     self.logger.info(f"Theme {theme_name} loaded successfully")
                     self.theme_changed.emit(theme_name)
                 else:
-                    self.logger.error(
-                        f"Theme retrieval failed: {retrieval_result.error}"
+                    self.logger.error("Theme retrieval failed: %s", theme_name)
+                    self.update_security_status(
+                        "error", f"Theme '{theme_name}' could not be loaded securely"
                     )
-                    self.update_security_status("error", retrieval_result.error)
             else:
                 self.logger.warning("Theme security manager not available")
                 self.update_security_status("warning", "Security manager not available")
 
         except Exception as e:
             # FIXED: Use self.logger instead of undefined logger
-            self.logger.error(f"Theme selection error: {e}")
+            self.logger.exception('Theme selection error')
             self.update_security_status("error", "Theme loading failed")
 
             # Emit security event
@@ -364,7 +341,7 @@ class SecureThemeSettingsWidget(BaseWidget):
                     "type": "theme_selection_error",
                     "theme_name": theme_name,
                     "error": str(e),
-                    "timestamp": datetime.now().isoformat(),
+                    "timestamp": local_now().isoformat(),
                 }
             )
 
@@ -407,8 +384,8 @@ class SecureThemeSettingsWidget(BaseWidget):
                     "Cannot show corruption dialog - PyQt5 not available"
                 )
 
-        except Exception as e:
-            self.logger.error(f"Error handling corrupted theme: {e}")
+        except Exception:
+            self.logger.exception('Error handling corrupted theme')
 
     def attempt_automatic_recovery(self, theme_name: str, corruption_type):
         """
@@ -422,8 +399,10 @@ class SecureThemeSettingsWidget(BaseWidget):
 
         try:
             if self.recovery_manager:
-                recovery_result = self.recovery_manager.recover_corrupted_theme(
-                    self.get_current_user_id(), theme_name, corruption_type
+                recovery_result = self.recovery_manager.attempt_recovery(
+                    theme_name,
+                    self.get_current_user_id(),
+                    {"corruption_type": corruption_type},
                 )
 
                 if recovery_result.success:
@@ -442,8 +421,8 @@ class SecureThemeSettingsWidget(BaseWidget):
                 self.logger.warning("Recovery manager not available")
                 self.show_manual_recovery_options(theme_name)
 
-        except Exception as e:
-            self.logger.error(f"Error during automatic recovery: {e}")
+        except Exception:
+            self.logger.exception('Error during automatic recovery')
             self.show_manual_recovery_options(theme_name)
 
     def show_manual_recovery_options(self, theme_name: str):
@@ -473,10 +452,10 @@ class SecureThemeSettingsWidget(BaseWidget):
                     "Manual recovery options display - PyQt5 not available"
                 )
 
-        except Exception as e:
-            self.logger.error(f"Error showing manual recovery options: {e}")
+        except Exception:
+            self.logger.exception('Error showing manual recovery options')
 
-    def apply_theme_safely(self, theme_data: Dict[str, Any]):
+    def apply_theme_safely(self, theme_data: dict[str, Any]):
         """
         Apply theme data safely with validation
 
@@ -516,8 +495,8 @@ class SecureThemeSettingsWidget(BaseWidget):
                 elif status == "error":
                     self.status_label.setStyleSheet("color: red;")
 
-        except Exception as e:
-            self.logger.error(f"Error updating security status: {e}")
+        except Exception:
+            self.logger.exception('Error updating security status')
 
     def get_current_user_id(self) -> str:
         """
@@ -539,7 +518,7 @@ class SecureThemeSettingsWidget(BaseWidget):
             self.logger.debug("Performing periodic security check")
 
             # Update last check time
-            self.last_security_check = datetime.now()
+            self.last_security_check = local_now()
 
             # Placeholder for actual security checks
             # This would include:
@@ -550,8 +529,8 @@ class SecureThemeSettingsWidget(BaseWidget):
 
             self.logger.debug("Security check completed")
 
-        except Exception as e:
-            self.logger.error(f"Error during security check: {e}")
+        except Exception:
+            self.logger.exception('Error during security check')
 
     def get_security_events(self) -> list:
         """
@@ -571,7 +550,7 @@ class SecureThemeSettingsWidget(BaseWidget):
 # Factory function for creating the widget
 def create_secure_theme_settings_widget(
     parent=None,
-) -> SecureThemeSettingsWidget:
+) -> "QWidget":
     """
     Factory function to create a SecureThemeSettingsWidget instance
 
@@ -586,7 +565,7 @@ def create_secure_theme_settings_widget(
         return widget
     except Exception as e:
         # Fallback to basic widget if creation fails
-        logging.error(f"Failed to create SecureThemeSettingsWidget: {e}")
+        module_logger.exception("Failed to create SecureThemeSettingsWidget")
         if PYQT_AVAILABLE:
             basic_widget = QWidget(parent)
             layout = QVBoxLayout(basic_widget)

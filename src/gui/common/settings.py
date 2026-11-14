@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 from typing import Optional
+
 from .styles import Theme
 
 
@@ -33,7 +34,7 @@ class AppearanceSettings:
                     settings = json.load(f)
                     self._theme = Theme(settings.get("theme", "light"))
                     self._font_size = settings.get("font_size", 12)
-        except Exception as e:
+        except (OSError, ValueError, AttributeError) as e:
             print(f"Error loading appearance settings: {e}")
 
     def save_settings(self) -> None:
@@ -46,7 +47,7 @@ class AppearanceSettings:
                     f,
                     indent=4,
                 )
-        except Exception as e:
+        except (OSError, TypeError, ValueError) as e:
             print(f"Error saving appearance settings: {e}")
 
     @property

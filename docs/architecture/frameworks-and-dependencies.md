@@ -1,4 +1,4 @@
-# RFU — Frameworks & Dependencies Inventory
+# Core-inator — Frameworks & Dependencies Inventory
 
 **Version**: 1.0.0
 **Date**: 2026-03-11

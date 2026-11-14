@@ -132,7 +132,7 @@ def qapp():
     """Create QApplication instance for GUI tests."""
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     yield app
     # Don't quit the app as it might be used by other tests
 

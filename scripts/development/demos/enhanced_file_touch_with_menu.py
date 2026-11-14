@@ -38,12 +38,12 @@ try:
         def __init__(self):
             if STANDARD_WINDOW_AVAILABLE:
                 super().__init__(
-                    title="File Touch - Richard's File Utilities",
+                    title="File Touch - Core-inator",
                     window_type="utility"
                 )
             else:
                 super().__init__()
-                self.setWindowTitle("File Touch - Richard's File Utilities")
+                self.setWindowTitle("File Touch - Core-inator")
                 self.setGeometry(100, 100, 900, 700)
             
             self.selected_files = []

@@ -6,77 +6,41 @@ A streamlined file cataloging utility that creates HTML reports of directory
 contents. This module now lives within the advanced_catalog package so all
 catalog tooling is co-located.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import logging
 import os
 import sys
 import webbrowser
-from datetime import datetime
 
-try:
-    from PyQt5.QtWidgets import (
-        QApplication,
-        QCheckBox,
-        QFileDialog,
-        QGridLayout,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QListWidget,
-        QListWidgetItem,
-        QMessageBox,
-        QTextEdit,
-        QVBoxLayout,
-        QWidget,
-    )
+from PyQt5.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QFileDialog,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QTextEdit,
+    QVBoxLayout,
+)
 
-    from src.gui.themes import ThemeManager, token
-except ImportError:
-    print("PyQt5 not available. Please install PyQt5.")
-    sys.exit(1)
+from src.core.clock import local_timestamp
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.inputs import TextInput
+from src.gui.components.modal import ConfirmationModal, Modal
+from src.gui.components.toast import ToastNotification
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow
+from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
-# Import StandardWindow for menu integration
-try:
-    from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-    from PyQt5.QtWidgets import QMainWindow
+# CP: shared UI components ship with the application (flag kept for compatibility).
+_CP_AVAILABLE = True
 
-    class StandardWindow(QMainWindow):
-        """Fallback StandardWindow when the main one isn't available."""
-
-        def __init__(
-            self,
-            title="Catalog Files",
-            window_type="utility",
-            **kwargs,
-        ):
-            super().__init__()
-            self.setWindowTitle(title)
-            self.window_type = window_type
-
-            # Create central widget and main layout
-            self.central_widget = QWidget()
-            self.setCentralWidget(self.central_widget)
-            self.main_layout = QVBoxLayout(self.central_widget)
-
-
-# ---------------------------------------------------------------------------
-# CP: Shared UI components (graceful fallback when unavailable)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.inputs import TextInput
-    from src.gui.components.modal import ConfirmationModal, Modal
-    from src.gui.components.toast import ToastNotification
-
-    _CP_AVAILABLE = True
-except ImportError:
-    PrimaryButton = SecondaryButton = None  # type: ignore[assignment,misc]
-    Modal = ConfirmationModal = None  # type: ignore[assignment,misc]
-    ToastNotification = None
-    _CP_AVAILABLE = False
+logger = logging.getLogger(__name__)
 
 
 class CatalogWindow(StandardWindow):
@@ -84,18 +48,19 @@ class CatalogWindow(StandardWindow):
 
     def __init__(self):
         super().__init__(
-            title="Catalog Files - Richard's File Utilities",
+            title="Catalog Files - coreinator",
             window_type="analysis",
         )
         self.current_directory = ""
         self.last_catalog_path = ""
         self.init_ui()
+        make_central_widget_scrollable(self)
         self._setup_menu_callbacks()
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -164,26 +129,16 @@ class CatalogWindow(StandardWindow):
                 with open(file_path, "w", encoding="utf-8") as f:
                     json.dump(settings, f, indent=2)
 
-                if ToastNotification:
-                    ToastNotification(parent=self).show_message(
-                        f"Settings exported to {file_path}", "success"
-                    )
-                else:
-                    QMessageBox.information(
-                        self, "Success", f"Settings exported to {file_path}"
-                    )
-            except Exception as e:
-                if Modal:
-                    Modal(
-                        "Error",
-                        f"Failed to export settings: {e}",
-                        ["OK"],
-                        parent=self,
-                    ).exec_()
-                else:
-                    QMessageBox.warning(
-                        self, "Error", f"Failed to export settings: {e}"
-                    )
+                ToastNotification(parent=self).show_message(
+                    f"Settings exported to {file_path}", "success"
+                )
+            except (OSError, TypeError, ValueError) as e:
+                Modal(
+                    "Error",
+                    f"Failed to export settings: {e}",
+                    ["OK"],
+                    parent=self,
+                ).exec_()
 
     def show_help(self):
         """Show help dialog for File Catalog tool."""
@@ -240,10 +195,7 @@ class CatalogWindow(StandardWindow):
         </ul>
         """
 
-        if Modal:
-            Modal("File Catalog Help", help_text, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.information(self, "File Catalog Help", help_text)
+        Modal("File Catalog Help", help_text, ["OK"], parent=self).exec_()
 
     def show_preferences(self):
         """Show Catalog tool preferences."""
@@ -255,27 +207,19 @@ class CatalogWindow(StandardWindow):
             "• Catalog metadata options\n\n"
             "Advanced preferences coming soon!"
         )
-        if Modal:
-            Modal("Catalog Preferences", _msg, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Catalog Preferences", _msg)
+        Modal("Catalog Preferences", _msg, ["OK"], parent=self).exec_()
 
     def refresh_view(self):
         """Refresh the current directory preview."""
         if self.current_directory:
             self.load_directory_preview()
         else:
-            if Modal:
-                Modal(
-                    "Refresh",
-                    "Select a directory first to refresh.",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.information(
-                    self, "Refresh", "Select a directory first to refresh."
-                )
+            Modal(
+                "Refresh",
+                "Select a directory first to refresh.",
+                ["OK"],
+                parent=self,
+            ).exec_()
 
     def init_ui(self):
         """Initialize the user interface."""
@@ -285,8 +229,8 @@ class CatalogWindow(StandardWindow):
         # Create header
         header_label = _ui_widget(QLabel, 'Legacy.s9956f3dc23e55d5e', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -294,7 +238,7 @@ class CatalogWindow(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -402,19 +346,13 @@ class CatalogWindow(StandardWindow):
             self._update_status_after_load(file_count)
 
         except Exception as e:
-            if Modal:
-                Modal(
-                    "Error",
-                    f"Could not load directory: {e}",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.warning(
-                    self,
-                    "Error",
-                    f"Could not load directory: {e}",
-                )
+            logger.exception("Could not load directory preview")
+            Modal(
+                "Error",
+                f"Could not load directory: {e}",
+                ["OK"],
+                parent=self,
+            ).exec_()
             self.status_label.setText("Error loading directory")
 
     def _load_files_preview(self):
@@ -502,43 +440,33 @@ class CatalogWindow(StandardWindow):
             else:
                 self.file_info_text.setText(f"File not found: {filename}")
 
-        except Exception as e:
+        except (OSError, ValueError) as e:
             self.file_info_text.setText(f"Error reading file info: {e}")
 
     def generate_catalog(self):
         """Generate HTML catalog of the directory."""
         if not self.current_directory:
-            if Modal:
-                Modal(
-                    "Warning",
-                    "Please select a directory to catalog.",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.warning(
-                    self, "Warning", "Please select a directory to catalog."
-                )
+            Modal(
+                "Warning",
+                "Please select a directory to catalog.",
+                ["OK"],
+                parent=self,
+            ).exec_()
             return
 
         if not os.path.exists(self.current_directory):
-            if Modal:
-                Modal(
-                    "Warning",
-                    "Selected directory does not exist.",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.warning(
-                    self, "Warning", "Selected directory does not exist."
-                )
+            Modal(
+                "Warning",
+                "Selected directory does not exist.",
+                ["OK"],
+                parent=self,
+            ).exec_()
             return
 
         try:
             # Generate catalog filename
             dir_name = os.path.basename(self.current_directory)
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            timestamp = local_timestamp("%Y%m%d_%H%M%S")
             catalog_filename = f"catalog_{dir_name}_{timestamp}.html"
             catalog_path = os.path.join(
                 self.current_directory,
@@ -560,51 +488,31 @@ class CatalogWindow(StandardWindow):
             self.status_label.setText(f"Catalog generated: {catalog_filename}")
 
             # Ask if user wants to open the catalog
-            if ConfirmationModal:
-                dlg = ConfirmationModal(
-                    "Catalog Generated",
-                    f"Catalog has been created:\n{catalog_path}\n\n"
-                    "Would you like to open it now?",
-                    confirm_text="Open Catalog",
-                    cancel_text="Later",
-                    parent=self,
-                )
-                if dlg.exec_():
-                    self.open_catalog()
-            else:
-                reply = QMessageBox.question(
-                    self,
-                    "Catalog Generated",
-                    (
-                        f"Catalog has been created:\n{catalog_path}\n\n"
-                        "Would you like to open it now?"
-                    ),
-                    QMessageBox.Yes | QMessageBox.No,
-                    QMessageBox.Yes,
-                )
-                if reply == QMessageBox.Yes:
-                    self.open_catalog()
+            dlg = ConfirmationModal(
+                "Catalog Generated",
+                f"Catalog has been created:\n{catalog_path}\n\n"
+                "Would you like to open it now?",
+                confirm_text="Open Catalog",
+                cancel_text="Later",
+                parent=self,
+            )
+            if dlg.exec_():
+                self.open_catalog()
 
         except Exception as e:
-            if Modal:
-                Modal(
-                    "Error",
-                    f"Failed to generate catalog: {e}",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.warning(
-                    self,
-                    "Error",
-                    f"Failed to generate catalog: {e}",
-                )
+            logger.exception("Failed to generate catalog")
+            Modal(
+                "Error",
+                f"Failed to generate catalog: {e}",
+                ["OK"],
+                parent=self,
+            ).exec_()
             self.status_label.setText("Catalog generation failed")
 
     def create_html_catalog(self):
         """Create HTML content for the catalog."""
         dir_name = os.path.basename(self.current_directory)
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = local_timestamp("%Y-%m-%d %H:%M:%S")
 
         html = self._create_html_header(dir_name, timestamp)
         html += self._create_html_table_header()
@@ -718,7 +626,7 @@ class CatalogWindow(StandardWindow):
                 file_entries, _ = self._process_recursive_files()
             else:
                 file_entries, _ = self._process_single_directory_files()
-        except Exception as e:
+        except OSError as e:
             file_entries = f"<tr><td colspan='3'>Error reading directory: {e}</td></tr>"
 
         return file_entries
@@ -778,7 +686,7 @@ class CatalogWindow(StandardWindow):
                         )
                     ]
                 )
-        except Exception:
+        except OSError:
             file_count = 0
 
         return f"""
@@ -821,7 +729,7 @@ class CatalogWindow(StandardWindow):
             row += "</tr>"
             return row
 
-        except Exception as e:
+        except (OSError, ValueError, OverflowError) as e:
             return (
                 f'<tr><td class="file-name">{display_name}</td>'
                 f'<td colspan="2">Error: {e}</td></tr>'
@@ -832,31 +740,20 @@ class CatalogWindow(StandardWindow):
         if self.last_catalog_path and os.path.exists(self.last_catalog_path):
             try:
                 webbrowser.open(f"file:///{self.last_catalog_path}")
-            except Exception as e:
-                if Modal:
-                    Modal(
-                        "Error",
-                        f"Could not open catalog: {e}",
-                        ["OK"],
-                        parent=self,
-                    ).exec_()
-                else:
-                    QMessageBox.warning(
-                        self,
-                        "Error",
-                        f"Could not open catalog: {e}",
-                    )
-        else:
-            if Modal:
+            except (webbrowser.Error, OSError) as e:
                 Modal(
                     "Error",
-                    "No catalog file available to open.",
+                    f"Could not open catalog: {e}",
                     ["OK"],
                     parent=self,
                 ).exec_()
-            else:
-                QMessageBox.warning(self, "Error", "No catalog file available to open.")
-
+        else:
+            Modal(
+                "Error",
+                "No catalog file available to open.",
+                ["OK"],
+                parent=self,
+            ).exec_()
 
 def main():
     """Main function for standalone execution."""

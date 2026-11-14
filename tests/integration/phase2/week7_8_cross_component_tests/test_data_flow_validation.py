@@ -1,6 +1,6 @@
 """
 Data Flow Validation Tests - Phase 2 Week 7-8
-Cross-component data flow validation for RFU system
+Cross-component data flow validation for coreinator system
 
 Test Categories:
 - End-to-end data pipeline verification
@@ -24,7 +24,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 
 try:
@@ -35,7 +35,7 @@ try:
 
     from gui.components.file_tree import FileTreeView
 except ImportError as e:
-    print(f"Warning: Could not import RFU components: {e}")
+    print(f"Warning: Could not import coreinator components: {e}")
     
     # Create mock classes for testing
     class DatabaseManager:
@@ -117,7 +117,7 @@ class DataFlowValidationTestSuite:
         return self.test_data_dir
     
     def _setup_test_database(self):
-        """Set up test database with RFU schema"""
+        """Set up test database with coreinator schema"""
         conn = sqlite3.connect(self.test_db_path)
         cursor = conn.cursor()
         

@@ -9,24 +9,25 @@ Date: 2024
 Version: 1.0.0
 """
 
-import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
-import os
-from typing import Optional, Dict, List, Tuple, Any
-from dataclasses import dataclass
-from datetime import datetime, timezone
-import threading
-import queue
 import logging
+import os
+import queue
+import sys
+import threading
+import tkinter as tk
+from dataclasses import dataclass
+from tkinter import filedialog, messagebox, ttk
+from typing import Any
 
 from ..database.database_manager import DatabaseManager
+from .directory_permissions import DirectoryRole
 from .directory_security_manager import (
     DirectorySecurityManager,
     DirectoryStorageResult,
-    DirectoryRetrievalResult,
 )
-from .pii_detector import PIIDetector, PIIAnalysisResult
-from .directory_permissions import PermissionLevel, DirectoryRole
+from .pii_detector import PIIDetector
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -41,7 +42,7 @@ class DirectoryEntry:
     sensitivity_level: int
     last_accessed: str
     encrypted: bool
-    pii_warnings: List[str]
+    pii_warnings: list[str]
 
 
 class DirectorySecurityGUI:
@@ -83,9 +84,9 @@ class DirectorySecurityGUI:
         self.pii_detector = PIIDetector()
 
         # GUI state
-        self.directory_entries: List[DirectoryEntry] = []
-        self.selected_entry: Optional[DirectoryEntry] = None
-        self.update_queue = queue.Queue()
+        self.directory_entries: list[DirectoryEntry] = []
+        self.selected_entry: DirectoryEntry | None = None
+        self.update_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
 
         # Setup logging
         self.logger = logging.getLogger(__name__)
@@ -376,31 +377,30 @@ class DirectorySecurityGUI:
                         progress = (i + 1) / len(directories) * 100
                         self.update_queue.put(("progress", progress))
 
+                        # Listing results never carry decrypted paths.
+                        raw_path = dir_data.directory_path or ""
+
                         # Analyze PII for display
                         pii_result = self.pii_detector.analyze_directory_path(
-                            dir_data.get("display_path", "")
+                            raw_path
                         )
 
                         entry = DirectoryEntry(
-                            path_hash=dir_data["path_hash"],
-                            tool_name=dir_data["tool_name"],
-                            directory_type=dir_data["directory_type"],
+                            path_hash=dir_data.path_hash or "",
+                            tool_name=dir_data.tool_name or "",
+                            directory_type=dir_data.directory_type or "",
                             display_path=(
                                 pii_result.anonymized_path
                                 if pii_result.contains_pii
-                                else dir_data.get("display_path", "[Path]")
+                                else (raw_path or "[Path]")
                             ),
-                            is_pii_sensitive=dir_data.get(
-                                "is_pii_sensitive", False
-                            ),
-                            sensitivity_level=dir_data.get(
-                                "sensitivity_level", 1
-                            ),
-                            last_accessed=dir_data.get("last_accessed_at", ""),
-                            encrypted=dir_data.get("encryption_metadata")
-                            is not None,
+                            is_pii_sensitive=dir_data.pii_sensitive,
+                            sensitivity_level=dir_data.sensitivity_level,
+                            last_accessed=dir_data.last_accessed_at or "",
+                            # The listing does not expose encryption metadata.
+                            encrypted=False,
                             pii_warnings=self.pii_detector.get_pii_warnings(
-                                dir_data.get("display_path", "")
+                                raw_path
                             ),
                         )
                         entries.append(entry)
@@ -409,13 +409,14 @@ class DirectorySecurityGUI:
                     self.update_queue.put(
                         (
                             "status",
-                            "Loaded {} directories".format(len(entries)),
+                            f"Loaded {len(entries)} directories",
                         )
                     )
 
                 except Exception as e:
+                    logger.exception("Failed to load directories")
                     self.update_queue.put(
-                        ("error", f"Failed to load directories: {str(e)}")
+                        ("error", f"Failed to load directories: {e!s}")
                     )
 
             thread = threading.Thread(target=load_thread)
@@ -426,8 +427,8 @@ class DirectorySecurityGUI:
             self._process_updates()
 
         except Exception as e:
-            self._update_status(f"Error loading directories: {str(e)}")
-            self.logger.error(f"Failed to load directory entries: {e}")
+            self._update_status(f"Error loading directories: {e!s}")
+            self.logger.exception('Failed to load directory entries')
 
     def _process_updates(self):
         """Process updates from background threads"""
@@ -516,8 +517,8 @@ class DirectorySecurityGUI:
         self.progress_var.set(0)
 
     def _apply_filters(
-        self, entries: List[DirectoryEntry]
-    ) -> List[DirectoryEntry]:
+        self, entries: list[DirectoryEntry]
+    ) -> list[DirectoryEntry]:
         """Apply current filters to directory entries"""
         filtered = entries
 
@@ -542,7 +543,7 @@ class DirectorySecurityGUI:
 
     def _update_tool_filter(self):
         """Update tool filter combobox"""
-        tools = set(entry.tool_name for entry in self.directory_entries)
+        tools = {entry.tool_name for entry in self.directory_entries}
         values = ["All Tools"] + sorted(tools)
         self.tool_filter_combo.configure(values=values)
 
@@ -565,7 +566,7 @@ class DirectorySecurityGUI:
         self.selected_entry = entry
         self._update_details_panel(entry)
 
-    def _update_details_panel(self, entry: Optional[DirectoryEntry]):
+    def _update_details_panel(self, entry: DirectoryEntry | None):
         """Update details panel with entry information"""
         if entry is None:
             self.path_display_var.set("No directory selected")
@@ -648,8 +649,9 @@ class DirectorySecurityGUI:
                 )
 
         except Exception as e:
+            logger.exception("Failed to remove directory")
             messagebox.showerror(
-                "Error", f"Failed to remove directory: {str(e)}"
+                "Error", f"Failed to remove directory: {e!s}"
             )
 
     def _refresh_directories(self):
@@ -675,8 +677,12 @@ class DirectorySecurityGUI:
                 self.user_id, self.selected_entry.path_hash
             )
 
-            if result.success and os.path.exists(result.directory_path):
-                if os.name == "nt":  # Windows
+            if (
+                result.success
+                and result.directory_path is not None
+                and os.path.exists(result.directory_path)
+            ):
+                if sys.platform == "win32":  # Windows
                     os.startfile(result.directory_path)
                 elif os.name == "posix":  # macOS and Linux
                     os.system(f'open "{result.directory_path}"')
@@ -687,8 +693,9 @@ class DirectorySecurityGUI:
                 )
 
         except Exception as e:
+            logger.exception("Failed to open directory")
             messagebox.showerror(
-                "Error", f"Failed to open directory: {str(e)}"
+                "Error", f"Failed to open directory: {e!s}"
             )
 
     def _show_properties(self):
@@ -737,7 +744,7 @@ class DirectoryAddDialog:
         self.parent = parent
         self.security_manager = security_manager
         self.user_id = user_id
-        self.result = None
+        self.result: DirectoryStorageResult | None = None
 
         # Create dialog
         self.dialog = tk.Toplevel(parent)
@@ -745,7 +752,7 @@ class DirectoryAddDialog:
         self.dialog.geometry("500x400")
         self.dialog.resizable(False, False)
         self.dialog.grab_set()
-        self.dialog.transient(parent)
+        self.dialog.transient(parent.winfo_toplevel())
 
         # Center dialog
         self.dialog.update_idletasks()
@@ -862,7 +869,7 @@ class DirectoryAddDialog:
 
     def _setup_layout(self):
         """Setup dialog layout"""
-        pass  # Layout is handled in _create_widgets
+        # Layout is handled in _create_widgets
 
     def _browse_directory(self):
         """Browse for directory"""
@@ -892,7 +899,7 @@ class DirectoryAddDialog:
             analysis_lines.append("")
 
             if analysis.contains_pii:
-                analysis_lines.append(f"⚠️ PII Detected: Yes")
+                analysis_lines.append("⚠️ PII Detected: Yes")
                 analysis_lines.append(
                     f"📊 Sensitivity Level: {analysis.sensitivity_level}/5"
                 )
@@ -917,7 +924,8 @@ class DirectoryAddDialog:
             self._update_analysis("\n".join(analysis_lines))
 
         except Exception as e:
-            self._update_analysis(f"❌ Analysis failed: {str(e)}")
+            logger.exception("Directory analysis failed")
+            self._update_analysis(f"❌ Analysis failed: {e!s}")
 
     def _update_analysis(self, text: str):
         """Update analysis display"""
@@ -945,12 +953,11 @@ class DirectoryAddDialog:
             messagebox.showerror("Error", "Please select a directory type.")
             return
 
-        if not os.path.exists(path):
-            if not messagebox.askyesno(
-                "Warning",
-                f"The directory '{path}' does not exist. Add anyway?",
-            ):
-                return
+        if not os.path.exists(path) and not messagebox.askyesno(
+            "Warning",
+            f"The directory '{path}' does not exist. Add anyway?",
+        ):
+            return
 
         try:
             # Store directory preference
@@ -968,7 +975,8 @@ class DirectoryAddDialog:
                 messagebox.showerror("Error", error_msg)
 
         except Exception as e:
-            messagebox.showerror("Error", f"Failed to add directory: {str(e)}")
+            logger.exception("Failed to add directory")
+            messagebox.showerror("Error", f"Failed to add directory: {e!s}")
 
     def _cancel_clicked(self):
         """Handle Cancel button click"""
@@ -1001,7 +1009,7 @@ class PropertiesDialog:
         self.dialog.geometry("600x500")
         self.dialog.resizable(False, False)
         self.dialog.grab_set()
-        self.dialog.transient(parent)
+        self.dialog.transient(parent.winfo_toplevel())
 
         # Center dialog
         self.dialog.update_idletasks()
@@ -1125,7 +1133,6 @@ class PropertiesDialog:
     def _load_properties(self):
         """Load additional properties from database"""
         # This would load additional properties like audit logs
-        pass
 
     def show(self):
         """Show dialog"""
@@ -1151,7 +1158,7 @@ class SecuritySettingsDialog:
         self.dialog.geometry("400x300")
         self.dialog.resizable(False, False)
         self.dialog.grab_set()
-        self.dialog.transient(parent)
+        self.dialog.transient(parent.winfo_toplevel())
 
         # Center dialog
         self.dialog.update_idletasks()

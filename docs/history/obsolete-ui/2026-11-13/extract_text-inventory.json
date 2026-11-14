@@ -1,0 +1,6 @@
+{
+  "original": "src/tools/pdf_tools/pdf_content_extraction/extract_text.ui",
+  "archive": "docs/history/obsolete-ui/2026-11-13/extract_text.ui",
+  "sha256": "f9c8b06c95810d96e8251903f39e74bd4da3886f92cc5aee2c308288cf673a17",
+  "reason": "Designer controls did not match the extractor code; replaced by the functioning programmatic text extraction UI."
+}

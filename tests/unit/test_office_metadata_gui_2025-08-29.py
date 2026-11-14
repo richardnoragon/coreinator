@@ -21,8 +21,6 @@ from unittest.mock import MagicMock, Mock, mock_open, patch
 
 import pytest
 
-# Add src to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', '..', 'src'))
 
 try:
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
@@ -34,14 +32,11 @@ except ImportError:
     print("PyQt5 not available - GUI tests will be skipped")
 
 # Import the modules under test
-try:
-    from src.tools.office_metadata.office_metadata_gui import (
-        MetadataWorker, OfficeMetadataGUI, OfficeMetadataLogic)
-except ImportError as e:
-    print(f"Warning: Could not import target modules: {e}")
-    OfficeMetadataLogic = None
-    MetadataWorker = None
-    OfficeMetadataGUI = None
+from src.tools.metadata.office_metadata.office_metadata_gui import (
+    MetadataWorker,
+    OfficeMetadataGUI,
+    OfficeMetadataLogic,
+)
 
 
 class TestOfficeMetadataLogic(unittest.TestCase):
@@ -380,7 +375,7 @@ class TestMetadataWorker(unittest.TestCase):
         
         self.app = QApplication.instance()
         if self.app is None:
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
         
         self.test_dir = tempfile.mkdtemp()
         self.test_file_path = os.path.join(self.test_dir, "test.docx")
@@ -451,7 +446,7 @@ class TestMetadataWorker(unittest.TestCase):
             self.skipTest("Target module not available")
         
         # Mock extraction error
-        mock_extract.side_effect = Exception("Test error")
+        mock_extract.side_effect = ValueError("Test error")
         
         worker = MetadataWorker(self.test_file_path, 'extract')
         
@@ -478,7 +473,7 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         self.app = QApplication.instance()
         if self.app is None:
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
         
         self.test_dir = tempfile.mkdtemp()
     
@@ -679,7 +674,7 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         gui.close()
     
-    @patch('src.tools.office_metadata.office_metadata_gui.QFileDialog.getOpenFileName')
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.QFileDialog.getOpenFileName')
     def test_open_file_dialog_cancelled(self, mock_dialog):
         """Test open file when dialog is cancelled."""
         if OfficeMetadataGUI is None:
@@ -698,28 +693,26 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         gui.close()
     
-    @patch('src.tools.office_metadata.office_metadata_gui.QFileDialog.getSaveFileName')
-    @patch('builtins.open', new_callable=mock_open)
-    def test_export_metadata_json(self, mock_file, mock_dialog):
-        """Test metadata export to JSON."""
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.QFileDialog.getSaveFileName')
+    def test_export_metadata_json(self, mock_dialog):
+        """Verify real JSON output without replacing other threads' file I/O."""
+        import json
+        import tempfile
+        from pathlib import Path
         if OfficeMetadataGUI is None:
             self.skipTest("Target module not available")
-        
-        # Mock save dialog
-        test_filename = "exported_metadata.json"
-        mock_dialog.return_value = (test_filename, "JSON Files (*.json)")
-        
-        gui = OfficeMetadataGUI()
-        gui.current_metadata = {'test': 'data'}
-        
-        gui.export_metadata()
-        
-        # Verify file operations
-        mock_file.assert_called_once_with(test_filename, 'w', encoding='utf-8')
-        
-        gui.close()
-    
-    @patch('src.tools.office_metadata.office_metadata_gui.QMessageBox.warning')
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / 'metadata.json'
+            mock_dialog.return_value = (str(destination), 'JSON Files (*.json)')
+            gui = OfficeMetadataGUI()
+            try:
+                gui.current_metadata = {'test': 'data'}
+                gui.export_metadata()
+                assert json.loads(destination.read_text(encoding='utf-8')) == {'test': 'data'}
+            finally:
+                gui.close()
+
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.Modal')
     def test_export_metadata_no_data(self, mock_warning):
         """Test export metadata with no data loaded."""
         if OfficeMetadataGUI is None:
@@ -735,7 +728,7 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         gui.close()
     
-    @patch('src.tools.office_metadata.office_metadata_gui.QMessageBox.information')
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.Modal')
     def test_batch_process_not_implemented(self, mock_info):
         """Test batch process feature (not yet implemented)."""
         if OfficeMetadataGUI is None:
@@ -752,7 +745,7 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         gui.close()
     
-    @patch('src.tools.office_metadata.office_metadata_gui.QMessageBox.information')
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.Modal')
     def test_security_scan_no_file(self, mock_info):
         """Test security scan with no file loaded."""
         if OfficeMetadataGUI is None:
@@ -785,7 +778,7 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         gui.close()
     
-    @patch('src.tools.office_metadata.office_metadata_gui.QMessageBox.information')
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.Modal')
     def test_add_custom_property_not_implemented(self, mock_info):
         """Test add custom property feature (not yet implemented)."""
         if OfficeMetadataGUI is None:
@@ -802,7 +795,7 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         gui.close()
     
-    @patch('src.tools.office_metadata.office_metadata_gui.QMessageBox.information')
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.Modal')
     def test_remove_custom_property_not_implemented(self, mock_info):
         """Test remove custom property feature (not yet implemented)."""
         if OfficeMetadataGUI is None:
@@ -819,7 +812,7 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         gui.close()
     
-    @patch('src.tools.office_metadata.office_metadata_gui.QMessageBox.information')
+    @patch('src.tools.metadata.office_metadata.office_metadata_gui.Modal')
     def test_save_metadata_no_file(self, mock_info):
         """Test save metadata with no file open."""
         if OfficeMetadataGUI is None:
@@ -844,13 +837,13 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         test_error = "Test error message"
         
-        with patch('src.tools.office_metadata.office_metadata_gui.QMessageBox.critical') as mock_critical:
+        with patch('src.tools.metadata.office_metadata.office_metadata_gui.Modal') as mock_critical:
             gui.handle_error(test_error)
             
             # Verify critical error dialog shown
             mock_critical.assert_called_once()
             args = mock_critical.call_args[0]
-            self.assertIn(test_error, args[2])
+            self.assertIn(test_error, args[1])
         
         # Verify status updated
         self.assertIn("Error", gui.status_label.text())
@@ -866,13 +859,13 @@ class TestOfficeMetadataGUI(unittest.TestCase):
         
         # Show progress bar
         gui.progress_bar.setVisible(True)
-        self.assertTrue(gui.progress_bar.isVisible())
-        
+        self.assertFalse(gui.progress_bar.isHidden())
+
         # Call worker finished
         gui.worker_finished()
-        
+
         # Verify progress bar hidden
-        self.assertFalse(gui.progress_bar.isVisible())
+        self.assertTrue(gui.progress_bar.isHidden())
         
         gui.close()
 

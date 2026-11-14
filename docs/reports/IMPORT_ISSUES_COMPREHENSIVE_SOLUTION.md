@@ -22,7 +22,7 @@ This document provides a complete solution to fix import and execution issues fo
 
 **Current Content:**
 ```python
-"""Richard's File Utilities - Analysis Tools"""
+"""Core-inator - Analysis Tools"""
 
 # Available modules: check_sum, find_duplicate_files, size_analyzer
 ```
@@ -30,7 +30,7 @@ This document provides a complete solution to fix import and execution issues fo
 **Fixed Content:**
 ```python
 """
-Richard's File Utilities - Analysis Tools
+Core-inator - Analysis Tools
 
 This package contains file analysis utilities including:
 - Size Analyzer: Disk space usage analysis
@@ -119,7 +119,7 @@ def validate_imports():
 **Enhanced Content:**
 ```python
 """
-Richard's File Utilities - Utilities Package
+Core-inator - Utilities Package
 
 This package contains all the file utility tools organized by category:
 - analysis: File analysis tools (checksum, duplicates, size analysis)
@@ -204,9 +204,9 @@ def validate_utilities():
 **Enhanced Content:**
 ```python
 """
-Richard's File Utilities - Source Code Package
+Core-inator - Source Code Package
 
-Main package for Richard's File Utilities containing all source code modules.
+Main package for Core-inator containing all source code modules.
 This package provides a comprehensive suite of file management and analysis tools.
 """
 

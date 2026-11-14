@@ -1,7 +1,7 @@
-# Richard's File Utilities - Virtual Environment Setup
+# coreinator - Virtual Environment Setup
 # Activate the virtual environment for this project
 
-Write-Host "Activating Richard's File Utilities Python Environment..." -ForegroundColor Green
+Write-Host "Activating coreinator Python Environment..." -ForegroundColor Green
 
 # Get the script directory
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path

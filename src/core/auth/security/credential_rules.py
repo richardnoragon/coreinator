@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import string
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable, Set
 
 
 class PasswordValidationError(ValueError):
@@ -25,7 +25,7 @@ class PasswordPolicy:
     min_length: int = 12
     required_classes: int = 3
     breached_passwords: Iterable[str] | None = None
-    _denylist: Set[str] = field(init=False, repr=False, default_factory=set)
+    _denylist: set[str] = field(init=False, repr=False, default_factory=set)
 
     def __post_init__(self) -> None:
         if self.min_length < 1:
@@ -54,12 +54,12 @@ class PasswordPolicy:
         classes = self._count_character_classes(password)
         if classes < self.required_classes:
             raise PasswordValidationError(
-                (
+                
                     "Password must include at least "
                     f"{self.required_classes} character classes (upper, "
                     "lower, digit, symbol) while meeting the minimum length "
                     f"of {self.min_length} characters"
-                )
+                
             )
 
         if self._denylist and password.lower() in self._denylist:

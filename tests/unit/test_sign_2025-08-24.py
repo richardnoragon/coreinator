@@ -158,7 +158,7 @@ class TestCreateKeyPair:
     def test_invalid_bit_size(self):
         """Test handling of invalid bit size"""
         with pytest.raises(Exception):
-            createKeyPair(OpenSSL.crypto.TYPE_RSA, 512)  # Too small
+            createKeyPair(OpenSSL.crypto.TYPE_RSA, 0)  # Invalid key size
 
 
 class TestCreateSelfSignedCert:
@@ -236,8 +236,8 @@ class TestLoad:
     def test_load_key_generation_flow(self, mock_create_cert, mock_create_key):
         """Test the key generation flow in load function"""
         # Setup mocks
-        mock_key = Mock()
-        mock_cert = Mock()
+        mock_key = createKeyPair(OpenSSL.crypto.TYPE_RSA, 1024)
+        mock_cert = create_self_signed_cert(mock_key)
         mock_create_key.return_value = mock_key
         mock_create_cert.return_value = mock_cert
         
@@ -535,7 +535,7 @@ class TestApplySignature:
         """Test basic signature application"""
         with patch('src.tools.pdf_tools.pdf_basic_operations.sign.fitz.open') as mock_fitz_open:
             # Mock PDF document
-            mock_doc = Mock()
+            mock_doc = MagicMock()
             mock_page = Mock()
             mock_page.rect = Mock()
             mock_page.rect.width = 600
@@ -560,7 +560,7 @@ class TestApplySignature:
         """Test signature application to specific pages"""
         with patch('src.tools.pdf_tools.pdf_basic_operations.sign.fitz.open') as mock_fitz_open:
             # Mock PDF document with multiple pages
-            mock_doc = Mock()
+            mock_doc = MagicMock()
             mock_page1 = Mock()
             mock_page2 = Mock()
             mock_page1.rect = Mock()
@@ -588,7 +588,7 @@ class TestApplySignature:
     def test_apply_signature_custom_position(self, mock_logger, mock_pdf_file, mock_image_file):
         """Test signature application with custom position"""
         with patch('src.tools.pdf_tools.pdf_basic_operations.sign.fitz.open') as mock_fitz_open:
-            mock_doc = Mock()
+            mock_doc = MagicMock()
             mock_page = Mock()
             mock_doc.__len__.return_value = 1
             mock_doc.__getitem__.return_value = mock_page

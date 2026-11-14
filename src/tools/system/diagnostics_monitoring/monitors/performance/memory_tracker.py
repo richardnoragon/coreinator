@@ -21,7 +21,7 @@ except ImportError:
     PSUTIL_AVAILABLE = False
     psutil = None
 
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 @dataclass
@@ -67,7 +67,7 @@ class MemoryTracker:
             platform_impl: Platform-specific implementation
         """
         self.platform_impl = platform_impl
-        self._last_swap_stats = None
+        self._last_swap_stats: Optional[Dict[str, Any]] = None
         self._swap_rate_history: List[Dict[str, float]] = []
         self._memory_pressure_history: List[float] = []
 
@@ -263,7 +263,7 @@ class MemoryTracker:
         try:
             # Base pressure from memory usage percentage
             memory_percent = memory_info.get("memory_percent", 0)
-            pressure = memory_percent
+            pressure = float(memory_percent)
 
             # Increase pressure if swap is being used heavily
             swap_percent = memory_info.get("swap_percent", 0)
@@ -414,7 +414,7 @@ class MemoryTracker:
         Returns:
             Dict containing detailed memory breakdown
         """
-        breakdown = {}
+        breakdown: Dict[str, Any] = {}
 
         try:
             if PSUTIL_AVAILABLE:

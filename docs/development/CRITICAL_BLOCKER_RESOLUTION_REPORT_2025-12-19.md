@@ -67,7 +67,7 @@ Verified Import Test:
 **Pattern**: References to cleaned-up modules from 176,938 deletions
 
 ```
-CRITICAL: RFU components missing: No module named 'src.rfu.file_explorer'
+CRITICAL: Core-inator components missing: No module named 'src.rfu.file_explorer'
 ModuleNotFoundError: No module named 'src.rfu.file_explorer'
 ```
 

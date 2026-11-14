@@ -21,6 +21,7 @@ Version: 1.0.0
 
 import hashlib
 import json
+import logging
 import sqlite3
 import threading
 import time
@@ -28,14 +29,18 @@ from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 from uuid import UUID
+
+from src.core.clock import local_now
 
 from ..exceptions.advanced_folders_exceptions import (
     CacheException,
     ValidationException,
 )
-from ..models.folder_configuration import SearchParameters
+from ..models.search_parameters import SearchParameters
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -47,14 +52,14 @@ class CacheEntry:
     created_time: datetime
     expires_time: datetime
     access_count: int = 0
-    last_access_time: datetime = field(default_factory=datetime.now)
+    last_access_time: datetime = field(default_factory=local_now)
     size_bytes: int = 0
-    folder_id: Optional[UUID] = None
-    search_hash: Optional[str] = None
+    folder_id: UUID | None = None
+    search_hash: str | None = None
 
     def is_expired(self) -> bool:
         """Check if cache entry is expired."""
-        return datetime.now() > self.expires_time
+        return local_now() > self.expires_time
 
     def is_valid(self) -> bool:
         """Check if cache entry is valid (not expired)."""
@@ -63,9 +68,9 @@ class CacheEntry:
     def update_access(self) -> None:
         """Update access statistics."""
         self.access_count += 1
-        self.last_access_time = datetime.now()
+        self.last_access_time = local_now()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "key": self.key,
@@ -99,7 +104,7 @@ class CacheStatistics:
         if self.total_requests > 0:
             self.hit_rate = (self.cache_hits / self.total_requests) * 100
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "total_requests": self.total_requests,
@@ -132,7 +137,7 @@ class LRUCache:
         self._lock = threading.RLock()
         self._current_memory_bytes = 0
 
-    def get(self, key: str) -> Optional[CacheEntry]:
+    def get(self, key: str) -> CacheEntry | None:
         """Get entry from cache."""
         with self._lock:
             if key in self._cache:
@@ -185,7 +190,7 @@ class LRUCache:
             self._cache.clear()
             self._current_memory_bytes = 0
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get cache statistics."""
         with self._lock:
             return {
@@ -221,7 +226,7 @@ class LRUCache:
     def _evict_least_recently_used(self) -> bool:
         """Evict least recently used entry."""
         if self._cache:
-            key, _ = self._cache.popitem(last=False)
+            self._cache.popitem(last=False)
             return True
         return False
 
@@ -233,7 +238,7 @@ class LRUCache:
             # Add overhead for metadata
             metadata_size = 200  # Approximate overhead
             return data_size + metadata_size
-        except Exception:
+        except (TypeError, ValueError, RecursionError):
             # Fallback size estimation
             return 1024  # 1KB default
 
@@ -252,7 +257,7 @@ class DatabaseCache:
         self._lock = threading.RLock()
         self._init_database()
 
-    def get(self, key: str) -> Optional[CacheEntry]:
+    def get(self, key: str) -> CacheEntry | None:
         """Get entry from database cache."""
         with self._lock:
             try:
@@ -295,9 +300,9 @@ class DatabaseCache:
                         )
             except Exception as e:
                 raise CacheException(
-                    f"Error retrieving cache entry: {str(e)}",
+                    f"Error retrieving cache entry: {e!s}",
                     context={"key": key, "db_path": str(self.db_path)},
-                )
+                ) from e
         return None
 
     def put(self, key: str, entry: CacheEntry) -> bool:
@@ -329,9 +334,9 @@ class DatabaseCache:
                     return True
             except Exception as e:
                 raise CacheException(
-                    f"Error storing cache entry: {str(e)}",
+                    f"Error storing cache entry: {e!s}",
                     context={"key": key, "db_path": str(self.db_path)},
-                )
+                ) from e
         return False
 
     def remove(self, key: str) -> bool:
@@ -345,8 +350,8 @@ class DatabaseCache:
                     return cursor.rowcount > 0
             except Exception as e:
                 raise CacheException(
-                    f"Error removing cache entry: {str(e)}", context={"key": key}
-                )
+                    f"Error removing cache entry: {e!s}", context={"key": key}
+                ) from e
 
     def cleanup_expired(self) -> int:
         """Remove expired entries from database."""
@@ -358,9 +363,9 @@ class DatabaseCache:
                     )
                     return cursor.rowcount
             except Exception as e:
-                raise CacheException(f"Error cleaning up expired entries: {str(e)}")
+                raise CacheException(f"Error cleaning up expired entries: {e!s}") from e
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get database cache statistics."""
         with self._lock:
             try:
@@ -393,7 +398,7 @@ class DatabaseCache:
                         "database_size_bytes": db_size,
                     }
             except Exception as e:
-                raise CacheException(f"Error getting cache statistics: {str(e)}")
+                raise CacheException(f"Error getting cache statistics: {e!s}") from e
 
     def invalidate_folder_cache(self, folder_id: UUID) -> int:
         """Invalidate all cache entries for a specific folder."""
@@ -407,9 +412,9 @@ class DatabaseCache:
                     return cursor.rowcount
             except Exception as e:
                 raise CacheException(
-                    f"Error invalidating folder cache: {str(e)}",
+                    f"Error invalidating folder cache: {e!s}",
                     context={"folder_id": str(folder_id)},
-                )
+                ) from e
 
     def _init_database(self) -> None:
         """Initialize database schema."""
@@ -437,9 +442,9 @@ class DatabaseCache:
                 )
         except Exception as e:
             raise CacheException(
-                f"Error initializing cache database: {str(e)}",
+                f"Error initializing cache database: {e!s}",
                 context={"db_path": str(self.db_path)},
-            )
+            ) from e
 
 
 class SearchResultCache:
@@ -454,7 +459,7 @@ class SearchResultCache:
         self,
         memory_cache_size: int = 1000,
         memory_cache_mb: int = 100,
-        db_cache_path: Optional[str] = None,
+        db_cache_path: str | None = None,
         default_ttl_minutes: int = 30,
         cleanup_interval_minutes: int = 15,
         enable_prefetching: bool = True,
@@ -483,18 +488,25 @@ class SearchResultCache:
 
         # Statistics
         self.statistics = CacheStatistics()
-        self._access_times: List[float] = []
+        self._access_times: list[float] = []
         self._lock = threading.RLock()
 
         # Background cleanup
-        self._last_cleanup = datetime.now()
-        self._cleanup_thread = None
+        self._last_cleanup = local_now()
+        self._cleanup_thread: threading.Thread | None = None
         self._shutdown_event = threading.Event()
 
         # Cache warming sets
-        self._warm_cache_keys: Set[str] = set()
+        self._warm_cache_keys: set[str] = set()
 
-    def get(self, key: str) -> Optional[Any]:
+    def _record_access_time(self, start_time: float) -> None:
+        """Record the duration (seconds) of a cache lookup."""
+        self._access_times.append(time.time() - start_time)
+        # Keep a bounded window so long-running sessions don't grow unbounded.
+        if len(self._access_times) > 1000:
+            del self._access_times[:-1000]
+
+    def get(self, key: str) -> Any | None:
         """
         Get cached result by key.
 
@@ -539,9 +551,9 @@ class SearchResultCache:
         self,
         key: str,
         data: Any,
-        ttl: Optional[timedelta] = None,
-        folder_id: Optional[UUID] = None,
-        search_parameters: Optional[SearchParameters] = None,
+        ttl: timedelta | None = None,
+        folder_id: UUID | None = None,
+        search_parameters: SearchParameters | None = None,
     ) -> bool:
         """
         Cache search result.
@@ -560,7 +572,7 @@ class SearchResultCache:
             ttl = self.default_ttl
 
         # Create cache entry
-        now = datetime.now()
+        now = local_now()
         entry = CacheEntry(
             key=key,
             data=data,
@@ -588,7 +600,8 @@ class SearchResultCache:
             if self.database_cache:
                 try:
                     db_success = self.database_cache.put(key, entry)
-                except Exception:
+                except CacheException:
+                    logger.debug("Database cache put failed", exc_info=True)
                     db_success = False
 
             # Update statistics
@@ -658,10 +671,10 @@ class SearchResultCache:
                 try:
                     with sqlite3.connect(self.database_cache.db_path) as conn:
                         conn.execute("DELETE FROM search_results_cache")
-                except Exception:
-                    pass
+                except sqlite3.Error:
+                    logger.debug("Database cache clear failed", exc_info=True)
 
-    def cleanup(self) -> Dict[str, int]:
+    def cleanup(self) -> dict[str, int]:
         """
         Perform cache cleanup operations.
 
@@ -678,11 +691,11 @@ class SearchResultCache:
                 results["database_expired"] = self.database_cache.cleanup_expired()
 
             # Update cleanup time
-            self._last_cleanup = datetime.now()
+            self._last_cleanup = local_now()
 
             return results
 
-    def warm_cache(self, keys: List[str]) -> None:
+    def warm_cache(self, keys: list[str]) -> None:
         """
         Mark keys for cache warming.
 
@@ -720,41 +733,11 @@ class SearchResultCache:
         """Generate hash for search parameters."""
         try:
             # Create a stable representation of search parameters
-            param_dict = {
-                "query": parameters.query,
-                "search_type": (
-                    parameters.search_type.value if parameters.search_type else None
-                ),
-                "root_paths": (
-                    sorted(parameters.root_paths) if parameters.root_paths else []
-                ),
-                "case_sensitive": parameters.case_sensitive,
-                "include_subdirectories": parameters.include_subdirectories,
-                "file_type_filter": (
-                    {
-                        "include_extensions": (
-                            sorted(parameters.file_type_filter.include_extensions)
-                            if parameters.file_type_filter.include_extensions
-                            else []
-                        ),
-                        "exclude_extensions": (
-                            sorted(parameters.file_type_filter.exclude_extensions)
-                            if parameters.file_type_filter.exclude_extensions
-                            else []
-                        ),
-                        "mime_types": (
-                            sorted(parameters.file_type_filter.mime_types)
-                            if parameters.file_type_filter.mime_types
-                            else []
-                        ),
-                    }
-                    if parameters.file_type_filter
-                    else None
-                ),
-            }
+            param_dict = parameters.to_dict()
             key_json = json.dumps(param_dict, sort_keys=True, default=str)
             return hashlib.sha256(key_json.encode()).hexdigest()[:16]
         except Exception:
+            logger.debug("Structured search hash failed", exc_info=True)
             return hashlib.sha256(str(parameters).encode()).hexdigest()[:16]
 
     def start_background_cleanup(self) -> None:
@@ -777,7 +760,7 @@ class SearchResultCache:
         while not self._shutdown_event.is_set():
             try:
                 # Check if cleanup is needed
-                if datetime.now() - self._last_cleanup >= self.cleanup_interval:
+                if local_now() - self._last_cleanup >= self.cleanup_interval:
                     self.cleanup()
 
                 # Sleep for a short interval
@@ -785,12 +768,13 @@ class SearchResultCache:
 
             except Exception:
                 # Continue running even if cleanup fails
+                logger.exception("Background cache cleanup failed")
                 self._shutdown_event.wait(timeout=60.0)
 
 
 def create_cache_key(
     search_parameters: SearchParameters,
-    additional_context: Optional[Dict[str, Any]] = None,
+    additional_context: dict[str, Any] | None = None,
 ) -> str:
     """
     Create standardized cache key for search parameters.
@@ -803,59 +787,8 @@ def create_cache_key(
         Generated cache key
     """
     try:
-        # Base parameters
-        key_components = {
-            "query": search_parameters.query or "",
-            "search_type": (
-                search_parameters.search_type.value
-                if search_parameters.search_type
-                else None
-            ),
-            "root_paths": (
-                sorted(search_parameters.root_paths)
-                if search_parameters.root_paths
-                else []
-            ),
-            "case_sensitive": search_parameters.case_sensitive,
-            "include_subdirs": search_parameters.include_subdirectories,
-        }
-
-        # File type filter
-        if search_parameters.file_type_filter:
-            key_components["file_filter"] = {
-                "include_ext": search_parameters.file_type_filter.include_extensions
-                or [],
-                "exclude_ext": search_parameters.file_type_filter.exclude_extensions
-                or [],
-                "mime_types": search_parameters.file_type_filter.mime_types or [],
-            }
-
-        # Size filter
-        if search_parameters.size_filter:
-            key_components["size_filter"] = {
-                "min_size": search_parameters.size_filter.min_size_bytes,
-                "max_size": search_parameters.size_filter.max_size_bytes,
-            }
-
-        # Date filter
-        if search_parameters.date_filter:
-            key_components["date_filter"] = {
-                "start_date": (
-                    search_parameters.date_filter.start_date.isoformat()
-                    if search_parameters.date_filter.start_date
-                    else None
-                ),
-                "end_date": (
-                    search_parameters.date_filter.end_date.isoformat()
-                    if search_parameters.date_filter.end_date
-                    else None
-                ),
-                "filter_type": (
-                    search_parameters.date_filter.filter_type.value
-                    if search_parameters.date_filter.filter_type
-                    else None
-                ),
-            }
+        # Base parameters (to_dict() is deterministic and covers all filters)
+        key_components: dict[str, Any] = search_parameters.to_dict()
 
         # Additional context
         if additional_context:
@@ -869,6 +802,6 @@ def create_cache_key(
 
     except Exception as e:
         raise ValidationException(
-            f"Error creating cache key: {str(e)}",
+            f"Error creating cache key: {e!s}",
             context={"search_parameters": str(search_parameters)},
-        )
+        ) from e

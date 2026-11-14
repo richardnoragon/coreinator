@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Diagnostics Monitoring System provides comprehensive cross-platform system monitoring capabilities for Richard's File Utilities. It implements four essential monitoring tools with real-time data collection, historical analysis, configurable alerts, and unified dashboard interface.
+The Diagnostics Monitoring System provides comprehensive cross-platform system monitoring capabilities for coreinator. It implements four essential monitoring tools with real-time data collection, historical analysis, configurable alerts, and unified dashboard interface.
 
 ## Architecture
 
@@ -348,19 +348,19 @@ graph TB
     L --> D
 ```
 
-## Integration with RFU Hub
+## Integration with coreinator Hub
 
 ### Main Hub Integration
-- **Diagnostics Button**: Add to main RFU Hub interface
-- **Consistent Styling**: Use RFU's BaseWindow and theme system
+- **Diagnostics Button**: Add to main coreinator Hub interface
+- **Consistent Styling**: Use coreinator's BaseWindow and theme system
 - **Error Handling**: Integrate with existing error_handler
-- **Logging**: Use RFU's LogManager for all operations
+- **Logging**: Use coreinator's LogManager for all operations
 - **Configuration**: Extend existing ConfigManager
 
 ### Configuration Integration
-- **Settings Management**: Store settings in RFU configuration
+- **Settings Management**: Store settings in coreinator configuration
 - **User Preferences**: Integrate with user preference system
-- **Theme Support**: Support all RFU themes and appearance settings
+- **Theme Support**: Support all coreinator themes and appearance settings
 
 ## Performance Considerations
 
@@ -400,7 +400,7 @@ graph TB
 
 ### Integration Testing
 - **GUI Integration**: Test GUI components and interactions
-- **RFU Integration**: Verify integration with main RFU Hub
+- **coreinator Integration**: Verify integration with main coreinator Hub
 - **Data Flow Testing**: Test complete data collection and storage
 - **Alert System Testing**: Verify alert generation and delivery
 
@@ -425,4 +425,4 @@ graph TB
 - **Scripting Support**: PowerShell/bash script integration
 - **Third-party Integration**: Integration with external monitoring tools
 
-This design provides a comprehensive framework for implementing a robust, cross-platform diagnostics monitoring system that integrates seamlessly with Richard's File Utilities while providing powerful system monitoring capabilities with real-time updates, historical analysis, and configurable alerting.
+This design provides a comprehensive framework for implementing a robust, cross-platform diagnostics monitoring system that integrates seamlessly with coreinator while providing powerful system monitoring capabilities with real-time updates, historical analysis, and configurable alerting.

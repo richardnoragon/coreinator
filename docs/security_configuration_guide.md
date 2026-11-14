@@ -1,8 +1,8 @@
-# RFU Hub Security Framework - Security Configuration Guide
+# Core-inator Hub Security Framework - Security Configuration Guide
 
 ## Overview
 
-This guide provides comprehensive instructions for configuring the security features of the RFU Hub Security Framework, covering encryption settings, PII detection rules, permission management, audit logging, and operational security best practices.
+This guide provides comprehensive instructions for configuring the security features of the Core-inator Hub Security Framework, covering encryption settings, PII detection rules, permission management, audit logging, and operational security best practices.
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ This guide provides comprehensive instructions for configuring the security feat
 
 ## Security Configuration Overview
 
-The RFU Hub Security Framework provides multiple layers of configurable security:
+The Core-inator Hub Security Framework provides multiple layers of configurable security:
 
 ### Security Layers
 - **Encryption Layer:** AES-256-GCM with PBKDF2 key derivation

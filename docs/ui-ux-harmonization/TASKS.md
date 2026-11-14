@@ -240,7 +240,7 @@ All items are Phase 1.3 deliverables. Each is a **hard blocker** for the depende
 ### P1-D02 — Create `ISSUE_SEVERITY_RUBRIC.md`
 - [x] **Path:** `docs/ui-ux-harmonization/ISSUE_SEVERITY_RUBRIC.md`
 - [x] Four severity levels: Critical, High, Medium, Low
-- [x] Each level: description, examples from RFU context, action required (block release / fix before sign-off / fix in follow-up / note)
+- [x] Each level: description, examples from Core-inator context, action required (block release / fix before sign-off / fix in follow-up / note)
 - [x] Critical level definition must be consistent with §5.5 "critical regression" definition in Guide
 - **Done when:** A reviewer can classify any found issue without ambiguity; Critical definition matches Guide §5.5
 - **Completed:** April 2026

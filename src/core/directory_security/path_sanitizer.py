@@ -1,5 +1,5 @@
 """
-Path Sanitizer for RFU Hub
+Path Sanitizer for coreinator Hub
 
 Sanitizes directory paths to prevent security vulnerabilities
 while preserving functionality.
@@ -9,10 +9,9 @@ Date: 2024
 Version: 1.0.0
 """
 
+import logging
 import os
 import re
-import logging
-from typing import Optional
 
 
 class PathSanitizer:
@@ -117,8 +116,8 @@ class PathSanitizer:
 
             return sanitized
 
-        except Exception as e:
-            self.logger.error(f"Path sanitization failed: {e}")
+        except Exception:
+            self.logger.exception('Path sanitization failed')
             # Return a safe fallback
             return self._create_safe_fallback(directory_path)
 
@@ -151,8 +150,8 @@ class PathSanitizer:
 
             return sanitized
 
-        except Exception as e:
-            self.logger.error(f"Display sanitization failed: {e}")
+        except Exception:
+            self.logger.exception('Display sanitization failed')
             return "***SANITIZATION_ERROR***"
 
     def sanitize_for_logging(self, directory_path: str) -> str:
@@ -177,8 +176,8 @@ class PathSanitizer:
 
             return sanitized
 
-        except Exception as e:
-            self.logger.error(f"Logging sanitization failed: {e}")
+        except Exception:
+            self.logger.exception('Logging sanitization failed')
             return "***LOG_SANITIZATION_ERROR***"
 
     def _sanitize_component(self, component: str) -> str:
@@ -238,7 +237,7 @@ class PathSanitizer:
         # Windows user paths
         path = re.sub(
             r"\\Users\\[^\\]+\\",
-            "\\Users\\[USER]\\",
+            r"\\Users\\[USER]\\",
             path,
             flags=re.IGNORECASE,
         )
@@ -260,7 +259,7 @@ class PathSanitizer:
 
         # Replace potentially sensitive directory names
         components = anonymized.split(os.sep)
-        anonymized_components = []
+        anonymized_components: list[str] = []
 
         for component in components:
             if not component:
@@ -306,7 +305,7 @@ class PathSanitizer:
             else:  # Unix-like
                 return "/"
 
-        except Exception:
+        except (TypeError, IndexError):
             # Ultimate fallback
             if os.name == "nt":
                 return "C:\\"
@@ -346,14 +345,11 @@ class PathSanitizer:
 
             # Check for very long components
             components = directory_path.split(os.sep)
-            if any(
+            return not any(
                 len(comp) > self.max_component_length for comp in components
-            ):
-                return False
+            )
 
-            return True
-
-        except Exception:
+        except (TypeError, AttributeError):
             return False
 
     def get_sanitization_report(
@@ -369,7 +365,7 @@ class PathSanitizer:
         Returns:
             Dictionary with sanitization report
         """
-        report = {
+        report: dict[str, object] = {
             "original_length": len(original_path),
             "sanitized_length": len(sanitized_path),
             "changes_made": original_path != sanitized_path,
@@ -400,7 +396,7 @@ class PathSanitizer:
                         report["components_modified"] = True
                         break
 
-        except Exception as e:
+        except (TypeError, AttributeError) as e:
             report["error"] = str(e)
 
         return report

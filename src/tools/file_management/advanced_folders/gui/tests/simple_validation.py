@@ -8,9 +8,12 @@ Author: RFU Development Team
 Version: 1.0.0
 """
 
-import os
+import importlib
+import logging
 import sys
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 # Add the src directory to Python path
 project_root = Path(
@@ -26,6 +29,20 @@ print(f"Python path includes: {src_path}")
 print()
 
 
+def _import_names(module_name: str, *names: str) -> None:
+    """Import *module_name* and check that it defines *names*.
+
+    Raises:
+        ImportError: If the module or one of the names is missing
+    """
+    module = importlib.import_module(module_name)
+    missing = [name for name in names if not hasattr(module, name)]
+    if missing:
+        raise ImportError(
+            f"cannot import name(s) {', '.join(missing)} from {module_name}"
+        )
+
+
 def test_imports():
     """Test that our GUI components can be imported."""
     print("Testing GUI component imports...")
@@ -34,8 +51,8 @@ def test_imports():
 
     # Test PyQt5 import
     try:
-        from PyQt5.QtCore import Qt
-        from PyQt5.QtWidgets import QApplication, QDialog, QWidget
+        _import_names("PyQt5.QtCore", "Qt")
+        _import_names("PyQt5.QtWidgets", "QApplication", "QDialog", "QWidget")
 
         print("✓ PyQt5 imports successful")
     except ImportError as e:
@@ -44,7 +61,12 @@ def test_imports():
 
     # Test constants import
     try:
-        from tools.advanced_folders.gui.constants import Colors, Fonts, Layout
+        _import_names(
+            "src.tools.file_management.advanced_folders.gui.constants",
+            "Colors",
+            "Fonts",
+            "Layout",
+        )
 
         print("✓ Constants module imported successfully")
     except ImportError as e:
@@ -53,8 +75,9 @@ def test_imports():
 
     # Test configuration dialog import
     try:
-        from tools.advanced_folders.gui.configuration_dialog import (
-            FolderConfigurationDialog,
+        _import_names(
+            "src.tools.file_management.advanced_folders.gui.configuration_dialog",
+            "FolderConfigurationDialog",
         )
 
         print("✓ Configuration dialog imported successfully")
@@ -62,19 +85,11 @@ def test_imports():
         errors.append(f"Configuration dialog import failed: {e}")
         print(f"✗ Configuration dialog import failed: {e}")
 
-    # Test config tabs import
-    try:
-        from tools.advanced_folders.gui.config_tabs import GeneralConfigTab
-
-        print("✓ Config tabs imported successfully")
-    except ImportError as e:
-        errors.append(f"Config tabs import failed: {e}")
-        print(f"✗ Config tabs import failed: {e}")
-
     # Test directory browser import
     try:
-        from tools.advanced_folders.gui.directory_browser import (
-            DirectoryBrowserWidget,
+        _import_names(
+            "src.tools.file_management.advanced_folders.gui.directory_browser",
+            "DirectoryBrowserWidget",
         )
 
         print("✓ Directory browser imported successfully")
@@ -95,38 +110,25 @@ def test_basic_instantiation():
         from PyQt5.QtWidgets import QApplication
 
         # Create QApplication if not exists
-        if not QApplication.instance():
-            app = QApplication([])
-        else:
-            app = QApplication.instance()
+        app = QApplication.instance() or QApplication([])
 
         # Test dialog creation
         try:
-            from tools.advanced_folders.gui.configuration_dialog import (
+            from src.tools.file_management.advanced_folders.gui.configuration_dialog import (
                 FolderConfigurationDialog,
             )
 
-            dialog = FolderConfigurationDialog(mode="create")
+            dialog = FolderConfigurationDialog()
             dialog.close()
             print("✓ FolderConfigurationDialog instantiation successful")
         except Exception as e:
+            logger.debug("Validation step failed", exc_info=True)
             errors.append(f"Dialog instantiation failed: {e}")
             print(f"✗ Dialog instantiation failed: {e}")
 
-        # Test tab creation
-        try:
-            from tools.advanced_folders.gui.config_tabs import GeneralConfigTab
-
-            tab = GeneralConfigTab(mode="create")
-            tab.close()
-            print("✓ GeneralConfigTab instantiation successful")
-        except Exception as e:
-            errors.append(f"Tab instantiation failed: {e}")
-            print(f"✗ Tab instantiation failed: {e}")
-
         # Test directory browser creation
         try:
-            from tools.advanced_folders.gui.directory_browser import (
+            from src.tools.file_management.advanced_folders.gui.directory_browser import (
                 DirectoryBrowserWidget,
             )
 
@@ -134,6 +136,7 @@ def test_basic_instantiation():
             browser.close()
             print("✓ DirectoryBrowserWidget instantiation successful")
         except Exception as e:
+            logger.debug("Validation step failed", exc_info=True)
             errors.append(f"Browser instantiation failed: {e}")
             print(f"✗ Browser instantiation failed: {e}")
 
@@ -141,6 +144,7 @@ def test_basic_instantiation():
             app.quit()
 
     except Exception as e:
+        logger.debug("Validation step failed", exc_info=True)
         errors.append(f"QApplication setup failed: {e}")
         print(f"✗ QApplication setup failed: {e}")
 
@@ -154,7 +158,7 @@ def test_constants_validation():
     errors = []
 
     try:
-        from tools.advanced_folders.gui.constants import (
+        from src.tools.file_management.advanced_folders.gui.constants import (
             Colors,
             FileTypes,
             Fonts,
@@ -205,6 +209,7 @@ def test_constants_validation():
         errors.append(f"Constants import failed: {e}")
         print(f"✗ Constants import failed: {e}")
     except Exception as e:
+        logger.debug("Validation step failed", exc_info=True)
         errors.append(f"Constants validation failed: {e}")
         print(f"✗ Constants validation failed: {e}")
 
@@ -221,7 +226,6 @@ def test_file_structure():
     required_files = [
         "constants.py",
         "configuration_dialog.py",
-        "config_tabs.py",
         "directory_browser.py",
     ]
 
@@ -287,6 +291,7 @@ def run_validation_suite():
             else:
                 print(f"✗ {test_name} tests: {len(errors)} errors")
         except Exception as e:
+            logger.debug("Validation step failed", exc_info=True)
             error_msg = f"{test_name} test suite failed: {e}"
             all_errors.append(error_msg)
             print(f"✗ {error_msg}")

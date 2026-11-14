@@ -39,10 +39,10 @@ def test_simple_hub_import():
     """Test that we can import the simple hub."""
     try:
         from src.simple_hub import SimpleRFUHub
-        print("✓ Simple RFU Hub imported successfully")
+        print("✓ Simple Core-inator Hub imported successfully")
         return True
     except ImportError as e:
-        print(f"✗ Simple RFU Hub import failed: {e}")
+        print(f"✗ Simple Core-inator Hub import failed: {e}")
         return False
 
 def test_button_methods():
@@ -74,7 +74,7 @@ def test_button_methods():
         return False
 
 if __name__ == "__main__":
-    print("RFU Button Functionality Test")
+    print("Core-inator Button Functionality Test")
     print("=" * 40)
     
     test_tool_imports()

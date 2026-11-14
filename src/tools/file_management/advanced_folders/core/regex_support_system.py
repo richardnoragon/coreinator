@@ -24,15 +24,11 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
-from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Pattern, Set, Tuple, Union
+from re import Pattern
+from typing import Any
 
-from ..exceptions.advanced_folders_exceptions import (
-    PerformanceException,
-    SearchException,
-    ValidationException,
-)
+from ..exceptions.advanced_folders_exceptions import ValidationException
 
 
 class PatternType(Enum):
@@ -70,7 +66,7 @@ class RegexPattern:
     usage_count: int = 0
     total_execution_time_ms: float = 0.0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             "pattern": self.pattern,
@@ -97,15 +93,15 @@ class MatchResult:
 
     pattern: str
     input_text: str
-    matches: List[str]
-    groups: List[Tuple[str, ...]]
-    positions: List[Tuple[int, int]]
+    matches: list[str]
+    groups: list[tuple[str, ...]]
+    positions: list[tuple[int, int]]
     execution_time_ms: float
     success: bool = True
-    error_message: Optional[str] = None
+    error_message: str | None = None
     timeout_occurred: bool = False
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for analysis."""
         return {
             "pattern": self.pattern,
@@ -124,7 +120,7 @@ class PatternValidator(ABC):
     """Abstract base class for regex pattern validators."""
 
     @abstractmethod
-    def validate(self, pattern: str) -> Tuple[bool, Optional[str]]:
+    def validate(self, pattern: str) -> tuple[bool, str | None]:
         """
         Validate a regex pattern.
 
@@ -134,7 +130,6 @@ class PatternValidator(ABC):
         Returns:
             Tuple of (is_valid, error_message)
         """
-        pass
 
     @abstractmethod
     def assess_complexity(self, pattern: str) -> PatternComplexity:
@@ -147,7 +142,6 @@ class PatternValidator(ABC):
         Returns:
             PatternComplexity level
         """
-        pass
 
 
 class SecurityPatternValidator(PatternValidator):
@@ -182,7 +176,7 @@ class SecurityPatternValidator(PatternValidator):
         # Maximum pattern length
         self.max_pattern_length = 1000
 
-    def validate(self, pattern: str) -> Tuple[bool, Optional[str]]:
+    def validate(self, pattern: str) -> tuple[bool, str | None]:
         """Validate pattern for security issues."""
         # Check pattern length
         if len(pattern) > self.max_pattern_length:
@@ -203,7 +197,7 @@ class SecurityPatternValidator(PatternValidator):
         try:
             re.compile(pattern)
         except re.error as e:
-            return False, f"Invalid regex syntax: {str(e)}"
+            return False, f"Invalid regex syntax: {e!s}"
 
         # Check for excessive quantifiers
         quantifier_count = len(re.findall(r"[\+\*\?]", pattern))
@@ -290,12 +284,12 @@ class PerformancePatternValidator(PatternValidator):
         self.max_test_time_ms = 100.0
         self.max_backtrack_steps = 10000
 
-    def validate(self, pattern: str) -> Tuple[bool, Optional[str]]:
+    def validate(self, pattern: str) -> tuple[bool, str | None]:
         """Validate pattern performance characteristics."""
         try:
             compiled_pattern = re.compile(pattern)
         except re.error as e:
-            return False, f"Pattern compilation failed: {str(e)}"
+            return False, f"Pattern compilation failed: {e!s}"
 
         # Test pattern against various inputs
         for test_string in self.test_strings:
@@ -315,9 +309,9 @@ class PerformancePatternValidator(PatternValidator):
                     )
 
             except TimeoutError:
-                return False, f"Pattern timed out during validation"
-            except Exception as e:
-                return False, f"Pattern execution error: {str(e)}"
+                return False, "Pattern timed out during validation"
+            except (ValueError, TypeError, RuntimeError, MemoryError) as e:
+                return False, f"Pattern execution error: {e!s}"
 
         return True, None
 
@@ -335,7 +329,7 @@ class PerformancePatternValidator(PatternValidator):
                     total_time += (time.time() - start_time) * 1000
                 except TimeoutError:
                     return PatternComplexity.DANGEROUS
-                except Exception:
+                except (ValueError, TypeError, RuntimeError, MemoryError):
                     return PatternComplexity.COMPLEX
 
             avg_time = total_time / len(self.test_strings)
@@ -350,6 +344,9 @@ class PerformancePatternValidator(PatternValidator):
                 return PatternComplexity.DANGEROUS
 
         except Exception:
+            self.logger.debug(
+                "Complexity assessment failed for pattern", exc_info=True
+            )
             return PatternComplexity.COMPLEX
 
 
@@ -359,7 +356,7 @@ class TimeoutContext:
     def __init__(self, timeout_seconds: float):
         """Initialize timeout context."""
         self.timeout_seconds = timeout_seconds
-        self.old_handler = None
+        self.old_handler: Any = None
 
     def __enter__(self):
         """Enter timeout context."""
@@ -397,7 +394,7 @@ class RegexPatternManager:
         self.cache_size = cache_size
 
         # Pattern cache
-        self._pattern_cache: Dict[str, RegexPattern] = {}
+        self._pattern_cache: dict[str, RegexPattern] = {}
         self._cache_lock = threading.RLock()
 
         # Validators
@@ -421,7 +418,7 @@ class RegexPatternManager:
         self.logger = logging.getLogger("RFU.RegexPatternManager")
         self.logger.info("Regex pattern manager initialized")
 
-    def _init_pattern_library(self) -> Dict[str, str]:
+    def _init_pattern_library(self) -> dict[str, str]:
         """Initialize library of common useful patterns."""
         return {
             # File extension patterns
@@ -509,11 +506,11 @@ class RegexPatternManager:
             compiled = re.compile(pattern, flags)
         except re.error as e:
             raise ValidationException(
-                f"Regex compilation failed: {str(e)}",
+                f"Regex compilation failed: {e!s}",
                 field_name="regex_pattern",
                 field_value=pattern,
                 validation_rule="regex_syntax",
-            )
+            ) from e
 
         # Create RegexPattern object
         regex_pattern = RegexPattern(
@@ -548,9 +545,9 @@ class RegexPatternManager:
 
     def match(
         self,
-        pattern: Union[str, RegexPattern],
+        pattern: str | RegexPattern,
         text: str,
-        timeout_ms: Optional[float] = None,
+        timeout_ms: float | None = None,
     ) -> MatchResult:
         """
         Execute pattern match with timeout protection.
@@ -625,6 +622,7 @@ class RegexPatternManager:
             )
 
         except Exception as e:
+            self.logger.debug("Pattern execution failed", exc_info=True)
             execution_time_ms = (time.time() - start_time) * 1000
 
             return MatchResult(
@@ -640,11 +638,11 @@ class RegexPatternManager:
 
     def search_files(
         self,
-        file_paths: List[str],
-        pattern: Union[str, RegexPattern],
+        file_paths: list[str],
+        pattern: str | RegexPattern,
         search_content: bool = False,
         max_workers: int = 4,
-    ) -> Dict[str, MatchResult]:
+    ) -> dict[str, MatchResult]:
         """
         Search multiple files using regex pattern.
 
@@ -674,7 +672,7 @@ class RegexPatternManager:
         else:
             regex_pattern = pattern
 
-        def search_file(file_path: str) -> Tuple[str, MatchResult]:
+        def search_file(file_path: str) -> tuple[str, MatchResult]:
             """Search a single file."""
             try:
                 if search_content:
@@ -685,7 +683,7 @@ class RegexPatternManager:
                         ) as f:
                             content = f.read(100000)  # Limit content size
                         search_text = content
-                    except Exception as e:
+                    except OSError as e:
                         return file_path, MatchResult(
                             pattern=regex_pattern.pattern,
                             input_text="",
@@ -694,7 +692,7 @@ class RegexPatternManager:
                             positions=[],
                             execution_time_ms=0.0,
                             success=False,
-                            error_message=f"Failed to read file: {str(e)}",
+                            error_message=f"Failed to read file: {e!s}",
                         )
                 else:
                     # Search filename only
@@ -704,6 +702,9 @@ class RegexPatternManager:
                 return file_path, result
 
             except Exception as e:
+                self.logger.debug(
+                    "Regex search failed for %s", file_path, exc_info=True
+                )
                 return file_path, MatchResult(
                     pattern=regex_pattern.pattern,
                     input_text="",
@@ -728,7 +729,7 @@ class RegexPatternManager:
 
         return results
 
-    def get_pattern_library(self) -> Dict[str, str]:
+    def get_pattern_library(self) -> dict[str, str]:
         """Get the built-in pattern library."""
         return self.pattern_library.copy()
 
@@ -746,7 +747,7 @@ class RegexPatternManager:
 
         self.logger.info(f"Added pattern to library: {name}")
 
-    def get_pattern_from_library(self, name: str) -> Optional[str]:
+    def get_pattern_from_library(self, name: str) -> str | None:
         """
         Get a pattern from the library by name.
 
@@ -758,7 +759,7 @@ class RegexPatternManager:
         """
         return self.pattern_library.get(name)
 
-    def optimize_pattern(self, pattern: str) -> Tuple[str, List[str]]:
+    def optimize_pattern(self, pattern: str) -> tuple[str, list[str]]:
         """
         Suggest optimizations for a regex pattern.
 
@@ -794,9 +795,9 @@ class RegexPatternManager:
 
         return optimized, suggestions
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get pattern manager statistics."""
-        stats = self.usage_stats.copy()
+        stats: dict[str, Any] = dict(self.usage_stats)
 
         # Cache statistics
         with self._cache_lock:
@@ -806,7 +807,7 @@ class RegexPatternManager:
             )
 
             # Pattern complexity distribution
-            complexity_counts = {}
+            complexity_counts: dict[str, int] = {}
             for pattern in self._pattern_cache.values():
                 complexity = pattern.complexity.value
                 complexity_counts[complexity] = (
@@ -815,7 +816,7 @@ class RegexPatternManager:
             stats["complexity_distribution"] = complexity_counts
 
             # Average execution times by complexity
-            complexity_times = {}
+            complexity_times: dict[str, list[float]] = {}
             for pattern in self._pattern_cache.values():
                 if pattern.usage_count > 0:
                     complexity = pattern.complexity.value
@@ -852,7 +853,7 @@ class RegexPatternManager:
 
         self.logger.info("Pattern cache cleared")
 
-    def validate_pattern_security(self, pattern: str) -> Dict[str, Any]:
+    def validate_pattern_security(self, pattern: str) -> dict[str, Any]:
         """
         Comprehensive security validation for a pattern.
 
@@ -862,7 +863,7 @@ class RegexPatternManager:
         Returns:
             Validation report with security assessment
         """
-        report = {
+        report: dict[str, Any] = {
             "pattern": pattern,
             "is_safe": True,
             "risk_level": "low",

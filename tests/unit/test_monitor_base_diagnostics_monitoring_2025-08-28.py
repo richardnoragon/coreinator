@@ -15,37 +15,17 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, Mock, patch
 
-# Add the source directory to the path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+from src.tools.system.diagnostics_monitoring.core.monitor_base import (
+    AlertLevel,
+    MonitorBase,
+    MonitorStatus,
+)
+from src.tools.system.diagnostics_monitoring.core.platform_detector import (
+    get_platform_detector,
+)
 
-try:
-    from src.tools.system.diagnostics_monitoring.core.monitor_base import (
-        AlertLevel, MonitorBase, MonitorStatus)
-    from src.tools.system.diagnostics_monitoring.core.platform_detector import \
-        get_platform_detector
-    IMPORT_SUCCESS = True
-except ImportError as e:
-    print(f"Import error: {e}")
-    IMPORT_SUCCESS = False
-    
-    # Create mock classes for testing
-    class MonitorStatus:
-        STOPPED = "stopped"
-        STARTING = "starting"
-        RUNNING = "running"
-        STOPPING = "stopping"
-        ERROR = "error"
-    
-    class AlertLevel:
-        INFO = "info"
-        WARNING = "warning"
-        CRITICAL = "critical"
-    
-    class MonitorBase:
-        def __init__(self, monitor_name, update_interval=5.0):
-            self.monitor_name = monitor_name
-            self.update_interval = update_interval
-            self.status = MonitorStatus.STOPPED
+# The module is always importable; the legacy ``else`` fallbacks below are dead.
+IMPORT_SUCCESS = True
 
 
 class ConcreteTestMonitor(MonitorBase):
@@ -74,10 +54,11 @@ class ConcreteTestMonitor(MonitorBase):
         self.data_collection_count += 1
         
         # Simulate varying data
-        import random
+        # Deterministic variation between collections
+        offset = (self.data_collection_count % 5) - 2
         data = self.test_data.copy()
-        data["cpu_percent"] += random.uniform(-5, 5)
-        data["memory_percent"] += random.uniform(-3, 3)
+        data["cpu_percent"] += offset
+        data["memory_percent"] += offset / 2
         data["timestamp"] = datetime.now().isoformat()
         data["collection_count"] = self.data_collection_count
         
@@ -137,7 +118,7 @@ class TestMonitorBaseInitialization(unittest.TestCase):
         update_interval = 2.5
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 monitor = ConcreteTestMonitor(monitor_name, update_interval)
                 
                 self.assertEqual(monitor.monitor_name, monitor_name)
@@ -151,7 +132,7 @@ class TestMonitorBaseInitialization(unittest.TestCase):
     def test_default_parameters(self):
         """Test initialization with default parameters."""
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 monitor = ConcreteTestMonitor()
                 
                 self.assertEqual(monitor.monitor_name, "TestMonitor")
@@ -166,7 +147,7 @@ class TestMonitorBaseInitialization(unittest.TestCase):
             mock_detector = Mock()
             mock_detector.is_supported.return_value = True
             
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector', return_value=mock_detector):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector', return_value=mock_detector):
                 monitor = ConcreteTestMonitor()
                 
                 self.assertEqual(monitor.platform_detector, mock_detector)
@@ -182,7 +163,7 @@ class TestMonitorBaseInitialization(unittest.TestCase):
         def create_monitor(index):
             try:
                 if IMPORT_SUCCESS:
-                    with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+                    with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                         monitor = ConcreteTestMonitor(f"Monitor{index}")
                         monitors.append(monitor)
                 else:
@@ -215,7 +196,7 @@ class TestMonitorBaseDataCollection(unittest.TestCase):
         self.test_timestamp = datetime.now()
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 self.monitor = ConcreteTestMonitor()
         else:
             self.monitor = ConcreteTestMonitor()
@@ -324,7 +305,7 @@ class TestMonitorBaseLifecycle(unittest.TestCase):
         self.test_timestamp = datetime.now()
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector') as mock_detector:
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector') as mock_detector:
                 mock_detector.return_value.is_supported.return_value = True
                 self.monitor = ConcreteTestMonitor()
         else:
@@ -451,7 +432,7 @@ class TestMonitorBaseErrorHandling(unittest.TestCase):
         self.test_timestamp = datetime.now()
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 self.monitor = ConcreteTestMonitor()
         else:
             self.monitor = ConcreteTestMonitor()
@@ -464,7 +445,7 @@ class TestMonitorBaseErrorHandling(unittest.TestCase):
                 raise Exception("Data collection failed")
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 error_monitor = ErrorMonitor()
         else:
             error_monitor = ErrorMonitor()
@@ -481,7 +462,7 @@ class TestMonitorBaseErrorHandling(unittest.TestCase):
                 raise Exception("Validation failed")
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 error_monitor = ValidationErrorMonitor()
         else:
             error_monitor = ValidationErrorMonitor()
@@ -498,7 +479,7 @@ class TestMonitorBaseErrorHandling(unittest.TestCase):
                 raise Exception("Health check failed")
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 error_monitor = HealthErrorMonitor()
         else:
             error_monitor = HealthErrorMonitor()
@@ -563,7 +544,7 @@ class TestMonitorBaseCallbacks(unittest.TestCase):
         self.test_timestamp = datetime.now()
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 self.monitor = ConcreteTestMonitor()
         else:
             self.monitor = ConcreteTestMonitor()
@@ -671,7 +652,7 @@ class TestMonitorBaseStatusAndProperties(unittest.TestCase):
         self.test_timestamp = datetime.now()
         
         if IMPORT_SUCCESS:
-            with patch('utilities.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
+            with patch('src.tools.system.diagnostics_monitoring.core.monitor_base.get_platform_detector'):
                 self.monitor = ConcreteTestMonitor()
         else:
             self.monitor = ConcreteTestMonitor()

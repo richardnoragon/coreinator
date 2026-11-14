@@ -28,4 +28,4 @@ FACTORY_DEFAULTS: dict = {
 }
 
 
-__all__ = ["get_platform_font_family", "FACTORY_DEFAULTS"]
+__all__ = ["FACTORY_DEFAULTS", "get_platform_font_family"]

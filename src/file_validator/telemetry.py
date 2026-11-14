@@ -1,8 +1,6 @@
 """Telemetry helpers for centralized file validator."""
 from __future__ import annotations
 
-from typing import Optional
-
 from src.log_manager import get_log_manager
 
 from .models import ValidationResult
@@ -11,7 +9,7 @@ from .models import ValidationResult
 def emit_validation_event(
     validation: ValidationResult,
     *,
-    workflow: Optional[str] = None,
+    workflow: str | None = None,
 ) -> None:
     """Emit a structured telemetry record for a validation result."""
     logger = get_log_manager().get_logger("file_validator.telemetry")

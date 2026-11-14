@@ -1,0 +1,5 @@
+# Full-tool validation on Python 3.12; preserve application dependency pins.
+-r ../requirements.txt
+# Match the existing release gate's lint tool.
+ruff==0.16.9
+types-toml==0.10.8.20240310

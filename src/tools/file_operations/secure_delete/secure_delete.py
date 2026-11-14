@@ -1,135 +1,71 @@
 #!/usr/bin/env python3
 """
-Enhanced Secure Delete Tool for Richard's File Utilities
+Enhanced Secure Delete Tool for coreinator
 
 A comprehensive secure delete utility with menu integration and military-grade secure deletion.
 Implements DoD 5220.22-M, Gutmann Method, and cryptographic overwrite patterns.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import contextlib
 import hashlib
 import logging
 import os
 import secrets
 import sys
-import threading
 import time
+from collections.abc import Callable
 from enum import Enum
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import ClassVar
 
-try:
-    from PyQt5.QtWidgets import (
-        QApplication,
-        QCheckBox,
-        QComboBox,
-        QFileDialog,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QLineEdit,
-        QListWidget,
-        QMainWindow,
-        QMessageBox,
-        QProgressBar,
-        QPushButton,
-        QSpinBox,
-        QVBoxLayout,
-        QWidget,
-    )
+from PyQt5.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QMessageBox,
+    QProgressBar,
+    QVBoxLayout,
+    QWidget,
+)
 
-    from src.gui.themes import ThemeManager, token
-except ImportError:
-    print("PyQt5 not available. Please install PyQt5.")
-    sys.exit(1)
+from src.core.file_ops.secure_delete_safety import (
+    DeletionPlan,
+    UnsafeTargetError,
+    describe_unsafe,
+    open_for_overwrite,
+    parse_hex_pattern,
+    plan_deletion,
+)
+from src.core.guardian import register_gui_component
+from src.core.security_preferences import apply_secure_delete_defaults
+from src.gui.components.buttons import (
+    DestructiveButton,
+    SecondaryButton,
+)
+from src.gui.components.modal import ConfirmationModal, Modal
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow as _StandardWindow
+from src.gui.telemetry import emit_telemetry
+from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import SecureDelete as _SDStrings
 
-# Import StandardWindow for menu integration
-try:
-    import sys
+# Legacy availability flags (kept for compatibility; dependencies always ship).
+STANDARD_WINDOW_AVAILABLE = True
+_CP_AVAILABLE = True
 
-    # Add project root to path for StandardWindow import
-    project_root = os.path.dirname(
-        os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-    )
-    if project_root not in sys.path:
-        sys.path.insert(0, project_root)
-
-    from src.gui.standard_window import StandardWindow
-
-    STANDARD_WINDOW_AVAILABLE = True
-except ImportError:
-    # Fallback for standalone execution
-    StandardWindow = QMainWindow
-    STANDARD_WINDOW_AVAILABLE = False
-
-
-# ---------------------------------------------------------------------------
-# GRD-1a: Guardian registration (graceful no-op when guardian absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
-
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
+logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# TEL: Telemetry helpers (graceful no-op when telemetry absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
-
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# STR: Centralised string constants with fallback (P1-C15 / STR-1)
-# ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import SecureDelete as _SDStrings
-except ImportError:
-
-    class _SDStrings:  # type: ignore[no-redef]
-        TITLE = "Secure Delete"
-        WINDOW_TITLE = "Secure Delete — RFU"
-        LOADING = "Loading Secure Delete…"
-        ERR_INIT_FAILED = (
-            "Could not start Secure Delete. "
-            "Please try again or restart the application."
-        )
-        ERR_DELETE_FAILED = (
-            "Secure deletion failed. "
-            "Check that you have permission to delete the selected files."
-        )
-        ERR_NO_FILES = "No files selected for deletion."
-
-
-# ---------------------------------------------------------------------------
-# CP: Shared UI components (graceful fallback when unavailable)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.components.buttons import (
-        DestructiveButton,
-        PrimaryButton,
-        SecondaryButton,
-    )
-    from src.gui.components.modal import ConfirmationModal, Modal
-    from src.gui.components.toast import ToastNotification
-
-    _CP_AVAILABLE = True
-except ImportError:
-    DestructiveButton = PrimaryButton = SecondaryButton = None  # type: ignore[assignment,misc]
-    Modal = ConfirmationModal = None  # type: ignore[assignment,misc]
-    ToastNotification = None
-    _CP_AVAILABLE = False
+def _emit_telemetry(event_type, **kw):
+    """TEL: forward telemetry events to the shared emitter."""
+    emit_telemetry(event_type, **kw)
 
 
 # Deletion method constants to avoid string literal duplication
@@ -159,7 +95,7 @@ class SecureDeleteResult:
         message: str = "",
         files_processed: int = 0,
         bytes_processed: int = 0,
-        errors: Optional[List[str]] = None,
+        errors: list[str] | None = None,
         verification_passed: bool = True,
     ):
         self.success = success
@@ -169,13 +105,16 @@ class SecureDeleteResult:
         self.errors = errors or []
         self.verification_passed = verification_passed
         self.duration = 0.0
+        self.skipped: list[str] = []
+        self.symlinks_removed = 0
+        self.directories_removed = 0
 
 
 class SecureDeleteEngine:
     """Core secure deletion engine with military-grade algorithms."""
 
     # Gutmann Method patterns (35 passes)
-    GUTMANN_PATTERNS = [
+    GUTMANN_PATTERNS: ClassVar[list[int | None]] = [
         # Pass 1-4: Random patterns
         None,
         None,
@@ -218,9 +157,9 @@ class SecureDeleteEngine:
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
-    def __init__(self, progress_callback: Optional[Callable[[int, str], None]] = None):
+    def __init__(self, progress_callback: Callable[[int, str], None] | None = None):
         """Initialize the secure delete engine.
 
         Args:
@@ -229,6 +168,7 @@ class SecureDeleteEngine:
         """
         self.progress_callback = progress_callback
         self.cancel_requested = False
+        self._last_written_digest: bytes | None = None
         self.logger = logging.getLogger(__name__)
 
         # Configure logging
@@ -243,19 +183,27 @@ class SecureDeleteEngine:
 
     def secure_delete_files(
         self,
-        file_paths: List[str],
+        file_paths: list[str],
         method: DeletionMethod,
         verify: bool = True,
+        custom_pattern: bytes | None = None,
     ) -> SecureDeleteResult:
-        """Securely delete multiple files or directories.
+        """Securely delete files and folders.
+
+        Symbolic links are removed without touching their targets; special
+        files and files with several hard links are skipped (reported in
+        ``result.errors``).  Selected folders are removed bottom-up once the
+        items inside them have been deleted.
 
         Args:
-            file_paths: List of file or directory paths to delete
-            method: Deletion method to use
-            verify: Whether to verify deletion completeness
+            file_paths: Files or directories to delete.
+            method: Deletion method to use.
+            verify: Re-read each file after the last pass and check that it
+                holds exactly what that pass wrote.
+            custom_pattern: Byte pattern for ``DeletionMethod.CUSTOM_PATTERN``.
 
         Returns:
-            SecureDeleteResult with operation details
+            SecureDeleteResult with operation details.
         """
         start_time = time.time()
         result = SecureDeleteResult()
@@ -264,47 +212,50 @@ class SecureDeleteEngine:
             self.logger.info(
                 f"Starting secure deletion with method: " f"{method.value}"
             )
+            if method == DeletionMethod.CUSTOM_PATTERN and not custom_pattern:
+                result.success = False
+                result.message = "Custom Pattern needs a hex byte pattern (e.g. DE AD BE EF)"
+                result.errors.append(result.message)
+                return result
 
-            # Expand directories to individual files
-            all_files = self._expand_file_paths(file_paths, result)
-            if not all_files:
+            plan = plan_deletion(list(file_paths))
+            result.errors.extend(plan.missing)
+            result.errors.extend(plan.skipped)
+            result.skipped = list(plan.skipped)
+            if plan.is_empty:
                 return self._handle_no_files_result(result)
 
             # Process files
             processed_files, processed_bytes = self._process_file_deletion(
-                all_files, method, verify, result
+                plan.files, method, verify, result, custom_pattern
             )
-
-            # Clean up empty directories
-            self._cleanup_empty_directories(file_paths)
+            links_removed = self._remove_symlinks(plan.symlinks, result)
+            dirs_removed = self._remove_directories(plan.directories, result)
+            result.symlinks_removed = links_removed
+            result.directories_removed = dirs_removed
 
             # Finalize results
             return self._finalize_deletion_result(
                 result,
                 processed_files,
                 processed_bytes,
-                len(all_files),
+                len(plan.files),
                 start_time,
+                plan,
             )
 
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — surfaced via result object; deletion fails gracefully
+        except Exception as e:  # ERR: non-fatal — surfaced via result object
+            logger.exception("Secure deletion failed")
             return self._handle_deletion_error(result, e)
 
     def _expand_file_paths(
-        self, file_paths: List[str], result: SecureDeleteResult
-    ) -> List[str]:
-        """Expand directory paths to individual files."""
-        all_files = []
-        for path in file_paths:
-            if os.path.isdir(path):
-                all_files.extend(self._get_files_recursive(path))
-            elif os.path.isfile(path):
-                all_files.append(path)
-            else:
-                result.errors.append(f"Path not found: {path}")
-        return all_files
+        self, file_paths: list[str], result: SecureDeleteResult
+    ) -> list[str]:
+        """Expand directory paths to the regular files that are safe to wipe."""
+        plan = plan_deletion(list(file_paths))
+        result.errors.extend(plan.missing)
+        result.errors.extend(plan.skipped)
+        return plan.files
 
     def _handle_no_files_result(self, result: SecureDeleteResult) -> SecureDeleteResult:
         """Handle case when no valid files are found."""
@@ -314,14 +265,18 @@ class SecureDeleteEngine:
 
     def _process_file_deletion(
         self,
-        all_files: List[str],
+        all_files: list[str],
         method: DeletionMethod,
         verify: bool,
         result: SecureDeleteResult,
+        custom_pattern: bytes | None = None,
     ) -> tuple:
         """Process deletion of all files and return counts."""
         total_files = len(all_files)
-        total_bytes = sum(os.path.getsize(f) for f in all_files if os.path.exists(f))
+        total_bytes = 0
+        for f in all_files:
+            with contextlib.suppress(OSError):
+                total_bytes += os.lstat(f).st_size
 
         self._update_progress(
             0,
@@ -339,37 +294,70 @@ class SecureDeleteEngine:
                 break
 
             try:
-                file_size = (
-                    os.path.getsize(file_path) if os.path.exists(file_path) else 0
-                )
-
                 self._update_progress(
-                    int((processed_files / total_files) * 100),
+                    int((processed_files / total_files) * 100) if total_files else 0,
                     f"Deleting: {os.path.basename(file_path)}",
                 )
 
-                file_result = self._secure_delete_file(file_path, method, verify)
+                file_result = self._secure_delete_file(
+                    file_path, method, verify, custom_pattern
+                )
 
                 if file_result.success:
                     processed_files += 1
-                    processed_bytes += file_size
-                else:
-                    result.errors.extend(file_result.errors)
+                    processed_bytes += file_result.bytes_processed
+                result.errors.extend(file_result.errors)
+                if not file_result.verification_passed:
+                    result.verification_passed = False
 
             except (
                 Exception
             ) as e:  # ERR: non-fatal — file skipped; error added to result.errors
-                error_msg = f"Error deleting {file_path}: {str(e)}"
+                error_msg = f"Error deleting {file_path}: {e!s}"
                 result.errors.append(error_msg)
-                self.logger.error(error_msg)
+                self.logger.exception(error_msg)
 
         return processed_files, processed_bytes
 
-    def _cleanup_empty_directories(self, file_paths: List[str]):
-        """Clean up empty directories after file deletion."""
-        for path in file_paths:
-            if os.path.isdir(path):
-                self._remove_empty_directories(path)
+    def _remove_symlinks(self, links: list[str], result: SecureDeleteResult) -> int:
+        """Unlink symbolic links themselves; their targets are never opened."""
+        removed = 0
+        for link in links:
+            if self.cancel_requested:
+                break
+            try:
+                if not os.path.islink(link):
+                    result.errors.append(
+                        f"Skipped {link}: it is no longer a symbolic link"
+                    )
+                    continue
+                os.unlink(link)
+                removed += 1
+                self.logger.info(f"Removed symbolic link (target untouched): {link}")
+            except OSError as e:
+                result.errors.append(f"Failed to remove symbolic link {link}: {e!s}")
+        return removed
+
+    def _remove_directories(
+        self, directories: list[str], result: SecureDeleteResult
+    ) -> int:
+        """Remove walked folders bottom-up; non-empty folders are kept and reported."""
+        removed = 0
+        for directory in directories:
+            if self.cancel_requested:
+                break
+            try:
+                if os.path.islink(directory) or not os.path.isdir(directory):
+                    continue
+                os.rmdir(directory)
+                removed += 1
+                self.logger.info(f"Removed folder: {directory}")
+            except OSError as e:
+                result.errors.append(
+                    f"Kept folder {directory}: {e.strerror or e} "
+                    "(it still contains skipped or undeleted items)"
+                )
+        return removed
 
     def _finalize_deletion_result(
         self,
@@ -378,23 +366,39 @@ class SecureDeleteEngine:
         processed_bytes: int,
         total_files: int,
         start_time: float,
+        plan: DeletionPlan | None = None,
     ) -> SecureDeleteResult:
         """Finalize deletion result with statistics."""
         result.files_processed = processed_files
         result.bytes_processed = processed_bytes
         result.duration = time.time() - start_time
 
-        if processed_files == total_files:
+        extras = []
+        if result.symlinks_removed:
+            extras.append(
+                f"{result.symlinks_removed} symbolic link(s) removed, targets untouched"
+            )
+        if result.directories_removed:
+            extras.append(f"{result.directories_removed} folder(s) removed")
+        extra_text = f"; {'; '.join(extras)}" if extras else ""
+
+        everything_done = processed_files == total_files and not result.errors
+        if result.message == "Operation cancelled by user":
+            result.success = False
+        elif everything_done:
             result.success = True
             result.message = (
                 f"Successfully deleted {processed_files} "
-                f"files ({self._format_bytes(processed_bytes)})"
+                f"files ({self._format_bytes(processed_bytes)}){extra_text}"
             )
         else:
             result.success = False
+            skipped = len(result.skipped)
             result.message = (
                 f"Partially completed: {processed_files}/"
                 f"{total_files} files deleted"
+                + (f"; {skipped} item(s) skipped" if skipped else "")
+                + extra_text
             )
 
         self._update_progress(100, result.message)
@@ -405,15 +409,19 @@ class SecureDeleteEngine:
     ) -> SecureDeleteResult:
         """Handle critical deletion errors."""
         result.success = False
-        result.message = f"Critical error during deletion: {str(error)}"
+        result.message = f"Critical error during deletion: {error!s}"
         result.errors.append(result.message)
         self.logger.error(result.message)
         return result
 
     def _secure_delete_file(
-        self, file_path: str, method: DeletionMethod, verify: bool
+        self,
+        file_path: str,
+        method: DeletionMethod,
+        verify: bool,
+        custom_pattern: bytes | None = None,
     ) -> SecureDeleteResult:
-        """Securely delete a single file."""
+        """Securely delete a single regular file (never through a symlink)."""
         result = SecureDeleteResult()
 
         try:
@@ -421,12 +429,23 @@ class SecureDeleteEngine:
             if not self._validate_file_for_deletion(file_path, result):
                 return result
 
-            file_size = os.path.getsize(file_path)
-            passes = self._get_deletion_passes(method)
+            reason = describe_unsafe(file_path, os.lstat(file_path))
+            if reason:
+                result.success = False
+                result.errors.append(reason)
+                return result
 
-            # Execute overwrite passes
+            file_size = os.lstat(file_path).st_size
+            passes = self._get_deletion_passes(method, custom_pattern)
+            self._last_written_digest = None
+
+            # Execute overwrite passes; never remove a file whose overwrite failed
             if not self._execute_overwrite_passes(file_path, passes):
-                result.errors.append(f"Overwrite passes failed for {file_path}")
+                result.success = False
+                result.errors.append(
+                    f"Overwrite passes failed for {file_path}; file was NOT deleted"
+                )
+                return result
 
             # Verify overwrite if requested
             if verify and not self._verify_overwrite(file_path):
@@ -436,12 +455,15 @@ class SecureDeleteEngine:
             # Final deletion
             return self._perform_final_deletion(file_path, file_size, result)
 
+        except UnsafeTargetError as e:
+            result.success = False
+            result.errors.append(str(e))
         except (
             Exception
         ) as e:  # ERR: non-fatal — file skipped; error added to result.errors
             result.success = False
-            result.errors.append(f"Error processing {file_path}: {str(e)}")
-            self.logger.error(f"Error processing {file_path}: {str(e)}")
+            result.errors.append(f"Error processing {file_path}: {e!s}")
+            self.logger.exception(f'Error processing {file_path}')
 
         return result
 
@@ -461,8 +483,14 @@ class SecureDeleteEngine:
 
         return True
 
-    def _get_deletion_passes(self, method: DeletionMethod) -> List:
-        """Get the appropriate deletion passes for the method."""
+    def _get_deletion_passes(
+        self, method: DeletionMethod, custom_pattern: bytes | None = None
+    ) -> list:
+        """Get the overwrite passes for the method.
+
+        Each pass is ``None`` (cryptographically random data), an ``int``
+        (a single repeated byte) or ``bytes`` (a repeated byte sequence).
+        """
         if method == DeletionMethod.SINGLE_PASS:
             return [None]  # Single random pass
         elif method == DeletionMethod.DOD_5220_22_M:
@@ -471,10 +499,12 @@ class SecureDeleteEngine:
             return [None] * 7  # 7 random passes
         elif method == DeletionMethod.GUTMANN_METHOD:
             return self.GUTMANN_PATTERNS
-        else:  # Custom pattern
-            return [None] * 3  # Default to 3 random passes
+        # Custom pattern: one pass of the user's byte sequence, repeated.
+        if not custom_pattern:
+            raise ValueError("Custom Pattern needs a hex byte pattern")
+        return [bytes(custom_pattern)]
 
-    def _execute_overwrite_passes(self, file_path: str, passes: List) -> bool:
+    def _execute_overwrite_passes(self, file_path: str, passes: list) -> bool:
         """Execute all overwrite passes for a file."""
         for pass_num, pattern in enumerate(passes, 1):
             if self.cancel_requested:
@@ -497,40 +527,48 @@ class SecureDeleteEngine:
             result.bytes_processed = file_size
             self.logger.info(f"Successfully deleted: {file_path}")
         except OSError as e:
-            result.errors.append(f"Failed to remove file {file_path}: {str(e)}")
+            result.errors.append(f"Failed to remove file {file_path}: {e!s}")
             result.success = False
 
         return result
 
+    @staticmethod
+    def _pattern_chunk(pattern: int | bytes | None, offset: int, length: int) -> bytes:
+        if pattern is None:
+            return secrets.token_bytes(length)
+        if isinstance(pattern, int):
+            return bytes([pattern]) * length
+        start = offset % len(pattern)
+        reps = (start + length) // len(pattern) + 1
+        return (pattern * reps)[start : start + length]
+
     def _overwrite_file(
         self,
         file_path: str,
-        pattern: Optional[int],
+        pattern: int | bytes | None,
         pass_num: int,
         total_passes: int,
     ) -> bool:
-        """Overwrite a file with the specified pattern."""
-        try:
-            file_size = os.path.getsize(file_path)
+        """Overwrite a file in place with the given pattern.
 
-            with open(file_path, "r+b") as f:
+        The file is opened without following symlinks and must be a regular
+        file with a single hard link (see ``safety.open_for_overwrite``).
+        """
+        try:
+            fd = open_for_overwrite(file_path)
+            digest = hashlib.sha256()
+            with os.fdopen(fd, "r+b") as f:
+                file_size = os.fstat(f.fileno()).st_size
                 bytes_written = 0
-                chunk_size = min(1024 * 1024, file_size)  # 1MB chunks
+                chunk_size = 1024 * 1024  # 1MB chunks
 
                 while bytes_written < file_size:
                     if self.cancel_requested:
                         return False
 
-                    remaining = file_size - bytes_written
-                    current_chunk = min(chunk_size, remaining)
-
-                    # Generate data for this chunk
-                    if pattern is None:
-                        # Random data using cryptographically secure generator
-                        data = secrets.token_bytes(current_chunk)
-                    else:
-                        # Specific pattern
-                        data = bytes([pattern] * current_chunk)
+                    current_chunk = min(chunk_size, file_size - bytes_written)
+                    data = self._pattern_chunk(pattern, bytes_written, current_chunk)
+                    digest.update(data)
 
                     f.seek(bytes_written)
                     f.write(data)
@@ -547,67 +585,53 @@ class SecureDeleteEngine:
                         f"{os.path.basename(file_path)} ({file_progress}%)",
                     )
 
+            self._last_written_digest = digest.digest()
             return True
 
+        except UnsafeTargetError as e:
+            self.logger.warning(str(e))
+            return False
         except (
             Exception
-        ) as e:  # ERR: non-fatal — returns False; overwrite pass fails; file skipped
-            self.logger.error(f"Error overwriting {file_path}: {str(e)}")
+        ):  # ERR: non-fatal — returns False; overwrite pass fails; file skipped
+            self.logger.exception(f'Error overwriting {file_path}')
             return False
 
     def _verify_overwrite(self, file_path: str) -> bool:
-        """Verify that the file has been properly overwritten."""
+        """Check the file now holds exactly what the last overwrite pass wrote."""
+        expected = self._last_written_digest
+        if expected is None:
+            return False
         try:
-            # Read the file and check for patterns
-            with open(file_path, "rb") as f:
-                # Check first and last chunks for obvious patterns
-                f.seek(0)
-                first_chunk = f.read(1024)
-
-                f.seek(-1024, 2)  # Seek to last 1024 bytes
-                last_chunk = f.read(1024)
-
-                # Basic verification: check for obvious non-random patterns
-                for chunk in [first_chunk, last_chunk]:
-                    if len(set(chunk)) < 10:  # Too few unique bytes
-                        return False
-
-            return True
+            fd = open_for_overwrite(file_path)
+            digest = hashlib.sha256()
+            with os.fdopen(fd, "rb") as f:
+                for block in iter(lambda: f.read(1024 * 1024), b""):
+                    digest.update(block)
+            return digest.digest() == expected
 
         except (
             Exception
-        ) as e:  # ERR: non-fatal — returns False; verification fails; reported in result
-            self.logger.error(f"Error verifying {file_path}: {str(e)}")
+        ):  # ERR: non-fatal — returns False; verification fails; reported in result
+            self.logger.exception(f'Error verifying {file_path}')
             return False
 
-    def _get_files_recursive(self, directory: str) -> List[str]:
-        """Get all files in a directory recursively."""
-        files = []
-        try:
-            for root, dirs, filenames in os.walk(directory):
-                for filename in filenames:
-                    files.append(os.path.join(root, filename))
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — logged only; affected files excluded from list
-            self.logger.error(f"Error scanning directory {directory}: {str(e)}")
-
-        return files
+    def _get_files_recursive(self, directory: str) -> list[str]:
+        """Regular single-link files under *directory* (symlinks not followed)."""
+        return plan_deletion([directory]).files
 
     def _remove_empty_directories(self, directory: str):
-        """Remove empty directories after file deletion."""
-        try:
-            for root, dirs, files in os.walk(directory, topdown=False):
-                if not files and not dirs:
-                    try:
-                        os.rmdir(root)
-                        self.logger.info(f"Removed empty directory: {root}")
-                    except OSError:
-                        pass  # Directory not empty or permission denied
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — logged only; directory cleanup incomplete
-            self.logger.error(f"Error cleaning up directories: {str(e)}")
+        """Remove *directory* and its sub-folders bottom-up where they are empty.
+
+        Symlinked folders are never descended into.
+        """
+        plan = plan_deletion([directory])
+        for root in plan.directories:
+            try:
+                os.rmdir(root)
+                self.logger.info(f"Removed empty directory: {root}")
+            except OSError:
+                self.logger.debug("Folder not removed: %s", root, exc_info=True)
 
     def _update_progress(self, percentage: int, message: str):
         """Update progress through callback."""
@@ -616,8 +640,8 @@ class SecureDeleteEngine:
                 self.progress_callback(percentage, message)
             except (
                 Exception
-            ) as e:  # ERR: non-fatal — logged only; progress callback error ignored
-                self.logger.error(f"Error in progress callback: {str(e)}")
+            ):  # ERR: non-fatal — logged only; progress callback error ignored
+                self.logger.exception('Error in progress callback')
 
     def _format_bytes(self, bytes_count: int) -> str:
         """Format byte count for display."""
@@ -634,7 +658,7 @@ class SecureDeleteEngine:
         self.logger.info("Cancellation requested")
 
 
-class SecureDeleteGUI(StandardWindow):
+class SecureDeleteGUI(_StandardWindow):
     """Main window for Secure Delete operations."""
 
     def __init__(self, hub_instance=None):
@@ -654,38 +678,43 @@ class SecureDeleteGUI(StandardWindow):
 
             self._logger = get_log_manager().get_logger("SecureDeleteGUI")
         except Exception:  # ERR: non-fatal — logger fallback to module logger
+            logger.debug("Log manager unavailable; using std logging", exc_info=True)
             self._logger = logging.getLogger("SecureDeleteGUI")
 
         self.selected_files = []
         self.init_ui()
+        make_central_widget_scrollable(self)
         if STANDARD_WINDOW_AVAILABLE:
             self._setup_menu_callbacks()
         register_gui_component(
-            self, tool_id="secure_delete", recovery_callback=self.degraded_fallback
+            self, tool_id="secure_delete", recovery_callback=self._degraded_recovery
         )
         _emit_telemetry("ui_view_load", tool_id="secure_delete")
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply deferred (TH-4c/4d)
+        # stylesheets applied at init; live re-apply deferred (TH-4c/4d)
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return hasattr(self, "files_list") and self.files_list is not None
-        except Exception:
+        except (AttributeError, RuntimeError):
             return False
 
     def degraded_fallback(self) -> None:
         """Enter degraded / read-only state (GRD-3b)."""
-        try:
+        with contextlib.suppress(AttributeError):
             self._logger.warning("SecureDeleteGUI entering degraded mode")
-        except Exception:
-            pass
         _emit_telemetry(
             "ui_error_event", tool_id="secure_delete", error_type="degraded"
         )
+
+    def _degraded_recovery(self) -> bool:
+        """Guardian recovery hook: enter degraded mode, report not recovered."""
+        self.degraded_fallback()
+        return False
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -708,9 +737,10 @@ class SecureDeleteGUI(StandardWindow):
             <li><b>Multiple Pass Deletion</b>: 1-35 overwrite passes for maximum security</li>
             <li><b>DoD Standards</b>: DoD 5220.22-M compliant deletion patterns</li>
             <li><b>Random Overwriting</b>: Cryptographically secure random data patterns</li>
-            <li><b>Directory Deletion</b>: Secure deletion of entire directory structures</li>
-            <li><b>Free Space Wiping</b>: Clean unallocated disk space</li>
-            <li><b>Verification</b>: Optional verification of deletion success</li>
+            <li><b>Directory Deletion</b>: Wipes every file in the folder, then removes the
+            folder and its sub-folders bottom-up</li>
+            <li><b>Verification</b>: Optionally re-reads each file after the last pass and checks it
+            holds exactly what that pass wrote</li>
         </ul>
 
         <h3>🔒 Deletion Methods</h3>
@@ -719,7 +749,18 @@ class SecureDeleteGUI(StandardWindow):
             <li><b>DoD 5220.22-M</b>: 3-pass DoD standard (0x00, 0xFF, random)</li>
             <li><b>Gutmann Method</b>: 35-pass algorithm for ultimate security</li>
             <li><b>Random Pattern</b>: Multiple passes with cryptographic random data</li>
-            <li><b>Custom Pattern</b>: User-defined overwrite patterns</li>
+            <li><b>Custom Pattern</b>: One pass of a byte sequence you enter as hex
+            (e.g. <code>DE AD BE EF</code>, up to 64 bytes), repeated across the file</li>
+        </ul>
+
+        <h3>🔗 Links and special files</h3>
+        <ul>
+            <li><b>Symbolic links</b> are never followed: the link itself is removed and the file or
+            folder it points to is left untouched.</li>
+            <li><b>Files with several hard links</b> are skipped (overwriting them would destroy the
+            data under their other names); the folder holding them is kept.</li>
+            <li><b>Special files</b> (pipes, sockets, devices) are skipped.</li>
+            <li>Each skipped item is listed in the result.</li>
         </ul>
 
         <h3>⚠️ Important Warnings</h3>
@@ -731,19 +772,12 @@ class SecureDeleteGUI(StandardWindow):
             <li><b>System Files</b>: Never delete critical system files</li>
         </ul>
 
-        <p><b>Note:</b> This tool provides a foundation for secure deletion. Full implementation
-        requires system-level integration and may need additional libraries for optimal security.</p>
+        <p><b>Note:</b> Free-space wiping is not provided. On SSDs and copy-on-write or journaling
+        file systems an in-place overwrite cannot guarantee that every old copy of the data is gone;
+        use full-disk encryption for those.</p>
         """
 
-        if Modal:
-            Modal("Secure Delete Tool - Help", help_text, ["OK"], parent=self).exec_()
-        else:
-            msg_box = QMessageBox()
-            _ui_bind(msg_box, 'setWindowTitle', 'Legacy.sdd9c04de56e60646')
-            msg_box.setTextFormat(1)  # Rich text format
-            msg_box.setText(help_text)
-            msg_box.setStandardButtons(QMessageBox.Ok)
-            msg_box.exec_()
+        Modal("Secure Delete Tool - Help", help_text, ["OK"], parent=self).exec_()
 
     def show_preferences(self):
         """Show Secure Delete preferences."""
@@ -756,10 +790,7 @@ class SecureDeleteGUI(StandardWindow):
             "• Logging and audit preferences\n\n"
             "Advanced preferences coming soon!"
         )
-        if Modal:
-            Modal("Secure Delete Preferences", _msg, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Secure Delete Preferences", _msg)
+        Modal("Secure Delete Preferences", _msg, ["OK"], parent=self).exec_()
 
     def refresh_view(self):
         """Refresh the current view."""
@@ -789,8 +820,8 @@ class SecureDeleteGUI(StandardWindow):
         # Add header
         header_label = _ui_widget(QLabel, 'Legacy.s4e58f5daf4a42190', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -798,7 +829,7 @@ class SecureDeleteGUI(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -811,12 +842,12 @@ class SecureDeleteGUI(StandardWindow):
         # Selection buttons
         button_layout = QHBoxLayout()
 
-        _SB = SecondaryButton if SecondaryButton else QPushButton
+        _SB = SecondaryButton
         self.select_files_button = _SB("Select Files")
         self.select_files_button.clicked.connect(self.select_files)
         button_layout.addWidget(self.select_files_button)
 
-        _SB2 = SecondaryButton if SecondaryButton else QPushButton
+        _SB2 = SecondaryButton
         self.select_folder_button = _SB2("Select Folder")
         self.select_folder_button.clicked.connect(self.select_folder)
         button_layout.addWidget(self.select_folder_button)
@@ -826,11 +857,12 @@ class SecureDeleteGUI(StandardWindow):
         # Selected files list
         self.files_list = QListWidget()
         _ui_bind(self.files_list, 'setAccessibleName', 'Legacy.sa24e25f381e65223')
-        self.files_list.setMaximumHeight(120)
+        # The list (not the label) takes any extra height when maximised.
+        self.files_list.setMinimumHeight(80)
         file_layout.addWidget(_ui_widget(QLabel, 'Legacy.sfde0eecd8fde1c09', 'setText'))
-        file_layout.addWidget(self.files_list)
+        file_layout.addWidget(self.files_list, 1)
 
-        layout.addWidget(file_group)
+        layout.addWidget(file_group, 1)
 
         # Add security options
         security_group = _ui_widget(QGroupBox, 'Legacy.s01175bc59247161e', 'setTitle')
@@ -855,6 +887,22 @@ class SecureDeleteGUI(StandardWindow):
         method_layout.addWidget(self.method_combo)
         security_layout.addLayout(method_layout)
 
+        # Custom pattern entry (only used by "Custom Pattern")
+        pattern_layout = QHBoxLayout()
+        self.custom_pattern_label = QLabel("Custom pattern (hex bytes):")
+        pattern_layout.addWidget(self.custom_pattern_label)
+        self.custom_pattern_edit = QLineEdit()
+        self.custom_pattern_edit.setPlaceholderText("e.g. DE AD BE EF")
+        self.custom_pattern_edit.setAccessibleName("Custom overwrite pattern")
+        self.custom_pattern_edit.setAccessibleDescription(
+            "Hex bytes written repeatedly over each file when Custom Pattern is selected"
+        )
+        self.custom_pattern_label.setBuddy(self.custom_pattern_edit)
+        pattern_layout.addWidget(self.custom_pattern_edit)
+        security_layout.addLayout(pattern_layout)
+        self.method_combo.currentTextChanged.connect(self._update_custom_pattern_state)
+        self._update_custom_pattern_state(self.method_combo.currentText())
+
         # Verification option
         self.verify_deletion = _ui_widget(QCheckBox, 'Legacy.sb6057c3313ed0b85', 'setText')
         self.verify_deletion.setChecked(True)
@@ -871,6 +919,8 @@ class SecureDeleteGUI(StandardWindow):
         self.dry_run_checkbox.setMinimumHeight(44)
         _ui_bind(self.dry_run_checkbox, 'setToolTip', 'Legacy.sdabf450a88437ff5')
         security_layout.addWidget(self.dry_run_checkbox)
+        # Initial dry-run / verify / method come from Security Preferences.
+        apply_secure_delete_defaults(self)
 
         layout.addWidget(security_group)
 
@@ -891,18 +941,12 @@ class SecureDeleteGUI(StandardWindow):
         # Add action buttons
         action_layout = QHBoxLayout()
 
-        if DestructiveButton:
-            self.delete_button = DestructiveButton("🗑️ Secure Delete")
-            self.delete_button.set_confirmation_callback(self._confirm_secure_delete)
-            self.delete_button.action_confirmed.connect(self._execute_secure_delete)
-        else:
-            self.delete_button = _ui_widget(QPushButton, 'Legacy.sc43fea12a4202e80', 'setText')
-            _ui_bind(self.delete_button, 'setAccessibleName', 'Legacy.sa68b7c47f7880c04')
-            self.delete_button.setMinimumHeight(44)
-            self.delete_button.clicked.connect(self.secure_delete)
+        self.delete_button = DestructiveButton("🗑️ Secure Delete")
+        self.delete_button.set_confirmation_callback(self._confirm_secure_delete)
+        self.delete_button.action_confirmed.connect(self._execute_secure_delete)
         action_layout.addWidget(self.delete_button)
 
-        _SB3 = SecondaryButton if SecondaryButton else QPushButton
+        _SB3 = SecondaryButton
         self.clear_button = _SB3("Clear Selection")
         self.clear_button.clicked.connect(self.clear_selection)
         action_layout.addWidget(self.clear_button)
@@ -943,13 +987,49 @@ class SecureDeleteGUI(StandardWindow):
             CUSTOM_PATTERN_METHOD: DeletionMethod.CUSTOM_PATTERN,
         }.get(self.method_combo.currentText(), DeletionMethod.DOD_5220_22_M)
 
+    def _update_custom_pattern_state(self, method_text: str) -> None:
+        enabled = method_text == CUSTOM_PATTERN_METHOD
+        self.custom_pattern_edit.setEnabled(enabled)
+        self.custom_pattern_label.setEnabled(enabled)
+
+    def _custom_pattern(self) -> bytes | None:
+        """Parsed custom pattern; raises ValueError with a user-facing message."""
+        if self._selected_deletion_method() != DeletionMethod.CUSTOM_PATTERN:
+            return None
+        return parse_hex_pattern(self.custom_pattern_edit.text())
+
+    @staticmethod
+    def _plan_summary(plan: DeletionPlan) -> str:
+        lines = [
+            f"Files to overwrite and delete: {len(plan.files)}",
+            f"Symbolic links to remove (targets untouched): {len(plan.symlinks)}",
+            f"Folders to remove once empty: {len(plan.directories)}",
+        ]
+        problems = plan.missing + plan.skipped
+        if problems:
+            lines.append(f"Skipped / not found: {len(problems)}")
+            lines.extend(f"  • {msg}" for msg in problems[:20])
+            if len(problems) > 20:
+                lines.append(f"  … and {len(problems) - 20} more")
+        return "\n".join(lines)
+
     def _confirm_secure_delete(self):
         if not self.selected_files:
             QMessageBox.warning(self, "Secure Delete", "Select files before continuing.")
             return False
+        try:
+            pattern = self._custom_pattern()
+        except ValueError as exc:
+            QMessageBox.warning(self, "Secure Delete", f"Invalid custom pattern: {exc}")
+            return False
+        method_text = self.method_combo.currentText()
+        if pattern is not None:
+            method_text += f" ({pattern.hex(' ').upper()})"
+        plan = plan_deletion(list(self.selected_files))
         summary = (f"Selected items: {len(self.selected_files)}\n"
-                   f"Method: {self.method_combo.currentText()}\n"
-                   + "\n".join(str(path) for path in self.selected_files[:100]))
+                   f"Method: {method_text}\n"
+                   + "\n".join(str(path) for path in self.selected_files[:100])
+                   + "\n\n" + self._plan_summary(plan))
         if self.dry_run_checkbox.isChecked():
             QMessageBox.information(self, "Dry Run Preview", "No files will be changed.\n" + summary)
             return False
@@ -958,30 +1038,47 @@ class SecureDeleteGUI(StandardWindow):
                                  confirm_text="Delete Permanently", parent=self).exec_() == QDialog.Accepted
 
     def _execute_secure_delete(self):
-        self._perform_secure_deletion(self._selected_deletion_method(), self.verify_deletion.isChecked())
+        try:
+            pattern = self._custom_pattern()
+        except ValueError as exc:
+            QMessageBox.warning(self, "Secure Delete", f"Invalid custom pattern: {exc}")
+            return
+        self._perform_secure_deletion(
+            self._selected_deletion_method(), self.verify_deletion.isChecked(), pattern
+        )
 
     def secure_delete(self):
         if self._confirm_secure_delete():
             self._execute_secure_delete()
 
-    def _perform_secure_deletion(self, method: DeletionMethod, verify: bool):
-        from src.gui.background_task import BackgroundTask
+    def _perform_secure_deletion(
+        self, method: DeletionMethod, verify: bool, custom_pattern: bytes | None = None
+    ):
         from PyQt5.QtCore import QObject, pyqtSignal
+
+        from src.gui.background_task import BackgroundTask
         if not hasattr(self, '_deletion_task'):
             class Progress(QObject):
                 changed = pyqtSignal(int, str)
             self._deletion_progress_signals = Progress(self)
             self._deletion_progress_signals.changed.connect(self._deletion_progress)
-            layout = getattr(self, 'main_layout', None) or self.centralWidget().layout()
+            central = self.centralWidget()
+            layout = getattr(self, 'main_layout', None) or (
+                central.layout() if central is not None else None
+            )
             self._deletion_task = BackgroundTask(self, 'secure-delete', layout,
                 [self.delete_button, self.select_files_button, self.select_folder_button,
-                 self.clear_button, self.method_combo, self.verify_deletion, self.dry_run_checkbox])
+                 self.clear_button, self.method_combo, self.verify_deletion, self.dry_run_checkbox,
+                 self.custom_pattern_edit])
         engine = SecureDeleteEngine(self._deletion_progress_signals.changed.emit)
         self._deletion_task.cancel_callback = engine.cancel
         files = list(self.selected_files)
         self.progress_bar.setVisible(True)
-        self._deletion_task.start('delete', lambda: engine.secure_delete_files(files, method, verify),
-                                  self._handle_deletion_result)
+        self._deletion_task.start(
+            'delete',
+            lambda: engine.secure_delete_files(files, method, verify, custom_pattern),
+            self._handle_deletion_result,
+        )
 
     def _deletion_progress(self, percentage, message):
         self.progress_bar.setValue(percentage)
@@ -998,21 +1095,19 @@ class SecureDeleteGUI(StandardWindow):
         if result.success:
             _success_msg = (
                 f"Secure deletion completed successfully!\n\n"
+                f"{result.message}\n"
                 f"Files processed: {result.files_processed}\n"
                 f"Data overwritten: {self._format_bytes(result.bytes_processed)}\n"
                 f"Duration: {result.duration:.1f} seconds\n"
                 f"Verification: {'Passed' if result.verification_passed else 'Failed'}\n\n"
                 f"All selected items have been securely deleted."
             )
-            if Modal:
-                Modal(
-                    "✅ Secure Delete Complete",
-                    _success_msg,
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.information(self, "✅ Secure Delete Complete", _success_msg)
+            Modal(
+                "✅ Secure Delete Complete",
+                _success_msg,
+                ["OK"],
+                parent=self,
+            ).exec_()
 
             # Clear selection after successful deletion
             self.clear_selection()
@@ -1030,10 +1125,7 @@ class SecureDeleteGUI(StandardWindow):
                 f"Errors encountered:\n{error_details}\n\n"
                 f"Some files may not have been deleted."
             )
-            if Modal:
-                Modal("❌ Secure Delete Failed", _err_msg, ["OK"], parent=self).exec_()
-            else:
-                QMessageBox.critical(self, "❌ Secure Delete Failed", _err_msg)
+            Modal("❌ Secure Delete Failed", _err_msg, ["OK"], parent=self).exec_()
 
     def _format_bytes(self, bytes_count: int) -> str:
         """Format byte count for display."""

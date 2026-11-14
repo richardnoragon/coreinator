@@ -3,7 +3,7 @@
 This module provides comprehensive GUI components for all network connectivity tools,
 including bandwidth monitoring, port scanning, Wi-Fi analysis, and LAN file transfer.
 
-The GUI components follow the established RFU patterns and integrate seamlessly with
+The GUI components follow the established coreinator patterns and integrate seamlessly with
 the existing theme system and base classes.
 """
 

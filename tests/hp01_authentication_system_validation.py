@@ -2,7 +2,7 @@
 """
 HP-01: CORE SYSTEM INTEGRATION TESTING - AUTHENTICATION SYSTEM VALIDATION
 
-This comprehensive test validates the authentication system across all 145+ RFU tools
+This comprehensive test validates the authentication system across all 145+ coreinator tools
 in 9 categories, ensuring proper integration of the 006-baseline-login-password branch.
 
 Author: Debug Mode Validation System
@@ -355,7 +355,7 @@ class HP01AuthValidationFramework:
         """Simulate authentication integration across tool categories"""
         print("\n🔧 Testing Tool Integration Simulation...")
 
-        # Simulate the 9 tool categories from the RFU system
+        # Simulate the 9 tool categories from the coreinator system
         tool_categories = {
             "File Management": [
                 "File Finder",

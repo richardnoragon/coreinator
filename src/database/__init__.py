@@ -1,7 +1,7 @@
 """
-RFU Database Package
+coreinator Database Package
 
-Centralized database management for Richard's File Utilities
+Centralized database management for coreinator
 """
 
 from .database_manager import DatabaseManager

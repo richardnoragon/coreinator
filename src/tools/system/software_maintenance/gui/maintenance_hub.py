@@ -5,6 +5,7 @@ Maintenance Toolkit, integrating the Software Updater and De-Installer
 with comprehensive progress tracking and user interaction.
 """
 from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
+from src.gui.scroll_layout import make_central_widget_scrollable
 
 from src.rfu import font_tokens
 import csv
@@ -20,7 +21,7 @@ sys.path.append(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 )
 try:
-    from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
+    from PyQt5.QtCore import Qt, QThread, QTime, QTimer, pyqtSignal
     from PyQt5.QtGui import QColor, QFont, QIcon, QPalette
     from PyQt5.QtWidgets import (
         QApplication,
@@ -42,6 +43,7 @@ try:
         QProgressBar,
         QPushButton,
         QScrollArea,
+        QSizePolicy,
         QSpinBox,
         QSplitter,
         QTableWidget,
@@ -65,18 +67,22 @@ try:
 
     STANDARD_WINDOW_AVAILABLE = True
 except ImportError:
-    try:
-        from gui.menu_manager import MenuManager
-        from src.gui.standard_window import StandardWindow
-
-        STANDARD_WINDOW_AVAILABLE = True
-    except ImportError:
-        STANDARD_WINDOW_AVAILABLE = False
-        # Fallback to QMainWindow if StandardWindow is not available
-        StandardWindow = QMainWindow
+    STANDARD_WINDOW_AVAILABLE = False
+    # Fallback to QMainWindow if StandardWindow is not available
+    StandardWindow = QMainWindow
 if PYQT_AVAILABLE:
     from ..tools.software_deinstaller import SoftwareDeinstaller
     from ..tools.software_updater import SoftwareUpdater
+from ..core.package_commands import (
+    format_details,
+    gather_package_details,
+    plan_uninstall,
+    plan_update,
+)
+from .. import settings as maintenance_settings
+
+#: Item data role holding the software key (the dict key in detected_software).
+SOFTWARE_KEY_ROLE = Qt.UserRole if PYQT_AVAILABLE else 32
 
 
 # ---------------------------------------------------------------------------
@@ -114,7 +120,7 @@ except ImportError:
 
     class _SoftMainStrings:  # type: ignore[no-redef]
         TITLE = "Software Maintenance"
-        WINDOW_TITLE = "Software Maintenance — RFU"
+        WINDOW_TITLE = "Software Maintenance — coreinator"
         LOADING = "Loading Software Maintenance…"
         MODAL_ERROR_TITLE = "Software Maintenance"
         ERR_INIT_FAILED = (
@@ -161,6 +167,24 @@ class WorkerThread(QThread):
         self.args = args
         self.kwargs = kwargs
         self.tool = None
+        # Optional state handed to the freshly created tool before it runs:
+        # scan results, available updates, the exact commands the user
+        # confirmed, and the settings shown in the window.
+        self.detected_software = None
+        self.available_updates = None
+        self.approved_commands = None
+        self.tool_settings = None
+
+    def _seed_tool(self):
+        if self.detected_software is not None:
+            self.tool.detected_software = dict(self.detected_software)
+        if self.available_updates is not None:
+            self.tool.available_updates = dict(self.available_updates)
+        if self.approved_commands is not None:
+            self.tool.approved_commands = set(self.approved_commands)
+        for key, value in (self.tool_settings or {}).items():
+            if hasattr(self.tool, key):
+                setattr(self.tool, key, value)
 
     def run(self):
         """Execute the operation in the worker thread."""
@@ -181,6 +205,7 @@ class WorkerThread(QThread):
                 self.tool.status_updated.connect(self.status_updated.emit)
                 self.tool.operation_completed.connect(self.operation_completed.emit)
                 self.tool.log_message.connect(self.log_message.emit)
+                self._seed_tool()
                 # Execute the operation
                 if self.operation == "scan_software":
                     result = self.tool.scan_installed_software(
@@ -189,7 +214,12 @@ class WorkerThread(QThread):
                 elif self.operation == "check_updates":
                     result = self.tool.check_for_updates(*self.args, **self.kwargs)
                 elif self.operation == "update_software":
-                    if len(self.args) > 1:
+                    if len(self.args) == 1 and isinstance(self.args[0], list):
+                        outcome = self.tool.update_multiple_software(
+                            *self.args, **self.kwargs
+                        )
+                        result = bool(outcome) and all(outcome.values())
+                    elif len(self.args) > 1:
                         result = self.tool.update_multiple_software(
                             *self.args, **self.kwargs
                         )
@@ -200,7 +230,12 @@ class WorkerThread(QThread):
                         *self.args, **self.kwargs
                     )
                 elif self.operation == "uninstall_software":
-                    if len(self.args) > 1:
+                    if len(self.args) == 1 and isinstance(self.args[0], list):
+                        outcome = self.tool.uninstall_multiple_software(
+                            *self.args, **self.kwargs
+                        )
+                        result = bool(outcome) and all(outcome.values())
+                    elif len(self.args) > 1:
                         result = self.tool.uninstall_multiple_software(
                             *self.args, **self.kwargs
                         )
@@ -263,6 +298,7 @@ class SoftwareMaintenanceHub(StandardWindow):
             recovery_callback=self.degraded_fallback,
         )
         _emit_telemetry("ui_view_load", tool_id="software_maintenance")
+        make_central_widget_scrollable(self)
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
@@ -349,7 +385,7 @@ class SoftwareMaintenanceHub(StandardWindow):
                 with open(file_path, "w", encoding="utf-8") as f:
                     f.write("Software Maintenance Report\n")
                     f.write("=" * 50 + "\n\n")
-                    f.write(f"Generated: {QTimer().currentTime().toString()}\n")
+                    f.write(f"Generated: {QTime.currentTime().toString()}\n")
                     f.write(f"Total Software Detected: {len(self.detected_software)}\n")
                     f.write(f"Available Updates: {len(self.available_updates)}\n\n")
                     if self.detected_software:
@@ -428,68 +464,8 @@ class SoftwareMaintenanceHub(StandardWindow):
                     ).exec_()
 
     def import_software_list(self):
-        """Import software configuration or list."""
-        file_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Import Software Configuration",
-            "",
-            "JSON Files (*.json);;CSV Files (*.csv);;All Files (*)",
-        )
-        if file_path:
-            try:
-                if file_path.endswith(".json"):
-                    import json
-
-                    with open(file_path, "r", encoding="utf-8") as f:
-                        config = json.load(f)
-                    # Process JSON configuration
-                    if ToastNotification:
-                        ToastNotification(parent=self).show_message(
-                            "Software configuration imported successfully!", "success"
-                        )
-                    else:
-                        QMessageBox.information(
-                            self,
-                            "Import Complete",
-                            "Software configuration imported successfully!",
-                        )
-                elif file_path.endswith(".csv"):
-                    # Process CSV import
-                    if ToastNotification:
-                        ToastNotification(parent=self).show_message(
-                            "Software list imported successfully!", "success"
-                        )
-                    else:
-                        QMessageBox.information(
-                            self,
-                            "Import Complete",
-                            "Software list imported successfully!",
-                        )
-                else:
-                    if Modal:
-                        Modal(
-                            "Import",
-                            "Import functionality for this file type coming soon!",
-                            ["OK"],
-                            self,
-                        ).exec_()
-                    else:
-                        QMessageBox.information(
-                            self,
-                            "Import",
-                            "Import functionality for this file type coming soon!",
-                        )
-            except Exception as e:  # ERR: non-fatal — surfaced via Modal; import failed
-                self._logger.error(
-                    f"Failed to import software list: {e}", exc_info=True
-                )
-                if Modal:
-                    Modal(
-                        _SoftMainStrings.MODAL_ERROR_TITLE,
-                        _SoftMainStrings.ERR_IMPORT_FAILED,
-                        ["OK"],
-                        self,
-                    ).exec_()
+        """File > Import: load a Software Maintenance settings file (JSON)."""
+        self.import_settings()
 
     def print_maintenance_report(self):
         """Print maintenance report."""
@@ -526,18 +502,21 @@ class SoftwareMaintenanceHub(StandardWindow):
 
     def create_header_section(self):
         """Create the header section with standard styling."""
-        header_layout = QHBoxLayout()
-        # Title using StandardWindow create_header method
+        # Title on its own row: title plus both buttons do not fit the
+        # 800px default window width, and squeezing clipped the title.
+        header_layout = QVBoxLayout()
         title_label = self.create_header("Software Maintenance Toolkit")
         header_layout.addWidget(title_label)
-        header_layout.addStretch()
         # Quick action buttons using StandardWindow create_button method
+        actions_layout = QHBoxLayout()
+        actions_layout.addStretch()
         self.scan_btn = self.create_button("Quick Scan", self.quick_scan)
-        header_layout.addWidget(self.scan_btn)
+        actions_layout.addWidget(self.scan_btn)
         self.refresh_btn = self.create_button(
             "Refresh", self.refresh_data, primary=False
         )
-        header_layout.addWidget(self.refresh_btn)
+        actions_layout.addWidget(self.refresh_btn)
+        header_layout.addLayout(actions_layout)
         return header_layout
 
     def create_status_section(self):
@@ -562,6 +541,8 @@ class SoftwareMaintenanceHub(StandardWindow):
         layout = QVBoxLayout(updater_widget)
         # Control panel using StandardWindow create_group_box
         control_group = self.create_group_box("Update Controls")
+        # Spare height goes to the lists below, not to the button row.
+        control_group.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         control_layout = QHBoxLayout(control_group)
         self.scan_software_btn = self.create_button("Scan Software", self.scan_software)
         control_layout.addWidget(self.scan_software_btn)
@@ -611,22 +592,25 @@ class SoftwareMaintenanceHub(StandardWindow):
         layout = QVBoxLayout(deinstaller_widget)
         # Control panel using StandardWindow create_group_box
         control_group = self.create_group_box("Uninstall Controls")
-        control_layout = QHBoxLayout(control_group)
+        control_group.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        # Grid: the three buttons do not fit one row at 800px; the
+        # destructive action gets its own row.
+        control_layout = QGridLayout(control_group)
         self.scan_removal_btn = self.create_button(
             "Scan for Removal", self.scan_for_removal
         )
-        control_layout.addWidget(self.scan_removal_btn)
+        control_layout.addWidget(self.scan_removal_btn, 0, 0)
         self.analyze_btn = self.create_button(
             "Analyze Selected", self.analyze_selected_software
         )
         self.analyze_btn.setEnabled(False)
-        control_layout.addWidget(self.analyze_btn)
+        control_layout.addWidget(self.analyze_btn, 0, 1)
         self.uninstall_selected_btn = self.create_button(
             "Uninstall Selected", self.uninstall_selected_software
         )
         self.uninstall_selected_btn.setEnabled(False)
-        control_layout.addWidget(self.uninstall_selected_btn)
-        control_layout.addStretch()
+        control_layout.addWidget(self.uninstall_selected_btn, 1, 0)
+        control_layout.setColumnStretch(2, 1)
         layout.addWidget(control_group)
         # Content area
         content_splitter = QSplitter(Qt.Horizontal)
@@ -635,12 +619,15 @@ class SoftwareMaintenanceHub(StandardWindow):
         removal_layout = QVBoxLayout(removal_group)
         self.removal_list = QListWidget()
         _ui_bind(self.removal_list, 'setAccessibleName', 'Legacy.s57476c1a14a949f5')
+        self.removal_list.setSelectionMode(QListWidget.ExtendedSelection)
+        self.removal_list.itemSelectionChanged.connect(self.on_removal_selection_changed)
         self.removal_list.itemChanged.connect(self.on_removal_selection_changed)
         removal_layout.addWidget(self.removal_list)
         # Space analysis
         space_group = self.create_group_box("Space Analysis")
         space_layout = QVBoxLayout(space_group)
         self.space_label = _ui_widget(QLabel, 'Legacy.s13ff585b7d6469af', 'setText')
+        self.space_label.setWordWrap(True)
         space_layout.addWidget(self.space_label)
         removal_layout.addWidget(space_group)
         content_splitter.addWidget(removal_group)
@@ -722,11 +709,39 @@ class SoftwareMaintenanceHub(StandardWindow):
         self.max_backup_size_spin.setValue(10)
         security_layout.addWidget(self.max_backup_size_spin, 1, 1)
         layout.addWidget(security_group)
-        # Save settings button
+        # Settings the engines do not act on yet are shown disabled so the
+        # window never suggests they change anything.
+        unused_tip = "Not used yet: no part of Software Maintenance acts on this setting."
+        for widget in (
+            self.auto_check_cb, self.check_interval_spin, self.auto_security_cb,
+            self.deep_scan_cb, self.backup_retention_spin, self.max_backup_size_spin,
+        ):
+            widget.setEnabled(False)
+            widget.setToolTip(unused_tip)
+        self.create_restore_points_cb.setToolTip(
+            maintenance_settings.SETTINGS_SCHEMA["create_restore_points"][2]
+        )
+        self.backup_before_removal_cb.setToolTip(
+            maintenance_settings.SETTINGS_SCHEMA["backup_before_removal"][2]
+        )
+        self.auto_cleanup_cb.setToolTip(
+            maintenance_settings.SETTINGS_SCHEMA["auto_cleanup_leftovers"][2]
+        )
+        self.load_saved_settings()
+        # Save / export / import buttons
         _SB = SecondaryButton if SecondaryButton else QPushButton
+        buttons_row = QHBoxLayout()
         save_settings_btn = _SB("Save Settings")
         save_settings_btn.clicked.connect(self.save_settings)
-        layout.addWidget(save_settings_btn)
+        buttons_row.addWidget(save_settings_btn)
+        export_settings_btn = _SB("Export Settings…")
+        export_settings_btn.clicked.connect(self.export_settings)
+        buttons_row.addWidget(export_settings_btn)
+        import_settings_btn = _SB("Import Settings…")
+        import_settings_btn.clicked.connect(self.import_settings)
+        buttons_row.addWidget(import_settings_btn)
+        buttons_row.addStretch()
+        layout.addLayout(buttons_row)
         layout.addStretch()
         self.tab_widget.addTab(settings_widget, "Settings")
 
@@ -762,23 +777,23 @@ class SoftwareMaintenanceHub(StandardWindow):
         """Setup the application styling."""
         # Set application style
         self.setStyleSheet(
-            """
-            QMainWindow {
+            f"""
+            QMainWindow {{
                 background-color: {token('surface')};
-            }
-            QGroupBox {
+            }}
+            QGroupBox {{
                 font-weight: bold;
                 border: 2px solid {token('border')};
                 border-radius: 5px;
                 margin-top: 1ex;
                 padding-top: 10px;
-            }
-            QGroupBox::title {
+            }}
+            QGroupBox::title {{
                 subcontrol-origin: margin;
                 left: 10px;
                 padding: 0 5px 0 5px;
-            }
-            QPushButton {
+            }}
+            QPushButton {{
                 background-color: {token('semantic_success')};
                 border: none;
                 color: white;
@@ -786,30 +801,30 @@ class SoftwareMaintenanceHub(StandardWindow):
                 text-align: center;
 
                 border-radius: 4px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('semantic_success')};
-            }
-            QPushButton:pressed {
+            }}
+            QPushButton:pressed {{
                 background-color: {token('semantic_success')};
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:disabled {{
                 background-color: {token('border')};
                 color: {token('text_muted')};
-            }
-            QTabWidget::pane {
+            }}
+            QTabWidget::pane {{
                 border: 1px solid {token('border')};
                 background-color: white;
-            }
-            QTabBar::tab {
+            }}
+            QTabBar::tab {{
                 background-color: {token('border_light')};
                 padding: 8px 16px;
                 margin-right: 2px;
-            }
-            QTabBar::tab:selected {
+            }}
+            QTabBar::tab:selected {{
                 background-color: white;
                 border-bottom: 2px solid {token('semantic_success')};
-            }
+            }}
         """
         )
         font_tokens.bind(self, "font.body")
@@ -855,27 +870,45 @@ class SoftwareMaintenanceHub(StandardWindow):
         self.worker_thread.start()
 
     def update_selected_software(self):
-        """Update selected software."""
-        selected_software = list(self.selected_software)
+        """Update selected software after confirming the exact commands."""
+        selected_software = sorted(self.selected_software)
         if not selected_software:
             QMessageBox.warning(self, "Warning", "No software selected for update.")
             return
-        reply = QMessageBox.question(
-            self,
-            "Confirm Update",
-            f"Update {len(selected_software)} selected software packages?",
-            QMessageBox.Yes | QMessageBox.No,
-        )
-        if reply == QMessageBox.Yes:
-            self.progress_bar.setVisible(True)
-            self.progress_bar.setValue(0)
-            self.status_label.setText("Updating software...")
-            self.worker_thread = WorkerThread("update_software", selected_software)
-            self.worker_thread.progress_updated.connect(self.progress_bar.setValue)
-            self.worker_thread.status_updated.connect(self.status_label.setText)
-            self.worker_thread.operation_completed.connect(self.on_update_completed)
-            self.worker_thread.log_message.connect(self.add_log_message)
-            self.worker_thread.start()
+        plans, skipped = [], []
+        for key in selected_software:
+            update_info = self.available_updates.get(key)
+            plan = plan_update(key, update_info) if update_info is not None else None
+            if plan is None:
+                skipped.append(key)
+            else:
+                plans.append((key, plan))
+        if not plans:
+            QMessageBox.warning(
+                self, "Update",
+                "No update is known for the selected software. Run Check Updates first; "
+                "only packages listed under Available Updates can be updated.",
+            )
+            return
+        if not self._confirm_commands(
+            "Confirm Update", "Update", [p for _, p in plans], skipped
+        ):
+            return
+        selected = [key for key, _ in plans]
+        self.progress_bar.setVisible(True)
+        self.progress_bar.setValue(0)
+        self.status_label.setText("Updating software...")
+        self.worker_thread = WorkerThread("update_software", selected)
+        self.worker_thread.available_updates = {k: self.available_updates[k] for k in selected}
+        self.worker_thread.approved_commands = {p.description for _, p in plans}
+        self.worker_thread.tool_settings = {
+            "create_restore_points": self.collect_settings()["create_restore_points"]
+        }
+        self.worker_thread.progress_updated.connect(self.progress_bar.setValue)
+        self.worker_thread.status_updated.connect(self.status_label.setText)
+        self.worker_thread.operation_completed.connect(self.on_update_completed)
+        self.worker_thread.log_message.connect(self.add_log_message)
+        self.worker_thread.start()
 
     def scan_for_removal(self):
         """Scan software for removal analysis."""
@@ -891,34 +924,110 @@ class SoftwareMaintenanceHub(StandardWindow):
         self.worker_thread.log_message.connect(self.add_log_message)
         self.worker_thread.start()
 
+    def _selected_removal_keys(self):
+        keys = []
+        for item in self.removal_list.selectedItems():
+            key = item.data(SOFTWARE_KEY_ROLE) or item.text()
+            if key in self.detected_software:
+                keys.append(key)
+        return keys
+
     def analyze_selected_software(self):
-        """Analyze selected software for removal."""
-        # Implementation for analyzing selected software
-        pass
+        """Show version, size, location and the exact uninstall command."""
+        keys = self._selected_removal_keys()
+        if not keys:
+            QMessageBox.warning(self, "Analyze", "Select software in the removal list first.")
+            return
+        reports = []
+        total_mb = 0.0
+        unknown = 0
+        for key in keys:
+            try:
+                details = gather_package_details(self.detected_software[key])
+            except Exception as exc:  # backend query failure: report per package
+                self._logger.warning("Analysis of %s failed", key, exc_info=True)
+                reports.append(f"{key}\n  Analysis failed: {exc}")
+                unknown += 1
+                continue
+            reports.append(format_details(details))
+            if isinstance(details.get("size_mb"), (int, float)):
+                total_mb += details["size_mb"]
+            else:
+                unknown += 1
+        self.analysis_details.setPlainText("\n\n".join(reports))
+        size_text = f"Selected: {len(keys)} package(s), {total_mb:.1f} MB"
+        if unknown:
+            size_text += f" (size unknown for {unknown})"
+        self.space_label.setText(size_text)
+        self.add_log_message("INFO", f"Analyzed {len(keys)} package(s)")
+
+    def _confirm_commands(self, title, verb, plans, skipped):
+        """Ask for confirmation, listing every exact command that will run."""
+        lines = [f"{verb} {len(plans)} package(s). These exact commands will run:", ""]
+        for plan in plans:
+            lines.append(f"  {plan.description}")
+            for warning in plan.warnings:
+                lines.append(f"    ({warning})")
+        if any(plan.needs_admin for plan in plans):
+            lines += [
+                "",
+                "Commands starting with 'sudo -n' need administrator rights. sudo will not "
+                "ask for a password here; if one is needed the command fails and the log "
+                "shows the command to run in a terminal.",
+            ]
+        if skipped:
+            lines += ["", "Skipped (no safe command available): " + ", ".join(skipped)]
+        lines += ["", "This cannot be easily undone. Continue?"]
+        reply = QMessageBox.question(
+            self, title, "\n".join(lines), QMessageBox.Yes | QMessageBox.No
+        )
+        return reply == QMessageBox.Yes
+
+    def _current_tool_settings(self):
+        settings = self.collect_settings()
+        return {
+            "create_restore_points": settings["create_restore_points"],
+            "backup_before_removal": settings["backup_before_removal"],
+            "auto_cleanup_leftovers": settings["auto_cleanup_leftovers"],
+        }
 
     def uninstall_selected_software(self):
-        """Uninstall selected software."""
-        selected_software = [item.text() for item in self.removal_list.selectedItems()]
-        if not selected_software:
+        """Uninstall selected software after confirming the exact commands."""
+        keys = self._selected_removal_keys()
+        if not keys:
             QMessageBox.warning(self, "Warning", "No software selected for removal.")
             return
-        reply = QMessageBox.question(
-            self,
-            "Confirm Removal",
-            f"Remove {len(selected_software)} selected software packages?\n"
-            "This action cannot be easily undone.",
-            QMessageBox.Yes | QMessageBox.No,
-        )
-        if reply == QMessageBox.Yes:
-            self.progress_bar.setVisible(True)
-            self.progress_bar.setValue(0)
-            self.status_label.setText("Removing software...")
-            self.worker_thread = WorkerThread("uninstall_software", selected_software)
-            self.worker_thread.progress_updated.connect(self.progress_bar.setValue)
-            self.worker_thread.status_updated.connect(self.status_label.setText)
-            self.worker_thread.operation_completed.connect(self.on_removal_completed)
-            self.worker_thread.log_message.connect(self.add_log_message)
-            self.worker_thread.start()
+        plans, skipped = [], []
+        for key in keys:
+            plan = plan_uninstall(self.detected_software[key])
+            if plan is None:
+                skipped.append(key)
+            else:
+                plans.append((key, plan))
+        if not plans:
+            QMessageBox.warning(
+                self, "Uninstall",
+                "None of the selected packages has a safe uninstall method:\n"
+                + "\n".join(skipped),
+            )
+            return
+        if not self._confirm_commands(
+            "Confirm Removal", "Remove", [p for _, p in plans], skipped
+        ):
+            return
+        selected = [key for key, _ in plans]
+        self.progress_bar.setVisible(True)
+        self.progress_bar.setValue(0)
+        self.status_label.setText("Removing software...")
+        self.worker_thread = WorkerThread("uninstall_software", selected)
+        self.worker_thread.detected_software = {k: self.detected_software[k] for k in selected}
+        self.worker_thread.approved_commands = {p.description for _, p in plans}
+        self.worker_thread.tool_settings = self._current_tool_settings()
+        self.worker_thread.progress_updated.connect(self.progress_bar.setValue)
+        self.worker_thread.status_updated.connect(self.status_label.setText)
+        self.worker_thread.operation_completed.connect(self.on_removal_completed)
+        self.worker_thread.log_message.connect(self.add_log_message)
+        self.worker_thread.start()
 
     def on_software_selection_changed(self):
         """Handle software selection changes."""
@@ -926,7 +1035,7 @@ class SoftwareMaintenanceHub(StandardWindow):
         for i in range(self.software_list.count()):
             item = self.software_list.item(i)
             if item.checkState() == Qt.Checked:
-                self.selected_software.add(item.text())
+                self.selected_software.add(item.data(SOFTWARE_KEY_ROLE) or item.text())
         self.update_selected_btn.setEnabled(len(self.selected_software) > 0)
 
     def on_removal_selection_changed(self):
@@ -992,6 +1101,7 @@ class SoftwareMaintenanceHub(StandardWindow):
         self.software_list.clear()
         for software_name, software_info in self.detected_software.items():
             item = QListWidgetItem(f"{software_name} ({software_info.version})")
+            item.setData(SOFTWARE_KEY_ROLE, software_name)
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
             item.setCheckState(Qt.Unchecked)
             self.software_list.addItem(item)
@@ -1021,7 +1131,9 @@ class SoftwareMaintenanceHub(StandardWindow):
                 f" ({software_info.size_mb:.1f} MB)" if software_info.size_mb else ""
             )
             item_text = f"{software_name} ({software_info.version}){size_text}"
-            self.removal_list.addItem(item_text)
+            item = QListWidgetItem(item_text)
+            item.setData(SOFTWARE_KEY_ROLE, software_name)
+            self.removal_list.addItem(item)
 
     def update_statistics(self):
         """Update the statistics display."""
@@ -1038,7 +1150,7 @@ class SoftwareMaintenanceHub(StandardWindow):
 
     def add_log_message(self, level, message):
         """Add a log message to the log display."""
-        timestamp = QTimer().currentTime().toString("hh:mm:ss")
+        timestamp = QTime.currentTime().toString("hh:mm:ss")
         log_entry = f"[{timestamp}] {level}: {message}"
         self.log_display.append(log_entry)
 
@@ -1047,14 +1159,103 @@ class SoftwareMaintenanceHub(StandardWindow):
         self.log_display.clear()
 
     def export_logs(self):
-        """Export logs to a file."""
-        # Implementation for exporting logs
-        pass
+        """Export the log tab's text to a file chosen in a save dialog."""
+        text = self.log_display.toPlainText()
+        if not text.strip():
+            QMessageBox.information(self, "Export Logs", "There are no log entries to export.")
+            return
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Export Logs", "software_maintenance_log.txt",
+            "Text Files (*.txt);;All Files (*)",
+        )
+        if not file_path:
+            return
+        try:
+            with open(file_path, "w", encoding="utf-8") as fh:
+                fh.write(text if text.endswith("\n") else text + "\n")
+        except OSError as exc:
+            self._logger.error("Failed to export logs: %s", exc, exc_info=True)
+            QMessageBox.warning(self, "Export Logs", f"Could not write {file_path}: {exc}")
+            return
+        self.show_status_message(f"Logs exported to {file_path}")
+        QMessageBox.information(self, "Export Logs", f"Logs exported to:\n{file_path}")
+
+    # ------------------------------------------------------------ settings
+    def collect_settings(self):
+        return {
+            "create_restore_points": self.create_restore_points_cb.isChecked(),
+            "backup_before_removal": self.backup_before_removal_cb.isChecked(),
+            "auto_cleanup_leftovers": self.auto_cleanup_cb.isChecked(),
+        }
+
+    def apply_settings(self, values):
+        widgets = {
+            "create_restore_points": self.create_restore_points_cb,
+            "backup_before_removal": self.backup_before_removal_cb,
+            "auto_cleanup_leftovers": self.auto_cleanup_cb,
+        }
+        for key, value in values.items():
+            if key in widgets:
+                widgets[key].setChecked(bool(value))
+
+    def load_saved_settings(self):
+        """Show the values the engines will use (from the preference store)."""
+        try:
+            self.apply_settings(maintenance_settings.load_settings())
+        except Exception:  # preference store unavailable: keep defaults
+            self._logger.warning("Could not load Software Maintenance settings", exc_info=True)
+            self.apply_settings(maintenance_settings.default_settings())
 
     def save_settings(self):
-        """Save the current settings."""
-        # Implementation for saving settings
-        QMessageBox.information(self, "Settings", "Settings saved successfully!")
+        """Persist the settings to the store the update/uninstall engines read."""
+        try:
+            saved = maintenance_settings.save_settings(self.collect_settings())
+        except Exception as exc:
+            self._logger.error("Failed to save settings: %s", exc, exc_info=True)
+            QMessageBox.warning(self, "Settings", f"Settings were not saved: {exc}")
+            return False
+        self.add_log_message("INFO", f"Settings saved: {saved}")
+        QMessageBox.information(
+            self, "Settings",
+            "Settings saved. They apply to the next update or uninstall.",
+        )
+        return True
+
+    def export_settings(self):
+        """Write the current settings to a JSON file chosen in a save dialog."""
+        file_path, _ = QFileDialog.getSaveFileName(
+            self, "Export Settings", "software_maintenance_settings.json",
+            "JSON Files (*.json);;All Files (*)",
+        )
+        if not file_path:
+            return False
+        try:
+            maintenance_settings.write_settings_file(file_path, self.collect_settings())
+        except (OSError, ValueError) as exc:
+            self._logger.error("Failed to export settings: %s", exc, exc_info=True)
+            QMessageBox.warning(self, "Export Settings", f"Could not write {file_path}: {exc}")
+            return False
+        QMessageBox.information(self, "Export Settings", f"Settings exported to:\n{file_path}")
+        return True
+
+    def import_settings(self):
+        """Load, validate and apply a settings JSON file, then save it."""
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Import Settings", "", "JSON Files (*.json);;All Files (*)"
+        )
+        if not file_path:
+            return False
+        try:
+            values = maintenance_settings.read_settings_file(file_path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(
+                self, "Import Settings",
+                f"Nothing was imported from {file_path}:\n{exc}",
+            )
+            return False
+        self.apply_settings(values)
+        self.add_log_message("INFO", f"Imported settings from {file_path}")
+        return self.save_settings()
 
     def closeEvent(self, event):
         """Handle window close event."""

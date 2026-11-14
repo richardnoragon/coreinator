@@ -1,19 +1,20 @@
 """
-import io
-import time
-
 PDF Conversion Engine - Phase 2.5 Implementation
 Provides PDF conversion capabilities supporting multiple file formats including
 Word, Excel, PowerPoint, images, and other document types.
 """
 
-import os
+import importlib.util
+import io
 import logging
-from enum import Enum
+import os
 from dataclasses import dataclass, field
-from typing import Optional, Dict, List, Any, Tuple, Union
 from datetime import datetime
+from enum import Enum
 from pathlib import Path
+from typing import Any
+
+from src.core.clock import local_now
 
 try:
     import fitz  # PyMuPDF
@@ -23,7 +24,7 @@ except ImportError:
     HAS_PYMUPDF = False
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image
 
     HAS_PIL = True
 except ImportError:
@@ -39,19 +40,15 @@ except ImportError:
 
 try:
     import openpyxl
-    from openpyxl.drawing.image import Image as ExcelImage
 
     HAS_OPENPYXL = True
 except ImportError:
     HAS_OPENPYXL = False
 
-try:
-    from pptx import Presentation
-    from pptx.util import Inches as PptInches
+HAS_PPTX = importlib.util.find_spec("pptx") is not None
 
-    HAS_PPTX = True
-except ImportError:
-    HAS_PPTX = False
+
+logger = logging.getLogger(__name__)
 
 
 class ConversionFormat(Enum):
@@ -117,16 +114,16 @@ class ConversionResult:
     success: bool
     operation: ConversionOperation
     message: str
-    input_path: Optional[str] = None
-    output_path: Optional[str] = None
-    source_format: Optional[str] = None
-    target_format: Optional[str] = None
+    input_path: str | None = None
+    output_path: str | None = None
+    source_format: str | None = None
+    target_format: str | None = None
     processing_time: float = 0.0
     page_count: int = 0
     file_size: int = 0
-    quality_info: Dict[str, Any] = field(default_factory=dict)
-    errors: List[str] = field(default_factory=list)
-    warnings: List[str] = field(default_factory=list)
+    quality_info: dict[str, Any] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -138,19 +135,19 @@ class ConversionSettings:
     preserve_images: bool = True
     preserve_tables: bool = True
     preserve_hyperlinks: bool = True
-    extract_pages: Optional[List[int]] = None
+    extract_pages: list[int] | None = None
     image_dpi: int = 150
     image_format: str = "PNG"
     text_encoding: str = "utf-8"
     include_metadata: bool = True
-    custom_options: Dict[str, Any] = field(default_factory=dict)
+    custom_options: dict[str, Any] = field(default_factory=dict)
 
 
 class PDFConversionValidator:
     """Validates conversion operations and parameters"""
 
     @staticmethod
-    def validate_input_file(file_path: str) -> Tuple[bool, str]:
+    def validate_input_file(file_path: str) -> tuple[bool, str]:
         """Validate input file exists and is readable"""
         if not os.path.exists(file_path):
             return False, f"File not found: {file_path}"
@@ -161,7 +158,7 @@ class PDFConversionValidator:
         return True, "Valid input file"
 
     @staticmethod
-    def detect_format(file_path: str) -> Optional[ConversionFormat]:
+    def detect_format(file_path: str) -> ConversionFormat | None:
         """Auto-detect file format from extension"""
         try:
             suffix = Path(file_path).suffix.lower().lstrip(".")
@@ -169,20 +166,20 @@ class PDFConversionValidator:
                 if fmt.value == suffix:
                     return fmt
             return None
-        except Exception:
+        except (TypeError, ValueError):
+            logger.debug("Could not detect format for %r", file_path, exc_info=True)
             return None
 
     @staticmethod
     def validate_conversion_settings(
         settings: ConversionSettings,
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Validate conversion settings"""
         if settings.image_dpi <= 0:
             return False, "Image DPI must be positive"
 
-        if settings.extract_pages:
-            if any(p <= 0 for p in settings.extract_pages):
-                return False, "Page numbers must be positive"
+        if settings.extract_pages and any(p <= 0 for p in settings.extract_pages):
+            return False, "Page numbers must be positive"
 
         return True, "Valid conversion settings"
 
@@ -205,7 +202,7 @@ class PDFToDocumentConverter:
                     "Required libraries not available (python-docx, PyMuPDF)",
                 )
 
-            start_time = datetime.now()
+            start_time = local_now()
 
             # Open PDF
             doc = fitz.open(input_path)
@@ -246,12 +243,12 @@ class PDFToDocumentConverter:
             docx_doc.save(output_path)
             doc.close()
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             return ConversionResult(
                 True,
                 ConversionOperation.PDF_TO_DOCX,
-                f"PDF converted to DOCX successfully",
+                "PDF converted to DOCX successfully",
                 input_path=input_path,
                 output_path=output_path,
                 source_format="pdf",
@@ -262,14 +259,15 @@ class PDFToDocumentConverter:
             )
 
         except Exception as e:
+            logger.exception("PDF to DOCX conversion failed")
             return ConversionResult(
                 False,
                 ConversionOperation.PDF_TO_DOCX,
-                f"PDF to DOCX conversion failed: {str(e)}",
+                f"PDF to DOCX conversion failed: {e!s}",
             )
 
     def _process_text_blocks_to_docx(
-        self, text_dict: Dict, docx_doc, settings: ConversionSettings
+        self, text_dict: dict, docx_doc, settings: ConversionSettings
     ):
         """Process PDF text blocks and add to DOCX with formatting"""
         try:
@@ -297,7 +295,7 @@ class PDFToDocumentConverter:
                         paragraph.add_run("\n")
 
         except Exception as e:
-            self.logger.warning(f"Text formatting failed: {e}")
+            self.logger.warning(f"Text formatting failed: {e}", exc_info=True)
 
     def _extract_images_to_docx(
         self, page, docx_doc, settings: ConversionSettings
@@ -326,7 +324,7 @@ class PDFToDocumentConverter:
                         os.remove(temp_path)
 
         except Exception as e:
-            self.logger.warning(f"Image extraction failed: {e}")
+            self.logger.warning(f"Image extraction failed: {e}", exc_info=True)
 
     def pdf_to_xlsx(
         self, input_path: str, output_path: str, settings: ConversionSettings
@@ -340,7 +338,7 @@ class PDFToDocumentConverter:
                     "Required libraries not available (openpyxl, PyMuPDF)",
                 )
 
-            start_time = datetime.now()
+            start_time = local_now()
 
             # Open PDF
             doc = fitz.open(input_path)
@@ -390,12 +388,12 @@ class PDFToDocumentConverter:
             workbook.save(output_path)
             doc.close()
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             return ConversionResult(
                 True,
                 ConversionOperation.PDF_TO_XLSX,
-                f"PDF converted to XLSX successfully",
+                "PDF converted to XLSX successfully",
                 input_path=input_path,
                 output_path=output_path,
                 source_format="pdf",
@@ -406,13 +404,14 @@ class PDFToDocumentConverter:
             )
 
         except Exception as e:
+            logger.exception("PDF to XLSX conversion failed")
             return ConversionResult(
                 False,
                 ConversionOperation.PDF_TO_XLSX,
-                f"PDF to XLSX conversion failed: {str(e)}",
+                f"PDF to XLSX conversion failed: {e!s}",
             )
 
-    def _process_tables_to_xlsx(self, tables: List, worksheet):
+    def _process_tables_to_xlsx(self, tables: list, worksheet):
         """Process PDF tables and add to Excel worksheet"""
         try:
             current_row = 1
@@ -435,7 +434,7 @@ class PDFToDocumentConverter:
                 current_row += 2
 
         except Exception as e:
-            self.logger.warning(f"Table processing failed: {e}")
+            self.logger.warning(f"Table processing failed: {e}", exc_info=True)
 
 
 class PDFToImageConverter:
@@ -456,7 +455,7 @@ class PDFToImageConverter:
                     "PyMuPDF library not available",
                 )
 
-            start_time = datetime.now()
+            start_time = local_now()
 
             # Ensure output directory exists
             os.makedirs(output_dir, exist_ok=True)
@@ -511,7 +510,7 @@ class PDFToImageConverter:
 
             doc.close()
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             return ConversionResult(
                 True,
@@ -531,10 +530,11 @@ class PDFToImageConverter:
             )
 
         except Exception as e:
+            logger.exception("PDF to images conversion failed")
             return ConversionResult(
                 False,
                 ConversionOperation.PDF_TO_IMAGES,
-                f"PDF to images conversion failed: {str(e)}",
+                f"PDF to images conversion failed: {e!s}",
             )
 
 
@@ -546,7 +546,7 @@ class ImageToPDFConverter:
 
     def images_to_pdf(
         self,
-        image_paths: List[str],
+        image_paths: list[str],
         output_path: str,
         settings: ConversionSettings,
     ) -> ConversionResult:
@@ -559,7 +559,7 @@ class ImageToPDFConverter:
                     "No image files provided",
                 )
 
-            start_time = datetime.now()
+            start_time = local_now()
 
             if HAS_PYMUPDF:
                 return self._images_to_pdf_pymupdf(
@@ -577,15 +577,16 @@ class ImageToPDFConverter:
                 )
 
         except Exception as e:
+            logger.exception("Images to PDF conversion failed")
             return ConversionResult(
                 False,
                 ConversionOperation.IMAGES_TO_PDF,
-                f"Images to PDF conversion failed: {str(e)}",
+                f"Images to PDF conversion failed: {e!s}",
             )
 
     def _images_to_pdf_pymupdf(
         self,
-        image_paths: List[str],
+        image_paths: list[str],
         output_path: str,
         settings: ConversionSettings,
         start_time: datetime,
@@ -612,7 +613,7 @@ class ImageToPDFConverter:
             doc.save(output_path)
             doc.close()
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             return ConversionResult(
                 True,
@@ -627,42 +628,43 @@ class ImageToPDFConverter:
             )
 
         except Exception as e:
+            logger.exception("PyMuPDF conversion failed")
             return ConversionResult(
                 False,
                 ConversionOperation.IMAGES_TO_PDF,
-                f"PyMuPDF conversion failed: {str(e)}",
+                f"PyMuPDF conversion failed: {e!s}",
             )
 
     def _images_to_pdf_pil(
         self,
-        image_paths: List[str],
+        image_paths: list[str],
         output_path: str,
         settings: ConversionSettings,
         start_time: datetime,
     ) -> ConversionResult:
         """Convert images to PDF using PIL"""
+        images: list[Image.Image] = []
         try:
-            images = []
-
             for image_path in image_paths:
                 if not os.path.exists(image_path):
                     continue
 
-                img = Image.open(image_path)
+                # Detach each image from its input file before saving the PDF.
+                with Image.open(image_path) as source:
+                    images.append(source.convert("RGB"))
 
-                # Convert to RGB if necessary
-                if img.mode != "RGB":
-                    img = img.convert("RGB")
-
-                images.append(img)
-
-            if images:
-                # Save as PDF
-                images[0].save(
-                    output_path, save_all=True, append_images=images[1:]
+            if not images:
+                return ConversionResult(
+                    False,
+                    ConversionOperation.IMAGES_TO_PDF,
+                    "No input images were available for conversion",
                 )
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            images[0].save(
+                output_path, save_all=True, append_images=images[1:]
+            )
+
+            processing_time = (local_now() - start_time).total_seconds()
 
             return ConversionResult(
                 True,
@@ -677,11 +679,15 @@ class ImageToPDFConverter:
             )
 
         except Exception as e:
+            logger.exception("PIL conversion failed")
             return ConversionResult(
                 False,
                 ConversionOperation.IMAGES_TO_PDF,
-                f"PIL conversion failed: {str(e)}",
+                f"PIL conversion failed: {e!s}",
             )
+        finally:
+            for image in images:
+                image.close()
 
 
 class PDFConversionEngine:
@@ -693,7 +699,7 @@ class PDFConversionEngine:
         self.image_converter = PDFToImageConverter()
         self.image_to_pdf_converter = ImageToPDFConverter()
 
-    def check_dependencies(self) -> Dict[str, bool]:
+    def check_dependencies(self) -> dict[str, bool]:
         """Check available conversion libraries"""
         return {
             "pymupdf": HAS_PYMUPDF,
@@ -708,7 +714,7 @@ class PDFConversionEngine:
         input_path: str,
         output_path: str,
         target_format: ConversionFormat,
-        settings: ConversionSettings = None,
+        settings: ConversionSettings | None = None,
     ) -> ConversionResult:
         """Convert PDF to specified format"""
         if settings is None:
@@ -757,9 +763,9 @@ class PDFConversionEngine:
 
     def convert_images_to_pdf(
         self,
-        image_paths: List[str],
+        image_paths: list[str],
         output_path: str,
-        settings: ConversionSettings = None,
+        settings: ConversionSettings | None = None,
     ) -> ConversionResult:
         """Convert multiple images to PDF"""
         if settings is None:
@@ -773,7 +779,7 @@ class PDFConversionEngine:
         self,
         input_path: str,
         output_path: str,
-        settings: ConversionSettings = None,
+        settings: ConversionSettings | None = None,
     ) -> ConversionResult:
         """Auto-detect input format and convert appropriately"""
         try:
@@ -818,17 +824,18 @@ class PDFConversionEngine:
                 )
 
         except Exception as e:
+            logger.exception("Auto-detection failed")
             return ConversionResult(
                 False,
                 ConversionOperation.AUTO_DETECT,
-                f"Auto-detection failed: {str(e)}",
+                f"Auto-detection failed: {e!s}",
             )
 
     def batch_convert(
         self,
-        file_pairs: List[Tuple[str, str]],
-        settings: ConversionSettings = None,
-    ) -> List[ConversionResult]:
+        file_pairs: list[tuple[str, str]],
+        settings: ConversionSettings | None = None,
+    ) -> list[ConversionResult]:
         """Convert multiple files in batch"""
         results = []
 
@@ -839,11 +846,12 @@ class PDFConversionEngine:
                 )
                 results.append(result)
             except Exception as e:
+                logger.exception("Batch conversion failed for %s", input_path)
                 results.append(
                     ConversionResult(
                         False,
                         ConversionOperation.AUTO_DETECT,
-                        f"Batch conversion failed for {input_path}: {str(e)}",
+                        f"Batch conversion failed for {input_path}: {e!s}",
                     )
                 )
 

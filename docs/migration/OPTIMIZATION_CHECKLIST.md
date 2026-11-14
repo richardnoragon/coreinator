@@ -1,4 +1,4 @@
-# Richard's File Utilities - Next Level Optimization Checklist
+# Core-inator - Next Level Optimization Checklist
 
 ## 🎯 **PROJECT STATUS OVERVIEW**
 

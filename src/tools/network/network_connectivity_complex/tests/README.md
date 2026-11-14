@@ -60,7 +60,7 @@ tests/
 ### Integration Tests
 - **Purpose**: Test component interactions and data flow
 - **Location**: `integration/`
-- **Coverage**: Service integration, tool communication, RFU integration
+- **Coverage**: Service integration, tool communication, coreinator integration
 - **Execution**: Medium speed, may use mock services
 
 ### Performance Tests

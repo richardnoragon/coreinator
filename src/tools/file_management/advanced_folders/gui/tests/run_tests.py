@@ -10,7 +10,7 @@ Version: 1.0.0
 """
 
 import json
-import os
+import logging
 import subprocess
 import sys
 import time
@@ -18,6 +18,10 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+
+from src.core.clock import local_now
+
+logger = logging.getLogger(__name__)
 
 
 class TestExecutionRunner:
@@ -27,8 +31,8 @@ class TestExecutionRunner:
         """Initialize the test runner."""
         self.test_directory = test_directory or Path(__file__).parent
         self.results = {}
-        self.start_time = None
-        self.end_time = None
+        self.start_time: datetime | None = None
+        self.end_time: datetime | None = None
 
     def run_all_tests(self, generate_reports=True):
         """Run all test categories and generate reports."""
@@ -36,10 +40,10 @@ class TestExecutionRunner:
         print("ADVANCED FOLDERS GUI TEST SUITE")
         print("=" * 80)
         print(f"Test Directory: {self.test_directory}")
-        print(f"Start Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        print(f"Start Time: {local_now().strftime('%Y-%m-%d %H:%M:%S')}")
         print()
 
-        self.start_time = datetime.now()
+        self.start_time = local_now()
 
         # Define test categories
         test_categories = [
@@ -73,7 +77,7 @@ class TestExecutionRunner:
         for category in test_categories:
             self._run_test_category(category)
 
-        self.end_time = datetime.now()
+        self.end_time = local_now()
 
         # Generate reports
         if generate_reports:
@@ -94,7 +98,7 @@ class TestExecutionRunner:
         test_file = self.test_directory / category["file"]
         pytest_args = [
             str(test_file),
-            f"-m",
+            "-m",
             category["marker"],
             "-v",
             "--tb=short",
@@ -122,6 +126,7 @@ class TestExecutionRunner:
             status = "PASSED" if result == 0 else "FAILED"
 
         except Exception as e:
+            logger.debug("Validation step failed", exc_info=True)
             print(f"Error running {category['name']}: {e}")
             result = -1
             status = "ERROR"
@@ -143,22 +148,28 @@ class TestExecutionRunner:
         print(f"Return Code: {result}")
         print()
 
+    def _execution_window(self) -> tuple[datetime, datetime]:
+        """Return the recorded start/end times (now, if not yet recorded)."""
+        now = local_now()
+        return self.start_time or now, self.end_time or now
+
     def _generate_summary_report(self):
         """Generate a summary report of all test results."""
         report_file = self.test_directory / "test_summary_report.txt"
+        start_time, end_time = self._execution_window()
 
         with open(report_file, "w") as f:
             f.write("ADVANCED FOLDERS GUI TEST SUITE - SUMMARY REPORT\n")
             f.write("=" * 60 + "\n\n")
 
             f.write(
-                f"Execution Start: {self.start_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+                f"Execution Start: {start_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
             )
             f.write(
-                f"Execution End: {self.end_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+                f"Execution End: {end_time.strftime('%Y-%m-%d %H:%M:%S')}\n"
             )
 
-            total_time = (self.end_time - self.start_time).total_seconds()
+            total_time = (end_time - start_time).total_seconds()
             f.write(f"Total Execution Time: {total_time:.2f} seconds\n\n")
 
             # Test category results
@@ -168,7 +179,7 @@ class TestExecutionRunner:
             total_passed = 0
             total_failed = 0
 
-            for category, result in self.results.items():
+            for result in self.results.values():
                 status_symbol = "✓" if result["status"] == "PASSED" else "✗"
                 f.write(
                     f"{status_symbol} {result['name']:<20} {result['status']:<8} ({result['execution_time']:.2f}s)\n"
@@ -179,7 +190,7 @@ class TestExecutionRunner:
                 else:
                     total_failed += 1
 
-            f.write(f"\nOVERALL RESULTS:\n")
+            f.write("\nOVERALL RESULTS:\n")
             f.write(f"Passed: {total_passed}\n")
             f.write(f"Failed: {total_failed}\n")
             f.write(
@@ -187,7 +198,7 @@ class TestExecutionRunner:
             )
 
             # Recommendations
-            f.write(f"\nRECOMMENDATIONS:\n")
+            f.write("\nRECOMMENDATIONS:\n")
             f.write("-" * 20 + "\n")
 
             if total_failed == 0:
@@ -200,7 +211,7 @@ class TestExecutionRunner:
                 )
                 f.write("⚠ Address failing tests before deployment\n")
 
-                for category, result in self.results.items():
+                for result in self.results.values():
                     if result["status"] != "PASSED":
                         f.write(f"  - Review {result['name']} results\n")
 
@@ -209,13 +220,14 @@ class TestExecutionRunner:
     def _generate_detailed_report(self):
         """Generate detailed JSON report for programmatic access."""
         report_file = self.test_directory / "test_detailed_report.json"
+        start_time, end_time = self._execution_window()
 
         detailed_results = {
             "execution_info": {
-                "start_time": self.start_time.isoformat(),
-                "end_time": self.end_time.isoformat(),
+                "start_time": start_time.isoformat(),
+                "end_time": end_time.isoformat(),
                 "total_duration": (
-                    self.end_time - self.start_time
+                    end_time - start_time
                 ).total_seconds(),
                 "test_directory": str(self.test_directory),
             },
@@ -266,6 +278,7 @@ class TestExecutionRunner:
                 capture_output=True,
                 text=True,
                 cwd=self.test_directory,
+                check=False,
             )
 
             with open(coverage_file, "w") as f:
@@ -280,6 +293,7 @@ class TestExecutionRunner:
             print(f"Coverage report generated: {coverage_file}")
 
         except Exception as e:
+            logger.debug("Validation step failed", exc_info=True)
             print(f"Could not generate coverage report: {e}")
 
     def run_specific_category(self, category_name):
@@ -304,9 +318,9 @@ class TestExecutionRunner:
             "description": f"{category_name.title()} testing category",
         }
 
-        self.start_time = datetime.now()
+        self.start_time = local_now()
         self._run_test_category(category)
-        self.end_time = datetime.now()
+        self.end_time = local_now()
 
         print(f"\n{category_name.title()} tests completed.")
         return self.results.get(marker)
@@ -347,7 +361,7 @@ def main():
             print("FINAL SUMMARY")
             print("=" * 80)
 
-            for category, result in results.items():
+            for result in results.values():
                 status_symbol = "✓" if result["status"] == "PASSED" else "✗"
                 print(f"{status_symbol} {result['name']}: {result['status']}")
 
@@ -379,6 +393,7 @@ def main():
         print("\nTest execution interrupted by user.")
         sys.exit(130)
     except Exception as e:
+        logger.debug("Validation step failed", exc_info=True)
         print(f"Error during test execution: {e}")
         sys.exit(1)
 

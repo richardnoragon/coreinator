@@ -160,7 +160,7 @@ def main():
 
         # Show usage instructions
         print("\n📋 Usage Instructions:")
-        print("1. Open Richard's File Utilities (python main.py)")
+        print("1. Open coreinator (python main.py)")
         print("2. Click on the 'Network Tools' tab")
         print("3. Click the 'Bookmark Manager' button")
         print("4. Add, edit, organize your bookmarks")

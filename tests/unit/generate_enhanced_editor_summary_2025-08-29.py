@@ -3,7 +3,7 @@ Enhanced Editor Test Execution Summary
 Generated: 2025-08-29
 
 This document provides a comprehensive summary of the unit test execution
-for the Enhanced Editor module in Richard's File Utilities.
+for the Enhanced Editor module in coreinator.
 """
 
 import datetime
@@ -18,7 +18,7 @@ def generate_execution_summary():
 
     summary = {
         "test_execution_summary": {
-            "module_tested": "enhanced_editor.py",
+            "module_tested": "src.tools.file_operations.enhanced_editor.enhanced_editor.py",
             "test_framework": "pytest",
             "execution_date": timestamp.strftime("%Y-%m-%d"),
             "execution_time": timestamp.strftime("%H:%M:%S"),
@@ -144,7 +144,7 @@ def save_summary_report():
 
 This comprehensive test suite provides extensive coverage for the Enhanced Editor module,
 ensuring reliability and maintainability of the text editing functionality within
-Richard's File Utilities.
+coreinator.
 
 ## Test Categories
 

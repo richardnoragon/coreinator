@@ -1,8 +1,8 @@
-# Richard's File Utilities - Complete Architecture Documentation
+# Core-inator - Complete Architecture Documentation
 
 ## 📋 Documentation Overview
 
-This comprehensive documentation package provides a complete architectural analysis of Richard's File Utilities, covering every aspect from end-user experience to technical implementation details.
+This comprehensive documentation package provides a complete architectural analysis of Core-inator, covering every aspect from end-user experience to technical implementation details.
 
 ## Issue Record Sync
 
@@ -67,7 +67,7 @@ Issue #79 is documented in the architecture set and kept in sync with the projec
 ### 4. [ISSUE_79_PACKAGE_LEVEL_ARCHITECTURE.md](ISSUE_79_PACKAGE_LEVEL_ARCHITECTURE.md)
 **Package-level architecture summary for issue #79**
 
-- **Purpose**: Documents the package decomposition and lifecycle standardization contract for the RFU runtime
+- **Purpose**: Documents the package decomposition and lifecycle standardization contract for the Core-inator runtime
 - **Content**:
   - package responsibilities across `src/core`, `src/gui`, `src/tools`, and `src/utilities`
   - shared runtime contracts for `ApplicationState`, manifest registry, and lifecycle tracker
@@ -195,4 +195,4 @@ This documentation package provides:
 ✅ **User Experience Mapping** - Complete user journey documentation  
 ✅ **Developer Resources** - Technical implementation details and patterns  
 
-This documentation serves as the definitive architectural reference for Richard's File Utilities, providing complete visibility into the system's design, implementation, and operational characteristics.
+This documentation serves as the definitive architectural reference for Core-inator, providing complete visibility into the system's design, implementation, and operational characteristics.

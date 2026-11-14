@@ -144,7 +144,7 @@ class MockPDFAnalysisTool(MockPDFToolBase):
 
 - `TestPDFToolsIntegration`: Cross-tool workflow validation
 - `TestPDFToolsUserJourney`: Business workflow scenarios
-- `TestPDFToolsHubIntegration`: RFU Hub coordination testing
+- `TestPDFToolsHubIntegration`: Core-inator Hub coordination testing
 - `TestPDFToolsPerformanceRegression`: Performance validation and regression testing
 
 ## Performance Benchmarking Framework
@@ -319,7 +319,7 @@ PDFTestDataFactory.DATASET_CONFIGS = {
    - Enterprise compliance workflows
 
 3. **Day 4**: Hub integration testing
-   - RFU Hub coordination validation
+   - Core-inator Hub coordination validation
    - Concurrent operation testing
    - Error recovery verification
 
@@ -486,7 +486,7 @@ pdf_tools_e2e_tests:
 - Performance benchmarking aligned with system-wide targets
 - Error simulation and recovery testing
 - Resource usage tracking and optimization validation
-- Integration with RFU Hub coordination
+- Integration with Core-inator Hub coordination
 
 #### Documentation Integration
 
@@ -542,7 +542,7 @@ pdf_tools_e2e_tests:
 
 - **Professional Quality**: Publication-ready output validation
 - **Enterprise Readiness**: Complete business workflow validation
-- **System Integration**: Seamless RFU Hub coordination
+- **System Integration**: Seamless Core-inator Hub coordination
 - **User Experience**: Intuitive workflow progression validation
 - **Maintenance Quality**: Sustainable test infrastructure
 

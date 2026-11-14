@@ -144,12 +144,12 @@ def test_ui_file_resolution() -> Dict[str, Any]:
 
 
 def test_rfuhub_integration() -> Dict[str, Any]:
-    """Test RFU Hub integration."""
-    print_header("RFU HUB INTEGRATION VALIDATION")
+    """Test coreinator Hub integration."""
+    print_header("coreinator HUB INTEGRATION VALIDATION")
     results = {}
 
     try:
-        # Test RFU Hub file exists and contains updated import
+        # Test coreinator Hub file exists and contains updated import
         rfuhub_file = Path("rfuhub.py")
         if rfuhub_file.exists():
             content = rfuhub_file.read_text()
@@ -161,14 +161,14 @@ def test_rfuhub_integration() -> Dict[str, Any]:
             ):
                 results["rfuhub_import"] = True
                 print_test(
-                    "RFU Hub import statement",
+                    "coreinator Hub import statement",
                     True,
                     "Updated to use file_utilities_1",
                 )
             else:
                 results["rfuhub_import"] = False
                 print_test(
-                    "RFU Hub import statement",
+                    "coreinator Hub import statement",
                     False,
                     "Import statement not updated",
                 )
@@ -177,14 +177,14 @@ def test_rfuhub_integration() -> Dict[str, Any]:
             if "CompressDecompressWindow()" in content:
                 results["rfuhub_instantiation"] = True
                 print_test(
-                    "RFU Hub instantiation",
+                    "coreinator Hub instantiation",
                     True,
                     "Updated to use CompressDecompressWindow",
                 )
             else:
                 results["rfuhub_instantiation"] = False
                 print_test(
-                    "RFU Hub instantiation",
+                    "coreinator Hub instantiation",
                     False,
                     "Class instantiation not updated",
                 )
@@ -192,12 +192,12 @@ def test_rfuhub_integration() -> Dict[str, Any]:
         else:
             results["rfuhub_import"] = False
             results["rfuhub_instantiation"] = False
-            print_test("RFU Hub file", False, "rfuhub.py not found")
+            print_test("coreinator Hub file", False, "rfuhub.py not found")
 
     except Exception as e:
         results["rfuhub_import"] = False
         results["rfuhub_instantiation"] = False
-        print_test("RFU Hub integration", False, str(e))
+        print_test("coreinator Hub integration", False, str(e))
 
     return results
 

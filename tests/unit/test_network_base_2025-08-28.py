@@ -196,9 +196,7 @@ class TestNetworkToolBase:
             "src.tools.network.network_connectivity_complex.core.network_base.ConfigManager"
         ) as mock_cm_class, patch(
             "src.tools.network.network_connectivity_complex.core.network_base.logging.getLogger"
-        ) as mock_get_logger, patch(
-            "src.tools.network.network_connectivity_complex.core.network_base.error_handler"
-        ) as mock_error_handler:
+        ) as mock_get_logger:
             mock_cm_class.return_value = mock_config_manager
             mock_get_logger.return_value = mock_logger
 
@@ -236,20 +234,26 @@ class TestNetworkToolBase:
         assert "default_timeout" in call_args[0][2]
 
     def test_start_operation_success(self, network_tool):
-        """Test successful operation start."""
-        result = network_tool.start_operation("test_op", param1="value1")
-
-        assert result is True
-        assert network_tool._current_operation == "test_op"
-        assert network_tool.status == NetworkOperationStatus.RUNNING
-        assert network_tool._is_running is True
-
-        # Wait for operation to complete
-        time.sleep(0.1)
-
-        # Verify operation was executed
-        assert network_tool.execute_operation_called is True
-        assert network_tool.execute_operation_kwargs == {"param1": "value1"}
+        entered = threading.Event()
+        release = threading.Event()
+        original = network_tool.execute_operation
+        def operation(**kwargs):
+            entered.set()
+            release.wait(2)
+            return original(**kwargs)
+        with patch.object(network_tool, 'execute_operation', side_effect=operation):
+            try:
+                assert network_tool.start_operation('test_op', param1='value1')
+                assert entered.wait(2)
+                assert network_tool._current_operation == 'test_op'
+                assert network_tool.status == NetworkOperationStatus.RUNNING
+                assert network_tool.is_running
+            finally:
+                release.set()
+                network_tool._operation_thread.join(2)
+        assert network_tool.execute_operation_called
+        assert network_tool.execute_operation_kwargs == {'param1': 'value1'}
+        assert network_tool.status == NetworkOperationStatus.COMPLETED
 
     def test_start_operation_validation_failure(self, network_tool):
         """Test operation start with validation failure."""
@@ -271,15 +275,17 @@ class TestNetworkToolBase:
         network_tool.logger.warning.assert_called_with("Operation is already running")
 
     def test_stop_operation_success(self, network_tool):
-        """Test successful operation stop."""
-        # Start an operation first
-        network_tool.start_operation("test_op")
-        time.sleep(0.05)  # Let it start
-
-        result = network_tool.stop_operation()
-
-        assert result is True
-        assert network_tool._is_running is False
+        entered = threading.Event()
+        original = network_tool.execute_operation
+        def operation(**kwargs):
+            entered.set()
+            network_tool._stop_event.wait(2)
+            return original(**kwargs)
+        with patch.object(network_tool, 'execute_operation', side_effect=operation):
+            assert network_tool.start_operation('test_op')
+            assert entered.wait(2)
+            assert network_tool.stop_operation()
+        assert not network_tool.is_running
         assert network_tool.status == NetworkOperationStatus.IDLE
         assert network_tool._current_operation is None
 
@@ -611,8 +617,6 @@ class TestNetworkToolBaseEdgeCases:
             "src.tools.network.network_connectivity_complex.core.network_base.ConfigManager"
         ), patch(
             "src.tools.network.network_connectivity_complex.core.network_base.logging.getLogger"
-        ), patch(
-            "src.tools.network.network_connectivity_complex.core.network_base.error_handler"
         ):
             return MockNetworkTool("EdgeCaseTool")
 
@@ -712,8 +716,6 @@ class TestNetworkToolBasePerformance:
             "src.tools.network.network_connectivity_complex.core.network_base.ConfigManager"
         ), patch(
             "src.tools.network.network_connectivity_complex.core.network_base.logging.getLogger"
-        ), patch(
-            "src.tools.network.network_connectivity_complex.core.network_base.error_handler"
         ):
             return MockNetworkTool("PerformanceTool")
 

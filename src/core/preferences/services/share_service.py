@@ -5,17 +5,14 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional
-
-try:  # pragma: no cover - fallback when running outside package context
-    from src.log_manager import get_log_manager
-except ImportError:  # pragma: no cover - fallback for direct execution
-    from log_manager import get_log_manager  # type: ignore
+from typing import Any, cast
 
 from src.core.auth.models.admin_action_audit import AdminActionType
 from src.core.auth.services.audit_logger import AuditLogger
+from src.log_manager import get_log_manager
 
 LOGGER = get_log_manager().get_logger("Preferences.ShareService")
 
@@ -48,9 +45,9 @@ class ShareService:
         *,
         username: str,
         purpose: str,
-        actor_username: Optional[str] = None,
-        additional_actor_candidates: Optional[Iterable[Optional[str]]] = None,
-    ) -> Dict[str, Any]:
+        actor_username: str | None = None,
+        additional_actor_candidates: Iterable[str | None] | None = None,
+    ) -> dict[str, Any]:
         purpose_value = (purpose or "").strip()
         if not purpose_value:
             raise ValueError("purpose is required")
@@ -64,9 +61,9 @@ class ShareService:
             preferences_id = user_row["preferences_id"]
             if not preferences_id:
                 raise ValueError(
-                    (
-                        "User {username!r} does not have an assigned " "preferences_id"
-                    ).format(username=username)
+                    
+                        f"User {username!r} does not have an assigned " "preferences_id"
+                    
                 )
 
             pref_row = self._fetch_preferences(conn, preferences_id)
@@ -76,7 +73,7 @@ class ShareService:
                 purpose=purpose_value,
                 schema_version=pref_row["schema_version"],
             )
-            actor_candidates: list[Optional[str]] = []
+            actor_candidates: list[str | None] = []
             if actor_username:
                 actor_candidates.append(actor_username)
             if additional_actor_candidates:
@@ -155,7 +152,7 @@ class ShareService:
         ).fetchone()
         if row is None:
             raise ValueError(f"User {username!r} does not exist in user_accounts")
-        return row
+        return cast(sqlite3.Row, row)  # connections use sqlite3.Row factory
 
     def _fetch_preferences(
         self,
@@ -177,15 +174,15 @@ class ShareService:
             raise ValueError(
                 f"Preference profile {preferences_id!r} not found for export"
             )
-        return row
+        return cast(sqlite3.Row, row)  # connections use sqlite3.Row factory
 
-    def _load_payload(self, payload_text: str) -> Dict[str, Any]:
+    def _load_payload(self, payload_text: str) -> dict[str, Any]:
         try:
             payload = json.loads(payload_text or "{}")
         except json.JSONDecodeError as exc:  # pragma: no cover - defensive
             raise ValueError("Stored preference payload is not valid JSON") from exc
         if not isinstance(payload, dict):
-            raise ValueError("Preference payload must be a JSON object")
+            raise TypeError("Preference payload must be a JSON object")
         return payload
 
     def _build_metadata(
@@ -194,7 +191,7 @@ class ShareService:
         username: str,
         purpose: str,
         schema_version: int,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         from datetime import datetime, timezone
 
         shared_at = (
@@ -219,7 +216,7 @@ class ShareService:
         preferences_id: str,
         purpose: str,
         schema_version: int,
-        shared_metadata: Dict[str, Any],
+        shared_metadata: dict[str, Any],
     ) -> None:
         correlation_id = self._build_correlation_id(preferences_id)
         self._audit_logger.record_action(
@@ -240,7 +237,7 @@ class ShareService:
         self,
         conn: sqlite3.Connection,
         *,
-        candidates: Iterable[Optional[str]],
+        candidates: Iterable[str | None],
         default: str,
     ) -> str:
         for candidate in candidates:

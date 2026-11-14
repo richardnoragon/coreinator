@@ -42,7 +42,7 @@ def run_command(command: list[str], cwd: Path) -> int:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run the RFU quality gate checks.")
+    parser = argparse.ArgumentParser(description="Run the coreinator quality gate checks.")
     parser.add_argument(
         "targets",
         nargs="*",
@@ -53,7 +53,7 @@ def parse_args() -> argparse.Namespace:
         "--coverage-threshold",
         type=int,
         default=DEFAULT_COVERAGE_THRESHOLD,
-        help=f"Minimum coverage threshold required for the gate (default: {DEFAULT_COVERAGE_THRESHOLD}%).",
+        help=f"Minimum coverage threshold required for the gate (default: {DEFAULT_COVERAGE_THRESHOLD}%%).",
     )
     parser.add_argument(
         "--no-coverage",

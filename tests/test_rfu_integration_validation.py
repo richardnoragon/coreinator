@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-RFU Integration Validation Test
+coreinator Integration Validation Test
 
-Tests the integration of Advanced Folders with the main RFU hub.
+Tests the integration of Advanced Folders with the main coreinator hub.
 """
 
 import os
@@ -139,9 +139,9 @@ def test_file_management_tab():
 
 
 def main():
-    """Run RFU integration validation tests."""
+    """Run coreinator integration validation tests."""
     print("="*60)
-    print("Advanced Folders - RFU Integration Validation")
+    print("Advanced Folders - coreinator Integration Validation")
     print("="*60)
     
     tests = [
@@ -168,13 +168,13 @@ def main():
         print()  # Add spacing between tests
     
     print("="*60)
-    print("RFU Integration Validation Summary")
+    print("coreinator Integration Validation Summary")
     print("="*60)
     print(f"Tests Passed: {passed}")
     print(f"Tests Failed: {failed}")
     
     if failed == 0:
-        print("\n✓ ALL RFU INTEGRATION TESTS COMPLETED SUCCESSFULLY!")
+        print("\n✓ ALL coreinator INTEGRATION TESTS COMPLETED SUCCESSFULLY!")
         print("✓ Advanced Folders properly integrated with main.py")
         print("✓ Module imports functioning correctly")
         print("✓ Launcher method implementation detected")

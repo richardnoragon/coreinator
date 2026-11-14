@@ -68,7 +68,7 @@ python integration_test.py
 ```
 
 ### Test 2: Manual Application Test
-1. Launch the main RFU Hub application:
+1. Launch the main Core-inator Hub application:
    ```bash
    python main.py
    ```
@@ -98,7 +98,7 @@ After completing the folder rename, verify:
 
 - [ ] Folder `1_1` no longer exists
 - [ ] Folder `pdf_utilities` exists with all PDF utility files
-- [ ] Main RFU Hub application launches without errors
+- [ ] Main Core-inator Hub application launches without errors
 - [ ] "PDF Tools" button appears in main interface
 - [ ] Clicking "PDF Tools" button opens PDF utilities window
 - [ ] No import errors or path-related errors in console

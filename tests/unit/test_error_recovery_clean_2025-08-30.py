@@ -27,6 +27,16 @@ except ImportError as e:
     IMPORT_SUCCESS = False
 
 
+@pytest.fixture(autouse=True)
+def _no_dialogs_or_log_files(tmp_path, monkeypatch):
+    """Never open a real modal dialog, and keep the recovery log out of the repo."""
+    monkeypatch.chdir(tmp_path)
+    recovery_logger = logging.getLogger("privacy_tools_recovery")
+    monkeypatch.setattr(recovery_logger, "handlers", [logging.NullHandler()])
+    with patch("src.tools.privacy.error_recovery.QMessageBox"):
+        yield
+
+
 @pytest.mark.skipif(not IMPORT_SUCCESS, reason="Could not import error_recovery module")
 class TestPrivacyToolsErrorRecovery:
     """Test suite for PrivacyToolsErrorRecovery class."""
@@ -61,7 +71,7 @@ class TestPrivacyToolsErrorRecovery:
         assert logger.level == logging.INFO
         assert len(logger.handlers) >= 1
 
-    @patch('utilities.privacy.error_recovery.logging.Logger.error')
+    @patch('src.tools.privacy.error_recovery.logging.Logger.error')
     def test_handle_error_logging(self, mock_error):
         """Test that handle_error logs errors correctly."""
         test_error = ValueError("Test error")
@@ -153,9 +163,11 @@ class TestPrivacyToolsErrorRecovery:
         
         assert isinstance(theme, dict)
         assert set(theme.keys()) == expected_keys
-        assert theme['primary_color'] == '#3498db'
-        assert theme['background_color'] == '#f5f5f5'
-        assert theme['text_color'] == '#2c3e50'
+        # Colours come from the design tokens.
+        from src.gui.themes import token
+        assert theme['primary_color'] == token('accent')
+        assert theme['background_color'] == token('surface')
+        assert theme['text_color'] == token('text_primary')
         assert theme['font_family'] == 'Arial'
         assert theme['font_size'] == 10
 
@@ -165,8 +177,8 @@ class TestPrivacyToolsErrorRecovery:
         
         assert result == "metaclass_conflict_resolved"
 
-    @patch('utilities.privacy.error_recovery.QApplication')
-    @patch('utilities.privacy.error_recovery.QMessageBox')
+    @patch('src.tools.privacy.error_recovery.QApplication')
+    @patch('src.tools.privacy.error_recovery.QMessageBox')
     def test_show_import_error_dialog(self, mock_messagebox, mock_qapp):
         """Test _show_import_error_dialog."""
         mock_qapp.instance.return_value = Mock()
@@ -176,8 +188,8 @@ class TestPrivacyToolsErrorRecovery:
         
         mock_messagebox.critical.assert_called_once()
 
-    @patch('utilities.privacy.error_recovery.QApplication', side_effect=Exception("GUI not available"))
-    def test_dialog_fallback_to_print(self, mock_qapp):
+    @patch('src.tools.privacy.error_recovery.QMessageBox.critical', side_effect=Exception("GUI not available"))
+    def test_dialog_fallback_to_print(self, mock_critical):
         """Test that dialog methods fallback to print when GUI is not available."""
         with patch('builtins.print') as mock_print:
             import_error = ImportError("Test error")
@@ -208,7 +220,7 @@ class TestSafeImportFunction:
         assert result == mock_module
 
     @patch('builtins.__import__', side_effect=ImportError("Module not found"))
-    @patch('utilities.privacy.error_recovery.PrivacyToolsErrorRecovery.handle_error')
+    @patch('src.tools.privacy.error_recovery.PrivacyToolsErrorRecovery.handle_error')
     def test_safe_import_failure_with_fallback(self, mock_handle_error, mock_import):
         """Test failed import falling back to provided fallback."""
         mock_handle_error.return_value = None
@@ -239,7 +251,7 @@ class TestSafeExecuteFunction:
         self.test_function.assert_called_once_with(*self.test_args, **self.test_kwargs)
         assert result == "success"
 
-    @patch('utilities.privacy.error_recovery.PrivacyToolsErrorRecovery.handle_error')
+    @patch('src.tools.privacy.error_recovery.PrivacyToolsErrorRecovery.handle_error')
     def test_safe_execute_failure(self, mock_handle_error):
         """Test failed function execution with error recovery."""
         self.test_function.side_effect = RuntimeError("Function failed")

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, Optional
 
 from src.core.auth.auth_service import AuthService
 from src.core.auth.policies import InputValidator, LockoutPolicy
@@ -22,7 +22,7 @@ from src.core.auth.user_store import UserStore
 def build_auth_service(
     *,
     database_path: str | Path,
-    validator: Optional[InputValidator] = None,
+    validator: InputValidator | None = None,
 ) -> AuthService:
     """Return an AuthService wired to the provided SQLite database."""
 
@@ -42,7 +42,7 @@ def build_registration_service(
     *,
     database_path: str | Path,
     origin_surface: str = "service",
-    validator: Optional[InputValidator] = None,
+    validator: InputValidator | None = None,
     notification_hooks: Iterable[NotificationHook] | None = None,
     include_pending_dispatcher: bool = True,
 ) -> RegistrationService:

@@ -1,12 +1,10 @@
 """Base dialog class for consistent behavior across the application."""
 
-from typing import Optional, Union
 from pathlib import Path
-from PyQt5.QtWidgets import QDialog
-from PyQt5.QtCore import Qt, QSize
-from PyQt5 import uic
 
-from core.error_handler import error_handler
+from PyQt5 import uic
+from PyQt5.QtCore import QSize, Qt
+from PyQt5.QtWidgets import QDialog
 
 
 class BaseDialog(QDialog):
@@ -18,7 +16,7 @@ class BaseDialog(QDialog):
     - Dialog state management
     """
 
-    def __init__(self, ui_file: Union[str, Path, None] = None, parent=None):
+    def __init__(self, ui_file: str | Path | None = None, parent=None):
         """Initialize the dialog.
 
         Args:
@@ -39,7 +37,7 @@ class BaseDialog(QDialog):
             except Exception as e:
                 raise RuntimeError(
                     f"Failed to load UI file {self._ui_file}: {e}"
-                )
+                ) from e
 
     def setup_dialog_properties(self):
         """Set up common dialog properties."""
@@ -47,17 +45,20 @@ class BaseDialog(QDialog):
         self.center_on_screen()
         # Set dialog flags for consistent behavior
         self.setWindowFlags(
-            Qt.Dialog | Qt.WindowCloseButtonHint | Qt.WindowTitleHint
+            Qt.WindowFlags(Qt.WindowType.Dialog)
+            | Qt.WindowType.WindowCloseButtonHint
+            | Qt.WindowType.WindowTitleHint
         )
 
     def _connect_signals(self):
         """Connect any common signals. Override in subclasses."""
-        pass
 
     def center_on_screen(self):
         """Center the dialog on the screen."""
         frame_geometry = self.frameGeometry()
         screen = self.screen()
+        if screen is None:
+            return
         center_point = screen.availableGeometry().center()
         frame_geometry.moveCenter(center_point)
         self.move(frame_geometry.topLeft())

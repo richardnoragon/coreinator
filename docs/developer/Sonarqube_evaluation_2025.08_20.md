@@ -1,5 +1,5 @@
 main.py
-Define a constant instead of duplicating this literal "Richard's File Utilities" 4 times. [+3 locations] (python:S1192) [Ln 95, Col 32]
+Define a constant instead of duplicating this literal "Core-inator" 4 times. [+3 locations] (python:S1192) [Ln 95, Col 32]
 Remove the unused local variable "tools_menu". (python:S1481) [Ln 373, Col 16]
 Define a constant instead of duplicating this literal "JSON Files ( *. json)" 4 times. [+3 locations] (python:S1192) [Ln 418, Col 62]
 Q Define a constant instead of duplicating this literal "Import Error" 3 times. [+2 locations] (python:S1192) [Ln 465, Col 47]

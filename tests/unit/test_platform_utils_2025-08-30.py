@@ -23,7 +23,6 @@ from unittest.mock import MagicMock, call, mock_open, patch
 import pytest
 
 # Add the src directory to the Python path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
 from src.tools.privacy.privacy_tools.core.platform_utils import PlatformUtils
 
@@ -251,24 +250,21 @@ class TestPlatformUtils:
                 assert result == expected
     
     def test_get_trash_directory_linux_fallback(self):
-        """Test trash directory on Linux with fallback paths."""
+        """Without an XDG home trash there is no fallback.
+
+        Shared per-volume locations such as ``/tmp/.Trash-1000`` may belong to
+        another user, so only the home trash is ever returned.
+        """
         mock_home = Path('/home/test')
-        
+
         with patch.object(PlatformUtils, 'is_windows', return_value=False), \
              patch.object(PlatformUtils, 'is_macos', return_value=False), \
              patch.object(PlatformUtils, 'is_linux', return_value=True), \
              patch.object(PlatformUtils, 'get_home_directory', return_value=mock_home):
-            
-            # Mock Path.exists to return appropriate values
-            with patch.object(Path, 'exists') as mock_exists:
-                # First call (XDG trash dir) returns False, second call (fallback) returns True
-                mock_exists.side_effect = [False, True]
-                
-                result = PlatformUtils.get_trash_directory()
-                assert result == Path('/tmp/.Trash-1000')
 
-    # Path Utility Tests
-    
+            with patch.object(Path, 'exists', return_value=False):
+                assert PlatformUtils.get_trash_directory() is None
+
     def test_expand_environment_variables(self):
         """Test environment variable expansion."""
         # Test with mock environment variables
@@ -305,7 +301,8 @@ class TestPlatformUtils:
         mock_ctypes.windll.shell32.IsUserAnAdmin.return_value = 1
         
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll', mock_ctypes.windll):
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', mock_ctypes.windll, create=True):
             
             result = PlatformUtils.is_admin()
             assert result is True
@@ -316,7 +313,8 @@ class TestPlatformUtils:
         mock_ctypes.windll.shell32.IsUserAnAdmin.return_value = 0
         
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll', mock_ctypes.windll):
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', mock_ctypes.windll, create=True):
             
             result = PlatformUtils.is_admin()
             assert result is False
@@ -348,7 +346,8 @@ class TestPlatformUtils:
     def test_is_admin_exception(self):
         """Test admin check when exception occurs."""
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll') as mock_windll:
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', create=True) as mock_windll:
             
             # Make ctypes.windll raise an exception
             mock_windll.shell32.IsUserAnAdmin.side_effect = Exception("Test exception")
@@ -368,7 +367,8 @@ class TestPlatformUtils:
         mock_ctypes.windll.shell32.IsUserAnAdmin.return_value = 1
         
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll', mock_ctypes.windll):
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', mock_ctypes.windll, create=True):
             
             result = PlatformUtils.request_admin_privileges()
             assert result is True
@@ -380,7 +380,8 @@ class TestPlatformUtils:
         mock_ctypes.windll.shell32.ShellExecuteW.return_value = 1
         
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll', mock_ctypes.windll), \
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', mock_ctypes.windll, create=True), \
              patch('sys.executable', 'python.exe'), \
              patch('sys.argv', ['script.py', 'arg1']):
             
@@ -432,8 +433,9 @@ class TestPlatformUtils:
         mock_ctypes.windll.shell32.SHEmptyRecycleBinW.return_value = 0
         
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll', mock_ctypes.windll), \
-             patch('ctypes.wintypes'):
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', mock_ctypes.windll, create=True), \
+             patch('ctypes.wintypes', create=True):
             
             result = PlatformUtils.empty_trash()
             assert result is True
@@ -444,8 +446,9 @@ class TestPlatformUtils:
         mock_ctypes.windll.shell32.SHEmptyRecycleBinW.return_value = 1
         
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll', mock_ctypes.windll), \
-             patch('ctypes.wintypes'):
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', mock_ctypes.windll, create=True), \
+             patch('ctypes.wintypes', create=True):
             
             result = PlatformUtils.empty_trash()
             assert result is False
@@ -518,7 +521,8 @@ class TestPlatformUtils:
     def test_empty_trash_exception(self):
         """Test trash emptying when exception occurs."""
         with patch.object(PlatformUtils, 'is_windows', return_value=True), \
-             patch('ctypes.windll', side_effect=Exception("Test exception")):
+             patch.object(sys, 'platform', 'win32'), \
+             patch('ctypes.windll', side_effect=Exception("Test exception"), create=True):
             
             result = PlatformUtils.empty_trash()
             assert result is False
@@ -715,10 +719,10 @@ class TestPlatformUtils:
                 result = PlatformUtils.get_local_appdata_directory()
                 assert result is None
     
-    def test_error_handling_in_file_operations(self):
+    def test_error_handling_in_file_operations(self, tmp_path):
         """Test error handling in various file operations."""
         # Test with a file that doesn't exist but in a directory that requires permissions
-        restricted_path = Path("/root/nonexistent.txt") if not PlatformUtils.is_windows() else Path("C:\\Windows\\System32\\nonexistent.txt")
+        restricted_path = tmp_path / "nonexistent.txt"
         
         # These should handle errors gracefully
         result = PlatformUtils.secure_delete_file(restricted_path)

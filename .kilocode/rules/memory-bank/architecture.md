@@ -1,4 +1,4 @@
-# Richard's File Utilities - Technical Architecture
+# coreinator - Technical Architecture
 
 **Last Updated:** September 26, 2025
 **Architecture Version:** 3.1.0
@@ -14,7 +14,7 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    RFU Dual Interface Application          │
+│                    coreinator Dual Interface Application          │
 ├─────────────────────────────────────────────────────────────┤
 │ Presentation Layer (PyQt5 GUI)                             │
 │ ├── Startup Dialog (Interface Selection)                   │
@@ -114,7 +114,7 @@ def _determine_interface_mode(self):
 **Design Pattern:** Multi-pane file explorer with tool integration
 
 - Cross-platform file browser with multiple panes
-- Integration with RFU tool ecosystem
+- Integration with coreinator tool ecosystem
 - Advanced file operations with progress tracking
 - Customizable layouts and bookmark management
 
@@ -372,7 +372,7 @@ def launch_tool(self, tool_name, module_name=None, class_name=None):
 ```python
 # Hub-based tool launching (from src/hub.py)
 def launch_tool(self, tool_name: str, *args, **kwargs):
-    # Unified interface for launching any tool in the RFU suite
+    # Unified interface for launching any tool in the coreinator suite
     # Maps tool names to their corresponding open_ methods
     method_name = f"open_{tool_name.lower().replace(' ', '_')}"
     if hasattr(self, method_name):
@@ -955,7 +955,7 @@ import_strategies = [
 
 ```mermaid
 graph TD
-    A[RFU Hub] --> B[ConfigManager]
+    A[coreinator Hub] --> B[ConfigManager]
     A --> C[DatabaseManager]
     A --> D[SecurityManager]
     A --> E[LoggingManager]
@@ -1131,4 +1131,4 @@ graph TD
 }
 ```
 
-This architecture document serves as the technical foundation for understanding how Richard's File Utilities is structured, how components interact, and the patterns used throughout the implementation. It provides the blueprint for future development and system evolution.
+This architecture document serves as the technical foundation for understanding how coreinator is structured, how components interact, and the patterns used throughout the implementation. It provides the blueprint for future development and system evolution.

@@ -1,11 +1,18 @@
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-# Import Libraries
-import sys
+import argparse
+import importlib
+import math
 import os
 import re
-import argparse
+import shutil
+
+# Import Libraries
+import sys
 from io import BytesIO
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
+
+from src.rfu.localization import localized_widget as _ui_widget
 
 try:
     import pytesseract
@@ -14,13 +21,15 @@ except ImportError:  # pragma: no cover - optional OCR dependency
     pytesseract = None
     Output = SimpleNamespace(DICT="dict")
 
+cv2: Any
+
 try:
     import cv2
 except ImportError:  # pragma: no cover - optional OCR dependency
     cv2 = None
 
 try:
-    import numpy as np
+    np: Any = importlib.import_module("numpy")
 except ImportError:  # pragma: no cover - optional OCR dependency
     np = None
 
@@ -41,15 +50,17 @@ try:
 except ImportError:  # pragma: no cover - optional OCR dependency
     filetype = None
 
-from PyQt5 import QtWidgets, uic, QtGui, QtCore
+from PyQt5 import QtCore, QtGui, QtWidgets, uic
 from PyQt5.QtWidgets import QFileDialog, QMessageBox
-from log_config import setup_logger
 
 from src.gui.components.buttons import SecondaryButton
 from src.gui.components.loading_indicator import LoadingIndicator
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Path Of The Tesseract OCR engine
-TESSERACT_PATH = r"C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
+TESSERACT_PATH = os.environ.get("TESSERACT_CMD") or shutil.which("tesseract") or (
+    r"C:\Program Files\Tesseract-OCR\tesseract.exe" if os.name == "nt" else "tesseract"
+)
 # Include tesseract executable
 if pytesseract is not None:
     pytesseract.pytesseract.tesseract_cmd = TESSERACT_PATH
@@ -182,8 +193,8 @@ def display_img(title, img):
         cv2.waitKey(0)
         # Destroy windows when user presses a key
         cv2.destroyAllWindows()
-    except Exception as e:
-        logger.error("Error displaying image: %s", str(e))
+    except Exception:
+        logger.exception('Error displaying image')
 
 
 def generate_ss_text(ss_details):
@@ -192,39 +203,40 @@ def generate_ss_text(ss_details):
     parse_text = []
     word_list = []
     last_word = ""
+    words = ss_details["text"]
     # Loop through the captured text of the entire page
-    for word in ss_details["text"]:
+    for index, word in enumerate(words):
         # If the word captured is not empty
         if word != "":
             # Add it to the line word list
             word_list.append(word)
             last_word = word
-        if (last_word != "" and word == "") or (
-            word == ss_details["text"][-1]
-        ):
-            parse_text.append(word_list)
+        # A blank entry ends the current line; so does the final entry.  Runs of
+        # blanks (tesseract block separators) must not produce empty lines.
+        if (last_word != "" and word == "") or index == len(words) - 1:
+            if word_list:
+                parse_text.append(word_list)
             word_list = []
     return parse_text
 
 
 def search_for_text(ss_details, search_str):
     """Search for the search string within the image content"""
-    # Find all matches within one page
-    results = re.findall(search_str, ss_details["text"], re.IGNORECASE)
-    # In case multiple matches within one page
-    for _match in results:
-        yield _match
+    # ``text`` is tesseract's per-word list; find all matches within one page
+    for word in ss_details["text"]:
+        # In case multiple matches within one word
+        yield from re.findall(search_str, word, re.IGNORECASE)
 
 
 def save_page_content(pdf_content, page_id, page_data):
     """Append scanned page content to a pandas DataFrame."""
     if page_data:
-        for idx, line in enumerate(page_data, 1):
-            line = " ".join(line)
-            pdf_content = pdf_content.append(
-                {"page": page_id, "line_id": idx, "line": line},
-                ignore_index=True,
-            )
+        # DataFrame.append was removed in pandas 2.0; build the rows and concat.
+        rows = [
+            {"page": page_id, "line_id": idx, "line": " ".join(line)}
+            for idx, line in enumerate(page_data, 1)
+        ]
+        pdf_content = pd.concat([pdf_content, pd.DataFrame(rows)], ignore_index=True)
     return pdf_content
 
 
@@ -253,9 +265,9 @@ def calculate_ss_confidence(ss_details: dict):
         df = df[df.conf != -1]
         # Calculate the mean confidence by page
         conf = df.groupby(["page_num"])["conf"].mean().tolist()
-        return conf[0]
-    except Exception as e:
-        logger.error("Error calculating confidence score: %s", str(e))
+        return conf[0] if conf and math.isfinite(conf[0]) else 0
+    except Exception:
+        logger.exception('Error calculating confidence score')
         return 0
 
 
@@ -298,11 +310,11 @@ def _draw_match_box(img, details, seq, action):
 
 
 def ocr_img(
-    img: np.array,
-    search_str: str,
+    img: Any,  # numpy.ndarray
+    search_str: str | None,
     input_file: str | None = None,
     highlight_readable_text: bool = False,
-    action: str = "Highlight",
+    action: str | None = "Highlight",
     show_comparison: bool = False,
     generate_output: bool = True,
 ):
@@ -396,7 +408,7 @@ def ocr_img(
                 "Confidence score": ss_confidence,
             }
             logger.info("## Summary ########################################################")
-            logger.info("\n".join("{}:{}".format(i, j) for i, j in summary.items()))
+            logger.info("\n".join(f"{i}:{j}" for i, j in summary.items()))
             logger.info("###################################################################")
 
         return (
@@ -411,20 +423,19 @@ def ocr_img(
         return None, 0, 0, 0, None
 
 
-def image_to_byte_array(image: Image):
+def image_to_byte_array(image: Image.Image) -> bytes | None:
     """
     Converts an image into a byte array
     """
     try:
-        img_byte_arr = BytesIO()
+        buffer = BytesIO()
         image.save(
-            img_byte_arr,
+            buffer,
             format=image.format if image.format else "JPEG",
         )
-        img_byte_arr = img_byte_arr.getvalue()
-        return img_byte_arr
-    except Exception as e:
-        logger.error("Error converting image to byte array: %s", str(e))
+        return buffer.getvalue()
+    except Exception:
+        logger.exception('Error converting image to byte array')
         return None
 
 
@@ -445,12 +456,12 @@ def ocr_file(**kwargs):
     try:
         input_file = kwargs.get("input_file")
         output_file = kwargs.get("output_file")
-        search_str = kwargs.get("search_str")
+        search_str: str | None = kwargs.get("search_str")
         pages = kwargs.get("pages")
-        highlight_readable_text = kwargs.get("highlight_readable_text")
-        action = kwargs.get("action")
-        show_comparison = kwargs.get("show_comparison")
-        generate_output = kwargs.get("generate_output")
+        highlight_readable_text = bool(kwargs.get("highlight_readable_text"))
+        action: str | None = kwargs.get("action")
+        show_comparison = bool(kwargs.get("show_comparison"))
+        generate_output = bool(kwargs.get("generate_output"))
         # Opens the input PDF file
         pdf_in = fitz.open(input_file)
         # Opens a memory buffer for storing the output PDF file.
@@ -474,7 +485,7 @@ def ocr_file(**kwargs):
             # Select a page
             page = pdf_in[pg]
             # Rotation angle
-            rotate = int(0)
+            rotate = 0
             # PDF pages are rendered to a picture; screenshots are then
             # captured from it.
             # zoom = 1.33333333 -> image size ~1056x816
@@ -517,15 +528,12 @@ def ocr_file(**kwargs):
                 generate_output=generate_output,  # False
             )
             # Collects the statistics of the page
-            df_result = df_result.append(
-                {
+            df_result.loc[len(df_result)] = {
                     "page": (pg + 1),
                     "page_readable_items": pg_readable_items,
                     "page_matches": pg_matches,
                     "page_total_confidence": pg_total_confidence,
-                },
-                ignore_index=True,
-            )
+                }
             if generate_output:
                 pdf_content = save_page_content(
                     pdf_content=pdf_content,
@@ -538,10 +546,10 @@ def ocr_file(**kwargs):
             # Convert the image to byte array
             upd_array = image_to_byte_array(upd_img)
             # Get Page Size
-            pageo = pdf_out.newPage(
+            pageo = pdf_out.new_page(
                 pno=-1, width=page.rect.width, height=page.rect.height
             )
-            pageo.insertImage(page.rect, stream=upd_array)
+            pageo.insert_image(page.rect, stream=upd_array)
         content_file = None
         if generate_output:
             content_file = save_file_content(
@@ -550,7 +558,7 @@ def ocr_file(**kwargs):
             )
         summary = {
             "File": input_file,
-            "Total pages": pdf_in.pageCount,
+            "Total pages": pdf_in.page_count,
             "Processed pages": df_result["page"].count(),
             "Total readable words": df_result["page_readable_items"].sum(),
             "Total matches": df_result["page_matches"].sum(),
@@ -572,8 +580,8 @@ def ocr_file(**kwargs):
         if output_file:
             pdf_out.save(output_file)
         pdf_out.close()
-    except Exception as e:
-        logger.error("Error in file processing: %s", str(e))
+    except Exception:
+        logger.exception('Error in file processing')
         return False
 
 
@@ -620,12 +628,20 @@ def is_valid_path(path):
     """Validate whether the given path is a file or a folder."""
     if not path:
         raise ValueError("Invalid Path")
-    if os.path.isfile(path):
-        return path
-    elif os.path.isdir(path):
+    if os.path.isfile(path) or os.path.isdir(path):
         return path
     else:
         raise ValueError(f"Invalid Path {path}")
+
+
+def _parse_cli_pages(value: str) -> tuple[int, ...]:
+    try:
+        pages = tuple(int(item.strip()) for item in value.strip('()[] ').split(','))
+        if not pages or any(page < 0 for page in pages):
+            raise ValueError
+        return pages
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError('Use comma-separated nonnegative page indices, e.g. 0,1') from exc
 
 
 def parse_args():
@@ -656,7 +672,7 @@ def parse_args():
         "-p",
         "--pages",
         dest="pages",
-        type=tuple,
+        type=_parse_cli_pages,
         help="Enter the pages to consider in the PDF file, e.g. (0,1)",
     )
     parser.add_argument(
@@ -702,7 +718,7 @@ def parse_args():
     logger.info(
         "## Command Arguments #################################################"
     )
-    logger.info("\n".join("{}:{}".format(i, j) for i, j in args.items()))
+    logger.info("\n".join(f"{i}:{j}" for i, j in args.items()))
     logger.info(
         "######################################################################"
     )
@@ -712,8 +728,8 @@ def parse_args():
 class OcrUI(QtWidgets.QMainWindow):
     def __init__(self):
         try:
-            super(OcrUI, self).__init__()
-            uic.loadUi("ocr.ui", self)
+            super().__init__()
+            uic.loadUi(str(Path(__file__).with_suffix(".ui")), self)
 
             # Connect signals
             self.browseButton.clicked.connect(self.browse_file)
@@ -729,7 +745,7 @@ class OcrUI(QtWidgets.QMainWindow):
             self.preview_scene = QtWidgets.QGraphicsScene()
             self.previewView.setScene(self.preview_scene)
             self.previewView.setRenderHint(
-                QtWidgets.QPainter.SmoothPixmapTransform
+                QtGui.QPainter.SmoothPixmapTransform
             )
 
             # Add navigation buttons for batch mode
@@ -741,12 +757,12 @@ class OcrUI(QtWidgets.QMainWindow):
             self.next_button.hide()
 
             # Add navigation buttons to status bar
-            self.statusBar().addPermanentWidget(self.prev_button)
-            self.statusBar().addPermanentWidget(self.next_button)
+            self._status_bar().addPermanentWidget(self.prev_button)
+            self._status_bar().addPermanentWidget(self.next_button)
 
             # Add progress bar
             self.progressBar = LoadingIndicator(parent=self, message="Working...")
-            self.statusBar().addPermanentWidget(self.progressBar)
+            self._status_bar().addPermanentWidget(self.progressBar)
             self.progressBar.hide()
 
             # Initially disable process button
@@ -759,12 +775,20 @@ class OcrUI(QtWidgets.QMainWindow):
             logger.info("OCR tool initialized")
             self.show()
         except Exception as e:
-            logger.error("Failed to initialize OCR tool: %s", str(e))
+            logger.exception('Failed to initialize OCR tool')
             QMessageBox.critical(
-                self, "Error", f"Failed to initialize UI: {str(e)}"
+                self, "Error", f"Failed to initialize UI: {e!s}"
             )
             self.close()
 
+
+    def _status_bar(self) -> QtWidgets.QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QtWidgets.QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls():
             event.accept()
@@ -865,9 +889,9 @@ class OcrUI(QtWidgets.QMainWindow):
                     self.processButton.setEnabled(True)
 
         except Exception as e:
-            logger.error("Error browsing for file: %s", str(e))
+            logger.exception('Error browsing for file')
             QMessageBox.critical(
-                self, "Error", f"Error browsing file: {str(e)}"
+                self, "Error", f"Error browsing file: {e!s}"
             )
 
     def process_file(self):
@@ -906,7 +930,7 @@ class OcrUI(QtWidgets.QMainWindow):
 
             # Clear previous output
             self.outputText.clear()
-            self.statusBar().showMessage("Processing...")
+            self._status_bar().showMessage("Processing...")
             QtWidgets.QApplication.processEvents()
 
             self.progressBar.start()
@@ -919,7 +943,7 @@ class OcrUI(QtWidgets.QMainWindow):
             for idx, input_file in enumerate(self.input_files, 1):
                 try:
                     progress_base = (idx - 1) * 100 / total_files
-                    self.statusBar().showMessage(
+                    self._status_bar().showMessage(
                         f"Processing file {idx} of {total_files}: {os.path.basename(input_file)}"
                     )
                     self.progressBar.set_progress(int(progress_base))
@@ -978,12 +1002,8 @@ class OcrUI(QtWidgets.QMainWindow):
                         else:
                             failed += 1
 
-                except Exception as e:
-                    logger.error(
-                        "Error processing file %s: %s",
-                        input_file,
-                        e,
-                    )
+                except Exception:
+                    logger.exception('Error processing file %s', input_file)
                     failed += 1
                     continue
 
@@ -1000,14 +1020,14 @@ class OcrUI(QtWidgets.QMainWindow):
                     QMessageBox.information(self, "Batch Complete", result_msg)
 
             self.progressBar.stop()
-            self.statusBar().showMessage("Processing complete", 3000)
+            self._status_bar().showMessage("Processing complete", 3000)
 
         except Exception as e:
-            logger.error("Error in process operation: %s", str(e))
+            logger.exception('Error in process operation')
             QMessageBox.critical(
-                self, "Error", f"Error in process operation: {str(e)}"
+                self, "Error", f"Error in process operation: {e!s}"
             )
-            self.statusBar().showMessage("Error occurred", 3000)
+            self._status_bar().showMessage("Error occurred", 3000)
             self.progressBar.hide()
 
     def preview_file(self, file_path):
@@ -1035,18 +1055,18 @@ class OcrUI(QtWidgets.QMainWindow):
                 # Preview image file
                 pixmap = QtGui.QPixmap(file_path)
 
-            if not pixmap.isNull():
+            if pixmap is not None and not pixmap.isNull():
                 # Scale pixmap to fit the view while maintaining aspect ratio
                 view_size = self.previewView.size()
                 scaled_pixmap = pixmap.scaled(
                     view_size,
-                    QtCore.Qt.KeepAspectRatio,
-                    QtCore.Qt.SmoothTransformation,
+                    QtCore.Qt.AspectRatioMode.KeepAspectRatio,
+                    QtCore.Qt.TransformationMode.SmoothTransformation,
                 )
                 self.preview_scene.addPixmap(scaled_pixmap)
                 self.preview_scene.setSceneRect(scaled_pixmap.rect())
                 self.previewView.fitInView(
-                    self.preview_scene.sceneRect(), QtCore.Qt.KeepAspectRatio
+                    self.preview_scene.sceneRect(), QtCore.Qt.AspectRatioMode.KeepAspectRatio
                 )
 
                 # Update navigation buttons
@@ -1056,8 +1076,8 @@ class OcrUI(QtWidgets.QMainWindow):
             else:
                 logger.error("Failed to load preview for: %s", file_path)
 
-        except Exception as e:
-            logger.error("Error generating preview: %s", str(e))
+        except Exception:
+            logger.exception('Error generating preview')
             self.preview_scene.clear()
 
     def show_next_preview(self):
@@ -1094,7 +1114,7 @@ class OcrUI(QtWidgets.QMainWindow):
         if not self.preview_scene.items():
             return
         self.previewView.fitInView(
-            self.preview_scene.sceneRect(), QtCore.Qt.KeepAspectRatio
+            self.preview_scene.sceneRect(), QtCore.Qt.AspectRatioMode.KeepAspectRatio
         )
 
 
@@ -1105,7 +1125,7 @@ def main():
         logger.info("Application started")
         app.exec_()
     except Exception as e:
-        logger.critical("Application failed to start: %s", str(e))
+        logger.critical("Application failed to start: %s", str(e), exc_info=True)
         sys.exit(1)
 
 

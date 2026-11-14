@@ -22,7 +22,6 @@ import pytest
 # Add project root to path for imports
 current_dir = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.dirname(os.path.dirname(current_dir))
-sys.path.append(project_root)
 
 from PyQt5.QtGui import QStandardItemModel  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
@@ -81,14 +80,14 @@ class TestOrganizeRule:
         assert "Pictures" in rule_str
 
 
-@pytest.fixture
-def qapp():
-    """Fixture to provide QApplication instance for Qt tests."""
-    if not QApplication.instance():
-        app = QApplication([])
-    else:
-        app = QApplication.instance()
-    yield app
+@pytest.fixture(autouse=True)
+def no_blocking_dialogs(monkeypatch):
+    """QMessageBox statics would block a test run; record calls instead."""
+    from PyQt5.QtWidgets import QMessageBox
+
+    for name in ("information", "warning", "critical"):
+        monkeypatch.setattr(QMessageBox, name, Mock(return_value=QMessageBox.Ok))
+    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.No))
 
 
 @pytest.fixture
@@ -203,20 +202,9 @@ class TestOrganizeWindow:
             mock_loadui.assert_called_once()
 
     @patch(f"{ORGANIZER_MODULE}.uic.loadUi")
-    @patch(f"{ORGANIZER_MODULE}.Path.exists")
-    @patch(f"{ORGANIZER_MODULE}.show_error_dialog")
-    @patch("sys.exit")
-    def test_setup_ui_file_not_found(
-        self,
-        mock_exit,
-        mock_error,
-        mock_exists,
-        mock_loadui,
-        qapp,
-    ):
-        """Test UI setup when file is not found."""
-        mock_exists.return_value = False
-
+    @patch(f"{ORGANIZER_MODULE}.Path.exists", return_value=False)
+    def test_setup_ui_file_not_found(self, mock_exists, mock_loadui, qapp):
+        """A missing .ui file is fatal: construction raises instead of rendering."""
         with patch.object(OrganizeWindow, "_init_models"), patch.object(
             OrganizeWindow, "_setup_icons"
         ), patch.object(OrganizeWindow, "_connect_signals"), patch.object(
@@ -226,10 +214,9 @@ class TestOrganizeWindow:
         ), patch.object(
             OrganizeWindow, "show"
         ):
-
-            window = OrganizeWindow()
-            mock_error.assert_called()
-            mock_exit.assert_called_with(1)
+            with pytest.raises(FileNotFoundError, match="UI file not found"):
+                OrganizeWindow()
+        mock_loadui.assert_not_called()
 
     def test_load_default_rules(self, qapp):
         """Test loading default organization rules."""
@@ -561,6 +548,7 @@ class TestOrganizeWindow:
         self,
         mock_msgbox,
         qapp,
+        qtbot,
         temp_directory,
         sample_files,
     ):
@@ -586,12 +574,18 @@ class TestOrganizeWindow:
             window.status_label = Mock()
 
             window._organize_files()
+            qtbot.waitUntil(lambda: window._op_thread is None, timeout=5000)
 
             mock_msgbox.assert_called_once()
-            window.status_label.setText.assert_called()
+            # document.txt and image.jpg match the two rules; the rest stay put
+            window.status_label.setText.assert_called_with("Organized 2 files")
+            assert len(window._organized_files) == 2
+            assert os.path.exists(os.path.join(temp_directory, "Documents", "document.txt"))
+            assert os.path.exists(os.path.join(temp_directory, "Images", "image.jpg"))
+            assert os.path.exists(os.path.join(temp_directory, "video.mp4"))
 
-    @patch(f"{ORGANIZER_MODULE}.show_error_dialog")
-    def test_organize_files_error_handling(self, mock_error, qapp):
+    @patch(f"{ORGANIZER_MODULE}.Modal")
+    def test_organize_files_error_handling(self, mock_error, qapp, qtbot):
         """Test error handling in file organization."""
         with patch.object(OrganizeWindow, "_setup_ui"), patch.object(
             OrganizeWindow, "_setup_icons"
@@ -611,11 +605,14 @@ class TestOrganizeWindow:
             window._current_dir = "/some/directory"
 
             window._organize_files()
+            qtbot.waitUntil(lambda: window._op_thread is None, timeout=5000)
 
+            # Worker failures surface through the shared error modal
             mock_error.assert_called_once()
+            mock_error.return_value.exec_.assert_called_once()
 
     @patch(f"{ORGANIZER_MODULE}.QMessageBox.information")
-    def test_undo_last_organization(self, mock_msgbox, qapp, temp_directory):
+    def test_undo_last_organization(self, mock_msgbox, qapp, qtbot, temp_directory):
         """Test undoing the last organization operation."""
         # Create test files and simulate organization
         test_file = os.path.join(temp_directory, "test.txt")
@@ -644,6 +641,7 @@ class TestOrganizeWindow:
             window._organized_files = [(test_file, dest_file)]
 
             window._undo_last_organization()
+            qtbot.waitUntil(lambda: window._op_thread is None, timeout=5000)
 
             # File should be back in original location
             assert os.path.exists(test_file)
@@ -757,7 +755,7 @@ class TestEdgeCasesAndErrorHandling:
         assert rule.pattern == "*.txt;*.pdf;*.doc*"
         assert rule.destination == "Folder/With/Path"
 
-    def test_file_list_with_permission_error(self, qapp, temp_directory):
+    def test_file_list_with_permission_error(self, qapp, qtbot, temp_directory):
         """Test file listing with permission errors."""
         with patch.object(OrganizeWindow, "_setup_ui"), patch.object(
             OrganizeWindow, "_setup_icons"
@@ -768,7 +766,7 @@ class TestEdgeCasesAndErrorHandling:
         ), patch.object(
             OrganizeWindow, "show"
         ), patch(
-            f"{ORGANIZER_MODULE}.show_error_dialog"
+            f"{ORGANIZER_MODULE}.Modal"
         ) as mock_error:
 
             window = OrganizeWindow()
@@ -783,6 +781,7 @@ class TestEdgeCasesAndErrorHandling:
                 window.recursiveCheckBox.isChecked.return_value = False
 
                 window._update_file_list()
+                qtbot.waitUntil(lambda: window._op_thread is None, timeout=5000)
 
                 mock_error.assert_called_once()
 
@@ -861,51 +860,3 @@ class TestPerformanceAndMemory:
             window._organized_files.clear()
 
             assert len(window._organized_files) == 0
-
-
-@pytest.fixture(scope="session", autouse=True)
-def test_session_setup():
-    """Setup for the entire test session."""
-    # Record test start time
-    start_time = datetime.now()
-
-    yield
-
-    # Record test end time and create summary
-    end_time = datetime.now()
-    duration = end_time - start_time
-
-    # Create test results summary
-    results_dir = Path("C:/Users/HP1/1_2/1_2/tests/unit")
-    results_file = results_dir / f"result_organize_2025-08-24.json"
-
-    # Basic test session info
-    session_info = {
-        "test_session": {
-            "start_time": start_time.isoformat(),
-            "end_time": end_time.isoformat(),
-            "duration_seconds": duration.total_seconds(),
-            "test_file": "test_organize_2025-08-24.py",
-            "target_module": "organize.py",
-            "framework": "pytest",
-            "test_categories": [
-                "OrganizeRule dataclass",
-                "OrganizeWindow class",
-                "RulesDialog class",
-                "RuleEditDialog class",
-                "Main function",
-                "Edge cases and error handling",
-                "Performance and memory",
-            ],
-        }
-    }
-
-    try:
-        with open(results_file, "w") as f:
-            json.dump(session_info, f, indent=2)
-    except Exception as e:
-        print(f"Could not write test results: {e}")
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])

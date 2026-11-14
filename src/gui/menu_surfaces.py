@@ -1,5 +1,6 @@
 """Shared construction for context menus and legacy tool submenus."""
 from PyQt5.QtWidgets import QMenu, QMenuBar
+
 from src.rfu import font_tokens
 from src.rfu.localization import bind_text
 

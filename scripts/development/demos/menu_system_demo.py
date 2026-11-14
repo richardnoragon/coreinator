@@ -3,7 +3,7 @@
 Menu System Demonstration
 
 This script demonstrates the comprehensive menu system implementation
-for Richard's File Utilities, showing how to integrate standardized
+for Core-inator, showing how to integrate standardized
 menus into tool interfaces.
 """
 
@@ -29,7 +29,7 @@ except ImportError:
 
 try:
     from src.gui.standard_window import StandardWindow
-    from gui.themes import ThemeManager, Colors, Fonts
+    from src.gui.themes import ThemeManager, Colors, Fonts
     STANDARD_WINDOW_AVAILABLE = True
 except ImportError:
     print("Standard window system not available, using fallback")
@@ -43,13 +43,13 @@ class MenuDemoWindow(StandardWindow):
     def __init__(self):
         if STANDARD_WINDOW_AVAILABLE:
             super().__init__(
-                title="Menu System Demo - Richard's File Utilities",
+                title="Menu System Demo - Core-inator",
                 enable_menu=True,
                 window_type="utility"
             )
         else:
             super().__init__()
-            self.setWindowTitle("Menu System Demo - Richard's File Utilities")
+            self.setWindowTitle("Menu System Demo - Core-inator")
             self.resize(800, 600)
         
         self.demo_data = []
@@ -79,7 +79,7 @@ class MenuDemoWindow(StandardWindow):
         
         # Description
         description = QLabel(
-            "This window demonstrates the comprehensive menu system for Richard's File Utilities. "
+            "This window demonstrates the comprehensive menu system for Core-inator. "
             "The menu bar above includes standardized File, Edit, View, Tools, and Help menus with "
             "proper keyboard shortcuts, platform-specific styling, and comprehensive functionality."
         )
@@ -444,9 +444,9 @@ def main():
     app = QApplication(sys.argv)
     
     # Set application properties
-    app.setApplicationName("RFU Menu Demo")
+    app.setApplicationName("Core-inator Menu Demo")
     app.setApplicationVersion("2.0.0")
-    app.setOrganizationName("Richard's File Utilities")
+    app.setOrganizationName("Core-inator")
     
     # Create and show the demo window
     demo_window = MenuDemoWindow()
@@ -457,7 +457,7 @@ def main():
         demo_window,
         "Menu System Demo",
         "Welcome to the Menu System Demonstration!\n\n"
-        "This window showcases the comprehensive menu system for RFU tools.\n\n"
+        "This window showcases the comprehensive menu system for Core-inator tools.\n\n"
         "Features:\n"
         "• Standardized menu structure\n"
         "• Platform-specific styling\n"

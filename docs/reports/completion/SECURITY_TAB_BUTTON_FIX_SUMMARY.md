@@ -2,7 +2,7 @@
 
 ## Overview
 
-Successfully fixed the 3 non-working Security tab buttons in the RFU Hub (src/rfu/simple_hub.py). The Security tab now has working tools for 2 buttons and an informative "Coming Soon" message for 1 button under development.
+Successfully fixed the 3 non-working Security tab buttons in the Core-inator Hub (src/rfu/simple_hub.py). The Security tab now has working tools for 2 buttons and an informative "Coming Soon" message for 1 button under development.
 
 ## Fixed Buttons Status
 
@@ -191,4 +191,4 @@ Testing Security Monitor... ✅ SUCCESS (Shows Coming Soon dialog)
 **Documentation Status**: ✅ DOCUMENTED
 **User Impact**: 🎯 HIGH (Major security functionality improvement)
 
-The Security tab now provides users with essential security tools including secure password generation and comprehensive system security scanning, significantly enhancing the security capabilities of the RFU Hub.
+The Security tab now provides users with essential security tools including secure password generation and comprehensive system security scanning, significantly enhancing the security capabilities of the Core-inator Hub.

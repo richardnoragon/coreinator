@@ -1,5 +1,5 @@
 """
-Generate Optional Large Test Files for RFU Test Suite
+Generate Optional Large Test Files for coreinator Test Suite
 
 This script creates the optional large-scale test files:
 - 1GB binary file for stress testing
@@ -83,7 +83,7 @@ def generate_file_count_directory(path: Path, count: int):
 
 def main():
     print("=" * 60)
-    print("RFU Optional Large Test File Generator")
+    print("coreinator Optional Large Test File Generator")
     print("=" * 60)
     
     BASE = Path(__file__).parent.parent

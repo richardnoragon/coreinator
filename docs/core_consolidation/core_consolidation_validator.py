@@ -4,7 +4,7 @@ Core Consolidation Migration Validation and Testing Script
 Comprehensive testing suite for the core consolidation migration
 
 Date: September 17, 2025
-Project: Richard's File Utilities (RFU)
+Project: Core-inator
 Purpose: Validate and test the core consolidation migration
 """
 
@@ -206,7 +206,7 @@ class CoreConsolidationValidator:
             from core.constants import APP_NAME, JSON_FILES_FILTER, SECURITY_HIGH
 
             # Test expected values
-            if APP_NAME != "Richard's File Utilities":
+            if APP_NAME != "Core-inator":
                 self.log_message(f"Unexpected APP_NAME: {APP_NAME}", "ERROR")
                 return False
 

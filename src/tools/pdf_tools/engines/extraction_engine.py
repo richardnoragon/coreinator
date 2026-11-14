@@ -6,16 +6,18 @@ established patterns. Implements text, image, metadata, table, and
 link extraction with comprehensive error handling
 """
 
-import os
-import logging
-import shutil
-import json
 import csv
-from typing import List, Dict, Any, Optional, Callable, Tuple
-from datetime import datetime
+import io
+import json
+import logging
+import os
+import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-import io
+from typing import Any
+
+from src.core.clock import local_now, local_strptime, local_timestamp
 
 # PDF processing libraries
 try:
@@ -57,6 +59,10 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+class PDFExtractionError(Exception):
+    """Raised when an extraction step cannot complete (e.g. saving output)."""
+
+
 class ExtractionType(Enum):
     """PDF extraction operation types"""
 
@@ -84,11 +90,11 @@ class ExtractionResult:
     success: bool
     extraction_type: ExtractionType
     input_file: str
-    output_files: List[str]
-    extracted_data: Optional[Any] = None
-    error_message: Optional[str] = None
-    processing_time: Optional[float] = None
-    details: Optional[Dict[str, Any]] = None
+    output_files: list[str]
+    extracted_data: Any | None = None
+    error_message: str | None = None
+    processing_time: float | None = None
+    details: dict[str, Any] | None = None
 
 
 class PDFExtractionValidator:
@@ -97,9 +103,9 @@ class PDFExtractionValidator:
     @staticmethod
     def validate_extraction_file(
         file_path: str, extraction_type: ExtractionType
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Comprehensive PDF file validation for extraction"""
-        checks = {
+        checks: dict[str, Any] = {
             "exists": False,
             "readable": False,
             "valid_pdf": False,
@@ -148,14 +154,14 @@ class PDFExtractionValidator:
 
                 except Exception as e:
                     checks["corrupted"] = True
-                    checks["error"] = f"PDF validation failed: {str(e)}"
-                    logger.error(f"PDF validation failed for {file_path}: {e}")
+                    checks["error"] = f"PDF validation failed: {e!s}"
+                    logger.exception(f'PDF validation failed for {file_path}')
             else:
                 checks["error"] = "PyMuPDF not available for validation"
 
         except Exception as e:
-            checks["error"] = f"Validation error: {str(e)}"
-            logger.error(f"File validation error for {file_path}: {e}")
+            checks["error"] = f"Validation error: {e!s}"
+            logger.exception(f'File validation error for {file_path}')
 
         return checks
 
@@ -198,7 +204,7 @@ class PDFExtractionValidator:
 
         except Exception as e:
             logger.warning(
-                f"Compatibility check failed for {extraction_type.value}: {e}"
+                f"Compatibility check failed for {extraction_type.value}: {e}", exc_info=True
             )
 
         return True  # Default to compatible
@@ -217,7 +223,7 @@ class PDFExtractionFileManager:
     ) -> str:
         """Create directory for extraction outputs"""
         base_name = os.path.splitext(os.path.basename(base_path))[0]
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = local_timestamp()
 
         output_dir = os.path.join(
             os.path.dirname(base_path),
@@ -233,11 +239,11 @@ class PDFExtractionFileManager:
         base_path: str,
         extraction_type: ExtractionType,
         suffix: str = "",
-        extension: Optional[str] = None,
+        extension: str | None = None,
     ) -> str:
         """Generate output filename for extraction"""
         base_name = os.path.splitext(os.path.basename(base_path))[0]
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = local_timestamp()
 
         if extension is None:
             # Default extensions based on extraction type
@@ -330,10 +336,8 @@ class PDFExtractionFileManager:
             logger.debug(f"Saved extraction data to: {output_path}")
             return True
 
-        except Exception as e:
-            logger.error(
-                f"Failed to save extraction data to {output_path}: {e}"
-            )
+        except Exception:
+            logger.exception(f'Failed to save extraction data to {output_path}')
             return False
 
     def cleanup_temp_files(self):
@@ -346,7 +350,7 @@ class PDFExtractionFileManager:
                 )
                 self.temp_dir = None
             except Exception as e:
-                logger.warning(f"Failed to clean up temp directory: {e}")
+                logger.warning(f"Failed to clean up temp directory: {e}", exc_info=True)
 
 
 class PDFTextExtraction:
@@ -359,12 +363,12 @@ class PDFTextExtraction:
     def execute(
         self,
         input_file: str,
-        output_path: Optional[str] = None,
-        options: Optional[Dict[str, Any]] = None,
+        output_path: str | None = None,
+        options: dict[str, Any] | None = None,
         progress_tracker=None,
     ) -> ExtractionResult:
         """Execute PDF text extraction operation"""
-        start_time = datetime.now()
+        start_time = local_now()
         options = options or {}
 
         try:
@@ -434,7 +438,7 @@ class PDFTextExtraction:
             if self.file_manager.save_extraction_data(
                 extracted_text, output_path, "text"
             ):
-                processing_time = (datetime.now() - start_time).total_seconds()
+                processing_time = (local_now() - start_time).total_seconds()
 
                 self.logger.info(
                     f"Text extraction completed: {output_path} ({processing_time:.2f}s)"
@@ -456,11 +460,11 @@ class PDFTextExtraction:
                     },
                 )
             else:
-                raise Exception("Failed to save extracted text")
+                raise PDFExtractionError("Failed to save extracted text")
 
         except Exception as e:
-            error_msg = f"Text extraction failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Text extraction failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return ExtractionResult(
                 success=False,
@@ -468,13 +472,13 @@ class PDFTextExtraction:
                 input_file=input_file,
                 output_files=[],
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
     def _extract_with_pdfplumber(
         self,
         input_file: str,
-        page_range: Optional[Tuple[int, int]],
+        page_range: tuple[int, int] | None,
         include_formatting: bool,
         progress_tracker,
     ) -> str:
@@ -521,7 +525,7 @@ class PDFTextExtraction:
     def _extract_with_pymupdf(
         self,
         input_file: str,
-        page_range: Optional[Tuple[int, int]],
+        page_range: tuple[int, int] | None,
         include_formatting: bool,
         progress_tracker,
     ) -> str:
@@ -579,7 +583,7 @@ class PDFTextExtraction:
                 return page.extract_text() or ""
 
             # Group characters by lines and format
-            lines = {}
+            lines: dict[float, list[dict[str, Any]]] = {}
             for char in chars:
                 y = round(char["top"], 1)
                 if y not in lines:
@@ -595,11 +599,12 @@ class PDFTextExtraction:
                     formatted_text.append(line_text)
 
             return "\n".join(formatted_text)
-        except:
+        except Exception:
+            logger.debug("Formatted text extraction failed; using plain extraction", exc_info=True)
             # Fallback to simple extraction
             return page.extract_text() or ""
 
-    def _format_pymupdf_blocks(self, blocks_dict: Dict) -> str:
+    def _format_pymupdf_blocks(self, blocks_dict: dict) -> str:
         """Format PyMuPDF text blocks with structure"""
         try:
             formatted_lines = []
@@ -614,7 +619,8 @@ class PDFTextExtraction:
                             formatted_lines.append(line_text)
 
             return "\n".join(formatted_lines)
-        except:
+        except Exception:
+            logger.debug("PyMuPDF block formatting failed; using fallback", exc_info=True)
             # Fallback to dict representation
             return str(blocks_dict)
 
@@ -629,12 +635,12 @@ class PDFImageExtraction:
     def execute(
         self,
         input_file: str,
-        output_dir: str = None,
-        options: Dict[str, Any] = None,
-        progress_tracker=None,
+        output_dir: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_tracker: Any = None,
     ) -> ExtractionResult:
         """Execute PDF image extraction operation"""
-        start_time = datetime.now()
+        start_time = local_now()
         options = options or {}
 
         try:
@@ -679,7 +685,7 @@ class PDFImageExtraction:
                 progress_tracker,
             )
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             self.logger.info(
                 f"Image extraction completed: {len(extracted_images)} images ({processing_time:.2f}s)"
@@ -701,8 +707,8 @@ class PDFImageExtraction:
             )
 
         except Exception as e:
-            error_msg = f"Image extraction failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Image extraction failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return ExtractionResult(
                 success=False,
@@ -710,7 +716,7 @@ class PDFImageExtraction:
                 input_file=input_file,
                 output_files=[],
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
     def _extract_images_pymupdf(
@@ -720,9 +726,9 @@ class PDFImageExtraction:
         min_width: int,
         min_height: int,
         image_format: str,
-        page_range: Optional[Tuple[int, int]],
+        page_range: tuple[int, int] | None,
         progress_tracker,
-    ) -> List[str]:
+    ) -> list[str]:
         """Extract images using PyMuPDF"""
         extracted_images = []
 
@@ -802,7 +808,7 @@ class PDFImageExtraction:
 
                     except Exception as e:
                         self.logger.warning(
-                            f"Failed to extract image {img_index + 1} from page {page_num + 1}: {e}"
+                            f"Failed to extract image {img_index + 1} from page {page_num + 1}: {e}", exc_info=True
                         )
                         continue
 
@@ -822,12 +828,12 @@ class PDFMetadataExtraction:
     def execute(
         self,
         input_file: str,
-        output_path: str = None,
-        options: Dict[str, Any] = None,
-        progress_tracker=None,
+        output_path: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_tracker: Any = None,
     ) -> ExtractionResult:
         """Execute PDF metadata extraction operation"""
-        start_time = datetime.now()
+        start_time = local_now()
         options = options or {}
 
         try:
@@ -864,7 +870,7 @@ class PDFMetadataExtraction:
             if self.file_manager.save_extraction_data(
                 metadata, output_path, "json"
             ):
-                processing_time = (datetime.now() - start_time).total_seconds()
+                processing_time = (local_now() - start_time).total_seconds()
 
                 self.logger.info(
                     f"Metadata extraction completed: {output_path} ({processing_time:.2f}s)"
@@ -883,11 +889,11 @@ class PDFMetadataExtraction:
                     },
                 )
             else:
-                raise Exception("Failed to save extracted metadata")
+                raise PDFExtractionError("Failed to save extracted metadata")
 
         except Exception as e:
-            error_msg = f"Metadata extraction failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Metadata extraction failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return ExtractionResult(
                 success=False,
@@ -895,16 +901,16 @@ class PDFMetadataExtraction:
                 input_file=input_file,
                 output_files=[],
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
     def _extract_metadata(
         self, input_file: str, include_extended: bool, progress_tracker
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Extract PDF metadata"""
-        metadata = {
+        metadata: dict[str, Any] = {
             "extraction_info": {
-                "extracted_at": datetime.now().isoformat(),
+                "extracted_at": local_now().isoformat(),
                 "file_path": input_file,
                 "file_size": os.path.getsize(input_file),
             }
@@ -938,7 +944,8 @@ class PDFMetadataExtraction:
                                     doc_info[key_str] = (
                                         self._transform_pdf_date(value)
                                     )
-                                except:
+                                except Exception:
+                                    logger.debug("Could not transform PDF date %r", value, exc_info=True)
                                     doc_info[key_str] = str(value)
                             else:
                                 doc_info[key_str] = str(value)
@@ -956,8 +963,8 @@ class PDFMetadataExtraction:
                             xmp_meta = pdf.open_metadata()
                             if xmp_meta:
                                 metadata["xmp_metadata"] = str(xmp_meta)
-                        except:
-                            pass
+                        except Exception:
+                            logger.debug("XMP metadata unavailable", exc_info=True)
 
                     if progress_tracker:
                         progress_tracker.update_progress(
@@ -970,19 +977,19 @@ class PDFMetadataExtraction:
                         "pages": [],
                     }
 
-                    for i, page in enumerate(pdf.pages[:10]):  # First 10 pages
+                    for i, page in enumerate(list(pdf.pages)[:10]):  # First 10 pages
                         try:
                             page_info = {
                                 "page_number": i + 1,
-                                "mediabox": [float(x) for x in page.mediabox],
-                                "rotation": int(page.get("/Rotate", 0)),
+                                "mediabox": [float(str(page.mediabox[j])) for j in range(4)],
+                                "rotation": int(str(page.obj.get("/Rotate") or 0)),
                             }
                             metadata["page_info"]["pages"].append(page_info)
-                        except:
-                            pass
+                        except Exception:
+                            logger.debug("Skipping page info for page %d", i + 1, exc_info=True)
 
             except Exception as e:
-                self.logger.warning(f"pikepdf metadata extraction failed: {e}")
+                self.logger.warning(f"pikepdf metadata extraction failed: {e}", exc_info=True)
 
         # Fallback to PyMuPDF
         if PYMUPDF_AVAILABLE and "document_info" not in metadata:
@@ -1005,7 +1012,7 @@ class PDFMetadataExtraction:
                 doc.close()
 
             except Exception as e:
-                self.logger.warning(f"PyMuPDF metadata extraction failed: {e}")
+                self.logger.warning(f"PyMuPDF metadata extraction failed: {e}", exc_info=True)
 
         if progress_tracker:
             progress_tracker.update_progress(
@@ -1022,17 +1029,10 @@ class PDFMetadataExtraction:
 
             # Parse components
             if len(date_str) >= 14:
-                year = int(date_str[0:4])
-                month = int(date_str[4:6])
-                day = int(date_str[6:8])
-                hour = int(date_str[8:10])
-                minute = int(date_str[10:12])
-                second = int(date_str[12:14])
-
-                dt = datetime(year, month, day, hour, minute, second)
+                dt = local_strptime(date_str[0:14], "%Y%m%d%H%M%S")
                 return dt.isoformat()
-        except:
-            pass
+        except ValueError:
+            logger.debug("Could not parse PDF date %r", date_str, exc_info=True)
 
         return date_str
 
@@ -1047,12 +1047,12 @@ class PDFTableExtraction:
     def execute(
         self,
         input_file: str,
-        output_dir: str = None,
-        options: Dict[str, Any] = None,
-        progress_tracker=None,
+        output_dir: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_tracker: Any = None,
     ) -> ExtractionResult:
         """Execute PDF table extraction operation"""
-        start_time = datetime.now()
+        start_time = local_now()
         options = options or {}
 
         try:
@@ -1080,6 +1080,8 @@ class PDFTableExtraction:
 
             # Extract tables
             extraction_method = options.get("method", "camelot")
+            if extraction_method not in {"camelot", "pdfplumber"}:
+                raise ValueError("Unsupported table extraction method")
             page_range = options.get("page_range")
             camelot_options = options.get("camelot_options", {})
 
@@ -1094,13 +1096,14 @@ class PDFTableExtraction:
             else:
                 # Fallback to pdfplumber if available
                 if PDFPLUMBER_AVAILABLE:
+                    extraction_method = "pdfplumber"
                     extracted_tables = self._extract_tables_pdfplumber(
                         input_file, output_dir, page_range, progress_tracker
                     )
                 else:
                     raise ImportError("No table extraction library available")
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             self.logger.info(
                 f"Table extraction completed: {len(extracted_tables)} tables ({processing_time:.2f}s)"
@@ -1121,8 +1124,8 @@ class PDFTableExtraction:
             )
 
         except Exception as e:
-            error_msg = f"Table extraction failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Table extraction failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return ExtractionResult(
                 success=False,
@@ -1130,19 +1133,19 @@ class PDFTableExtraction:
                 input_file=input_file,
                 output_files=[],
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
     def _extract_tables_camelot(
         self,
         input_file: str,
         output_dir: str,
-        page_range: Optional[Tuple[int, int]],
-        camelot_options: Dict,
+        page_range: tuple[int, int] | None,
+        camelot_options: dict,
         progress_tracker,
-    ) -> List[str]:
+    ) -> list[str]:
         """Extract tables using Camelot"""
-        extracted_files = []
+        extracted_files: list[str] = []
 
         # Prepare page specification for Camelot
         if page_range:
@@ -1200,8 +1203,8 @@ class PDFTableExtraction:
                         )
 
                 except Exception as e:
-                    self.logger.warning(f"Failed to save table {i + 1}: {e}")
-                    continue
+                    self.logger.error(f"Failed to save table {i + 1}: {e}")
+                    raise
 
             return extracted_files
 
@@ -1213,9 +1216,9 @@ class PDFTableExtraction:
         self,
         input_file: str,
         output_dir: str,
-        page_range: Optional[Tuple[int, int]],
+        page_range: tuple[int, int] | None,
         progress_tracker,
-    ) -> List[str]:
+    ) -> list[str]:
         """Extract tables using pdfplumber"""
         extracted_files = []
 
@@ -1272,7 +1275,7 @@ class PDFTableExtraction:
                     self.logger.warning(
                         f"Failed to extract tables from page {page_num + 1}: {e}"
                     )
-                    continue
+                    raise
 
         return extracted_files
 
@@ -1287,12 +1290,12 @@ class PDFLinkExtraction:
     def execute(
         self,
         input_file: str,
-        output_path: str = None,
-        options: Dict[str, Any] = None,
-        progress_tracker=None,
+        output_path: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_tracker: Any = None,
     ) -> ExtractionResult:
         """Execute PDF link extraction operation"""
-        start_time = datetime.now()
+        start_time = local_now()
         options = options or {}
 
         try:
@@ -1335,7 +1338,7 @@ class PDFLinkExtraction:
             if self.file_manager.save_extraction_data(
                 links, output_path, "json"
             ):
-                processing_time = (datetime.now() - start_time).total_seconds()
+                processing_time = (local_now() - start_time).total_seconds()
 
                 self.logger.info(
                     f"Link extraction completed: {len(links['links'])} links ({processing_time:.2f}s)"
@@ -1368,11 +1371,11 @@ class PDFLinkExtraction:
                     },
                 )
             else:
-                raise Exception("Failed to save extracted links")
+                raise PDFExtractionError("Failed to save extracted links")
 
         except Exception as e:
-            error_msg = f"Link extraction failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Link extraction failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return ExtractionResult(
                 success=False,
@@ -1380,20 +1383,20 @@ class PDFLinkExtraction:
                 input_file=input_file,
                 output_files=[],
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
     def _extract_links(
         self,
         input_file: str,
-        page_range: Optional[Tuple[int, int]],
+        page_range: tuple[int, int] | None,
         include_internal_links: bool,
-        progress_tracker,
-    ) -> Dict[str, Any]:
+        progress_tracker: Any,
+    ) -> dict[str, Any]:
         """Extract links from PDF"""
-        links_data = {
+        links_data: dict[str, Any] = {
             "extraction_info": {
-                "extracted_at": datetime.now().isoformat(),
+                "extracted_at": local_now().isoformat(),
                 "file_path": input_file,
                 "include_internal_links": include_internal_links,
             },
@@ -1498,12 +1501,12 @@ class PDFExtractionEngine:
     def extract_text(
         self,
         input_file: str,
-        output_path: str = None,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        output_path: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> ExtractionResult:
         """Execute PDF text extraction"""
-        from pdf_operation_engine import ProgressTracker
+        from src.tools.pdf_tools.engines.operation_engine import ProgressTracker
 
         progress_tracker = ProgressTracker("PDF Text Extraction", 100)
         if progress_callback:
@@ -1519,12 +1522,12 @@ class PDFExtractionEngine:
     def extract_images(
         self,
         input_file: str,
-        output_dir: str = None,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        output_dir: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> ExtractionResult:
         """Execute PDF image extraction"""
-        from pdf_operation_engine import ProgressTracker
+        from src.tools.pdf_tools.engines.operation_engine import ProgressTracker
 
         progress_tracker = ProgressTracker("PDF Image Extraction", 100)
         if progress_callback:
@@ -1540,12 +1543,12 @@ class PDFExtractionEngine:
     def extract_metadata(
         self,
         input_file: str,
-        output_path: str = None,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        output_path: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> ExtractionResult:
         """Execute PDF metadata extraction"""
-        from pdf_operation_engine import ProgressTracker
+        from src.tools.pdf_tools.engines.operation_engine import ProgressTracker
 
         progress_tracker = ProgressTracker("PDF Metadata Extraction", 100)
         if progress_callback:
@@ -1561,12 +1564,12 @@ class PDFExtractionEngine:
     def extract_tables(
         self,
         input_file: str,
-        output_dir: str = None,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        output_dir: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> ExtractionResult:
         """Execute PDF table extraction"""
-        from pdf_operation_engine import ProgressTracker
+        from src.tools.pdf_tools.engines.operation_engine import ProgressTracker
 
         progress_tracker = ProgressTracker("PDF Table Extraction", 100)
         if progress_callback:
@@ -1582,16 +1585,16 @@ class PDFExtractionEngine:
     def extract_links(
         self,
         input_file: str,
-        output_path: str = None,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        output_path: str | None = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> ExtractionResult:
         """Execute PDF link extraction"""
-        from pdf_operation_engine import ProgressTracker
+        from src.tools.pdf_tools.engines.operation_engine import ProgressTracker
 
         progress_tracker = ProgressTracker("PDF Link Extraction", 100)
         if progress_callback:
-            progress_callback.add_callback(progress_callback)
+            progress_tracker.add_callback(progress_callback)
 
         try:
             return self.link_extraction.execute(

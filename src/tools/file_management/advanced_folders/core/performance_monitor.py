@@ -25,12 +25,17 @@ import sqlite3
 import threading
 import time
 from collections import defaultdict, deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 import psutil
+
+from src.core.clock import local_fromtimestamp, local_now
+
+logger = logging.getLogger(__name__)
 
 
 class PerformanceMetricType(Enum):
@@ -62,10 +67,10 @@ class PerformanceMetric:
     metric_type: PerformanceMetricType
     operation_name: str
     duration_ms: float
-    resource_usage: Dict[str, float] = field(default_factory=dict)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    resource_usage: dict[str, float] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "timestamp": self.timestamp.isoformat(),
@@ -89,7 +94,7 @@ class PerformanceAlert:
     actual_value: float
     operation_name: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "timestamp": self.timestamp.isoformat(),
@@ -116,9 +121,9 @@ class PerformanceSummary:
     p99_duration_ms: float
     operations_per_second: float
     error_rate: float
-    resource_usage_avg: Dict[str, float] = field(default_factory=dict)
+    resource_usage_avg: dict[str, float] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "start_time": self.start_time.isoformat(),
@@ -145,10 +150,10 @@ class OptimizationRecommendation:
     description: str
     impact_estimate: str
     implementation_effort: str
-    action_items: List[str] = field(default_factory=list)
-    metrics_evidence: List[str] = field(default_factory=list)
+    action_items: list[str] = field(default_factory=list)
+    metrics_evidence: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "category": self.category,
@@ -170,15 +175,15 @@ class PerformanceTimer:
         monitor: "PerformanceMonitor",
         operation_name: str,
         metric_type: PerformanceMetricType,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ):
         """Initialize performance timer."""
         self.monitor = monitor
         self.operation_name = operation_name
         self.metric_type = metric_type
         self.metadata = metadata or {}
-        self.start_time = None
-        self.start_resources = None
+        self.start_time: float | None = None
+        self.start_resources: dict[str, float] | None = None
 
     def __enter__(self):
         """Start timing operation."""
@@ -227,9 +232,9 @@ class PerformanceMonitor:
 
     def __init__(
         self,
-        db_path: Optional[str] = None,
+        db_path: str | None = None,
         max_memory_metrics: int = 10000,
-        alert_thresholds: Optional[Dict[str, float]] = None,
+        alert_thresholds: dict[str, float] | None = None,
         enable_system_monitoring: bool = True,
         monitoring_interval_seconds: float = 5.0,
     ):
@@ -254,7 +259,7 @@ class PerformanceMonitor:
         self.alerts_buffer: deque = deque(maxlen=1000)
 
         # Metrics by type for quick access
-        self.metrics_by_type: Dict[PerformanceMetricType, deque] = defaultdict(
+        self.metrics_by_type: dict[PerformanceMetricType, deque] = defaultdict(
             lambda: deque(maxlen=1000)
         )
 
@@ -265,7 +270,7 @@ class PerformanceMonitor:
 
         # Threading
         self._lock = threading.RLock()
-        self._monitoring_thread = None
+        self._monitoring_thread: threading.Thread | None = None
         self._shutdown_event = threading.Event()
 
         # Initialize database
@@ -287,8 +292,8 @@ class PerformanceMonitor:
         metric_type: PerformanceMetricType,
         operation_name: str,
         duration_ms: float,
-        resource_usage: Optional[Dict[str, float]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        resource_usage: dict[str, float] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         """
         Record a performance metric.
@@ -301,7 +306,7 @@ class PerformanceMonitor:
             resource_usage: Resource usage data
             metadata: Additional metadata
         """
-        timestamp = datetime.now()
+        timestamp = local_now()
 
         metric = PerformanceMetric(
             timestamp=timestamp,
@@ -328,7 +333,7 @@ class PerformanceMonitor:
         self,
         operation_name: str,
         metric_type: PerformanceMetricType,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> PerformanceTimer:
         """
         Get a performance timer context manager.
@@ -346,9 +351,9 @@ class PerformanceMonitor:
 
     def get_metrics_summary(
         self,
-        metric_type: Optional[PerformanceMetricType] = None,
+        metric_type: PerformanceMetricType | None = None,
         time_window_minutes: int = 60,
-        operation_name: Optional[str] = None,
+        operation_name: str | None = None,
     ) -> PerformanceSummary:
         """
         Get performance summary for specified criteria.
@@ -362,7 +367,7 @@ class PerformanceMonitor:
         Returns:
             PerformanceSummary object
         """
-        end_time = datetime.now()
+        end_time = local_now()
         start_time = end_time - timedelta(minutes=time_window_minutes)
 
         # Filter metrics
@@ -466,14 +471,14 @@ class PerformanceMonitor:
             resource_usage_avg=resource_usage_avg,
         )
 
-    def get_recent_alerts(self, limit: int = 50) -> List[PerformanceAlert]:
+    def get_recent_alerts(self, limit: int = 50) -> list[PerformanceAlert]:
         """Get recent performance alerts."""
         with self._lock:
             return list(self.alerts_buffer)[-limit:]
 
     def get_optimization_recommendations(
         self,
-    ) -> List[OptimizationRecommendation]:
+    ) -> list[OptimizationRecommendation]:
         """
         Generate optimization recommendations based on collected metrics.
 
@@ -611,7 +616,7 @@ class PerformanceMonitor:
 
         return recommendations
 
-    def get_current_system_metrics(self) -> Dict[str, float]:
+    def get_current_system_metrics(self) -> dict[str, float]:
         """Get current system resource metrics."""
         return self._capture_resource_snapshot()
 
@@ -630,11 +635,11 @@ class PerformanceMonitor:
             format_type: Export format (json, csv)
             time_window_hours: Time window in hours
         """
-        end_time = datetime.now()
+        end_time = local_now()
         start_time = end_time - timedelta(hours=time_window_hours)
 
         # Collect metrics
-        export_data = {
+        export_data: dict[str, Any] = {
             "export_timestamp": end_time.isoformat(),
             "time_window_hours": time_window_hours,
             "system_info": self.system_info,
@@ -708,11 +713,11 @@ class PerformanceMonitor:
                 # Sleep until next monitoring interval
                 self._shutdown_event.wait(timeout=self.monitoring_interval)
 
-            except Exception as e:
-                self.logger.error(f"Error in monitoring worker: {str(e)}")
+            except Exception:
+                self.logger.exception('Error in monitoring worker')
                 self._shutdown_event.wait(timeout=self.monitoring_interval)
 
-    def _capture_resource_snapshot(self) -> Dict[str, float]:
+    def _capture_resource_snapshot(self) -> dict[str, float]:
         """Capture current system resource usage."""
         try:
             # CPU usage
@@ -747,7 +752,7 @@ class PerformanceMonitor:
                 "timestamp": time.time(),
             }
         except Exception as e:
-            self.logger.warning(f"Error capturing resource snapshot: {str(e)}")
+            self.logger.warning(f"Error capturing resource snapshot: {e!s}", exc_info=True)
             return {"timestamp": time.time()}
 
     def _check_alerts(self, metric: PerformanceMetric) -> None:
@@ -792,7 +797,7 @@ class PerformanceMonitor:
                 )
                 self.alerts_buffer.append(alert)
 
-    def _get_default_thresholds(self) -> Dict[str, float]:
+    def _get_default_thresholds(self) -> dict[str, float]:
         """Get default alert thresholds."""
         return {
             # Duration thresholds (milliseconds)
@@ -807,7 +812,7 @@ class PerformanceMonitor:
             "disk_write_mb_threshold": 100,
         }
 
-    def _get_system_info(self) -> Dict[str, Any]:
+    def _get_system_info(self) -> dict[str, Any]:
         """Get system information."""
         try:
             return {
@@ -816,11 +821,12 @@ class PerformanceMonitor:
                 "python_version": platform.python_version(),
                 "cpu_count": psutil.cpu_count(),
                 "memory_total_gb": psutil.virtual_memory().total / (1024**3),
-                "boot_time": datetime.fromtimestamp(
+                "boot_time": local_fromtimestamp(
                     psutil.boot_time()
                 ).isoformat(),
             }
         except Exception:
+            logger.debug("System info collection failed", exc_info=True)
             return {"platform": "unknown"}
 
     def _persist_metric(self, metric: PerformanceMetric) -> None:
@@ -847,10 +853,12 @@ class PerformanceMonitor:
                     ),
                 )
         except Exception as e:
-            self.logger.warning(f"Error persisting metric: {str(e)}")
+            self.logger.warning(f"Error persisting metric: {e!s}", exc_info=True)
 
     def _init_database(self) -> None:
         """Initialize performance database schema."""
+        if not self.db_path:
+            return
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.executescript(
@@ -891,17 +899,15 @@ class PerformanceMonitor:
                         ON performance_alerts(level);
                     """
                 )
-        except Exception as e:
-            self.logger.error(
-                f"Error initializing performance database: {str(e)}"
-            )
+        except Exception:
+            self.logger.exception('Error initializing performance database')
 
 
 # Factory and utility functions
 
 
 def create_performance_monitor(
-    enable_persistence: bool = True, db_path: Optional[str] = None, **kwargs
+    enable_persistence: bool = True, db_path: str | None = None, **kwargs
 ) -> PerformanceMonitor:
     """
     Create a configured performance monitor.
@@ -929,8 +935,8 @@ def benchmark_operation(
     operation_name: str,
     metric_type: PerformanceMetricType,
     iterations: int = 1,
-    metadata: Optional[Dict[str, Any]] = None,
-) -> List[float]:
+    metadata: dict[str, Any] | None = None,
+) -> list[float]:
     """
     Benchmark an operation multiple times.
 

@@ -24,6 +24,15 @@ from ..core.maintenance_base import MaintenanceToolBase
 from ..core.software_detector import SoftwareDetector, SoftwareInfo
 from ..core.security_manager import SecurityManager
 from ..core.platform_support import PlatformSupport
+from ..core.package_commands import (
+    CommandNotApproved,
+    build_uninstall_string_command,
+    ensure_approved,
+    explain_failure,
+    plan_uninstall,
+    run_argv,
+    uninstall_argv,
+)
 
 
 @dataclass
@@ -140,6 +149,8 @@ class SoftwareDeinstaller(MaintenanceToolBase):
         self._load_uninstall_history()
 
         self.require_admin = True
+        # Exact command lines the user confirmed in the GUI; nothing else runs.
+        self.approved_commands: set = set()
 
     def _get_common_leftover_paths(self) -> List[str]:
         """Get common paths where software leftovers are found."""
@@ -700,6 +711,15 @@ class SoftwareDeinstaller(MaintenanceToolBase):
 
         software_info = self.detected_software[software_name]
 
+        plan = plan_uninstall(software_info)
+        if plan is None or plan.description not in self.approved_commands:
+            self.log_error(
+                f"Not uninstalling {software_name}: "
+                + ("no uninstall method is available" if plan is None
+                   else f"the command was not confirmed ({plan.description})")
+            )
+            return False
+
         try:
             self.update_status(f"Uninstalling {software_name}...")
 
@@ -745,26 +765,34 @@ class SoftwareDeinstaller(MaintenanceToolBase):
             return False
 
     def _execute_uninstall(self, software_info: SoftwareInfo) -> bool:
-        """Execute the actual uninstallation process."""
-        try:
-            # Try using the uninstall string first
-            if software_info.uninstall_string:
-                return self._run_uninstall_command(
-                    software_info.uninstall_string
-                )
+        """Execute the uninstallation, but only the exact action the user confirmed.
 
-            # Try package manager uninstall
-            if software_info.package_manager != "registry":
+        The action comes from :func:`plan_uninstall`; it runs only when its
+        exact description is in ``self.approved_commands``.
+        """
+        plan = plan_uninstall(software_info)
+        if plan is None:
+            self.log_error(
+                f"No uninstall method available for {software_info.name}"
+            )
+            return False
+        try:
+            ensure_approved(plan.description, self.approved_commands)
+        except CommandNotApproved as exc:
+            self.log_error(str(exc))
+            return False
+        try:
+            if plan.shell_command is not None:
+                return self._run_uninstall_command(software_info.uninstall_string)
+            if plan.argv is not None:
                 return self._uninstall_via_package_manager(
                     software_info.name, software_info.package_manager
                 )
-
-            # Manual removal as last resort
             self.log_warning(
-                f"No uninstall method found for {software_info.name}, attempting manual removal"
+                f"No uninstall method found for {software_info.name}, "
+                "deleting its install directory as confirmed"
             )
             return self._manual_removal(software_info)
-
         except Exception as e:
             self.log_error(
                 f"Error executing uninstall for {software_info.name}: {e}"
@@ -772,40 +800,25 @@ class SoftwareDeinstaller(MaintenanceToolBase):
             return False
 
     def _run_uninstall_command(self, uninstall_string: str) -> bool:
-        """Run the software's uninstall command."""
+        """Run the software's registered uninstaller (only if confirmed)."""
+        full_command = build_uninstall_string_command(uninstall_string)
         try:
-            # Parse the uninstall string
-            if uninstall_string.startswith('"'):
-                # Handle quoted paths
-                end_quote = uninstall_string.find('"', 1)
-                if end_quote != -1:
-                    command = uninstall_string[1:end_quote]
-                    args = uninstall_string[end_quote + 1 :].strip()
-                else:
-                    command = uninstall_string
-                    args = ""
-            else:
-                # Handle unquoted paths
-                parts = uninstall_string.split(" ", 1)
-                command = parts[0]
-                args = parts[1] if len(parts) > 1 else ""
-
-            # Add silent uninstall flags if not present
-            if (
-                "/S" not in args
-                and "/SILENT" not in args
-                and "/quiet" not in args
-            ):
-                args += " /S"
-
-            # Execute the uninstall command
-            full_command = f'"{command}" {args}'.strip()
+            ensure_approved(full_command, self.approved_commands)
             result = subprocess.run(
-                full_command, shell=True, capture_output=True, timeout=300
+                full_command,
+                shell=True,
+                capture_output=True,
+                timeout=300,
+                stdin=subprocess.DEVNULL,
             )
-
+            if result.returncode != 0:
+                self.log_error(
+                    f"{full_command} failed with exit code {result.returncode}"
+                )
             return result.returncode == 0
-
+        except CommandNotApproved as exc:
+            self.log_error(str(exc))
+            return False
         except Exception as e:
             self.log_error(f"Error running uninstall command: {e}")
             return False
@@ -813,49 +826,25 @@ class SoftwareDeinstaller(MaintenanceToolBase):
     def _uninstall_via_package_manager(
         self, software_name: str, package_manager: str
     ) -> bool:
-        """Uninstall software via package manager."""
+        """Uninstall via the package manager with the exact confirmed command."""
+        argv = uninstall_argv(software_name, package_manager)
+        if argv is None:
+            self.log_warning(
+                f"Cannot uninstall {software_name!r} with {package_manager or 'unknown'}"
+            )
+            return False
         try:
-            if package_manager == "chocolatey":
-                result = subprocess.run(
-                    ["choco", "uninstall", software_name, "-y"],
-                    capture_output=True,
-                    timeout=300,
-                )
-                return result.returncode == 0
-
-            elif package_manager == "winget":
-                result = subprocess.run(
-                    ["winget", "uninstall", software_name, "--silent"],
-                    capture_output=True,
-                    timeout=300,
-                )
-                return result.returncode == 0
-
-            elif package_manager == "homebrew":
-                result = subprocess.run(
-                    ["brew", "uninstall", software_name],
-                    capture_output=True,
-                    timeout=300,
-                )
-                return result.returncode == 0
-
-            elif package_manager == "apt":
-                result = subprocess.run(
-                    ["sudo", "apt", "remove", software_name, "-y"],
-                    capture_output=True,
-                    timeout=300,
-                )
-                return result.returncode == 0
-
-            else:
-                self.log_warning(
-                    f"Unsupported package manager: {package_manager}"
-                )
-                return False
-
+            result = run_argv(argv, self.approved_commands)
+        except CommandNotApproved as exc:
+            self.log_error(str(exc))
+            return False
         except Exception as e:
             self.log_error(f"Error uninstalling via {package_manager}: {e}")
             return False
+        if result.returncode != 0:
+            self.log_error(explain_failure(argv, result))
+            return False
+        return True
 
     def _manual_removal(self, software_info: SoftwareInfo) -> bool:
         """Perform manual removal of software files and registry entries."""

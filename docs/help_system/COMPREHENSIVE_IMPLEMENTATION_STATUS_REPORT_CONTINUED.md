@@ -1,4 +1,4 @@
-# RFU Qt Help System - Comprehensive Implementation Status Report (Continued)
+# Core-inator Qt Help System - Comprehensive Implementation Status Report (Continued)
 
 **Document Version:** 1.0.0 (Continued)  
 **Last Updated:** September 6, 2025  
@@ -58,7 +58,7 @@
 - [ ] Implement cross-reference linking between tools
 - [ ] Apply WCAG 2.1 AA accessibility standards
 
-### ❌ Phase 3: RFU Integration (BLOCKED BY PHASES 1-2)
+### ❌ Phase 3: Core-inator Integration (BLOCKED BY PHASES 1-2)
 
 #### Task 3.1: Help Manager Implementation
 
@@ -139,7 +139,7 @@ class RFUMainWindow(QMainWindow):
 #### 2. Missing Integration Framework
 
 **Issue:** No help manager or integration classes exist  
-**Impact:** Cannot integrate with RFU application  
+**Impact:** Cannot integrate with Core-inator application  
 **Resolution Required:** Develop complete integration framework  
 **Effort:** 70-90 hours  
 
@@ -161,9 +161,9 @@ class RFUMainWindow(QMainWindow):
 - Create backup system for current help implementation
 - Implement parallel help systems during transition
 
-#### Challenge 2: RFU Architecture Integration Complexity
+#### Challenge 2: Core-inator Architecture Integration Complexity
 
-**Problem:** RFU has complex tool launching system that needs help integration  
+**Problem:** Core-inator has complex tool launching system that needs help integration  
 **Current System:** Multi-strategy import system with comprehensive error handling  
 **Solution Required:**
 
@@ -173,8 +173,8 @@ class RFUMainWindow(QMainWindow):
 
 #### Challenge 3: Performance Impact on Existing System
 
-**Problem:** Adding Qt Help system could impact RFU startup and memory usage  
-**Current Performance:** RFU optimized for enterprise-scale operations  
+**Problem:** Adding Qt Help system could impact Core-inator startup and memory usage  
+**Current Performance:** Core-inator optimized for enterprise-scale operations  
 **Solution Required:**
 
 - Implement lazy loading for help system
@@ -204,7 +204,7 @@ class RFUMainWindow(QMainWindow):
 - **Week 10-11:** Tool documentation migration (Priority 1-2 tools)
 - **Week 12-13:** Tool documentation migration (Priority 3-4 tools)
 
-#### Phase 3: RFU Integration (3-4 weeks)
+#### Phase 3: Core-inator Integration (3-4 weeks)
 
 - **Week 14-15:** Help manager implementation and main app integration
 - **Week 16:** Context mapping system and testing
@@ -272,7 +272,7 @@ qhelpgenerator --version
 qcollectiongenerator --version
 ```
 
-#### 4. RFU Integration Dependencies
+#### 4. Core-inator Integration Dependencies
 
 **Current Status:** ⚠️ **MODIFICATION REQUIRED**
 **Integration Points:**
@@ -285,7 +285,7 @@ qcollectiongenerator --version
 
 ## Performance Considerations
 
-### Current RFU Performance Characteristics
+### Current Core-inator Performance Characteristics
 
 #### Application Startup Performance
 
@@ -361,9 +361,9 @@ qcollectiongenerator --version
 2. **Convert:** Automated HTML-to-reStructuredText conversion
 3. **Enhance:** Improve content during conversion with screenshots and cross-references
 
-### Challenge 3: RFU Architecture Compatibility
+### Challenge 3: Core-inator Architecture Compatibility
 
-**Problem:** RFU has sophisticated tool launching and error handling that needs help integration  
+**Problem:** Core-inator has sophisticated tool launching and error handling that needs help integration  
 **Current System:** [`main.py:1546-1595`](main.py:1546-1595) - Multi-strategy import with validation  
 **Integration Required:**
 
@@ -373,7 +373,7 @@ qcollectiongenerator --version
 
 ### Challenge 4: Quality Standards Maintenance
 
-**Problem:** RFU has enterprise-grade quality standards that help system must meet  
+**Problem:** Core-inator has enterprise-grade quality standards that help system must meet  
 **Current Standards:** Comprehensive error handling, performance optimization, enterprise security  
 **Solution:**
 
@@ -396,9 +396,9 @@ qcollectiongenerator --version
 3. **Phase 3:** Seamlessly transition to Qt Help with existing help as backup
 4. **Phase 4:** Remove old help system after validation
 
-### Decision 2: Leverage Existing RFU Infrastructure
+### Decision 2: Leverage Existing Core-inator Infrastructure
 
-**Rationale:** RFU has sophisticated database, configuration, and menu systems
+**Rationale:** Core-inator has sophisticated database, configuration, and menu systems
 
 **Integration Points:**
 
@@ -415,7 +415,7 @@ qcollectiongenerator --version
 
 1. **Foundation:** Build infrastructure without touching existing code
 2. **Enhancement:** Enhance existing help content with Qt Help features
-3. **Integration:** Gradually integrate Qt Help with RFU application
+3. **Integration:** Gradually integrate Qt Help with Core-inator application
 4. **Optimization:** Performance tune and add advanced features
 
 ---
@@ -438,7 +438,7 @@ Content Framework → Template System → Content Migration → Quality Validati
 (50h) → (30h) → (80h) → (20h) = 180 hours minimum
 ```
 
-#### Dependency Chain 3: RFU Integration
+#### Dependency Chain 3: Core-inator Integration
 
 ```
 Help Manager → App Integration → Context Mapping → Performance Optimization
@@ -467,7 +467,7 @@ Help Manager → App Integration → Context Mapping → Performance Optimizatio
 
 #### 3. Integration Dependencies
 
-**RFU Components:**
+**Core-inator Components:**
 
 - Database system ✅ **AVAILABLE** (SQLite with tool usage tracking)
 - Configuration system ✅ **AVAILABLE** (ConfigManager with hierarchical settings)
@@ -496,10 +496,10 @@ Help Manager → App Integration → Context Mapping → Performance Optimizatio
 
 #### Phase 3 Success Criteria (DEPENDENT ON PHASE 2)
 
-- [ ] Help manager integrates seamlessly with RFU application
+- [ ] Help manager integrates seamlessly with Core-inator application
 - [ ] F1 key provides context-appropriate help for all tools
 - [ ] Help access time <2 seconds, search response <1 second
-- [ ] No impact on existing RFU functionality
+- [ ] No impact on existing Core-inator functionality
 
 ### Quality Validation Framework
 
@@ -509,12 +509,12 @@ Help Manager → App Integration → Context Mapping → Performance Optimizatio
 - **Link Validation:** 100% functional internal and external links
 - **Accessibility:** WCAG 2.1 AA compliance verification
 - **Performance:** All response time targets met
-- **Integration:** No regression in existing RFU functionality
+- **Integration:** No regression in existing Core-inator functionality
 
 #### Manual Quality Reviews (TO BE IMPLEMENTED)
 
 - **Content Accuracy:** Technical validation against tool implementation
-- **User Experience:** Usability testing with RFU users
+- **User Experience:** Usability testing with Core-inator users
 - **Visual Design:** Screenshot and interface consistency
 - **Cross-platform:** Windows, Linux, macOS compatibility
 
@@ -536,7 +536,7 @@ Help Manager → App Integration → Context Mapping → Performance Optimizatio
 
 1. **Infrastructure Phase:** Complete Sphinx and Qt Help setup
 2. **Content Phase:** Migrate and enhance existing help content
-3. **Integration Phase:** Seamlessly integrate with RFU application
+3. **Integration Phase:** Seamlessly integrate with Core-inator application
 4. **Optimization Phase:** Performance tune and add advanced features
 
 #### Strategy 2: Parallel Development Approach (HIGHER RISK)
@@ -568,7 +568,7 @@ Help Manager → App Integration → Context Mapping → Performance Optimizatio
 - Qt Help tools ❓ **NEEDS VALIDATION**
 - Help collection management ❓ **NEEDS IMPLEMENTATION**
 
-**RFU Integration:**
+**Core-inator Integration:**
 
 - Existing database system ✅ **AVAILABLE**
 - Menu and configuration systems ✅ **AVAILABLE**  
@@ -594,7 +594,7 @@ The help system project has exceptional planning documentation but requires comp
 
 **Documentation Risk:** 🟢 **LOW** - Excellent specifications available  
 **Implementation Risk:** 🔴 **HIGH** - Complete implementation required  
-**Integration Risk:** 🟡 **MEDIUM** - RFU architecture well-understood  
+**Integration Risk:** 🟡 **MEDIUM** - Core-inator architecture well-understood  
 **Timeline Risk:** 🔴 **HIGH** - Major timeline adjustment needed  
 
 ### Recommended Actions
@@ -611,7 +611,7 @@ The help system project has exceptional planning documentation but requires comp
 1. **Infrastructure Setup:** Begin actual Phase 1 implementation
 2. **Content Preservation:** Extract and backup existing help content
 3. **Tool Validation:** Validate Sphinx and Qt Help tool availability
-4. **Integration Planning:** Detailed analysis of RFU integration points
+4. **Integration Planning:** Detailed analysis of Core-inator integration points
 
 ---
 

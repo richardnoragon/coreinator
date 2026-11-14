@@ -2,18 +2,14 @@
 
 import os
 from pathlib import Path
-from typing import List, Optional, Union
-
-from ..error_handler import error_handler
 
 
 class FileValidationError(Exception):
     """Custom exception for file validation errors."""
 
-    pass
 
 
-def validate_file_exists(path: Union[str, Path], throw: bool = True) -> bool:
+def validate_file_exists(path: str | Path, throw: bool = True) -> bool:
     """
     Validate that a file exists.
 
@@ -34,7 +30,7 @@ def validate_file_exists(path: Union[str, Path], throw: bool = True) -> bool:
     return exists
 
 
-def validate_dir_exists(path: Union[str, Path], throw: bool = True) -> bool:
+def validate_dir_exists(path: str | Path, throw: bool = True) -> bool:
     """
     Validate that a directory exists.
 
@@ -55,7 +51,7 @@ def validate_dir_exists(path: Union[str, Path], throw: bool = True) -> bool:
     return exists
 
 
-def validate_path_writeable(path: Union[str, Path], throw: bool = True) -> bool:
+def validate_path_writeable(path: str | Path, throw: bool = True) -> bool:
     """
     Validate that a path is writeable.
 
@@ -81,7 +77,7 @@ def validate_path_writeable(path: Union[str, Path], throw: bool = True) -> bool:
     return writeable
 
 
-def validate_path_readable(path: Union[str, Path], throw: bool = True) -> bool:
+def validate_path_readable(path: str | Path, throw: bool = True) -> bool:
     """
     Validate that a path is readable.
 
@@ -102,7 +98,7 @@ def validate_path_readable(path: Union[str, Path], throw: bool = True) -> bool:
     return readable
 
 
-def validate_path_executable(path: Union[str, Path], throw: bool = True) -> bool:
+def validate_path_executable(path: str | Path, throw: bool = True) -> bool:
     """
     Validate that a path is executable.
 
@@ -124,7 +120,7 @@ def validate_path_executable(path: Union[str, Path], throw: bool = True) -> bool
 
 
 def validate_file_extension(
-    path: Union[str, Path], allowed_extensions: List[str], throw: bool = True
+    path: str | Path, allowed_extensions: list[str], throw: bool = True
 ) -> bool:
     """
     Validate that a file has an allowed extension.
@@ -152,9 +148,9 @@ def validate_file_extension(
 
 
 def validate_file_size(
-    path: Union[str, Path],
-    max_size: Optional[int] = None,
-    min_size: Optional[int] = None,
+    path: str | Path,
+    max_size: int | None = None,
+    min_size: int | None = None,
     throw: bool = True,
 ) -> bool:
     """

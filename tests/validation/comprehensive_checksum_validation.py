@@ -263,7 +263,7 @@ def test_gui_instantiation():
         # Create QApplication if it doesn't exist
         app = QApplication.instance()
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
 
         # Test ChecksumGUI instantiation
         try:

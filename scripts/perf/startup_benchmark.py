@@ -1,4 +1,4 @@
-"""Quick startup benchmark for the default RFU import path.
+"""Quick startup benchmark for the default Core-inator import path.
 
 This intentionally measures the cold import path without launching the GUI, so it
 captures whether optional subsystems are still initialized at import time.
@@ -36,4 +36,4 @@ def benchmark_import(module_name: str = "main", trials: int = 5) -> dict[str, fl
 
 if __name__ == "__main__":
     results = benchmark_import()
-    print(f"RFU startup benchmark: {results}")
+    print(f"Core-inator startup benchmark: {results}")

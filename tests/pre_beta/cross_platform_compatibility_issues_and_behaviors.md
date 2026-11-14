@@ -1,6 +1,6 @@
 # Cross-Platform Compatibility Issues and Platform-Specific Behaviors
 
-**Project:** Richard's File Utilities (RFU)  
+**Project:** Core-inator  
 **Purpose:** Comprehensive documentation of platform differences and compatibility issues  
 **Platforms:** Windows 10/11, macOS 10.15+, Linux  
 **Created:** September 5, 2025  
@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-This document catalogues all identified cross-platform compatibility issues, platform-specific behaviors, and their impact on RFU functionality. Understanding these differences is critical for ensuring robust operation across all supported desktop platforms.
+This document catalogues all identified cross-platform compatibility issues, platform-specific behaviors, and their impact on Core-inator functionality. Understanding these differences is critical for ensuring robust operation across all supported desktop platforms.
 
 ### Compatibility Issue Categories
 
@@ -36,7 +36,7 @@ This document catalogues all identified cross-platform compatibility issues, pla
 - Exceeding this limit causes file operations to fail
 - Long path support requires Windows 10 version 1607+ and specific configuration
 
-**Impact on RFU:**
+**Impact on Core-inator:**
 
 - File Finder cannot search in deeply nested directories
 - File Organization cannot create deep directory structures
@@ -78,7 +78,7 @@ def detect_long_path_issue():
 - Reserved names: CON, PRN, AUX, NUL, COM1-9, LPT1-9
 - Applies regardless of file extension
 
-**Impact on RFU:**
+**Impact on Core-inator:**
 
 - File creation fails with reserved names
 - Organization rules may attempt to create reserved name files
@@ -111,7 +111,7 @@ windows_reserved_names = {
 - Can cause conflicts when importing from case-sensitive systems
 - Case is preserved but not distinguished
 
-**Impact on RFU:**
+**Impact on Core-inator:**
 
 - File organization may create case conflicts
 - Search operations need case-insensitive matching
@@ -149,7 +149,7 @@ windows_case_behavior = {
 - Format: `\\server\share\path\file.ext`
 - Extended UNC: `\\?\UNC\server\share\path\file.ext`
 
-**RFU Integration:**
+**Core-inator Integration:**
 
 - File Finder can search network shares
 - File Organization can target network destinations
@@ -164,7 +164,7 @@ windows_case_behavior = {
 - Files opened exclusively cannot be accessed by other processes
 - Sharing violations common with office applications
 
-**RFU Handling:**
+**Core-inator Handling:**
 
 - Detect sharing violations before operations
 - Provide retry mechanisms for temporary locks
@@ -185,7 +185,7 @@ windows_case_behavior = {
 - User input typically in NFC (Normalized Form Composed)
 - Can cause file-not-found errors if not handled properly
 
-**Impact on RFU:**
+**Impact on Core-inator:**
 
 - File Finder searches may miss files due to normalization differences
 - File Organization rules may not match intended files
@@ -225,7 +225,7 @@ macos_unicode_normalization = {
 - Can be configured as case-sensitive
 - Behavior similar to Windows but with better Unicode support
 
-**Impact on RFU:**
+**Impact on Core-inator:**
 
 - Need to detect APFS volume case sensitivity
 - Adapt behavior based on volume configuration
@@ -241,7 +241,7 @@ macos_unicode_normalization = {
 - Important attributes: Finder info, quarantine status, resource forks
 - May be lost when copying to non-supporting filesystems
 
-**RFU Integration:**
+**Core-inator Integration:**
 
 - Preserve extended attributes during file operations
 - Extract metadata from extended attributes for catalog
@@ -255,7 +255,7 @@ macos_unicode_normalization = {
 - Should be treated as single units, not directory trees
 - Contains executable and resources in specific structure
 
-**RFU Handling:**
+**Core-inator Handling:**
 
 - Detect application bundles automatically
 - Treat bundles as single units in operations
@@ -276,7 +276,7 @@ macos_unicode_normalization = {
 - 'File.txt' and 'file.txt' are different files
 - Can cause conflicts when importing from case-insensitive systems
 
-**Impact on RFU:**
+**Impact on Core-inator:**
 
 - File operations must handle case exactly
 - Search operations need exact case matching by default
@@ -312,7 +312,7 @@ linux_case_sensitivity = {
 - Requires fallback to copy+delete operation
 - Must preserve metadata during fallback
 
-**Impact on RFU:**
+**Impact on Core-inator:**
 
 - File Organization may fail when organizing across filesystems
 - File operations need cross-device detection
@@ -351,7 +351,7 @@ linux_exdev_handling = {
 - umask affects new file creation
 - Different distributions have different default policies
 
-**RFU Integration:**
+**Core-inator Integration:**
 
 - Preserve file permissions during operations
 - Handle permission-denied errors gracefully
@@ -366,7 +366,7 @@ linux_exdev_handling = {
 - Operations may cross filesystem boundaries
 - Different filesystems have different capabilities
 
-**RFU Handling:**
+**Core-inator Handling:**
 
 - Detect mount point boundaries
 - Adapt operations based on filesystem capabilities
@@ -870,4 +870,4 @@ regression_prevention_framework = {
 }
 ```
 
-This comprehensive documentation provides the foundation for understanding and testing cross-platform compatibility issues in RFU. Each identified issue includes detection methods, impact assessment, mitigation strategies, and testing requirements.
+This comprehensive documentation provides the foundation for understanding and testing cross-platform compatibility issues in Core-inator. Each identified issue includes detection methods, impact assessment, mitigation strategies, and testing requirements.

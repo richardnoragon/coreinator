@@ -1,11 +1,7 @@
 import os
 import shutil
-import sys
 import tempfile
 import unittest
-
-# Add the project root to the path
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 from src.tools.file_operations.secure_delete.secure_delete_logic import \
     SecureDeleteLogic
@@ -83,6 +79,18 @@ class TestSecureDelete(unittest.TestCase):
         self.assertTrue(result, "Directory deletion should succeed")
         self.assertFalse(os.path.exists(test_subdir))
 
+    def test_cancelled_directory_deletion_keeps_directory(self):
+        """A cancelled directory wipe reports failure and leaves the folder"""
+        test_subdir = os.path.join(self.test_dir, "keep_me")
+        os.makedirs(test_subdir)
+        with open(os.path.join(test_subdir, "file.txt"), 'w') as f:
+            f.write("test content")
+
+        result = self.secure_delete.delete_directory(test_subdir, cancel_check=lambda: True)
+
+        self.assertFalse(result)
+        self.assertTrue(os.path.exists(os.path.join(test_subdir, "file.txt")))
+
     def test_progress_callback(self):
         """Test progress reporting during secure deletion"""
         progress_values = []
@@ -135,6 +143,7 @@ class TestSecureDelete(unittest.TestCase):
         
         # Verify operation was cancelled
         self.assertFalse(result, "Cancelled operation should return False")
+        self.assertTrue(os.path.exists(large_file), "Cancelled file must not be removed")
         if progress_values:
             self.assertLess(progress_values[-1], 100, 
                           "Progress should be less than 100% when cancelled")
@@ -150,9 +159,11 @@ class TestSecureDelete(unittest.TestCase):
         # Attempt secure deletion
         result = self.secure_delete.delete_file(test_file)
         
-        # Verify file is gone and operation succeeded
-        self.assertTrue(result, "Read-only file deletion should succeed")
-        self.assertFalse(os.path.exists(test_file))
+        # The overwrite operation must respect the target's write protection.
+        self.assertFalse(result)
+        self.assertTrue(os.path.exists(test_file))
+        with open(test_file, 'rb') as stream:
+            self.assertEqual(stream.read(), b'S' * 1024)
 
     def test_statistics_tracking(self):
         """Test statistics tracking functionality"""

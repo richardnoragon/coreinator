@@ -64,7 +64,7 @@ class TestBrowserDetectorEnhanced:
         assert detector._browser_paths == {}
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
     def test_init_with_platform_mock(self, mock_platform):
         """Test initialization with mocked platform."""
         mock_platform.return_value = "windows"
@@ -72,7 +72,7 @@ class TestBrowserDetectorEnhanced:
         assert detector.platform == "windows"
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.DataLocations.get_all_supported_browsers')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.DataLocations.get_all_supported_browsers')
     @patch.object(BrowserDetector, '_is_browser_installed')
     def test_detect_installed_browsers_first_call_success(self, mock_is_installed, mock_supported):
         """Test detect_installed_browsers on first successful call."""
@@ -98,12 +98,13 @@ class TestBrowserDetectorEnhanced:
             mock_is_installed.assert_not_called()
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
     @patch.object(BrowserDetector, '_check_windows_browser')
     def test_is_browser_installed_windows_platform(self, mock_check_windows, mock_platform):
         """Test _is_browser_installed for Windows platform."""
         mock_platform.return_value = "windows"
         mock_check_windows.return_value = True
+        self.detector.platform = "windows"  # resolved once in __init__
         
         result = self.detector._is_browser_installed("chrome")
         
@@ -111,12 +112,13 @@ class TestBrowserDetectorEnhanced:
         mock_check_windows.assert_called_once_with("chrome")
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
     @patch.object(BrowserDetector, '_check_macos_browser')
     def test_is_browser_installed_macos_platform(self, mock_check_macos, mock_platform):
         """Test _is_browser_installed for macOS platform."""
         mock_platform.return_value = "darwin"
         mock_check_macos.return_value = False
+        self.detector.platform = "darwin"  # resolved once in __init__
         
         result = self.detector._is_browser_installed("safari")
         
@@ -124,7 +126,7 @@ class TestBrowserDetectorEnhanced:
         mock_check_macos.assert_called_once_with("safari")
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
     @patch.object(BrowserDetector, '_check_linux_browser')
     def test_is_browser_installed_linux_platform(self, mock_check_linux, mock_platform):
         """Test _is_browser_installed for Linux platform."""
@@ -137,7 +139,7 @@ class TestBrowserDetectorEnhanced:
         mock_check_linux.assert_called_once_with("firefox")
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_platform')
     def test_is_browser_installed_unknown_platform(self, mock_platform):
         """Test _is_browser_installed for unknown platform."""
         mock_platform.return_value = "unknown_os"
@@ -147,9 +149,9 @@ class TestBrowserDetectorEnhanced:
         assert result is False
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
     def test_check_windows_browser_chrome_exists(self, mock_appdata, mock_local_appdata, mock_home):
         """Test _check_windows_browser for Chrome when it exists."""
         mock_home.return_value = Path("C:/Users/Test")
@@ -164,9 +166,9 @@ class TestBrowserDetectorEnhanced:
                 assert result is True
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
     def test_check_windows_browser_firefox_exists(self, mock_appdata, mock_local_appdata, mock_home):
         """Test _check_windows_browser for Firefox when it exists."""
         mock_home.return_value = Path("C:/Users/Test")
@@ -181,9 +183,9 @@ class TestBrowserDetectorEnhanced:
                 assert result is True
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
     def test_check_windows_browser_edge_exists(self, mock_appdata, mock_local_appdata, mock_home):
         """Test _check_windows_browser for Edge when it exists."""
         mock_home.return_value = Path("C:/Users/Test")
@@ -198,9 +200,9 @@ class TestBrowserDetectorEnhanced:
                 assert result is True
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_appdata_directory')
     def test_check_windows_browser_no_appdata_directories(self, mock_appdata, mock_local_appdata, mock_home):
         """Test _check_windows_browser when appdata directories are None."""
         mock_home.return_value = Path("C:/Users/Test")
@@ -212,7 +214,7 @@ class TestBrowserDetectorEnhanced:
             assert result is False
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
     def test_check_macos_browser_chrome_app_directory(self, mock_home):
         """Test _check_macos_browser for Chrome application directory."""
         mock_home.return_value = Path("/Users/test")
@@ -226,7 +228,7 @@ class TestBrowserDetectorEnhanced:
                 assert result is True
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
     def test_check_macos_browser_safari_exists(self, mock_home):
         """Test _check_macos_browser for Safari when it exists."""
         mock_home.return_value = Path("/Users/test")
@@ -239,7 +241,7 @@ class TestBrowserDetectorEnhanced:
                 assert result is True
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.get_home_directory')
     def test_check_linux_browser_chrome_config_directory(self, mock_home):
         """Test _check_linux_browser for Chrome config directory."""
         mock_home.return_value = Path("/home/test")
@@ -275,8 +277,8 @@ class TestBrowserDetectorEnhanced:
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
     @patch.object(BrowserDetector, 'detect_installed_browsers')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.DataLocations.get_browser_executable_names')
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.PlatformUtils.is_process_running')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.DataLocations.get_browser_executable_names')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.PlatformUtils.is_process_running')
     def test_get_running_browsers_with_running_processes(self, mock_is_running, mock_exe_names, mock_detect):
         """Test get_running_browsers with running browser processes."""
         mock_detect.return_value = ["chrome", "firefox"]
@@ -284,12 +286,13 @@ class TestBrowserDetectorEnhanced:
             "chrome": ["chrome.exe", "google-chrome"],
             "firefox": ["firefox.exe", "firefox"]
         }
-        mock_is_running.side_effect = [True, False, False, True]
-        
+        # any() short-circuits per browser
+        mock_is_running.side_effect = [True, False, True]
+
         result = self.detector.get_running_browsers()
-        
+
         assert result == ["chrome", "firefox"]
-        assert mock_is_running.call_count == 4
+        assert mock_is_running.call_count == 3
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
     @patch.object(BrowserDetector, 'get_running_browsers')
@@ -322,7 +325,7 @@ class TestBrowserDetectorEnhanced:
         assert result is True
 
     @pytest.mark.skipif(not IMPORTS_AVAILABLE, reason="Required modules not available")
-    @patch('utilities.privacy.privacy_tools.core.browser_detector.DataLocations.get_browser_data_paths')
+    @patch('src.tools.privacy.privacy_tools.core.browser_detector.DataLocations.get_browser_data_paths')
     def test_get_browser_data_paths_new_browser(self, mock_get_paths):
         """Test get_browser_data_paths for a new browser."""
         expected_paths = {"profiles": [Path("/test/profile")]}
@@ -414,7 +417,7 @@ class TestBrowserDetectorEnhanced:
         """Test detect_installed_browsers when no browsers are installed."""
         mock_is_installed.return_value = False
         
-        with patch('utilities.privacy.privacy_tools.core.browser_detector.DataLocations.get_all_supported_browsers') as mock_supported:
+        with patch('src.tools.privacy.privacy_tools.core.browser_detector.DataLocations.get_all_supported_browsers') as mock_supported:
             mock_supported.return_value = ["chrome", "firefox"]
             
             result = self.detector.detect_installed_browsers()
@@ -429,19 +432,11 @@ class TestBrowserDetectorEnhanced:
             import src.tools.privacy.privacy_tools.core.data_locations
             import src.tools.privacy.privacy_tools.core.platform_utils
             
-            assert hasattr(utilities.privacy.privacy_tools.core.browser_detector, 'BrowserDetector')
-            assert hasattr(utilities.privacy.privacy_tools.core.platform_utils, 'PlatformUtils')
-            assert hasattr(utilities.privacy.privacy_tools.core.data_locations, 'DataLocations')
+            assert hasattr(src.tools.privacy.privacy_tools.core.browser_detector, 'BrowserDetector')
+            assert hasattr(src.tools.privacy.privacy_tools.core.platform_utils, 'PlatformUtils')
+            assert hasattr(src.tools.privacy.privacy_tools.core.data_locations, 'DataLocations')
         else:
             pytest.skip("Required modules not available for import test")
-
-
-@pytest.fixture(scope="session")
-def test_results_directory():
-    """Create and return the test results directory."""
-    results_dir = Path("C:/Users/richardi/1_2/tests/unit/results")
-    results_dir.mkdir(exist_ok=True)
-    return results_dir
 
 
 @pytest.fixture(scope="session")

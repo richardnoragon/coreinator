@@ -54,7 +54,7 @@ class TestDataLocations:
         assert DataLocations.BRAVE == "brave"
     
     # Test get_browser_data_paths method
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
     def test_get_browser_data_paths_windows(self, mock_platform):
         """Test get_browser_data_paths for Windows platform."""
         mock_platform.return_value = PlatformUtils.WINDOWS
@@ -65,7 +65,7 @@ class TestDataLocations:
             mock_windows.assert_called_once_with("chrome")
             assert result == {"test": "data"}
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
     def test_get_browser_data_paths_macos(self, mock_platform):
         """Test get_browser_data_paths for macOS platform."""
         mock_platform.return_value = PlatformUtils.MACOS
@@ -76,7 +76,7 @@ class TestDataLocations:
             mock_macos.assert_called_once_with("firefox")
             assert result == {"test": "data"}
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
     def test_get_browser_data_paths_linux(self, mock_platform):
         """Test get_browser_data_paths for Linux platform."""
         mock_platform.return_value = PlatformUtils.LINUX
@@ -87,7 +87,7 @@ class TestDataLocations:
             mock_linux.assert_called_once_with("edge")
             assert result == {"test": "data"}
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
     def test_get_browser_data_paths_unknown_platform(self, mock_platform):
         """Test get_browser_data_paths for unknown platform."""
         mock_platform.return_value = "unknown"
@@ -95,9 +95,9 @@ class TestDataLocations:
         assert result == {}
     
     # Test _get_windows_browser_paths method
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
     def test_get_windows_browser_paths_chrome(self, mock_appdata, mock_local_appdata, mock_home):
         """Test Windows Chrome browser paths."""
         mock_home.return_value = self.mock_home
@@ -117,9 +117,9 @@ class TestDataLocations:
         assert expected_base / "Default" in result["profiles"]
         assert expected_base / "Profile 1" in result["profiles"]
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
     def test_get_windows_browser_paths_firefox(self, mock_appdata, mock_local_appdata, mock_home):
         """Test Windows Firefox browser paths."""
         mock_home.return_value = self.mock_home
@@ -144,9 +144,9 @@ class TestDataLocations:
             assert "cache" in result
             assert "sessions" in result
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
     def test_get_windows_browser_paths_edge(self, mock_appdata, mock_local_appdata, mock_home):
         """Test Windows Edge browser paths."""
         mock_home.return_value = self.mock_home
@@ -171,7 +171,7 @@ class TestDataLocations:
         assert result == {}
     
     # Test _get_macos_browser_paths method
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_macos_browser_paths_chrome(self, mock_home):
         """Test macOS Chrome browser paths."""
         mock_home.return_value = self.mock_home
@@ -189,7 +189,7 @@ class TestDataLocations:
         assert expected_base / "Default" in result["profiles"]
         assert expected_base / "Profile 1" in result["profiles"]
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_macos_browser_paths_safari(self, mock_home):
         """Test macOS Safari browser paths."""
         mock_home.return_value = self.mock_home
@@ -207,7 +207,7 @@ class TestDataLocations:
         assert expected_base in result["profiles"]
         assert expected_base / "Cookies" / "Cookies.binarycookies" in result["cookies"]
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_macos_browser_paths_firefox(self, mock_home):
         """Test macOS Firefox browser paths."""
         mock_home.return_value = self.mock_home
@@ -235,7 +235,7 @@ class TestDataLocations:
         assert result == {}
     
     # Test _get_linux_browser_paths method
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_linux_browser_paths_chrome(self, mock_home):
         """Test Linux Chrome browser paths."""
         mock_home.return_value = self.mock_home
@@ -253,7 +253,7 @@ class TestDataLocations:
         assert expected_base / "Default" in result["profiles"]
         assert expected_base / "Profile 1" in result["profiles"]
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_linux_browser_paths_firefox(self, mock_home):
         """Test Linux Firefox browser paths."""
         mock_home.return_value = self.mock_home
@@ -285,7 +285,7 @@ class TestDataLocations:
             assert "cache" in result
             assert "sessions" in result
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_linux_browser_paths_edge(self, mock_home):
         """Test Linux Edge browser paths."""
         mock_home.return_value = self.mock_home
@@ -308,10 +308,10 @@ class TestDataLocations:
         assert result == {}
     
     # Test get_system_data_paths method
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory')
     @patch('os.environ.get')
     def test_get_system_data_paths_windows(self, mock_env_get, mock_local_appdata, 
                                           mock_appdata, mock_home, mock_platform):
@@ -332,8 +332,8 @@ class TestDataLocations:
         assert self.mock_appdata / "Microsoft" / "Windows" / "Recent" in result["recent_files"]
         assert self.mock_local_appdata / "Microsoft" / "Windows" / "Explorer" in result["thumbnail_cache"]
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_system_data_paths_macos(self, mock_home, mock_platform):
         """Test system data paths for macOS."""
         mock_platform.return_value = PlatformUtils.MACOS
@@ -349,8 +349,8 @@ class TestDataLocations:
         expected_recent = self.mock_home / "Library" / "Application Support" / "com.apple.sharedfilelist"
         assert expected_recent in result["recent_files"]
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory')
     def test_get_system_data_paths_linux(self, mock_home, mock_platform):
         """Test system data paths for Linux."""
         mock_platform.return_value = PlatformUtils.LINUX
@@ -365,7 +365,7 @@ class TestDataLocations:
         expected_recent = self.mock_home / ".local" / "share" / "recently-used.xbel"
         assert expected_recent in result["recent_files"]
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
     def test_get_system_data_paths_unknown_platform(self, mock_platform):
         """Test system data paths for unknown platform."""
         mock_platform.return_value = "unknown"
@@ -407,8 +407,8 @@ class TestDataLocations:
     # Edge cases and error handling tests
     def test_firefox_profile_directory_not_exists(self):
         """Test Firefox paths when profile directory doesn't exist."""
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
             
             mock_home.return_value = self.mock_home
             mock_appdata.return_value = self.mock_appdata
@@ -420,8 +420,8 @@ class TestDataLocations:
     
     def test_empty_profile_directory(self):
         """Test handling of empty Firefox profile directory."""
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
             
             mock_home.return_value = self.mock_home
             mock_appdata.return_value = self.mock_appdata
@@ -440,8 +440,8 @@ class TestDataLocations:
         """Test handling paths with special characters."""
         special_home = Path("/test/home with spaces/user@domain")
         
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local:
             
             mock_home.return_value = special_home
             mock_local.return_value = special_home / "AppData" / "Local"
@@ -456,8 +456,8 @@ class TestDataLocations:
     # Performance and boundary tests
     def test_large_profile_directory(self):
         """Test handling of directory with many profiles."""
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
             
             mock_home.return_value = self.mock_home
             mock_appdata.return_value = self.mock_appdata
@@ -490,8 +490,8 @@ class TestDataLocations:
     
     def test_none_values_handling(self):
         """Test handling of None values from platform utilities."""
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
             
             mock_home.return_value = None
             mock_appdata.return_value = None
@@ -506,7 +506,7 @@ class TestDataLocations:
                 assert isinstance(e, (TypeError, AttributeError))
     
     # Integration tests
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform')
     def test_integration_full_workflow(self, mock_platform):
         """Test full workflow integration."""
         mock_platform.return_value = PlatformUtils.WINDOWS
@@ -515,9 +515,9 @@ class TestDataLocations:
         browsers = DataLocations.get_all_supported_browsers()
         
         # Test getting paths for each browser
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
             
             mock_home.return_value = self.mock_home
             mock_local.return_value = self.mock_local_appdata
@@ -538,9 +538,9 @@ class TestDataLocations:
     ])
     def test_windows_browser_paths_keys(self, browser, expected_keys):
         """Test that Windows browser paths contain expected keys."""
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local, \
-             patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local, \
+             patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata:
             
             mock_home.return_value = self.mock_home
             mock_local.return_value = self.mock_local_appdata
@@ -566,7 +566,7 @@ class TestDataLocations:
     ])
     def test_platform_method_routing(self, platform_name, expected_method):
         """Test that correct platform-specific method is called."""
-        with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform') as mock_platform:
+        with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform') as mock_platform:
             mock_platform.return_value = platform_name
             
             with patch.object(DataLocations, expected_method) as mock_method:
@@ -584,29 +584,6 @@ class TestExecutionReporting:
         cls.execution_start = datetime.now()
         cls.test_results = []
     
-    @classmethod
-    def teardown_class(cls):
-        """Generate test execution report."""
-        cls.execution_end = datetime.now()
-        cls.total_duration = cls.execution_end - cls.execution_start
-        
-        # Create execution summary
-        report = {
-            "execution_timestamp": cls.execution_start.isoformat(),
-            "completion_timestamp": cls.execution_end.isoformat(),
-            "total_duration_seconds": cls.total_duration.total_seconds(),
-            "test_module": "test_data_locations_2025-08-30.py",
-            "target_module": "data_locations.py",
-            "platform": platform.system(),
-            "python_version": sys.version,
-            "pytest_version": pytest.__version__,
-        }
-        
-        # Write execution report
-        report_path = Path(__file__).parent / "result_data_locations_2025-08-30_execution.json"
-        with open(report_path, 'w') as f:
-            json.dump(report, f, indent=2, default=str)
-    
     def test_reporting_setup(self):
         """Test that reporting infrastructure is working."""
         assert hasattr(self, '__class__')
@@ -618,10 +595,10 @@ class TestExecutionReporting:
 @pytest.fixture
 def mock_windows_environment():
     """Fixture providing mocked Windows environment."""
-    with patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform') as mock_platform, \
-         patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
-         patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata, \
-         patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local:
+    with patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_platform') as mock_platform, \
+         patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_home_directory') as mock_home, \
+         patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_appdata_directory') as mock_appdata, \
+         patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.get_local_appdata_directory') as mock_local:
         
         mock_platform.return_value = PlatformUtils.WINDOWS
         mock_home.return_value = Path("C:/Users/TestUser")

@@ -140,7 +140,7 @@ def mock_qt_application():
     if PYQT5_AVAILABLE:
         app = QApplication.instance()
         if not app:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         yield app
     else:
         yield None

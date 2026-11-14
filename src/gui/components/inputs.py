@@ -7,8 +7,8 @@ Spec §5.3: persistent label, inline validation, error state via token.
 from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import QLabel, QLineEdit, QVBoxLayout, QWidget
 
+from src.gui.themes import token
 from src.rfu import font_tokens
-from src.gui.themes import Typography, token
 
 
 class TextInput(QWidget):
@@ -46,6 +46,7 @@ class TextInput(QWidget):
         layout.addWidget(self._label)
 
         self._field = QLineEdit(self)
+        self.setFocusProxy(self._field)
         font_tokens.bind(self._field, "font.body")
         self._field.setMinimumHeight(44)
         if placeholder:

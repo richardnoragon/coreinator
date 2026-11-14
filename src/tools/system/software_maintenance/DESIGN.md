@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Software Maintenance Toolkit provides comprehensive software management capabilities for Richard's File Utilities, featuring an intelligent Software Updater and powerful De-Installer with advanced automation, safety features, and seamless integration with the main system hub.
+The Software Maintenance Toolkit provides comprehensive software management capabilities for coreinator, featuring an intelligent Software Updater and powerful De-Installer with advanced automation, safety features, and seamless integration with the main system hub.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ software_maintenance/
 │   ├── update_sources.py        # Update source integrations
 │   ├── security_manager.py      # Security and privilege management
 │   ├── backup_manager.py        # Backup and restore operations
-│   └── communication_hub.py     # Integration with main RFU Hub
+│   └── communication_hub.py     # Integration with main coreinator Hub
 ├── updater/                     # Software Updater components
 │   ├── __init__.py
 │   ├── software_updater.py      # Main software updater tool
@@ -172,7 +172,7 @@ software_maintenance/
 - **Completion Summaries**: Detailed reports of completed operations
 - **Interactive Notifications**: Non-intrusive status notifications
 
-## Integration with Main RFU Hub
+## Integration with Main coreinator Hub
 
 ### Communication Channels
 - **Status Reporting**: Real-time status updates to main hub dashboard
@@ -182,7 +182,7 @@ software_maintenance/
 - **Event Broadcasting**: System-wide event notifications and handling
 
 ### Seamless Access
-- **Hub Integration**: Direct access from main RFU interface with consistent navigation
+- **Hub Integration**: Direct access from main coreinator interface with consistent navigation
 - **Unified Theming**: Consistent appearance and styling with main application
 - **Shared Resources**: Common utilities, error handling, and logging systems
 - **Centralized Configuration**: Integrated settings management
@@ -190,10 +190,10 @@ software_maintenance/
 
 ### Resource Sharing
 - **Common Utilities**: Shared file operations, registry access, and system utilities
-- **Logging Integration**: Centralized logging with the main RFU logging system
+- **Logging Integration**: Centralized logging with the main coreinator logging system
 - **Error Handling**: Unified error handling and reporting framework
 - **Configuration Management**: Shared configuration system and user preferences
-- **Theme Support**: Full integration with RFU theme and appearance system
+- **Theme Support**: Full integration with coreinator theme and appearance system
 
 ## Data Management
 
@@ -248,7 +248,7 @@ software_maintenance/
 1. **Base Classes**: Create maintenance tool base classes and utilities
 2. **Security Framework**: Implement security and backup systems
 3. **GUI Framework**: Create basic GUI framework with progress widgets
-4. **Hub Integration**: Establish communication channels with main RFU Hub
+4. **Hub Integration**: Establish communication channels with main coreinator Hub
 5. **Data Management**: Set up logging, history, and backup systems
 
 ### Phase 2: Software Updater (Primary Tool)
@@ -272,7 +272,7 @@ software_maintenance/
 2. **Performance Optimization**: Optimize performance and resource usage
 3. **Testing Suite**: Create comprehensive testing framework
 4. **Documentation**: Complete user and developer documentation
-5. **Integration Testing**: Extensive testing with main RFU Hub
+5. **Integration Testing**: Extensive testing with main coreinator Hub
 6. **Security Audit**: Complete security review and hardening
 
 ## Performance Considerations
@@ -323,4 +323,4 @@ software_maintenance/
 - **Scripting Support**: PowerShell and batch script integration
 - **Webhook Integration**: Integration with external systems and services
 
-This comprehensive design provides a robust, secure, and user-friendly software maintenance solution that integrates seamlessly with Richard's File Utilities while offering powerful automation, safety features, and extensibility for future enhancements.
+This comprehensive design provides a robust, secure, and user-friendly software maintenance solution that integrates seamlessly with coreinator while offering powerful automation, safety features, and extensibility for future enhancements.

@@ -188,7 +188,7 @@ class MinerTestRunner:
                 'success': return_code == 0
             },
             'test_files': {
-                'target_module': 'miner.py',
+                'target_module': 'src.tools.pdf_tools.pdf_view_analysis.miner.py',
                 'test_file': self.test_file,
                 'test_directory': str(self.test_directory)
             },

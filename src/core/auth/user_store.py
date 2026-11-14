@@ -7,7 +7,7 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from src.core.auth.models import UserAccount
 from src.database.database_manager import DatabaseManager, get_database_manager
@@ -53,18 +53,19 @@ class UserStore:
 
     def __init__(
         self,
-        db: Optional[DatabaseManager] = None,
+        db: DatabaseManager | None = None,
         *,
         database_path: str | Path | None = None,
     ) -> None:
+        self.db: _DirectDatabaseAdapter | DatabaseManager
         if db is None and database_path is not None:
             self.db = _DirectDatabaseAdapter(database_path)
         else:
             self.db = db or get_database_manager()
-        self._preference_column: Optional[str] = None
-        self._reset_column: Optional[str] = None
-        self._audit_schema_variant: Optional[str] = None
-        self._table_columns_cache: Dict[str, set[str]] = {}
+        self._preference_column: str | None = None
+        self._reset_column: str | None = None
+        self._audit_schema_variant: str | None = None
+        self._table_columns_cache: dict[str, set[str]] = {}
 
     def _columns_for_table(self, table: str) -> set[str]:
         if table in self._table_columns_cache:
@@ -76,7 +77,7 @@ class UserStore:
             names: set[str] = set()
         else:
             names = {
-                row.get("name")
+                str(row["name"])
                 for row in columns
                 if isinstance(row, dict) and row.get("name")
             }
@@ -149,7 +150,7 @@ class UserStore:
         )
         return bool(rows and rows[0]["total"])
 
-    def get_user(self, username: str) -> Optional[UserAccount]:
+    def get_user(self, username: str) -> UserAccount | None:
         pref_column = self._preferences_column_name()
         reset_column = self._reset_column_name()
         rows = self.db.execute_query(
@@ -164,7 +165,7 @@ class UserStore:
         return UserAccount.from_row(row)
 
     # Alias for compatibility with BreakGlassService
-    def get_by_username(self, username: str) -> Optional[UserAccount]:
+    def get_by_username(self, username: str) -> UserAccount | None:
         """Alias for get_user() - compatibility with BreakGlassService."""
         return self.get_user(username)
 
@@ -181,7 +182,7 @@ class UserStore:
         username: str,
         password_hash: str,
         role: str = "user",
-        preferences_user_id: Optional[str] = None,
+        preferences_user_id: str | None = None,
         reset_required: bool = False,
     ) -> None:
         prefs_id = preferences_user_id or username
@@ -335,10 +336,10 @@ class UserStore:
         *,
         username: str,
         action: str,
-        actor: Optional[str] = None,
+        actor: str | None = None,
         origin_surface: str = "service",
-        details: Optional[Dict[str, Any]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        details: dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         schema = self._audit_schema()
         if schema == "none":

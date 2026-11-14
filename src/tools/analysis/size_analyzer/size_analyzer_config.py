@@ -6,20 +6,15 @@ integrating with the main configuration system and providing settings persistenc
 """
 
 import json
+import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
-try:
-    from src.core.preferences.manager import PreferenceManager
-    from src.core.preferences.migration import PreferenceMigrationHelper
-except ImportError:
-    try:
-        from core.preferences.manager import PreferenceManager
-        from core.preferences.migration import PreferenceMigrationHelper
-    except ImportError:
-        PreferenceManager = None
-        PreferenceMigrationHelper = None  # type: ignore
+from src.core.preferences.manager import PreferenceManager
+from src.core.preferences.migration import PreferenceMigrationHelper
+
+_module_logger = logging.getLogger(__name__)
 
 
 def get_config_manager():
@@ -43,6 +38,7 @@ def get_config_manager():
         # Fallback to basic configuration
         return None
     except Exception:
+        _module_logger.debug("Config manager lookup failed", exc_info=True)
         return None
 
 
@@ -65,12 +61,9 @@ def get_log_manager():
                 continue
 
         # Fallback to basic logging
-        import logging
-
         return logging
     except Exception:
-        import logging
-
+        _module_logger.debug("Log manager lookup failed", exc_info=True)
         return logging
 
 
@@ -97,26 +90,22 @@ class SizeAnalyzerConfig:
             if isinstance(LogManagerClass, type):
                 self.logger = LogManagerClass().get_logger("SizeAnalyzer.Config")
             else:
-                self.logger = LogManagerClass.get_logger("SizeAnalyzer.Config")
+                self.logger = LogManagerClass().get_logger("SizeAnalyzer.Config")
         else:
             # Fallback to basic logging
-            import logging
-
             self.logger = logging.getLogger("SizeAnalyzer.Config")
         self.section_name = "size_analyzer"
         self.preference_manager = self._init_preference_manager()
-        self._migration_helper = (
+        self._migration_helper: PreferenceMigrationHelper | None = (
             PreferenceMigrationHelper(
                 preference_manager=self.preference_manager,
                 config_manager=self.config_manager,
                 logger=self.logger,
             )
-            if PreferenceMigrationHelper is not None
-            else None
         )
 
         # Default configuration values
-        self.defaults = {
+        self.defaults: dict[str, dict[str, Any]] = {
             "general": {
                 "module_path": "src.tools.analysis.size_analyzer.size_analyzer",
                 "class_name": "SizeAnalyzerGUI",
@@ -250,17 +239,19 @@ class SizeAnalyzerConfig:
                 # Merge with defaults to ensure all keys exist
                 self._merge_with_defaults(existing_config)
 
-        except Exception as e:
-            self.logger.error(f"Error ensuring configuration exists: {e}")
-            # Fall back to defaults
+        except Exception:
+            self.logger.exception('Error ensuring configuration exists')
+            # Fall back to defaults (the config itself may be missing/corrupt)
+            if not isinstance(getattr(self.config_manager, "config", None), dict):
+                self.config_manager.config = {}
             self.config_manager.config[self.section_name] = self.defaults.copy()
 
-    def _merge_with_defaults(self, existing_config: Dict[str, Any]):
+    def _merge_with_defaults(self, existing_config: dict[str, Any]):
         """Merge existing configuration with defaults to ensure all keys exist."""
 
         def merge_dicts(
-            default: Dict[str, Any], existing: Dict[str, Any]
-        ) -> Dict[str, Any]:
+            default: dict[str, Any], existing: dict[str, Any]
+        ) -> dict[str, Any]:
             """Recursively merge dictionaries."""
             result = default.copy()
             for key, value in existing.items():
@@ -293,7 +284,7 @@ class SizeAnalyzerConfig:
             return value
 
         except Exception as e:
-            self.logger.warning(f"Error getting setting {subsection}.{key}: {e}")
+            self.logger.warning(f"Error getting setting {subsection}.{key}: {e}", exc_info=True)
             return default
 
     def set_setting(self, subsection: str, key: str, value: Any) -> bool:
@@ -311,13 +302,14 @@ class SizeAnalyzerConfig:
             self.logger.info(f"Updated setting {subsection}.{key} to {value}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Error setting {subsection}.{key}: {e}")
+        except Exception:
+            self.logger.exception(f'Error setting {subsection}.{key}')
             return False
 
-    def get_all_settings(self) -> Dict[str, Any]:
+    def get_all_settings(self) -> dict[str, Any]:
         """Get all size analyzer settings."""
-        return self.config_manager.config.get(self.section_name, self.defaults.copy())
+        settings = self.config_manager.config.get(self.section_name, self.defaults.copy())
+        return dict(settings)
 
     def reset_to_defaults(self) -> bool:
         """Reset all settings to default values."""
@@ -326,8 +318,8 @@ class SizeAnalyzerConfig:
             self.config_manager.save_config()
             self.logger.info("Reset size analyzer configuration to defaults")
             return True
-        except Exception as e:
-            self.logger.error(f"Error resetting to defaults: {e}")
+        except Exception:
+            self.logger.exception('Error resetting to defaults')
             return False
 
     def add_recent_directory(self, directory: str) -> bool:
@@ -348,8 +340,8 @@ class SizeAnalyzerConfig:
 
             return self._save_recent_directories(recent_dirs)
 
-        except Exception as e:
-            self.logger.error(f"Error adding recent directory: {e}")
+        except Exception:
+            self.logger.exception('Error adding recent directory')
             return False
 
     def get_recent_directories(self) -> list:
@@ -357,7 +349,7 @@ class SizeAnalyzerConfig:
         return self._load_recent_directories()
 
     def save_window_geometry(
-        self, width: int, height: int, x: int = None, y: int = None
+        self, width: int, height: int, x: int | None = None, y: int | None = None
     ) -> bool:
         """Save window geometry settings."""
         try:
@@ -371,13 +363,13 @@ class SizeAnalyzerConfig:
 
             return self.set_setting("ui", "window_geometry", current_geometry)
 
-        except Exception as e:
-            self.logger.error(f"Error saving window geometry: {e}")
+        except Exception:
+            self.logger.exception('Error saving window geometry')
             return False
 
-    def get_window_geometry(self) -> Dict[str, int]:
+    def get_window_geometry(self) -> dict[str, int]:
         """Get window geometry settings."""
-        return self.get_setting(
+        geometry: dict[str, int] = self.get_setting(
             "ui",
             "window_geometry",
             {
@@ -388,6 +380,7 @@ class SizeAnalyzerConfig:
                 "center_on_screen": True,
             },
         )
+        return geometry
 
     def get_resource_path(self, resource_name: str) -> str:
         """Get the path for a specific resource."""
@@ -409,11 +402,11 @@ class SizeAnalyzerConfig:
             else:
                 resource_path = str(base_dirs[0] / resource_path)
 
-        return resource_path
+        return str(resource_path)
 
-    def validate_configuration(self) -> Dict[str, list]:
+    def validate_configuration(self) -> dict[str, list]:
         """Validate the current configuration and return any issues."""
-        issues = {"errors": [], "warnings": [], "info": []}
+        issues: dict[str, list[str]] = {"errors": [], "warnings": [], "info": []}
 
         try:
             config = self.get_all_settings()
@@ -421,13 +414,14 @@ class SizeAnalyzerConfig:
             # Validate resource paths
             resources = config.get("resources", {})
             for resource_name, path in resources.items():
-                if resource_name.endswith("_path") or resource_name.endswith("_file"):
-                    if path and not os.path.exists(
-                        self.get_resource_path(resource_name)
-                    ):
-                        issues["warnings"].append(
-                            f"Resource not found: {resource_name} -> {path}"
-                        )
+                if (
+                    resource_name.endswith(("_path", "_file"))
+                    and path
+                    and not os.path.exists(self.get_resource_path(resource_name))
+                ):
+                    issues["warnings"].append(
+                        f"Resource not found: {resource_name} -> {path}"
+                    )
 
             # Validate directories
             for dir_name in [
@@ -440,7 +434,7 @@ class SizeAnalyzerConfig:
                     try:
                         os.makedirs(dir_path, exist_ok=True)
                         issues["info"].append(f"Created directory: {dir_path}")
-                    except Exception as e:
+                    except OSError as e:
                         issues["errors"].append(
                             f"Cannot create directory {dir_path}: {e}"
                         )
@@ -465,6 +459,7 @@ class SizeAnalyzerConfig:
                 )
 
         except Exception as e:
+            self.logger.warning("Configuration validation error", exc_info=True)
             issues["errors"].append(f"Configuration validation error: {e}")
 
         return issues
@@ -479,8 +474,8 @@ class SizeAnalyzerConfig:
             self.logger.info(f"Configuration exported to {file_path}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Error exporting configuration: {e}")
+        except Exception:
+            self.logger.exception('Error exporting configuration')
             return False
 
     def import_configuration(self, file_path: str) -> bool:
@@ -491,7 +486,7 @@ class SizeAnalyzerConfig:
 
             # Validate imported configuration
             if not isinstance(imported_config, dict):
-                raise ValueError("Invalid configuration format")
+                raise TypeError("Invalid configuration format")
 
             # Merge with current configuration
             self.config_manager.config[self.section_name] = imported_config
@@ -500,24 +495,22 @@ class SizeAnalyzerConfig:
             self.logger.info(f"Configuration imported from {file_path}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Error importing configuration: {e}")
+        except Exception:
+            self.logger.exception('Error importing configuration')
             return False
 
     def _init_preference_manager(self):
-        if PreferenceManager is None:
-            return None
         try:
             return PreferenceManager()
-        except Exception as exc:  # noqa: BLE001
+        except Exception:
             self.logger.warning(
-                f"PreferenceManager unavailable for SizeAnalyzerConfig: {exc}"
+                "PreferenceManager unavailable for SizeAnalyzerConfig", exc_info=True
             )
             return None
 
     def _load_recent_directories(self) -> list:
         fallback = self.get_setting("general", "recent_directories", [])
-        helper = getattr(self, "_migration_helper", None)
+        helper: PreferenceMigrationHelper | None = getattr(self, "_migration_helper", None)
         if helper is not None:
             return helper.load_recent_directories(
                 fallback if isinstance(fallback, (list, tuple)) else []
@@ -529,10 +522,9 @@ class SizeAnalyzerConfig:
                 prefs = self.preference_manager.get_directory_prefs()
                 if isinstance(prefs, dict):
                     recent = [str(path) for path in prefs.get("recent", [])]
-            except Exception as exc:  # noqa: BLE001
+            except Exception:
                 self.logger.warning(
-                    "Unable to load recent dirs via PrefMgr fallback: %s",
-                    exc,
+                    "Unable to load recent dirs via PrefMgr fallback", exc_info=True
                 )
 
         if not recent and isinstance(fallback, (list, tuple)):
@@ -541,7 +533,7 @@ class SizeAnalyzerConfig:
         return recent
 
     def _save_recent_directories(self, directories: list) -> bool:
-        helper = getattr(self, "_migration_helper", None)
+        helper: PreferenceMigrationHelper | None = getattr(self, "_migration_helper", None)
         if helper is not None:
             return helper.save_recent_directories(directories)
 
@@ -549,10 +541,9 @@ class SizeAnalyzerConfig:
             try:
                 self.preference_manager.set_directory_prefs(recent=list(directories))
                 return True
-            except Exception as exc:  # noqa: BLE001
+            except Exception:
                 self.logger.warning(
-                    "Unable to persist recent dirs via PrefMgr fallback: %s",
-                    exc,
+                    "Unable to persist recent dirs via PrefMgr fallback", exc_info=True
                 )
 
         self.logger.debug("Skip legacy ConfigManager write for recent directories")

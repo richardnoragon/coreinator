@@ -1,10 +1,10 @@
-"""Configuration integration for network connectivity tools with main RFU application."""
+"""Configuration integration for network connectivity tools with main coreinator application."""
 
 import logging
 from typing import Dict, Any, Optional
 from pathlib import Path
 
-from core.config_manager import ConfigManager
+from src.config.config_manager import ConfigManager
 from .default_settings import get_default_config, validate_config, merge_config
 
 

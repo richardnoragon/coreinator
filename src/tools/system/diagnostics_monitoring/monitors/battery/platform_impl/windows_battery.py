@@ -27,7 +27,7 @@ except ImportError:
     win32file = None
 
 from ....core.monitor_base import MonitorBase
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class WindowsBatteryMonitor(MonitorBase):
@@ -42,8 +42,8 @@ class WindowsBatteryMonitor(MonitorBase):
         super().__init__("WindowsBatteryHealth", update_interval)
 
         # Windows-specific components
-        self.wmi_connection = None
-        self.power_management_data = {}
+        self.wmi_connection: Any = None
+        self.power_management_data: Dict[str, Any] = {}
 
         # Capabilities flags
         self.wmi_enabled = WMI_AVAILABLE
@@ -292,7 +292,7 @@ class WindowsBatteryMonitor(MonitorBase):
         Returns:
             Chemistry name string
         """
-        chemistry_map = {
+        chemistry_map: Dict[Optional[int], str] = {
             1: "Other",
             2: "Unknown",
             3: "Lead Acid",
@@ -444,7 +444,7 @@ class WindowsBatteryMonitor(MonitorBase):
         Returns:
             Status name string
         """
-        status_map = {
+        status_map: Dict[Optional[int], str] = {
             1: "Discharging",
             2: "On AC Power",
             3: "Fully Charged",
@@ -475,7 +475,7 @@ class WindowsBatteryMonitor(MonitorBase):
 
             # Fallback: check via system power status
             power_status = self._get_system_power_status()
-            return power_status.get("power_plugged", False)
+            return bool(power_status.get("power_plugged", False))
 
         except Exception as e:
             self.logger.error(f"Error checking power connection: {e}")
@@ -583,7 +583,7 @@ class WindowsBatteryMonitor(MonitorBase):
             Dict containing thermal data
         """
         try:
-            metrics = {}
+            metrics: Dict[str, Any] = {}
 
             if self.wmi_enabled and self.wmi_connection:
                 # Get thermal zone information
@@ -616,7 +616,7 @@ class WindowsBatteryMonitor(MonitorBase):
             Dict containing power scheme data
         """
         try:
-            metrics = {}
+            metrics: Dict[str, Any] = {}
 
             # Get current power scheme details
             active_scheme = self._power_schemes.get("active", {})
@@ -652,7 +652,7 @@ class WindowsBatteryMonitor(MonitorBase):
             Dict containing comprehensive battery monitoring data
         """
         try:
-            data = {
+            data: Dict[str, Any] = {
                 "timestamp": datetime.now().isoformat(),
                 "platform": "windows",
                 "batteries": [],

@@ -161,7 +161,7 @@ When external dependencies are not available:
 
 To verify the implementation is working:
 
-1. **Launch RFU Hub** → Navigate to PDF Tools → Enhancements tab
+1. **Launch Core-inator Hub** → Navigate to PDF Tools → Enhancements tab
 2. **Select a PDF file** using the file selector
 3. **Click "Watermark"** → Enter text and opacity → Process
 4. **Click "OCR"** → Configure search text → Process  
@@ -172,6 +172,6 @@ Each tool should now show professional parameter dialogs instead of placeholder 
 ---
 
 **🎉 IMPLEMENTATION STATUS: COMPLETE AND PRODUCTION READY**  
-*All three enhancement tools (Watermark, OCR, Highlight) now fully functional in Richard's File Utilities*
+*All three enhancement tools (Watermark, OCR, Highlight) now fully functional in Core-inator*
 
 **Next Steps**: User testing and feedback collection for further refinements

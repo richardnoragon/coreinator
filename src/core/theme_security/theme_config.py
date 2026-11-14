@@ -1,5 +1,5 @@
 """
-Theme Security Configuration Manager for RFU Hub
+Theme Security Configuration Manager for coreinator Hub
 
 Provides centralized configuration management for all theme security:
 - Encryption parameters and key management settings
@@ -9,19 +9,26 @@ Provides centralized configuration management for all theme security:
 - Audit logging configuration
 """
 
-import logging
 import json
+import logging
 import os
 import sqlite3
-from typing import Dict, Any, Optional, Union
 from pathlib import Path
-import datetime
+from typing import Any, TypedDict
+
+from src.core.clock import local_now
 
 
 class ConfigurationError(Exception):
     """Exception raised for configuration-related errors."""
 
-    pass
+
+
+class ConfigurationValidation(TypedDict):
+    valid: bool
+    errors: list[str]
+    warnings: list[str]
+    timestamp: str
 
 
 class ThemeSecurityConfig:
@@ -55,18 +62,18 @@ class ThemeSecurityConfig:
         self.default_config = self._get_default_config()
 
         # Current configuration (loaded from file and database)
-        self.config = {}
+        self.config: dict[str, Any] = {}
 
         # Load configuration
         self._load_configuration()
 
         self.logger.info("Theme Security Configuration Manager initialized")
 
-    def _get_default_config(self) -> Dict[str, Any]:
+    def _get_default_config(self) -> dict[str, Any]:
         """Get default configuration values."""
         return {
             "encryption": {
-                "algorithm": "AES-256-GCM",
+                "algorithm": "Fernet",
                 "key_derivation": "PBKDF2-SHA256",
                 "key_iterations": 100000,
                 "key_rotation_interval_days": 30,
@@ -173,7 +180,7 @@ class ThemeSecurityConfig:
                     msg = f"Loaded configuration from {config_file}"
                     self.logger.info(msg)
 
-                except (json.JSONDecodeError, IOError) as e:
+                except (OSError, json.JSONDecodeError) as e:
                     self.logger.warning(f"Failed to load config file: {e}")
 
             # Load from database if available
@@ -184,13 +191,13 @@ class ThemeSecurityConfig:
                     self.logger.debug("Loaded configuration from database")
             except Exception as e:
                 msg = "Failed to load config from database"
-                self.logger.warning(f"{msg}: {e}")
+                self.logger.warning(f"{msg}: {e}", exc_info=True)
 
-        except Exception as e:
-            self.logger.error(f"Configuration loading failed: {e}")
+        except Exception:
+            self.logger.exception('Configuration loading failed')
             self.config = self.default_config.copy()
 
-    def _load_from_database(self) -> Optional[Dict[str, Any]]:
+    def _load_from_database(self) -> dict[str, Any] | None:
         """Load configuration from database."""
         try:
             if not os.path.exists(self.database_path):
@@ -218,7 +225,7 @@ class ThemeSecurityConfig:
                 """
                 )
 
-                db_config = {}
+                db_config: dict[str, Any] = {}
                 for row in cursor.fetchall():
                     key, value, config_type = row
 
@@ -236,12 +243,12 @@ class ThemeSecurityConfig:
 
                 return db_config
 
-        except Exception as e:
-            self.logger.error(f"Database config loading failed: {e}")
+        except Exception:
+            self.logger.exception('Database config loading failed')
             return None
 
     def _deep_merge(
-        self, base: Dict[str, Any], overlay: Dict[str, Any]
+        self, base: dict[str, Any], overlay: dict[str, Any]
     ) -> None:
         """Deep merge overlay dictionary into base dictionary."""
         for key, value in overlay.items():
@@ -255,7 +262,7 @@ class ThemeSecurityConfig:
                 base[key] = value
 
     def _set_nested_value(
-        self, config: Dict[str, Any], key: str, value: Any
+        self, config: dict[str, Any], key: str, value: Any
     ) -> None:
         """Set a nested configuration value using dot notation."""
         keys = key.split(".")
@@ -323,8 +330,8 @@ class ThemeSecurityConfig:
             self.logger.info(f"Set configuration: {key} = {value}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to set configuration {key}: {e}")
+        except Exception:
+            self.logger.exception(f'Failed to set configuration {key}')
             return False
 
     def _persist_to_database(self, key: str, value: Any) -> None:
@@ -373,8 +380,8 @@ class ThemeSecurityConfig:
 
                 conn.commit()
 
-        except Exception as e:
-            self.logger.error(f"Failed to persist config to database: {e}")
+        except Exception:
+            self.logger.exception('Failed to persist config to database')
 
     def save_to_file(self) -> bool:
         """
@@ -390,8 +397,8 @@ class ThemeSecurityConfig:
             self.logger.info(f"Configuration saved to {self.config_file}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to save configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to save configuration')
             return False
 
     def reload(self) -> bool:
@@ -406,11 +413,11 @@ class ThemeSecurityConfig:
             self.logger.info("Configuration reloaded")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to reload configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to reload configuration')
             return False
 
-    def validate_configuration(self) -> Dict[str, Any]:
+    def validate_configuration(self) -> dict[str, Any]:
         """
         Validate current configuration for completeness and correctness.
 
@@ -418,11 +425,11 @@ class ThemeSecurityConfig:
             Dictionary with validation results
         """
         try:
-            validation_results = {
+            validation_results: ConfigurationValidation = {
                 "valid": True,
                 "errors": [],
                 "warnings": [],
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
             # Check required sections exist
@@ -471,17 +478,18 @@ class ThemeSecurityConfig:
                 )
                 validation_results["valid"] = False
 
-            return validation_results
+            return dict(validation_results)
 
         except Exception as e:
+            self.logger.warning("Configuration validation failed", exc_info=True)
             return {
                 "valid": False,
                 "errors": [f"Validation failed: {e}"],
                 "warnings": [],
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
-    def get_section(self, section: str) -> Dict[str, Any]:
+    def get_section(self, section: str) -> dict[str, Any]:
         """
         Get an entire configuration section.
 
@@ -491,10 +499,13 @@ class ThemeSecurityConfig:
         Returns:
             Dictionary with section configuration
         """
-        return self.config.get(section, {})
+        value = self.config.get(section, {})
+        if not isinstance(value, dict):
+            raise TypeError(f"Configuration section {section!r} must be an object")
+        return value
 
     def update_section(
-        self, section: str, config: Dict[str, Any], persist: bool = True
+        self, section: str, config: dict[str, Any], persist: bool = True
     ) -> bool:
         """
         Update an entire configuration section.
@@ -519,11 +530,11 @@ class ThemeSecurityConfig:
             self.logger.info(f"Updated configuration section: {section}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to update section {section}: {e}")
+        except Exception:
+            self.logger.exception(f'Failed to update section {section}')
             return False
 
-    def reset_to_defaults(self, section: Optional[str] = None) -> bool:
+    def reset_to_defaults(self, section: str | None = None) -> bool:
         """
         Reset configuration to defaults.
 
@@ -547,11 +558,11 @@ class ThemeSecurityConfig:
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to reset configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to reset configuration')
             return False
 
-    def export_config(self, file_path: Optional[str] = None) -> str:
+    def export_config(self, file_path: str | None = None) -> str:
         """
         Export current configuration to JSON string or file.
 
@@ -571,12 +582,12 @@ class ThemeSecurityConfig:
 
             return config_json
 
-        except Exception as e:
-            self.logger.error(f"Failed to export configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to export configuration')
             return "{}"
 
     def import_config(
-        self, config_data: Union[str, Dict[str, Any]], merge: bool = True
+        self, config_data: str | dict[str, Any], merge: bool = True
     ) -> bool:
         """
         Import configuration from JSON string or dictionary.
@@ -602,8 +613,8 @@ class ThemeSecurityConfig:
             self.logger.info("Configuration imported successfully")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to import configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to import configuration')
             return False
 
     def get_security_profile(self) -> str:
@@ -651,6 +662,6 @@ class ThemeSecurityConfig:
             else:
                 return "low"
 
-        except Exception as e:
-            self.logger.error(f"Failed to calculate security profile: {e}")
+        except Exception:
+            self.logger.exception('Failed to calculate security profile')
             return "unknown"

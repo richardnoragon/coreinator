@@ -2,11 +2,11 @@
 
 **Status:** Shared-layer P3 validation complete  
 **Date:** 2026-09-11  
-**Scope:** shared token modernization, accessibility hardening, and hub/utility-window integration for the RFU UI modernization pass.
+**Scope:** shared token modernization, accessibility hardening, and hub/utility-window integration for the Core-inator UI modernization pass.
 
 ## Summary
 
-The shared-layer P3 pass reviewed the common UI stack used by RFU tool windows, including the theme palette, window base classes, dialog behavior, focus states, and hub launch flow. This pass confirms the modernization work is in place at the framework level and is consistent with the issue #81 implementation note.
+The shared-layer P3 pass reviewed the common UI stack used by Core-inator tool windows, including the theme palette, window base classes, dialog behavior, focus states, and hub launch flow. This pass confirms the modernization work is in place at the framework level and is consistent with the issue #81 implementation note.
 
 ## Verified outcomes
 

@@ -22,6 +22,12 @@ class DataLocations:
     OPERA = "opera"
     BRAVE = "brave"
 
+    @staticmethod
+    def _chromium_cookie_paths(profile: Path) -> List[Path]:
+        """Chromium cookie databases: ``Network/Cookies`` (Chrome 96+) and
+        the legacy top-level ``Cookies`` file."""
+        return [profile / "Network" / "Cookies", profile / "Cookies"]
+
     @classmethod
     def get_browser_data_paths(cls, browser: str) -> Dict[str, List[Path]]:
         """Get data paths for a specific browser on current platform."""
@@ -40,16 +46,18 @@ class DataLocations:
     def _get_windows_browser_paths(cls, browser: str) -> Dict[str, List[Path]]:
         """Get Windows browser data paths."""
         home = PlatformUtils.get_home_directory()
-        local_appdata = PlatformUtils.get_local_appdata_directory()
-        appdata = PlatformUtils.get_appdata_directory()
+        local_appdata = (
+            PlatformUtils.get_local_appdata_directory() or home / "AppData" / "Local"
+        )
+        appdata = PlatformUtils.get_appdata_directory() or home / "AppData" / "Roaming"
 
-        paths = {}
+        paths: Dict[str, List[Path]] = {}
 
         if browser == cls.CHROME:
             base_path = local_appdata / "Google" / "Chrome" / "User Data"
             paths = {
                 "profiles": [base_path / "Default", base_path / "Profile 1"],
-                "cookies": [base_path / "Default" / "Cookies"],
+                "cookies": cls._chromium_cookie_paths(base_path / "Default"),
                 "history": [base_path / "Default" / "History"],
                 "downloads": [base_path / "Default" / "History"],
                 "cache": [base_path / "Default" / "Cache"],
@@ -76,7 +84,7 @@ class DataLocations:
             base_path = local_appdata / "Microsoft" / "Edge" / "User Data"
             paths = {
                 "profiles": [base_path / "Default"],
-                "cookies": [base_path / "Default" / "Cookies"],
+                "cookies": cls._chromium_cookie_paths(base_path / "Default"),
                 "history": [base_path / "Default" / "History"],
                 "downloads": [base_path / "Default" / "History"],
                 "cache": [base_path / "Default" / "Cache"],
@@ -91,16 +99,17 @@ class DataLocations:
         home = PlatformUtils.get_home_directory()
         app_support = home / "Library" / "Application Support"
 
-        paths = {}
+        paths: Dict[str, List[Path]] = {}
 
         if browser == cls.CHROME:
             base_path = app_support / "Google" / "Chrome"
+            mac_cache = home / "Library" / "Caches" / "Google" / "Chrome" / "Default"
             paths = {
                 "profiles": [base_path / "Default", base_path / "Profile 1"],
-                "cookies": [base_path / "Default" / "Cookies"],
+                "cookies": cls._chromium_cookie_paths(base_path / "Default"),
                 "history": [base_path / "Default" / "History"],
                 "downloads": [base_path / "Default" / "History"],
-                "cache": [base_path / "Default" / "Cache"],
+                "cache": [base_path / "Default" / "Cache", mac_cache / "Cache"],
                 "sessions": [base_path / "Default" / "Sessions"],
             }
 
@@ -134,7 +143,7 @@ class DataLocations:
             base_path = app_support / "Microsoft Edge"
             paths = {
                 "profiles": [base_path / "Default"],
-                "cookies": [base_path / "Default" / "Cookies"],
+                "cookies": cls._chromium_cookie_paths(base_path / "Default"),
                 "history": [base_path / "Default" / "History"],
                 "downloads": [base_path / "Default" / "History"],
                 "cache": [base_path / "Default" / "Cache"],
@@ -149,16 +158,17 @@ class DataLocations:
         home = PlatformUtils.get_home_directory()
         config_dir = home / ".config"
 
-        paths = {}
+        paths: Dict[str, List[Path]] = {}
 
         if browser == cls.CHROME:
             base_path = config_dir / "google-chrome"
+            cache_root = home / ".cache" / "google-chrome" / "Default"
             paths = {
                 "profiles": [base_path / "Default", base_path / "Profile 1"],
-                "cookies": [base_path / "Default" / "Cookies"],
+                "cookies": cls._chromium_cookie_paths(base_path / "Default"),
                 "history": [base_path / "Default" / "History"],
                 "downloads": [base_path / "Default" / "History"],
-                "cache": [base_path / "Default" / "Cache"],
+                "cache": [base_path / "Default" / "Cache", cache_root / "Cache"],
                 "sessions": [base_path / "Default" / "Sessions"],
             }
 
@@ -175,7 +185,11 @@ class DataLocations:
                     "cookies": [p / "cookies.sqlite" for p in profile_dirs],
                     "history": [p / "places.sqlite" for p in profile_dirs],
                     "downloads": [p / "places.sqlite" for p in profile_dirs],
-                    "cache": [p / "cache2" for p in profile_dirs],
+                    "cache": [p / "cache2" for p in profile_dirs]
+                    + [
+                        home / ".cache" / "mozilla" / "firefox" / p.name / "cache2"
+                        for p in profile_dirs
+                    ],
                     "sessions": [
                         p / "sessionstore-backups" for p in profile_dirs
                     ],
@@ -183,12 +197,13 @@ class DataLocations:
 
         elif browser == cls.EDGE:
             base_path = config_dir / "microsoft-edge"
+            cache_root = home / ".cache" / "microsoft-edge" / "Default"
             paths = {
                 "profiles": [base_path / "Default"],
-                "cookies": [base_path / "Default" / "Cookies"],
+                "cookies": cls._chromium_cookie_paths(base_path / "Default"),
                 "history": [base_path / "Default" / "History"],
                 "downloads": [base_path / "Default" / "History"],
-                "cache": [base_path / "Default" / "Cache"],
+                "cache": [base_path / "Default" / "Cache", cache_root / "Cache"],
                 "sessions": [base_path / "Default" / "Sessions"],
             }
 
@@ -200,11 +215,15 @@ class DataLocations:
         platform = PlatformUtils.get_platform()
         home = PlatformUtils.get_home_directory()
 
-        paths = {}
+        paths: Dict[str, List[Path]] = {}
 
         if platform == PlatformUtils.WINDOWS:
-            appdata = PlatformUtils.get_appdata_directory()
-            local_appdata = PlatformUtils.get_local_appdata_directory()
+            appdata = (
+                PlatformUtils.get_appdata_directory() or home / "AppData" / "Roaming"
+            )
+            local_appdata = (
+                PlatformUtils.get_local_appdata_directory() or home / "AppData" / "Local"
+            )
 
             paths = {
                 "recent_files": [

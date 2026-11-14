@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Enhanced Permissions Editor GUI for Richard's File Utilities
+Enhanced Permissions Editor GUI for coreinator
 """
 from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
+from src.gui.scroll_layout import make_central_widget_scrollable
 from src.rfu import font_tokens
 from src.gui.themes import token
 
@@ -43,7 +44,7 @@ class PermissionsEditorGUI(StandardWindow):
     def __init__(self):
         if STANDARD_WINDOW_AVAILABLE:
             super().__init__(
-                title="Permissions Editor - Richard's File Utilities",
+                title="Permissions Editor - coreinator",
                 window_type="utility",
             )
         else:
@@ -54,6 +55,7 @@ class PermissionsEditorGUI(StandardWindow):
         self.selected_path = None
         self._permission_undo = None
         self.init_ui()
+        make_central_widget_scrollable(self)
         if STANDARD_WINDOW_AVAILABLE:
             self._setup_menu_callbacks()
 
@@ -180,8 +182,8 @@ class PermissionsEditorGUI(StandardWindow):
         # Add header
         header_label = _ui_widget(QLabel, 'Legacy.sbaf645edc7982895', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -189,7 +191,7 @@ class PermissionsEditorGUI(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")

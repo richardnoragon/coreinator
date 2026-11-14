@@ -21,13 +21,13 @@ from unittest.mock import Mock
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
 try:
     from tabbed_hub import RFUHub
 except ImportError as e:
-    print(f"Warning: Could not import RFU components: {e}")
+    print(f"Warning: Could not import coreinator components: {e}")
 
     # Mock implementation for testing
     class MockTool:

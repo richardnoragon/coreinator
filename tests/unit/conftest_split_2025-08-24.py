@@ -145,14 +145,14 @@ def readonly_directory(temp_dir):
 @pytest.fixture
 def mock_logger():
     """Mock logger for testing log operations."""
-    with patch("split.logger") as mock_log:
+    with patch("src.tools.pdf_tools.pdf_basic_operations.split.logger") as mock_log:
         yield mock_log
 
 
 @pytest.fixture
 def mock_qmessagebox():
     """Mock QMessageBox for testing GUI operations."""
-    with patch("split.QMessageBox") as mock_msg:
+    with patch("src.tools.pdf_tools.pdf_basic_operations.split.QMessageBox") as mock_msg:
         mock_msg.critical = Mock()
         mock_msg.warning = Mock()
         mock_msg.information = Mock()
@@ -162,7 +162,7 @@ def mock_qmessagebox():
 @pytest.fixture
 def mock_qfiledialog():
     """Mock QFileDialog for testing file dialog operations."""
-    with patch("split.QFileDialog") as mock_dialog:
+    with patch("src.tools.pdf_tools.pdf_basic_operations.split.QFileDialog") as mock_dialog:
         mock_dialog.getOpenFileName = Mock()
         mock_dialog.getExistingDirectory = Mock()
         yield mock_dialog
@@ -173,7 +173,7 @@ def qapp():
     """Create QApplication instance for GUI tests."""
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     yield app
     # Don't quit the app as it might be used by other tests
 
@@ -181,7 +181,7 @@ def qapp():
 @pytest.fixture
 def mock_ui_file():
     """Mock the UI file loading for SplitUI tests."""
-    with patch("split.uic.loadUi") as mock_loadui:
+    with patch("src.tools.pdf_tools.pdf_basic_operations.split.uic.loadUi") as mock_loadui:
         mock_loadui.return_value = None
         yield mock_loadui
 
@@ -256,7 +256,7 @@ class MockPage:
 @pytest.fixture
 def mock_pikepdf():
     """Mock pikepdf operations."""
-    with patch("split.pikepdf") as mock_pdf:
+    with patch("src.tools.pdf_tools.pdf_basic_operations.split.pikepdf") as mock_pdf:
         mock_pdf.Pdf = MockPdf
         mock_pdf.PdfError = pikepdf.PdfError
         yield mock_pdf

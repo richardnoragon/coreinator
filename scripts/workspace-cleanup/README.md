@@ -398,7 +398,7 @@ python archive_recovery.py --recover "specific/file/path" --live-run
 
 ## Development Notes
 
-This tool suite was designed specifically for the RFU project's transition to pre-beta testing. It addresses the unique challenges of:
+This tool suite was designed specifically for the Core-inator project's transition to pre-beta testing. It addresses the unique challenges of:
 
 - Large number of migration artifacts (40+ files)
 - Complex backup directory structure (15+ directories)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document provides a detailed implementation plan for the `UsageAnalyticsDashboard` component that will integrate with the existing Richard's File Utilities (RFU) application as a new tab in the main window. The dashboard will leverage the current SQLite database infrastructure and provide comprehensive usage insights through interactive data visualizations.
+This document provides a detailed implementation plan for the `UsageAnalyticsDashboard` component that will integrate with the existing Core-inator application as a new tab in the main window. The dashboard will leverage the current SQLite database infrastructure and provide comprehensive usage insights through interactive data visualizations.
 
 ## 1. Database Schema Extensions ✅
 
@@ -164,7 +164,7 @@ src/rfu/gui/analytics/
 ```python
 class UsageAnalyticsDashboard(QWidget):
     """
-    Main analytics dashboard widget that integrates with RFU main window.
+    Main analytics dashboard widget that integrates with Core-inator main window.
     Provides comprehensive usage insights through interactive visualizations.
     """
     

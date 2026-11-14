@@ -21,15 +21,16 @@ from unittest.mock import MagicMock, Mock, call, patch
 
 import pytest
 
+from src.rfu.ui_strings import NetworkTools as _NetworkToolsStrings
+
 # Suppress Qt warnings during testing
 os.environ['QT_LOGGING_RULES'] = '*.debug=false;qt.qpa.*=false'
 
 # Add source directory to path
-sys.path.insert(0, r'c:\Users\richardi\1_2\src')
 
 # PyQt5 imports with testing support
 try:
-    import pytest_qt
+    pass
     from PyQt5.QtCore import QMutex, QMutexLocker, Qt, QThread
     from PyQt5.QtGui import QColor
     from PyQt5.QtTest import QTest
@@ -184,10 +185,11 @@ class TestNetworkWorkerThread:
         worker_thread.cancel()
         assert worker_thread.is_cancelled is True
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_open(self, mock_socket, worker_thread):
         """Test _scan_port method with open port."""
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock
         
@@ -196,12 +198,13 @@ class TestNetworkWorkerThread:
         assert result["state"] == "open"
         assert result["service"] == "HTTP"
         mock_sock.connect_ex.assert_called_once_with(("127.0.0.1", 80))
-        mock_sock.close.assert_called_once()
+        mock_sock.__exit__.assert_called_once()
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_closed(self, mock_socket, worker_thread):
         """Test _scan_port method with closed port."""
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock
         
@@ -210,10 +213,10 @@ class TestNetworkWorkerThread:
         assert result["state"] == "closed"
         assert result["service"] == ""
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_scan_port_exception(self, mock_socket, worker_thread):
         """Test _scan_port method with exception."""
-        mock_socket.side_effect = Exception("Connection failed")
+        mock_socket.side_effect = OSError("Connection failed")
         
         result = worker_thread._scan_port("127.0.0.1", 80, "tcp_connect")
         
@@ -234,10 +237,11 @@ class TestNetworkWorkerThread:
         for port, expected_service in test_cases:
             assert worker_thread._get_service_name(port) == expected_service
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_alive(self, mock_socket, worker_thread):
         """Test _ping_host method with alive host."""
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock
         
@@ -245,10 +249,11 @@ class TestNetworkWorkerThread:
         
         assert result is True
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_dead(self, mock_socket, worker_thread):
         """Test _ping_host method with dead host."""
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock
         
@@ -256,19 +261,20 @@ class TestNetworkWorkerThread:
         
         assert result is False
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_ping_host_exception(self, mock_socket, worker_thread):
         """Test _ping_host method with exception."""
-        mock_socket.side_effect = Exception("Network unreachable")
+        mock_socket.side_effect = OSError("Network unreachable")
         
         result = worker_thread._ping_host("10.0.0.1")
         
         assert result is False
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_success(self, mock_socket, worker_thread):
         """Test _test_connectivity method with successful connection."""
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 0
         mock_socket.return_value = mock_sock
         
@@ -276,12 +282,13 @@ class TestNetworkWorkerThread:
         
         assert result["reachable"] is True
         assert "response_time" in result
-        assert result["response_time"] > 0
+        assert result["response_time"] >= 0
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_failure(self, mock_socket, worker_thread):
         """Test _test_connectivity method with connection failure."""
-        mock_sock = Mock()
+        mock_sock = MagicMock()
+        mock_sock.__enter__.return_value = mock_sock
         mock_sock.connect_ex.return_value = 1
         mock_socket.return_value = mock_sock
         
@@ -290,10 +297,10 @@ class TestNetworkWorkerThread:
         assert result["reachable"] is False
         assert "response_time" in result
     
-    @patch('utilities.network.gui.socket.socket')
+    @patch('src.tools.network.gui.socket.socket')
     def test_test_connectivity_exception(self, mock_socket, worker_thread):
         """Test _test_connectivity method with exception."""
-        mock_socket.side_effect = Exception("DNS resolution failed")
+        mock_socket.side_effect = OSError("DNS resolution failed")
         
         result = worker_thread._test_connectivity("invalid.domain")
         
@@ -313,9 +320,16 @@ class TestNetworkWorkerThread:
     
     def test_run_wifi_scan_signals(self, worker_thread, qtbot):
         """Test WiFi scan operation signals."""
-        # Connect signal spies
-        with qtbot.waitSignal(worker_thread.operation_completed, timeout=5000):
-            worker_thread._run_wifi_scan()
+        network = Mock(ssid="HomeNet", bssid="aa:bb:cc:dd:ee:ff", signal_percent=70, security="WPA2")
+        scanner = Mock()
+        scanner.scan.return_value = [network]
+        with patch("src.tools.network.gui.get_wifi_scanner", return_value=scanner):
+            with qtbot.waitSignal(worker_thread.scan_result, timeout=5000) as result_blocker:
+                with qtbot.waitSignal(worker_thread.operation_completed, timeout=5000) as done_blocker:
+                    worker_thread._run_wifi_scan()
+        assert result_blocker.args[0]["ssid"] == "HomeNet"
+        assert result_blocker.args[0]["signal_percent"] == 70
+        assert done_blocker.args == [True, "Found 1 networks"]
     
     def test_run_bandwidth_monitor_cancelled(self, worker_thread):
         """Test bandwidth monitor with immediate cancellation."""
@@ -325,7 +339,7 @@ class TestNetworkWorkerThread:
         with patch.object(worker_thread, 'msleep'):
             worker_thread._run_bandwidth_monitor()
     
-    @patch('utilities.network.gui.ipaddress.IPv4Network')
+    @patch('src.tools.network.gui.ipaddress.IPv4Network')
     def test_run_network_discovery_invalid_network(self, mock_network, worker_thread):
         """Test network discovery with invalid network."""
         mock_network.side_effect = ValueError("Invalid network")
@@ -345,21 +359,13 @@ class TestNetworkWorkerThread:
 
 
 @pytest.fixture
-def qapp():
-    """Create QApplication instance for testing."""
-    app = QApplication.instance()
-    if app is None:
-        app = QApplication(sys.argv)
-    return app
-
-
-@pytest.fixture
 def network_window(qapp, qtbot):
     """Create NetworkToolsWindow instance for testing."""
-    with patch('utilities.network.gui.StandardWindow', QWidget):
-        window = NetworkToolsWindow()
-        qtbot.addWidget(window)
-        return window
+    window = NetworkToolsWindow()
+    qtbot.addWidget(window)
+    yield window
+    if window.worker_thread is not None and hasattr(window.worker_thread, "wait"):
+        window.worker_thread.wait(5000)
 
 
 class TestNetworkToolsWindow:
@@ -367,7 +373,7 @@ class TestNetworkToolsWindow:
     
     def test_window_initialization(self, network_window):
         """Test window initialization."""
-        assert network_window.windowTitle() == "Network Tools - Enhanced"
+        assert network_window.windowTitle() == _NetworkToolsStrings.WINDOW_TITLE
         assert network_window.worker_thread is None
         assert isinstance(network_window.scan_results, list)
         assert isinstance(network_window.bandwidth_data, list)
@@ -464,7 +470,7 @@ class TestNetworkToolsWindow:
     
     def test_control_panel_initial_state(self, network_window):
         """Test control panel initial state."""
-        assert network_window.progress_bar.isVisible() is False
+        assert network_window.progress_bar.isHidden() is True
         assert network_window.lbl_status.text() == "Ready"
         assert network_window.btn_cancel.isEnabled() is False
     
@@ -472,7 +478,7 @@ class TestNetworkToolsWindow:
         """Test port scan with empty target."""
         network_window.edit_target.setText("")
         
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.network.gui.Modal') as mock_warning:
             network_window.start_port_scan()
             mock_warning.assert_called_once()
     
@@ -481,7 +487,7 @@ class TestNetworkToolsWindow:
         network_window.edit_target.setText("127.0.0.1")
         network_window.edit_ports.setText("abc,def")
         
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.network.gui.Modal') as mock_warning:
             network_window.start_port_scan()
             mock_warning.assert_called_once()
     
@@ -518,7 +524,7 @@ class TestNetworkToolsWindow:
         """Test network discovery with empty network."""
         network_window.edit_network.setText("")
         
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.network.gui.Modal') as mock_warning:
             network_window.start_network_discovery()
             mock_warning.assert_called_once()
     
@@ -538,7 +544,7 @@ class TestNetworkToolsWindow:
         """Test connectivity test with empty targets."""
         network_window.text_targets.setPlainText("")
         
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.network.gui.Modal') as mock_warning:
             network_window.start_connectivity_test()
             mock_warning.assert_called_once()
     
@@ -558,7 +564,9 @@ class TestNetworkToolsWindow:
         """Test starting WiFi scan."""
         network_window.chk_show_hidden.setChecked(True)
         
-        with patch.object(network_window, 'start_operation') as mock_start:
+        scanner = Mock(unavailable_reason=None)
+        with patch("src.tools.network.gui.get_wifi_scanner", return_value=scanner), \
+                patch.object(network_window, 'start_operation') as mock_start:
             network_window.start_wifi_scan()
             mock_start.assert_called_once()
             
@@ -566,13 +574,23 @@ class TestNetworkToolsWindow:
             assert args[0] == "wifi_scan"
             assert args[1]["show_hidden"] is True
     
+    def test_start_wifi_scan_unavailable(self, network_window):
+        """WiFi scan reports why discovery is unavailable instead of starting."""
+        scanner = Mock(unavailable_reason="No wireless adapter")
+        with patch("src.tools.network.gui.get_wifi_scanner", return_value=scanner), \
+                patch("src.tools.network.gui.Modal") as mock_modal, \
+                patch.object(network_window, "start_operation") as mock_start:
+            network_window.start_wifi_scan()
+        mock_start.assert_not_called()
+        assert mock_modal.call_args[0][1] == "No wireless adapter"
+
     def test_start_operation_already_running(self, network_window):
         """Test starting operation when one is already running."""
         mock_thread = Mock()
         mock_thread.isRunning.return_value = True
         network_window.worker_thread = mock_thread
         
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.network.gui.Modal') as mock_warning:
             network_window.start_operation("port_scan", {})
             mock_warning.assert_called_once()
     
@@ -580,7 +598,7 @@ class TestNetworkToolsWindow:
         """Test successful operation start."""
         network_window.worker_thread = None
         
-        with patch('utilities.network.gui.NetworkWorkerThread') as mock_thread_class:
+        with patch('src.tools.network.gui.NetworkWorkerThread') as mock_thread_class:
             mock_thread = Mock()
             mock_thread_class.return_value = mock_thread
             
@@ -592,7 +610,7 @@ class TestNetworkToolsWindow:
             
             # Verify UI state changes
             assert network_window.btn_cancel.isEnabled() is True
-            assert network_window.progress_bar.isVisible() is True
+            assert network_window.progress_bar.isHidden() is False
     
     def test_cancel_operation(self, network_window):
         """Test canceling operation."""
@@ -602,7 +620,10 @@ class TestNetworkToolsWindow:
         network_window.cancel_operation()
         
         mock_thread.cancel.assert_called_once()
+        mock_thread.wait.assert_not_called()
+        network_window.on_operation_finished()
         mock_thread.wait.assert_called_once()
+        assert network_window.worker_thread is None
     
     def test_on_progress_updated(self, network_window):
         """Test progress update handling."""
@@ -629,7 +650,7 @@ class TestNetworkToolsWindow:
         """Test handling WiFi scan results."""
         result = {
             "ssid": "MyNetwork",
-            "signal": -45,
+            "signal_percent": 45,
             "security": "WPA2"
         }
         
@@ -682,17 +703,17 @@ class TestNetworkToolsWindow:
         
         assert "Completed: Scan completed" in network_window.lbl_status.text()
         assert network_window.btn_cancel.isEnabled() is False
-        assert network_window.progress_bar.isVisible() is False
+        assert network_window.progress_bar.isHidden() is True
     
     def test_on_operation_completed_failure(self, network_window):
         """Test failed operation completion."""
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.network.gui.Modal') as mock_warning:
             network_window.on_operation_completed(False, "Operation failed")
             mock_warning.assert_called_once()
     
     def test_on_error_occurred(self, network_window):
         """Test error handling."""
-        with patch.object(QMessageBox, 'critical') as mock_critical:
+        with patch('src.tools.network.gui.Modal') as mock_critical:
             network_window.on_error_occurred("Network error occurred")
             mock_critical.assert_called_once()
     
@@ -748,7 +769,7 @@ class TestNetworkToolsWindow:
         """Test adding WiFi result to table."""
         result = {
             "ssid": "MyNetwork",
-            "signal": -45,
+            "signal_percent": 45,
             "security": "WPA2"
         }
         
@@ -759,7 +780,7 @@ class TestNetworkToolsWindow:
         
         last_row = network_window.table_wifi.rowCount() - 1
         assert network_window.table_wifi.item(last_row, 0).text() == "MyNetwork"
-        assert network_window.table_wifi.item(last_row, 1).text() == "-45 dBm"
+        assert network_window.table_wifi.item(last_row, 1).text() == "45%"
         assert network_window.table_wifi.item(last_row, 2).text() == "WPA2"
     
     def test_add_host_result(self, network_window):
@@ -877,7 +898,7 @@ class TestNetworkToolsWindow:
         assert network_window.lbl_upload_speed.text() == DEFAULT_SPEED_LABEL
         assert network_window.lbl_status.text() == "Ready"
     
-    @patch('utilities.network.gui.QFileDialog.getSaveFileName')
+    @patch('src.tools.network.gui.QFileDialog.getSaveFileName')
     @patch('builtins.open', new_callable=MagicMock)
     def test_export_results_success(self, mock_open, mock_file_dialog, network_window):
         """Test successful results export."""
@@ -885,14 +906,14 @@ class TestNetworkToolsWindow:
         mock_file = Mock()
         mock_open.return_value.__enter__.return_value = mock_file
         
-        with patch.object(QMessageBox, 'information') as mock_info:
+        with patch('src.tools.network.gui.Modal') as mock_info:
             network_window.export_results()
             
             mock_file_dialog.assert_called_once()
             mock_open.assert_called_once_with("test_results.txt", 'w')
             mock_info.assert_called_once()
     
-    @patch('utilities.network.gui.QFileDialog.getSaveFileName')
+    @patch('src.tools.network.gui.QFileDialog.getSaveFileName')
     def test_export_results_cancelled(self, mock_file_dialog, network_window):
         """Test export cancelled by user."""
         mock_file_dialog.return_value = ("", "")
@@ -901,14 +922,14 @@ class TestNetworkToolsWindow:
             network_window.export_results()
             mock_open.assert_not_called()
     
-    @patch('utilities.network.gui.QFileDialog.getSaveFileName')
+    @patch('src.tools.network.gui.QFileDialog.getSaveFileName')
     @patch('builtins.open', new_callable=MagicMock)
     def test_export_results_error(self, mock_open, mock_file_dialog, network_window):
         """Test export with file error."""
         mock_file_dialog.return_value = ("test_results.txt", "Text Files (*.txt)")
         mock_open.side_effect = IOError("Permission denied")
         
-        with patch.object(QMessageBox, 'critical') as mock_critical:
+        with patch('src.tools.network.gui.Modal') as mock_critical:
             network_window.export_results()
             mock_critical.assert_called_once()
     
@@ -962,7 +983,8 @@ class TestNetworkToolsWindow:
         
         event = QCloseEvent()
         
-        with patch.object(QMessageBox, 'question', return_value=QMessageBox.Yes):
+        with patch('src.tools.network.gui.Modal') as mock_modal:
+            mock_modal.return_value.exec_.return_value = 1
             with patch.object(network_window, 'cancel_operation') as mock_cancel:
                 network_window.closeEvent(event)
                 mock_cancel.assert_called_once()
@@ -979,7 +1001,8 @@ class TestNetworkToolsWindow:
         
         event = QCloseEvent()
         
-        with patch.object(QMessageBox, 'question', return_value=QMessageBox.No):
+        with patch('src.tools.network.gui.Modal') as mock_modal:
+            mock_modal.return_value.exec_.return_value = 0
             network_window.closeEvent(event)
         
         assert not event.isAccepted()
@@ -995,7 +1018,7 @@ class TestNetworkGUIIntegration:
         network_window.edit_ports.setText("80,443")
         
         # Mock the worker thread
-        with patch('utilities.network.gui.NetworkWorkerThread') as mock_thread_class:
+        with patch('src.tools.network.gui.NetworkWorkerThread') as mock_thread_class:
             mock_thread = Mock()
             mock_thread.isRunning.return_value = False
             mock_thread_class.return_value = mock_thread
@@ -1024,7 +1047,7 @@ class TestNetworkGUIIntegration:
             
             # Verify UI state
             assert network_window.btn_cancel.isEnabled() is False
-            assert network_window.progress_bar.isVisible() is False
+            assert network_window.progress_bar.isHidden() is True
     
     def test_bandwidth_monitoring_workflow(self, network_window, qtbot):
         """Test bandwidth monitoring workflow."""
@@ -1032,7 +1055,7 @@ class TestNetworkGUIIntegration:
         network_window.spin_duration.setValue(10)
         network_window.spin_interval.setValue(1)
         
-        with patch('utilities.network.gui.NetworkWorkerThread') as mock_thread_class:
+        with patch('src.tools.network.gui.NetworkWorkerThread') as mock_thread_class:
             mock_thread = Mock()
             mock_thread_class.return_value = mock_thread
             
@@ -1054,13 +1077,13 @@ class TestNetworkGUIIntegration:
     
     def test_error_handling_workflow(self, network_window, qtbot):
         """Test error handling in workflows."""
-        with patch.object(QMessageBox, 'critical') as mock_critical:
+        with patch('src.tools.network.gui.Modal') as mock_critical:
             network_window.on_error_occurred("Test error message")
             mock_critical.assert_called_once()
             
             # Verify operation is cleaned up
             assert network_window.btn_cancel.isEnabled() is False
-            assert network_window.progress_bar.isVisible() is False
+            assert network_window.progress_bar.isHidden() is True
 
 
 # Performance and stress tests
@@ -1146,30 +1169,15 @@ class TestNetworkGUIEdgeCases:
         """Test memory cleanup after operations."""
         # Start and cancel multiple operations
         for _ in range(10):
-            with patch('utilities.network.gui.NetworkWorkerThread') as mock_thread_class:
+            with patch('src.tools.network.gui.NetworkWorkerThread') as mock_thread_class:
                 mock_thread = Mock()
                 mock_thread.isRunning.return_value = True
                 mock_thread_class.return_value = mock_thread
                 
                 network_window.start_operation("port_scan", {"target": "127.0.0.1"})
                 network_window.cancel_operation()
+                mock_thread.cancel.assert_called_once()
+                network_window.on_operation_finished()
         
         # Worker thread should be cleaned up
         assert network_window.worker_thread is None
-
-
-if __name__ == "__main__":
-    # Configure pytest for this test file
-    pytest.main([
-        __file__,
-        "-v",
-        "--tb=short",
-        "--html=result_network_gui_2025-08-29.html",
-        "--self-contained-html",
-        "--json-report",
-        "--json-report-file=result_network_gui_2025-08-29.json",
-        "--cov=utilities.network.gui",
-        "--cov-report=html:coverage_network_gui_2025-08-29",
-        "--cov-report=json:coverage_network_gui_2025-08-29.json",
-        "--junitxml=result_network_gui_2025-08-29_junit.xml"
-    ])

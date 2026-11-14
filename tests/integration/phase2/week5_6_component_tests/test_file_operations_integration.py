@@ -1,6 +1,6 @@
 """
 File Operation Integration Tests - Phase 2 Week 5-6
-Comprehensive file operation integration testing for RFU system
+Comprehensive file operation integration testing for coreinator system
 
 Test Categories:
 - File I/O operations (read, write, copy, move, delete)
@@ -17,7 +17,7 @@ import os
 import platform
 import shutil
 import stat
-# Import RFU system components
+# Import coreinator system components
 import sys
 import tempfile
 import threading
@@ -36,7 +36,7 @@ try:
     from utils.file_utils import FileUtils
     from utils.logging_utils import setup_logger
 except ImportError as e:
-    print(f"Warning: Could not import RFU components: {e}")
+    print(f"Warning: Could not import coreinator components: {e}")
     # Create mock classes for testing
     class FileOperations:
         @staticmethod
@@ -819,6 +819,7 @@ class TestCrossPlatformCompatibility:
         cross_platform_dir = os.path.join(self.test_dir, 'cross_platform')
         
         # Create target file
+        os.makedirs(cross_platform_dir, exist_ok=True)
         target_file = os.path.join(cross_platform_dir, 'symlink_target.txt')
         with open(target_file, 'w') as f:
             f.write('Symbolic link target content')

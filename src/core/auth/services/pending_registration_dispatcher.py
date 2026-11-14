@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from src.core.auth.models.admin_action_audit import AdminActionType
 from src.core.auth.services.audit_logger import AuditLogger
@@ -84,6 +85,7 @@ class PendingRegistrationDispatcher:
             LOGGER.warning(
                 "Failed to write pending registration telemetry: %s",
                 exc,
+                exc_info=True,
             )
 
     # ------------------------------------------------------------------
@@ -176,6 +178,7 @@ class PendingRegistrationDispatcher:
             LOGGER.warning(
                 "Failed to emit pending registration audit alert: %s",
                 exc,
+                exc_info=True,
             )
 
     @staticmethod

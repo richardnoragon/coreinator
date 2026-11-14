@@ -4,15 +4,10 @@ This module provides comprehensive sorting algorithms with color assignment
 for different categorization methods.
 """
 
-from typing import List, Callable, Any
-from .catalog_data_model import (
-    FileEntry,
-    SortCriteria,
-    SizeCategory,
-    DateCategory,
-    AlphabeticalCategory,
-    FileType,
-)
+from collections.abc import Callable
+from typing import Any
+
+from .catalog_data_model import FileEntry, FileType, SortCriteria
 
 
 class SortingEngine:
@@ -20,8 +15,8 @@ class SortingEngine:
 
     @staticmethod
     def sort_entries(
-        entries: List[FileEntry], criteria: SortCriteria, reverse: bool = False
-    ) -> List[FileEntry]:
+        entries: list[FileEntry], criteria: SortCriteria, reverse: bool = False
+    ) -> list[FileEntry]:
         """Sort entries by the specified criteria."""
         if criteria == SortCriteria.ALPHABETICAL:
             return SortingEngine.sort_alphabetical(entries, reverse)
@@ -40,8 +35,8 @@ class SortingEngine:
 
     @staticmethod
     def sort_alphabetical(
-        entries: List[FileEntry], reverse: bool = False
-    ) -> List[FileEntry]:
+        entries: list[FileEntry], reverse: bool = False
+    ) -> list[FileEntry]:
         """Sort by name with A-Z color ranges."""
         sorted_entries = sorted(
             entries, key=lambda e: e.name.lower(), reverse=reverse
@@ -55,8 +50,8 @@ class SortingEngine:
 
     @staticmethod
     def sort_by_size(
-        entries: List[FileEntry], reverse: bool = False
-    ) -> List[FileEntry]:
+        entries: list[FileEntry], reverse: bool = False
+    ) -> list[FileEntry]:
         """Sort by size with small/medium/large categories."""
         sorted_entries = sorted(entries, key=lambda e: e.size, reverse=reverse)
 
@@ -68,8 +63,8 @@ class SortingEngine:
 
     @staticmethod
     def sort_by_type(
-        entries: List[FileEntry], reverse: bool = False
-    ) -> List[FileEntry]:
+        entries: list[FileEntry], reverse: bool = False
+    ) -> list[FileEntry]:
         """Sort by file type with category colors."""
         # Define type order for consistent sorting
         type_order = {
@@ -98,10 +93,10 @@ class SortingEngine:
 
     @staticmethod
     def sort_by_date(
-        entries: List[FileEntry],
+        entries: list[FileEntry],
         date_type: str = "modified",
         reverse: bool = False,
-    ) -> List[FileEntry]:
+    ) -> list[FileEntry]:
         """Sort by date with recent/moderate/old categories."""
         # Get the appropriate date field
         if date_type == "created":
@@ -121,8 +116,8 @@ class SortingEngine:
 
     @staticmethod
     def sort_multi_criteria(
-        entries: List[FileEntry], criteria_list: List[tuple]
-    ) -> List[FileEntry]:
+        entries: list[FileEntry], criteria_list: list[tuple]
+    ) -> list[FileEntry]:
         """Sort by multiple criteria with priority.
 
         Args:
@@ -134,8 +129,9 @@ class SortingEngine:
 
         # Build composite sort key
         def multi_key(entry: FileEntry) -> tuple:
-            keys = []
+            keys: list[Any] = []
             for criteria, reverse in criteria_list:
+                key: Any
                 if criteria == SortCriteria.ALPHABETICAL:
                     key = entry.name.lower()
                 elif criteria == SortCriteria.SIZE:
@@ -200,10 +196,10 @@ class SortingEngine:
 
     @staticmethod
     def group_by_category(
-        entries: List[FileEntry], criteria: SortCriteria
+        entries: list[FileEntry], criteria: SortCriteria
     ) -> dict:
         """Group entries by their category for the given criteria."""
-        groups = {}
+        groups: dict[str, list[FileEntry]] = {}
 
         for entry in entries:
             if criteria == SortCriteria.ALPHABETICAL:
@@ -228,7 +224,7 @@ class SortingEngine:
 
     @staticmethod
     def get_category_stats(
-        entries: List[FileEntry], criteria: SortCriteria
+        entries: list[FileEntry], criteria: SortCriteria
     ) -> dict:
         """Get statistics for each category in the given criteria."""
         groups = SortingEngine.group_by_category(entries, criteria)
@@ -258,23 +254,21 @@ class SortingEngine:
 
     @staticmethod
     def filter_entries(
-        entries: List[FileEntry], filter_func: Callable[[FileEntry], bool]
-    ) -> List[FileEntry]:
+        entries: list[FileEntry], filter_func: Callable[[FileEntry], bool]
+    ) -> list[FileEntry]:
         """Filter entries using a custom function."""
         return [entry for entry in entries if filter_func(entry)]
 
     @staticmethod
     def search_entries(
-        entries: List[FileEntry], search_term: str, search_in_path: bool = True
-    ) -> List[FileEntry]:
+        entries: list[FileEntry], search_term: str, search_in_path: bool = True
+    ) -> list[FileEntry]:
         """Search entries by name or path."""
         search_term = search_term.lower()
         results = []
 
         for entry in entries:
-            if search_term in entry.name.lower():
-                results.append(entry)
-            elif search_in_path and search_term in str(entry.path).lower():
+            if search_term in entry.name.lower() or search_in_path and search_term in str(entry.path).lower():
                 results.append(entry)
 
         return results

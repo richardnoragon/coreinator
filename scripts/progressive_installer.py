@@ -655,7 +655,12 @@ class ProgressiveInstaller:
         compiled = []
         system_dependent = []
         
-        for package_name in self.installation_order:
+        # Packages the resolver could not order (for example when PyPI is
+        # unreachable) are appended rather than silently dropped from the plan.
+        ordered = [name for name in self.installation_order if name in self.packages]
+        ordered += [name for name in self.packages if name not in ordered]
+
+        for package_name in ordered:
             if package_name in self.packages:
                 pkg = self.packages[package_name]
                 if pkg.package_type == PackageType.BUILD_TOOLS:

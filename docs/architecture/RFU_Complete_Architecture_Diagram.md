@@ -1,4 +1,4 @@
-# Richard's File Utilities - Complete Project Architecture
+# Core-inator - Complete Project Architecture
 
 ## Comprehensive Multi-Layered System Architecture
 
@@ -504,4 +504,4 @@ Security Action → SecurityPreferences → SecurityConfig → Security Framewor
 User Action → Tool → File System → History Tracking → DatabaseManager → file_history Table
 ```
 
-This architecture provides a robust, scalable, and maintainable foundation for the Richard's File Utilities suite, ensuring consistent user experience while supporting complex file management workflows.
+This architecture provides a robust, scalable, and maintainable foundation for the Core-inator suite, ensuring consistent user experience while supporting complex file management workflows.

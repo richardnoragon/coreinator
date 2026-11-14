@@ -4,7 +4,7 @@ Status: Draft · Last Updated: 2025-11-03 · Owner: Core Platform
 
 ## Goals
 
-- Provide a single, typed schema for all RFU user preferences.
+- Provide a single, typed schema for all Core-inator user preferences.
 - Ensure compatibility with JSON-backed ConfigManager defaults; explorer-specific tables have been removed in beta builds.
 - Enable auditing, migrations, and future encryption without breaking existing readers.
 

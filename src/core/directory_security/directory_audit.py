@@ -1,5 +1,5 @@
 """
-Directory Audit Logger for RFU Hub
+Directory Audit Logger for coreinator Hub
 
 Implements comprehensive audit logging with anonymization and
 compliance features for directory security operations.
@@ -9,15 +9,17 @@ Date: 2024
 Version: 1.0.0
 """
 
-import logging
-import json
 import hashlib
-from typing import Dict, List, Optional, Any
-from dataclasses import dataclass, asdict
-from datetime import datetime, timezone
+import json
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from enum import Enum
+from typing import Any
 
 from ..database.database_manager import DatabaseManager
+from ._db_compat import execute_write, fetch_all
 
 
 class AuditEventType(Enum):
@@ -55,15 +57,15 @@ class AuditEvent:
     event_type: AuditEventType
     severity: AuditSeverity
     user_id: str
-    resource_id: Optional[str]
+    resource_id: str | None
     action: str
     success: bool
-    details: Dict[str, Any]
+    details: dict[str, Any]
     timestamp: datetime
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
-    session_id: Optional[str] = None
-    anonymized_data: Optional[Dict[str, Any]] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
+    session_id: str | None = None
+    anonymized_data: dict[str, Any] | None = None
 
 
 class DirectoryAuditLogger:
@@ -98,7 +100,7 @@ class DirectoryAuditLogger:
         resource_id: str,
         operation: str,
         success: bool,
-        details: Dict[str, Any],
+        details: dict[str, Any],
         severity: AuditSeverity = AuditSeverity.INFO,
     ) -> str:
         """
@@ -136,12 +138,12 @@ class DirectoryAuditLogger:
 
             return event_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to log directory operation: {e}")
+        except Exception:
+            self.logger.exception('Failed to log directory operation')
             return ""
 
     def log_access_denied(
-        self, user_id: str, resource_id: str, action: str, reason: str
+        self, user_id: str, resource_id: str, action: str, reason: str | None
     ) -> str:
         """
         Log access denied event
@@ -177,12 +179,12 @@ class DirectoryAuditLogger:
 
             return event_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to log access denied: {e}")
+        except Exception:
+            self.logger.exception('Failed to log access denied')
             return ""
 
     def log_security_violation(
-        self, user_id: str, violation_type: str, details: Dict[str, Any]
+        self, user_id: str, violation_type: str, details: dict[str, Any]
     ) -> str:
         """
         Log security violation event
@@ -218,8 +220,8 @@ class DirectoryAuditLogger:
 
             return event_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to log security violation: {e}")
+        except Exception:
+            self.logger.exception('Failed to log security violation')
             return ""
 
     def log_permission_change(
@@ -227,7 +229,7 @@ class DirectoryAuditLogger:
         user_id: str,
         target_user: str,
         action: str,
-        permission_details: Dict[str, Any],
+        permission_details: dict[str, Any],
         success: bool,
     ) -> str:
         """
@@ -271,15 +273,15 @@ class DirectoryAuditLogger:
 
             return event_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to log permission change: {e}")
+        except Exception:
+            self.logger.exception('Failed to log permission change')
             return ""
 
     def log_pii_detection(
         self,
         user_id: str,
         resource_id: str,
-        pii_indicators: List[str],
+        pii_indicators: list[str],
         sensitivity_level: int,
         anonymized_path: str,
     ) -> str:
@@ -329,18 +331,18 @@ class DirectoryAuditLogger:
 
             return event_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to log PII detection: {e}")
+        except Exception:
+            self.logger.exception('Failed to log PII detection')
             return ""
 
     def get_audit_events(
         self,
-        user_id: Optional[str] = None,
-        event_type: Optional[AuditEventType] = None,
-        start_time: Optional[datetime] = None,
-        end_time: Optional[datetime] = None,
+        user_id: str | None = None,
+        event_type: AuditEventType | None = None,
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
         limit: int = 100,
-    ) -> List[AuditEvent]:
+    ) -> list[AuditEvent]:
         """
         Retrieve audit events with filtering
 
@@ -355,8 +357,14 @@ class DirectoryAuditLogger:
             List of AuditEvent objects
         """
         try:
-            query_parts = ["SELECT * FROM directory_audit_log WHERE 1=1"]
-            params = []
+            query_parts = [
+                (
+                    "SELECT event_id, event_type, severity, user_id, resource_id, "
+                    "action, success, details, timestamp, anonymized_data "
+                    "FROM directory_audit_log WHERE 1=1"
+                )
+            ]
+            params: list[Any] = []
 
             if user_id:
                 query_parts.append("AND user_id = ?")
@@ -378,7 +386,7 @@ class DirectoryAuditLogger:
             params.append(limit)
 
             query = " ".join(query_parts)
-            results = self.db_manager.fetch_all(query, params)
+            results = fetch_all(self.db_manager, query, tuple(params))
 
             events = []
             for result in results:
@@ -388,8 +396,8 @@ class DirectoryAuditLogger:
 
             return events
 
-        except Exception as e:
-            self.logger.error(f"Failed to retrieve audit events: {e}")
+        except Exception:
+            self.logger.exception('Failed to retrieve audit events')
             return []
 
     def generate_audit_report(
@@ -397,7 +405,7 @@ class DirectoryAuditLogger:
         start_time: datetime,
         end_time: datetime,
         include_pii_events: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Generate audit report for time period
 
@@ -415,35 +423,24 @@ class DirectoryAuditLogger:
             )
 
             # Generate report statistics
-            report = {
-                "report_period": {
-                    "start": start_time.isoformat(),
-                    "end": end_time.isoformat(),
-                },
-                "total_events": len(events),
-                "event_types": {},
-                "severity_distribution": {},
-                "success_rate": 0,
-                "security_violations": 0,
-                "access_denials": 0,
-                "unique_users": set(),
-                "top_operations": {},
-                "generated_at": datetime.now(timezone.utc).isoformat(),
-            }
+            event_types: dict[str, int] = {}
+            severity_distribution: dict[str, int] = {}
+            unique_users: set[str] = set()
+            operation_counts: dict[str, int] = {}
+            security_violations = 0
+            access_denials = 0
+            successful_events = 0
 
             # Analyze events
-            successful_events = 0
             for event in events:
                 # Event type distribution
                 event_type = event.event_type.value
-                report["event_types"][event_type] = (
-                    report["event_types"].get(event_type, 0) + 1
-                )
+                event_types[event_type] = event_types.get(event_type, 0) + 1
 
                 # Severity distribution
                 severity = event.severity.value
-                report["severity_distribution"][severity] = (
-                    report["severity_distribution"].get(severity, 0) + 1
+                severity_distribution[severity] = (
+                    severity_distribution.get(severity, 0) + 1
                 )
 
                 # Success tracking
@@ -452,38 +449,45 @@ class DirectoryAuditLogger:
 
                 # Security events
                 if event.event_type == AuditEventType.SECURITY_VIOLATION:
-                    report["security_violations"] += 1
+                    security_violations += 1
                 elif event.event_type == AuditEventType.ACCESS_DENIED:
-                    report["access_denials"] += 1
+                    access_denials += 1
 
                 # User tracking
-                report["unique_users"].add(
-                    self._anonymize_user_id(event.user_id)
-                )
+                unique_users.add(self._anonymize_user_id(event.user_id))
 
                 # Operation tracking
                 action = event.action
-                report["top_operations"][action] = (
-                    report["top_operations"].get(action, 0) + 1
-                )
+                operation_counts[action] = operation_counts.get(action, 0) + 1
 
             # Calculate success rate
+            success_rate: float = 0
             if len(events) > 0:
-                report["success_rate"] = (
-                    successful_events / len(events)
-                ) * 100
+                success_rate = (successful_events / len(events)) * 100
 
-            # Convert unique users set to count
-            report["unique_users"] = len(report["unique_users"])
-
-            # Sort top operations
-            report["top_operations"] = dict(
-                sorted(
-                    report["top_operations"].items(),
-                    key=lambda x: x[1],
-                    reverse=True,
-                )[:10]
-            )
+            report: dict[str, Any] = {
+                "report_period": {
+                    "start": start_time.isoformat(),
+                    "end": end_time.isoformat(),
+                },
+                "total_events": len(events),
+                "event_types": event_types,
+                "severity_distribution": severity_distribution,
+                "success_rate": success_rate,
+                "security_violations": security_violations,
+                "access_denials": access_denials,
+                # Unique users are reported as a count
+                "unique_users": len(unique_users),
+                # Top ten operations by frequency
+                "top_operations": dict(
+                    sorted(
+                        operation_counts.items(),
+                        key=lambda x: x[1],
+                        reverse=True,
+                    )[:10]
+                ),
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+            }
 
             # Add PII events summary if requested
             if include_pii_events:
@@ -506,10 +510,10 @@ class DirectoryAuditLogger:
             return report
 
         except Exception as e:
-            self.logger.error(f"Failed to generate audit report: {e}")
+            self.logger.exception('Failed to generate audit report')
             return {"error": str(e)}
 
-    def cleanup_old_events(self, retention_days: Optional[int] = None) -> int:
+    def cleanup_old_events(self, retention_days: int | None = None) -> int:
         """
         Clean up old audit events based on retention policy
 
@@ -521,24 +525,24 @@ class DirectoryAuditLogger:
         """
         try:
             days = retention_days or self.retention_days
-            cutoff_time = datetime.now(timezone.utc) - datetime.timedelta(
+            cutoff_time = datetime.now(timezone.utc) - timedelta(
                 days=days
             )
 
             query = "DELETE FROM directory_audit_log WHERE timestamp < ?"
-            result = self.db_manager.execute_query(
+            result = execute_write(self.db_manager, 
                 query, (cutoff_time.isoformat(),)
             )
 
-            count = result.rowcount if hasattr(result, "rowcount") else 0
+            count = result
 
             if count > 0:
                 self.logger.info(f"Cleaned up {count} old audit events")
 
             return count
 
-        except Exception as e:
-            self.logger.error(f"Failed to cleanup old events: {e}")
+        except Exception:
+            self.logger.exception('Failed to cleanup old events')
             return 0
 
     def _create_audit_event(
@@ -546,10 +550,10 @@ class DirectoryAuditLogger:
         event_type: AuditEventType,
         severity: AuditSeverity,
         user_id: str,
-        resource_id: Optional[str],
+        resource_id: str | None,
         action: str,
         success: bool,
-        details: Dict[str, Any],
+        details: dict[str, Any],
     ) -> AuditEvent:
         """Create audit event object"""
 
@@ -604,11 +608,11 @@ class DirectoryAuditLogger:
                 json.dumps(event.anonymized_data),
             )
 
-            self.db_manager.execute_query(query, params)
+            execute_write(self.db_manager, query, params)
             return event.event_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to store audit event: {e}")
+        except Exception:
+            self.logger.exception('Failed to store audit event')
             return ""
 
     def _determine_event_type(self, operation: str) -> AuditEventType:
@@ -624,13 +628,13 @@ class DirectoryAuditLogger:
 
         return operation_mapping.get(operation, AuditEventType.SYSTEM_EVENT)
 
-    def _anonymize_details(self, details: Dict[str, Any]) -> Dict[str, Any]:
+    def _anonymize_details(self, details: dict[str, Any]) -> dict[str, Any]:
         """Anonymize sensitive data in event details"""
 
         if not self.anonymize_sensitive_data:
             return details
 
-        anonymized = {}
+        anonymized: dict[str, Any] = {}
 
         for key, value in details.items():
             if isinstance(value, str):
@@ -676,8 +680,8 @@ class DirectoryAuditLogger:
             self.logger.info(log_message)
 
     def _parse_audit_event_from_db(
-        self, db_result: tuple
-    ) -> Optional[AuditEvent]:
+        self, db_result: Sequence[Any]
+    ) -> AuditEvent | None:
         """Parse audit event from database result"""
         try:
             return AuditEvent(
@@ -695,11 +699,11 @@ class DirectoryAuditLogger:
                 ),
             )
 
-        except Exception as e:
-            self.logger.error(f"Failed to parse audit event: {e}")
+        except Exception:
+            self.logger.exception('Failed to parse audit event')
             return None
 
-    def _load_pii_anonymization_patterns(self) -> Dict[str, str]:
+    def _load_pii_anonymization_patterns(self) -> dict[str, str]:
         """Load PII anonymization patterns"""
         return {
             "username": "[USER]",

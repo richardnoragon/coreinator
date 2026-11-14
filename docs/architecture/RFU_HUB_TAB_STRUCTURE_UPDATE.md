@@ -1,8 +1,8 @@
-# RFU Hub Tab Structure Update - Completion Summary
+# Core-inator Hub Tab Structure Update - Completion Summary
 
 ## ✅ **SUCCESSFULLY UPDATED**
 
-The RFU (Richard's File Utilities) main hub interface has been successfully updated to match the comprehensive utilities folder structure.
+The Core-inator (Core-inator) main hub interface has been successfully updated to match the comprehensive utilities folder structure.
 
 ### **Previous Tab Structure** (3 tabs):
 - File Tools

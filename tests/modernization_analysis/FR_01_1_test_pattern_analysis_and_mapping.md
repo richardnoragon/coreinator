@@ -180,7 +180,7 @@ IMPORT_MAPPING = {
     # GUI Components
     "file_utilities_2.gui": "src.gui",
 
-    # RFU Core
+    # Core-inator Core
     "src.file_explorer": "src.rfu.tabbed_hub",  # HP-03 verified replacement
     "file_explorer": "src.rfu.tabbed_hub",
 }

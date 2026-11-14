@@ -2,7 +2,7 @@
 
 ## 📋 Overview
 
-This document provides detailed technical specifications for integrating PDF extraction tools into the RFU hub following the exact patterns established in Phase 2.1. Each component mirrors the architecture, naming conventions, and implementation patterns used for split, merge, and sign operations.
+This document provides detailed technical specifications for integrating PDF extraction tools into the Core-inator hub following the exact patterns established in Phase 2.1. Each component mirrors the architecture, naming conventions, and implementation patterns used for split, merge, and sign operations.
 
 ## 🏗️ Core Components Architecture
 
@@ -151,7 +151,7 @@ class PDFExtractionDialogBase(QDialog):
         """Setup base UI components"""
         
     def apply_styling(self):
-        """Apply consistent RFU hub styling"""
+        """Apply consistent Core-inator hub styling"""
         
     def validate_inputs(self) -> bool:
         """Validate user inputs"""
@@ -611,7 +611,7 @@ EXTRACTION_LOG_CONFIG = {
 
 ## 🔧 Configuration Management
 
-### Extraction Configuration (following RFU hub patterns)
+### Extraction Configuration (following Core-inator hub patterns)
 
 ```python
 # Default extraction configuration
@@ -699,4 +699,4 @@ class ExtractionCacheManager:
 
 ---
 
-**🎯 This technical specification provides the detailed implementation blueprint for Phase 2.2, ensuring exact adherence to Phase 2.1 patterns while delivering comprehensive PDF extraction capabilities integrated seamlessly into the RFU hub infrastructure.**
+**🎯 This technical specification provides the detailed implementation blueprint for Phase 2.2, ensuring exact adherence to Phase 2.1 patterns while delivering comprehensive PDF extraction capabilities integrated seamlessly into the Core-inator hub infrastructure.**

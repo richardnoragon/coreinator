@@ -16,9 +16,9 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from src.rfu import font_tokens
-from src.gui.themes import Typography, token
 from src.core.error_codes import resolve_error
+from src.gui.themes import token
+from src.rfu import font_tokens
 
 _log = logging.getLogger("RFU.components.hub_error_screen")
 
@@ -73,17 +73,17 @@ class HubErrorScreen(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(32, 32, 32, 32)
         layout.setSpacing(16)
-        layout.setAlignment(Qt.AlignCenter)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         icon_label = QLabel("⚠", self)
         font_tokens.bind(icon_label, "font.toolHeader")
-        icon_label.setAlignment(Qt.AlignCenter)
+        icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon_label.setStyleSheet(f"color: {token('semantic_warning')};")
         layout.addWidget(icon_label)
 
         heading = QLabel(f"Something went wrong in {self._tool_name}", self)
         font_tokens.bind(heading, "font.title")
-        heading.setAlignment(Qt.AlignCenter)
+        heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
         heading.setWordWrap(True)
         heading.setStyleSheet(f"color: {token('text_primary')};")
         layout.addWidget(heading)
@@ -93,7 +93,7 @@ class HubErrorScreen(QWidget):
             self,
         )
         font_tokens.bind(self._message_label, "font.body")
-        self._message_label.setAlignment(Qt.AlignCenter)
+        self._message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._message_label.setWordWrap(True)
         self._message_label.setStyleSheet(f"color: {token('text_secondary')};")
         layout.addWidget(self._message_label)

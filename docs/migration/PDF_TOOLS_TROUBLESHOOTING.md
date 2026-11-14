@@ -1,5 +1,5 @@
 # PDF Tools Troubleshooting Guide
-**Richard's File Utilities Hub - PDF Tools Integration**  
+**Core-inator Hub - PDF Tools Integration**  
 **Version:** 1.0  
 **Last Updated:** 2025-07-25
 
@@ -9,7 +9,7 @@
 
 If PDF Tools are not working properly, first verify the integration status:
 
-1. **Check PDF Tools Button:** Ensure "PDF Tools" button appears in main RFU Hub
+1. **Check PDF Tools Button:** Ensure "PDF Tools" button appears in main Core-inator Hub
 2. **Test Button Click:** Click PDF Tools button - should open PDF utilities window
 3. **Verify Error Messages:** Check for any error dialogs or console messages
 4. **Review Log Files:** Check application logs for integration errors
@@ -19,7 +19,7 @@ If PDF Tools are not working properly, first verify the integration status:
 ### Issue: PDF Tools Button Missing
 
 **Symptoms:**
-- No "PDF Tools" button in main RFU Hub interface
+- No "PDF Tools" button in main Core-inator Hub interface
 - Main application loads normally otherwise
 
 **Causes:**

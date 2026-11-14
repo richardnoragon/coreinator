@@ -1,7 +1,7 @@
 # PDF Viewer and Miner Integration - Completion Report
 
 ## Summary
-Successfully integrated the PDF Viewer and PDF Miner functionality into the Richard's File Utilities hub, replacing placeholder implementations with fully functional tools.
+Successfully integrated the PDF Viewer and PDF Miner functionality into the Core-inator hub, replacing placeholder implementations with fully functional tools.
 
 ## Integrated Tools
 
@@ -137,4 +137,4 @@ Users can now:
 - File validation before processing
 
 ## Conclusion
-The PDF Viewer and PDF Miner integration is complete and fully functional. Both tools now provide professional interfaces and real functionality, replacing the previous placeholder implementations. Users can view PDFs with navigation controls and perform comprehensive analysis with detailed results, enhancing the overall capability of the Richard's File Utilities suite.
+The PDF Viewer and PDF Miner integration is complete and fully functional. Both tools now provide professional interfaces and real functionality, replacing the previous placeholder implementations. Users can view PDFs with navigation controls and perform comprehensive analysis with detailed results, enhancing the overall capability of the Core-inator suite.

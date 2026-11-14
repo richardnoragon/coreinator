@@ -85,7 +85,7 @@ class TestSystemDiagnosticsGUI:
         
         gui_instance.init_ui()
         
-        gui_instance.setWindowTitle.assert_called_with("System Diagnostics - Richard's File Utilities")
+        gui_instance.setWindowTitle.assert_called_with("System Diagnostics - coreinator")
         gui_instance.setGeometry.assert_called_with(100, 100, 800, 600)
     
     def test_init_ui_creates_widgets(self, mock_qwidgets, gui_instance):
@@ -288,7 +288,7 @@ class TestSystemDiagnosticsGUI:
         
         gui.init_ui()
         
-        expected_title = "System Diagnostics - Richard's File Utilities"
+        expected_title = "System Diagnostics - coreinator"
         gui.setWindowTitle.assert_called_with(expected_title)
     
     def test_window_geometry(self, mock_qwidgets):

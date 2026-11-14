@@ -1,10 +1,10 @@
-# Keyboard Shortcuts - Master RFU Navigation
+# Keyboard Shortcuts - Master Core-inator Navigation
 
 > **Navigation**: [Main Hub](README.md) → **Keyboard Shortcuts**
 > **Persona Fit**: All Users | **Complexity**: Beginner | **Time**: 2 minutes to learn
-> **Prerequisites**: RFU launched
+> **Prerequisites**: Core-inator launched
 
-Master these essential shortcuts to navigate RFU like a pro. Learn the most important ones in under 2 minutes.
+Master these essential shortcuts to navigate Core-inator like a pro. Learn the most important ones in under 2 minutes.
 
 ## ⚡ **Essential Shortcuts (Learn These First)**
 
@@ -46,7 +46,7 @@ Master these essential shortcuts to navigate RFU like a pro. Learn the most impo
 |----------|--------|
 | `Ctrl+,` | Open Preferences |
 | `Ctrl+Shift+S` | Security Preferences |
-| `Ctrl+Q` | Quit RFU |
+| `Ctrl+Q` | Quit Core-inator |
 | `Ctrl+R` | Refresh tool status |
 
 ## 🔧 **Tool-Specific Shortcuts**
@@ -174,7 +174,7 @@ Ctrl+3 → S → Ctrl+O → Select drive → F5
 ### Conflicts with Other Software
 
 - **Common**: Browser extensions, system utilities
-- **Solution**: Customize RFU shortcuts to avoid conflicts
+- **Solution**: Customize Core-inator shortcuts to avoid conflicts
 - **Check**: System-wide hotkeys (Windows: Win+R → msconfig)
 
 ---

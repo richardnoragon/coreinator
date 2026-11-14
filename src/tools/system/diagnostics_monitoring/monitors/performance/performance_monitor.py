@@ -8,13 +8,21 @@ import logging
 import threading
 import time
 from datetime import datetime, timedelta
-from typing import Dict, Any, List, Optional, Callable
+from typing import TYPE_CHECKING, Dict, Any, List, Optional, Callable, Union
 from dataclasses import dataclass
 
 from ...core.monitor_base import MonitorBase, AlertLevel
 from ...core.data_collector import get_data_collector, DataType
 from ...core.platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
+
+if TYPE_CHECKING:
+    from .cpu_tracker import CPUTracker
+    from .memory_tracker import MemoryTracker
+    from .platform_impl.linux_perf import LinuxPerformanceImpl
+    from .platform_impl.macos_perf import MacOSPerformanceImpl
+    from .platform_impl.windows_perf import WindowsPerformanceImpl
+    from .process_analyzer import ProcessAnalyzer
 
 try:
     import psutil
@@ -63,9 +71,9 @@ class PerformanceMonitor(MonitorBase):
             self.logger.warning("psutil not available, limited functionality")
 
         # Performance tracking components
-        self._cpu_tracker = None
-        self._memory_tracker = None
-        self._process_analyzer = None
+        self._cpu_tracker: Optional["CPUTracker"] = None
+        self._memory_tracker: Optional["MemoryTracker"] = None
+        self._process_analyzer: Optional["ProcessAnalyzer"] = None
 
         # Configuration
         self.thresholds = PerformanceThresholds()
@@ -80,7 +88,13 @@ class PerformanceMonitor(MonitorBase):
         self._max_history_points = 300  # 10 minutes at 2-second intervals
 
         # Platform-specific implementation
-        self._platform_impl = None
+        self._platform_impl: Optional[
+            Union[
+                "WindowsPerformanceImpl",
+                "MacOSPerformanceImpl",
+                "LinuxPerformanceImpl",
+            ]
+        ] = None
 
         # Data collector integration
         self._data_collector = get_data_collector()
@@ -159,7 +173,7 @@ class PerformanceMonitor(MonitorBase):
         Returns:
             Dict containing performance metrics
         """
-        data = {
+        data: Dict[str, Any] = {
             "timestamp": datetime.now().isoformat(),
             "monitor_type": "performance",
         }

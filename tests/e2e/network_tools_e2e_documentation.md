@@ -266,7 +266,7 @@ python -m pytest tests/e2e/test_network_transfer_e2e.py::TestNetworkTransferErro
 #### Framework Integration Quality
 
 - **Signal Integration:** Complete PyQt5 signal simulation consistency
-- **Hub Coordination:** Seamless RFU Hub integration following established patterns
+- **Hub Coordination:** Seamless Core-inator Hub integration following established patterns
 - **Performance Monitoring:** Accurate resource usage and timing validation
 - **Data Flow Validation:** Reliable cross-tool data exchange simulation
 - **Test Environment Management:** Clean setup and teardown procedures
@@ -427,12 +427,12 @@ debug_info_collection = {
 
 ### Hub Integration Implementation
 
-#### RFU Hub Coordination
+#### Core-inator Hub Coordination
 
 ```python
 # Hub Integration Pattern
 class MockNetworkToolsHub:
-    """Mock RFU Hub for Network Tools E2E testing"""
+    """Mock Core-inator Hub for Network Tools E2E testing"""
     
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
@@ -641,7 +641,7 @@ This comprehensive Network Tools E2E testing documentation provides complete gui
 - **Comprehensive Network Coverage:** All three network tools with complete workflow validation
 - **Advanced Security Testing:** Complete encryption, authentication, and protocol security validation
 - **Performance Excellence:** 26 network-specific performance benchmarks with automated validation
-- **Integration Completeness:** Full integration with existing E2E framework and RFU Hub
+- **Integration Completeness:** Full integration with existing E2E framework and Core-inator Hub
 - **Maintenance Sustainability:** Comprehensive maintenance procedures and troubleshooting guidance
 
 **Final Status:** Network Tools E2E testing framework ready for implementation with comprehensive documentation, specifications, and maintenance procedures ensuring sustainable, high-quality testing infrastructure for critical network operations functionality.

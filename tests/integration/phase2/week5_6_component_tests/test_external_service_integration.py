@@ -1,6 +1,6 @@
 """
 External Service Integration Tests - Phase 2 Week 5-6
-Comprehensive external service integration testing for RFU system
+Comprehensive external service integration testing for coreinator system
 
 Test Categories:
 - API endpoint connectivity and response validation
@@ -24,7 +24,7 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 
 try:
@@ -34,7 +34,7 @@ try:
     from utils.logging_utils import setup_logger
     from utils.network_utils import NetworkUtils
 except ImportError as e:
-    print(f"Warning: Could not import RFU service components: {e}")
+    print(f"Warning: Could not import coreinator service components: {e}")
     
     # Create mock service classes for testing
     class ExternalAPIClient:

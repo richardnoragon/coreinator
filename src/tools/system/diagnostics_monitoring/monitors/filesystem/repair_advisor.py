@@ -8,7 +8,7 @@ from enum import Enum
 from pathlib import Path
 
 from ...core.platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class RepairPriority(Enum):
@@ -51,7 +51,7 @@ class RepairAdvisor:
         self.platform_detector = get_platform_detector()
 
         # Repair strategies by corruption type
-        self.repair_strategies = {
+        self.repair_strategies: Dict[str, Dict[str, Any]] = {
             "checksum_mismatch": {
                 "actions": [
                     RepairAction.BACKUP_FILE,
@@ -488,7 +488,7 @@ class RepairAdvisor:
         Returns:
             Platform-specific advice
         """
-        advice = {"tools": [], "commands": [], "considerations": []}
+        advice: Dict[str, List[str]] = {"tools": [], "commands": [], "considerations": []}
 
         if self.platform_detector.is_windows():
             advice["tools"] = ["chkdsk", "sfc", "icacls"]

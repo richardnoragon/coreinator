@@ -7,16 +7,38 @@ All colors resolved via token(); all fonts via Typography.
 
 import logging
 
-from PyQt5.QtCore import pyqtSignal
+from PyQt5.QtCore import QSize, pyqtSignal
 from PyQt5.QtWidgets import QPushButton, QWidget
 
+from src.gui.themes import token
 from src.rfu import font_tokens
-from src.gui.themes import Typography, token
 
 _log = logging.getLogger("RFU.components.buttons")
 
+#: Spec §5.2 minimum button size (touch target).
+MIN_BUTTON_SIZE = QSize(120, 44)
 
-class PrimaryButton(QPushButton):
+
+class _SpecSizedButton(QPushButton):
+    """Push button that is never smaller than the spec minimum *or its text*.
+
+    An explicit ``setMinimumSize(120, 44)`` would replace the text-based
+    minimum, letting layouts squeeze the button below its label so the text
+    is clipped.  Folding the spec minimum into the size hints keeps both.
+    """
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        self.setMinimumHeight(MIN_BUTTON_SIZE.height())
+
+    def sizeHint(self) -> QSize:
+        return super().sizeHint().expandedTo(MIN_BUTTON_SIZE)
+
+    def minimumSizeHint(self) -> QSize:
+        return super().minimumSizeHint().expandedTo(MIN_BUTTON_SIZE)
+
+
+class PrimaryButton(_SpecSizedButton):
     """Primary action button (spec §5.2).
 
     At most one PrimaryButton should appear per view.  In debug mode
@@ -30,7 +52,6 @@ class PrimaryButton(QPushButton):
         super().__init__(text, parent)
         font_tokens.bind(self, "font.body")
         self.setAccessibleName(text or "Primary action")
-        self.setMinimumSize(120, 44)
         self._apply_style()
 
     def _apply_style(self):
@@ -57,10 +78,11 @@ class PrimaryButton(QPushButton):
 
     def showEvent(self, event):
         super().showEvent(event)
-        if __debug__ and self.parent() is not None:
+        parent = self.parent()
+        if __debug__ and parent is not None:
             siblings = [
                 w
-                for w in self.parent().findChildren(PrimaryButton)
+                for w in parent.findChildren(PrimaryButton)
                 if w is not self and w.isVisible()
             ]
             if siblings:
@@ -70,7 +92,7 @@ class PrimaryButton(QPushButton):
                 )
 
 
-class SecondaryButton(QPushButton):
+class SecondaryButton(_SpecSizedButton):
     """Visually de-emphasized secondary action (spec §5.2)."""
 
     def __init__(self, text: str = "", parent=None):
@@ -79,7 +101,6 @@ class SecondaryButton(QPushButton):
         super().__init__(text, parent)
         font_tokens.bind(self, "font.body")
         self.setAccessibleName(text or "Secondary action")
-        self.setMinimumSize(120, 44)
         self._apply_style()
 
     def _apply_style(self):

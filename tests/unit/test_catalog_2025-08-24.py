@@ -12,7 +12,9 @@ import sys
 import tempfile
 import shutil
 import json
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
@@ -22,7 +24,7 @@ from PyQt5.QtWidgets import QApplication
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / 'src'))
 
 try:
-    from src.tools.file_management.catalog import CatalogWindow
+    from src.tools.file_management.advanced_catalog.catalog_tool import CatalogWindow
 except ImportError as e:
     pytest.skip(f"Cannot import catalog module: {e}", allow_module_level=True)
 
@@ -32,7 +34,7 @@ def qapp():
     """Create QApplication instance for testing."""
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     yield app
     # Don't quit the app here as it might be used by other tests
 
@@ -40,7 +42,7 @@ def qapp():
 @pytest.fixture
 def catalog_window(qapp):
     """Create CatalogWindow instance for testing."""
-    with patch('src.tools.file_management.catalog.StandardWindow'):
+    with patch('src.tools.file_management.advanced_catalog.catalog_tool.StandardWindow'):
         window = CatalogWindow()
         yield window
         if hasattr(window, 'close'):
@@ -92,22 +94,24 @@ def temp_directory():
 @pytest.fixture
 def mock_file_dialog():
     """Mock file dialog responses."""
-    with patch('src.tools.file_management.catalog.QFileDialog') as mock:
+    with patch('src.tools.file_management.advanced_catalog.catalog_tool.QFileDialog') as mock:
         yield mock
 
 
 @pytest.fixture
 def mock_message_box():
-    """Mock message box responses."""
-    with patch('src.tools.file_management.catalog.QMessageBox') as mock:
-        yield mock
+    """Replace the window's dialogs (Modal / ConfirmationModal / toast)."""
+    with patch('src.tools.file_management.advanced_catalog.catalog_tool.Modal') as modal, \
+            patch('src.tools.file_management.advanced_catalog.catalog_tool.ConfirmationModal') as confirm, \
+            patch('src.tools.file_management.advanced_catalog.catalog_tool.ToastNotification') as toast:
+        yield SimpleNamespace(modal=modal, confirm=confirm, toast=toast)
 
 
 @pytest.fixture
 def mock_webbrowser():
-    """Mock webbrowser module."""
-    with patch('src.tools.file_management.catalog.webbrowser') as mock:
-        yield mock
+    """Mock webbrowser.open (the module itself stays real so its Error class works)."""
+    with patch('src.tools.file_management.advanced_catalog.catalog_tool.webbrowser.open') as mock_open:
+        yield SimpleNamespace(open=mock_open)
 
 
 class TestCatalogWindow:
@@ -202,7 +206,7 @@ class TestCatalogWindow:
         }
         
         assert settings == expected_settings
-        mock_message_box.information.assert_called()
+        mock_message_box.toast.return_value.show_message.assert_called()
 
     def test_export_catalog_settings_failure(self, catalog_window,
                                             mock_file_dialog, mock_message_box):
@@ -213,26 +217,26 @@ class TestCatalogWindow:
         catalog_window.export_catalog_settings()
         
         # Should not show any message box if no file selected
-        mock_message_box.information.assert_not_called()
-        mock_message_box.warning.assert_not_called()
+        mock_message_box.toast.assert_not_called()
+        mock_message_box.modal.assert_not_called()
 
     def test_show_help(self, catalog_window, mock_message_box):
         """Test help dialog display."""
         catalog_window.show_help()
         
-        mock_message_box.information.assert_called_once()
-        call_args = mock_message_box.information.call_args
-        assert "File Catalog Help" in call_args[0][1]
-        assert "How to Create File Catalogs" in call_args[0][2]
+        mock_message_box.modal.assert_called_once()
+        call_args = mock_message_box.modal.call_args
+        assert "File Catalog Help" in call_args[0][0]
+        assert "How to Create File Catalogs" in call_args[0][1]
 
     def test_show_preferences(self, catalog_window, mock_message_box):
         """Test preferences dialog display."""
         catalog_window.show_preferences()
         
-        mock_message_box.information.assert_called_once()
-        call_args = mock_message_box.information.call_args
-        assert "Catalog Preferences" in call_args[0][1]
-        assert "Default output formats" in call_args[0][2]
+        mock_message_box.modal.assert_called_once()
+        call_args = mock_message_box.modal.call_args
+        assert "Catalog Preferences" in call_args[0][0]
+        assert "Default output formats" in call_args[0][1]
 
     def test_refresh_view_with_directory(self, catalog_window):
         """Test view refresh with selected directory."""
@@ -250,9 +254,9 @@ class TestCatalogWindow:
         
         catalog_window.refresh_view()
         
-        mock_message_box.information.assert_called_once()
-        call_args = mock_message_box.information.call_args
-        assert "Select a directory first" in call_args[0][2]
+        mock_message_box.modal.assert_called_once()
+        call_args = mock_message_box.modal.call_args
+        assert "Select a directory first" in call_args[0][1]
 
     def test_browse_directory(self, catalog_window, mock_file_dialog, 
                             temp_directory):
@@ -309,7 +313,7 @@ class TestCatalogWindow:
         
         catalog_window.load_directory_preview()
         
-        mock_message_box.warning.assert_called()
+        mock_message_box.modal.assert_called()
         catalog_window.status_label.setText.assert_called_with(
             "Error loading directory"
         )
@@ -340,7 +344,7 @@ class TestCatalogWindow:
         catalog_window._load_recursive_files.assert_not_called()
         catalog_window._load_single_directory_files.assert_called_once()
 
-    @patch('src.tools.file_management.catalog.QListWidgetItem')
+    @patch('src.tools.file_management.advanced_catalog.catalog_tool.QListWidgetItem')
     def test_load_recursive_files(self, mock_list_item, catalog_window, 
                                 temp_directory):
         """Test recursive files loading."""
@@ -353,7 +357,7 @@ class TestCatalogWindow:
         assert file_count > 0
         assert catalog_window.file_list.addItem.call_count == file_count
 
-    @patch('src.tools.file_management.catalog.QListWidgetItem')
+    @patch('src.tools.file_management.advanced_catalog.catalog_tool.QListWidgetItem')
     def test_load_single_directory_files(self, mock_list_item, catalog_window,
                                        temp_directory):
         """Test single directory files loading."""
@@ -451,9 +455,9 @@ class TestCatalogWindow:
         
         catalog_window.generate_catalog()
         
-        mock_message_box.warning.assert_called()
-        call_args = mock_message_box.warning.call_args[0]
-        assert "select a directory" in call_args[2].lower()
+        mock_message_box.modal.assert_called()
+        call_args = mock_message_box.modal.call_args[0]
+        assert "select a directory" in call_args[1].lower()
 
     def test_generate_catalog_nonexistent_directory(self, catalog_window,
                                                    mock_message_box):
@@ -462,16 +466,16 @@ class TestCatalogWindow:
         
         catalog_window.generate_catalog()
         
-        mock_message_box.warning.assert_called()
-        call_args = mock_message_box.warning.call_args[0]
-        assert "does not exist" in call_args[2].lower()
+        mock_message_box.modal.assert_called()
+        call_args = mock_message_box.modal.call_args[0]
+        assert "does not exist" in call_args[1].lower()
 
-    @patch('src.tools.file_management.catalog.datetime')
+    @patch('src.tools.file_management.advanced_catalog.catalog_tool.local_timestamp')
     def test_generate_catalog_success(self, mock_datetime, catalog_window,
                                     temp_directory, mock_message_box):
         """Test successful catalog generation."""
         # Setup datetime mock
-        mock_datetime.now.return_value.strftime.return_value = "20250824_120000"
+        mock_datetime.return_value = "20250824_120000"
         
         catalog_window.current_directory = temp_directory
         catalog_window.status_label = Mock()
@@ -479,7 +483,7 @@ class TestCatalogWindow:
         catalog_window.create_html_catalog = Mock(return_value="<html></html>")
         
         # Mock the message box to return "No"
-        mock_message_box.question.return_value = mock_message_box.No
+        mock_message_box.confirm.return_value.exec_.return_value = False
         
         catalog_window.generate_catalog()
         
@@ -499,17 +503,17 @@ class TestCatalogWindow:
         catalog_window.open_catalog = Mock()
         
         # Mock the message box to return "Yes"
-        mock_message_box.question.return_value = mock_message_box.Yes
+        mock_message_box.confirm.return_value.exec_.return_value = True
         
         catalog_window.generate_catalog()
         
         catalog_window.open_catalog.assert_called_once()
 
-    @patch('src.tools.file_management.catalog.datetime')
+    @patch('src.tools.file_management.advanced_catalog.catalog_tool.local_timestamp')
     def test_create_html_catalog(self, mock_datetime, catalog_window):
         """Test HTML catalog creation."""
         # Setup datetime mock
-        mock_datetime.now.return_value.strftime.return_value = "2025-08-24 12:00:00"
+        mock_datetime.return_value = "2025-08-24 12:00:00"
         
         catalog_window.current_directory = "/test/path"
         catalog_window._create_html_header = Mock(return_value="<header>")
@@ -678,7 +682,7 @@ class TestCatalogWindow:
         
         assert "test_file1.txt" in result
         assert "B" in result or "KB" in result  # Size information
-        assert "2025" in result  # Date information (current year)
+        assert str(datetime.now().year) in result  # Date information (file mtime)
         assert "<tr>" in result and "</tr>" in result
 
     def test_create_file_row_minimal_info(self, catalog_window, temp_directory):
@@ -733,9 +737,9 @@ class TestCatalogWindow:
         
         catalog_window.open_catalog()
         
-        mock_message_box.warning.assert_called()
-        call_args = mock_message_box.warning.call_args[0]
-        assert "No catalog file available" in call_args[2]
+        mock_message_box.modal.assert_called()
+        call_args = mock_message_box.modal.call_args[0]
+        assert "No catalog file available" in call_args[1]
 
     def test_open_catalog_file_not_exists(self, catalog_window, mock_message_box):
         """Test catalog opening with non-existent file."""
@@ -743,9 +747,9 @@ class TestCatalogWindow:
         
         catalog_window.open_catalog()
         
-        mock_message_box.warning.assert_called()
-        call_args = mock_message_box.warning.call_args[0]
-        assert "No catalog file available" in call_args[2]
+        mock_message_box.modal.assert_called()
+        call_args = mock_message_box.modal.call_args[0]
+        assert "No catalog file available" in call_args[1]
 
     def test_open_catalog_webbrowser_error(self, catalog_window, mock_webbrowser,
                                          mock_message_box, temp_directory):
@@ -755,25 +759,25 @@ class TestCatalogWindow:
             f.write("<html></html>")
             
         catalog_window.last_catalog_path = catalog_path
-        mock_webbrowser.open.side_effect = Exception("Browser error")
+        mock_webbrowser.open.side_effect = OSError("Browser error")
         
         catalog_window.open_catalog()
         
-        mock_message_box.warning.assert_called()
-        call_args = mock_message_box.warning.call_args[0]
-        assert "Could not open catalog" in call_args[2]
+        mock_message_box.modal.assert_called()
+        call_args = mock_message_box.modal.call_args[0]
+        assert "Could not open catalog" in call_args[1]
 
 
 class TestMainFunction:
     """Test cases for main function and standalone execution."""
 
-    @patch('src.tools.file_management.catalog.QApplication')
-    @patch('src.tools.file_management.catalog.CatalogWindow')
-    @patch('src.tools.file_management.catalog.sys.exit')
+    @patch('src.tools.file_management.advanced_catalog.catalog_tool.QApplication')
+    @patch('src.tools.file_management.advanced_catalog.catalog_tool.CatalogWindow')
+    @patch('src.tools.file_management.advanced_catalog.catalog_tool.sys.exit')
     def test_main_function_execution(self, mock_exit, mock_window_class, 
                                    mock_app_class):
         """Test main function execution flow."""
-        from src.tools.file_management.catalog import main
+        from src.tools.file_management.advanced_catalog.catalog_tool import main
         
         mock_app = Mock()
         mock_app.exec_.return_value = 0
@@ -917,9 +921,9 @@ class TestEdgeCases:
         with patch('builtins.open', side_effect=PermissionError("Access denied")):
             catalog_window.export_catalog_settings()
             
-            mock_message_box.warning.assert_called()
-            call_args = mock_message_box.warning.call_args[0]
-            assert "Failed to export settings" in call_args[2]
+            mock_message_box.modal.assert_called()
+            call_args = mock_message_box.modal.call_args[0]
+            assert "Failed to export settings" in call_args[1]
 
     def test_catalog_generation_write_error(self, catalog_window, temp_directory,
                                           mock_message_box):
@@ -931,9 +935,9 @@ class TestEdgeCases:
         with patch('builtins.open', side_effect=PermissionError("Write denied")):
             catalog_window.generate_catalog()
             
-            mock_message_box.warning.assert_called()
-            call_args = mock_message_box.warning.call_args[0]
-            assert "Failed to generate catalog" in call_args[2]
+            mock_message_box.modal.assert_called()
+            call_args = mock_message_box.modal.call_args[0]
+            assert "Failed to generate catalog" in call_args[1]
             
             catalog_window.status_label.setText.assert_called_with(
                 "Catalog generation failed"

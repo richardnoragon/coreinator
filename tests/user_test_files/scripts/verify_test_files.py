@@ -1398,7 +1398,7 @@ def main():
     """Main entry point."""
     verbose = "--verbose" in sys.argv or "-v" in sys.argv
 
-    print("\n🔍 RFU Test Files Verification Script")
+    print("\n🔍 coreinator Test Files Verification Script")
     print("=" * 60)
 
     all_passed = True

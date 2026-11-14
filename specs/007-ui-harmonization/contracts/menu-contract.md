@@ -78,7 +78,7 @@ The About action MUST always be the final item in the Help menu.
 The dialog opened by `about` MUST display all of the following:
 
 1. Tool display name
-2. RFU suite version (read from `src/__version__.py` or `importlib.metadata`)
+2. Core-inator suite version (read from `src/__version__.py` or `importlib.metadata`)
 3. Tool-specific version (if defined; otherwise same as suite version)
 4. Python version (`sys.version`)
 5. PyQt5 version (`PyQt5.QtCore.PYQT_VERSION_STR`)

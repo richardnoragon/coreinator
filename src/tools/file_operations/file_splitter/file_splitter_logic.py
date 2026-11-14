@@ -18,11 +18,12 @@ import logging
 import math
 import os
 import tempfile
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
+
+from src.core.clock import local_now
 
 # Constants (preserved from original)
 CHUNK_RW_SIZE = 1024 * 1024  # 1MB read/write buffer
@@ -33,29 +34,25 @@ PART_EXTENSION = ".part001"  # Extension for first chunk file
 class FileSplitterError(Exception):
     """Base exception for file splitter operations."""
 
-    pass
 
 
 class FileSplitterValidationError(FileSplitterError):
     """Validation error in file splitter operations."""
 
-    pass
 
 
 class FileSplitterIOError(FileSplitterError):
     """I/O error in file splitter operations."""
 
-    pass
 
 
 class FileSplitterSecurityError(FileSplitterError):
     """Security validation error in file splitter operations."""
 
-    pass
 
 
 def _validate_and_sanitize_path(
-    path: str, base_dir: Optional[str] = None, operation_type: str = "read"
+    path: str, base_dir: str | None = None, operation_type: str = "read"
 ) -> str:
     """
     Validate and sanitize file paths to prevent path traversal attacks.
@@ -104,7 +101,7 @@ def _validate_and_sanitize_path(
     try:
         decoded_path = urllib.parse.unquote(path)
         paths_to_check = [path.lower(), decoded_path.lower()]
-    except Exception:
+    except (TypeError, ValueError, UnicodeError):
         paths_to_check = [path.lower()]
 
     for check_path in paths_to_check:
@@ -283,7 +280,7 @@ class FileSplitterLogic(QObject):
         self._is_running = False
 
         # Enhanced operation statistics
-        self.operation_stats = {
+        self.operation_stats: dict[str, Any] = {
             "start_time": None,
             "end_time": None,
             "bytes_processed": 0,
@@ -298,7 +295,7 @@ class FileSplitterLogic(QObject):
             "FileSplitterLogic initialized with file_utilities_2 integration"
         )
 
-    def _get_default_config(self) -> Dict[str, Any]:
+    def _get_default_config(self) -> dict[str, Any]:
         """Get default configuration."""
         return {
             "default_chunk_size": 1024 * 1024,  # 1MB
@@ -341,7 +338,7 @@ class FileSplitterLogic(QObject):
 
         if self.hub_connector:
             self.hub_connector.report_status_to_hub(
-                "stopped", {"stop_time": datetime.now().isoformat()}
+                "stopped", {"stop_time": local_now().isoformat()}
             )
 
     def _report_progress_to_hub(self, current: int, total: int, message: str):
@@ -377,7 +374,7 @@ class FileSplitterLogic(QObject):
     def _report_error_to_hub(
         self,
         error_message: str,
-        error_details: Optional[Dict[str, Any]] = None,
+        error_details: dict[str, Any] | None = None,
     ):
         """
         Report error to hub.
@@ -398,7 +395,7 @@ class FileSplitterLogic(QObject):
         split_mode: str,
         value: float,
         unit_multiplier: int = 1,
-    ) -> Tuple[int, int]:
+    ) -> tuple[int, int]:
         """
         Calculate chunk size and number of chunks based on user input.
 
@@ -477,7 +474,7 @@ class FileSplitterLogic(QObject):
         self._is_running = True
         self.operation_stats.update(
             {
-                "start_time": datetime.now().isoformat(),
+                "start_time": local_now().isoformat(),
                 "operation_type": "split",
                 "bytes_processed": 0,
                 "chunks_processed": 0,
@@ -684,14 +681,14 @@ class FileSplitterLogic(QObject):
                 self._report_error_to_hub("Split operation cancelled by user")
             else:
                 # Create metadata file
-                metadata: Dict[str, Any] = {
+                metadata: dict[str, Any] = {
                     "original_filename": base_filename,
                     "total_size": file_size,
                     "num_chunks": num_chunks,
                     "chunk_size": chunk_size,
                     "chunk_pattern": chunk_pattern,
                     "padding": padding,
-                    "created_timestamp": datetime.now().isoformat(),
+                    "created_timestamp": local_now().isoformat(),
                     "splitter_version": "2.0_file_utilities_2",
                 }
 
@@ -699,11 +696,11 @@ class FileSplitterLogic(QObject):
                 try:
                     with open(meta_filepath, "w") as metafile:
                         json.dump(metadata, metafile, indent=4)
-                except Exception as e:
+                except (OSError, TypeError, ValueError) as e:
                     # Warning only, split succeeded
                     warn_msg = f"Warning: Could not write metadata file: {e}"
                     self.error_occurred.emit(warn_msg)
-                    self.logger.warning(warn_msg)
+                    self.logger.warning(warn_msg, exc_info=True)
 
                 complete_msg = (
                     f"File successfully split into {chunks_created} "
@@ -719,7 +716,7 @@ class FileSplitterLogic(QObject):
                             "chunks_created": chunks_created,
                             "bytes_processed": bytes_written_total,
                             "output_directory": output_dir,
-                            "completion_time": datetime.now().isoformat(),
+                            "completion_time": local_now().isoformat(),
                         },
                     )
 
@@ -731,6 +728,7 @@ class FileSplitterLogic(QObject):
 
         except Exception as e:
             # Catch-all for unexpected errors
+            self.logger.exception("Unexpected error during split")
             error_msg = f"An unexpected error occurred during split: {e}"
             self.error_occurred.emit(error_msg)
             self._report_error_to_hub(
@@ -744,7 +742,7 @@ class FileSplitterLogic(QObject):
 
         finally:
             # Reset state and emit completion signal
-            self.operation_stats["end_time"] = datetime.now().isoformat()
+            self.operation_stats["end_time"] = local_now().isoformat()
             self._is_running = False
             self.finished.emit()
 
@@ -761,7 +759,7 @@ class FileSplitterLogic(QObject):
         self._is_running = True
         self.operation_stats.update(
             {
-                "start_time": datetime.now().isoformat(),
+                "start_time": local_now().isoformat(),
                 "operation_type": "join",
                 "bytes_processed": 0,
                 "chunks_processed": 0,
@@ -834,12 +832,12 @@ class FileSplitterLogic(QObject):
                 )
 
             # Load or infer parameters
-            metadata: Optional[Dict[str, Any]] = None
+            metadata: dict[str, Any] | None = None
             num_chunks = 0
             chunk_pattern = ""
             padding = 0
-            expected_total_size: Optional[int] = None
-            original_filename: Optional[str] = None
+            expected_total_size: int | None = None
+            original_filename: str | None = None
 
             meta_filepath = os.path.join(chunk_dir, METADATA_FILENAME)
             if os.path.exists(meta_filepath):
@@ -1015,7 +1013,7 @@ class FileSplitterLogic(QObject):
                                     self.operation_stats["bytes_processed"] = (
                                         total_bytes_written
                                     )
-                        except IOError as read_error:
+                        except OSError as read_error:
                             raise FileSplitterIOError(
                                 "Error reading chunk " f"{chunk_filename}: {read_error}"
                             ) from read_error
@@ -1109,7 +1107,7 @@ class FileSplitterLogic(QObject):
                                 if expected_total_size
                                 else None
                             ),
-                            "completion_time": datetime.now().isoformat(),
+                            "completion_time": local_now().isoformat(),
                         },
                     )
 
@@ -1118,6 +1116,7 @@ class FileSplitterLogic(QObject):
 
         except Exception as e:
             # Catch-all for unexpected errors
+            self.logger.exception("Unexpected error during join")
             error_msg = f"An unexpected error occurred during join: {e}"
             self.error_occurred.emit(error_msg)
             self._report_error_to_hub(
@@ -1131,7 +1130,7 @@ class FileSplitterLogic(QObject):
 
         finally:
             # Reset state and emit completion signal
-            self.operation_stats["end_time"] = datetime.now().isoformat()
+            self.operation_stats["end_time"] = local_now().isoformat()
             self._is_running = False
             self.finished.emit()
 
@@ -1173,8 +1172,8 @@ class FileSplitterWorkerThread(QThread):
             else:
                 self.logger.error(f"Unknown operation type: {self.operation_type}")
 
-        except Exception as e:
-            self.logger.error(f"Worker thread error: {e}")
+        except Exception:
+            self.logger.exception('Worker thread error')
             # Error will be handled by the operation_logic
         finally:
             self.logger.info(f"Worker thread completed: {self.operation_type}")

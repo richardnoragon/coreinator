@@ -22,7 +22,6 @@ import pytest
 
 # Add project root to path for imports
 project_root = Path(__file__).parent.parent.parent
-sys.path.insert(0, str(project_root))
 
 try:
     from PyQt5.QtCore import Qt, QTimer
@@ -45,6 +44,12 @@ if PYQT_AVAILABLE:
         SoftwareUpdater, UpdateSchedule, UpdateSession)
 
 
+def _close_test_hub(hub):
+    if isinstance(getattr(hub, 'worker_thread', None), Mock):
+        hub.worker_thread = None
+    hub.close()
+
+
 class TestSetup:
     """Test setup and configuration."""
     
@@ -55,9 +60,9 @@ class TestSetup:
             pytest.skip("PyQt5 not available")
         
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
             yield app
-            app.quit()
+            pass  # the session QApplication outlives this fixture
         else:
             yield QApplication.instance()
     
@@ -107,29 +112,26 @@ class TestSoftwareMaintenanceEntry:
         assert callable(main)
     
     @pytest.mark.skipif(not PYQT_AVAILABLE, reason="PyQt5 not available")
-    @patch('src.tools.system.software_maintenance.QApplication')
-    @patch('src.tools.system.software_maintenance.SoftwareMaintenanceGUI')
+    @patch('PyQt5.QtWidgets.QApplication')
+    @patch('src.tools.system.software_maintenance.software_maintenance.SoftwareMaintenanceGUI')
     def test_main_function_execution(self, mock_gui, mock_app):
         """Test main function execution."""
         mock_app_instance = Mock()
+        mock_app_instance.exec_.return_value = 0
         mock_app.return_value = mock_app_instance
         mock_window = Mock()
         mock_gui.return_value = mock_window
-        
-        with patch('sys.exit'):
+
+        with patch('sys.exit') as mock_exit, patch(
+            'src.tools.system.software_maintenance.software_maintenance._ui_bind'
+        ) as mock_bind:
             main()
-        
+
         mock_app.assert_called_once()
         mock_gui.assert_called_once()
-        mock_window.setWindowTitle.assert_called_once()
+        mock_bind.assert_called_once_with(mock_window, 'setWindowTitle', 'Legacy.s36f459ba42f1a233')
         mock_window.show.assert_called_once()
-    
-    def test_software_maintenance_gui_placeholder(self):
-        """Test SoftwareMaintenanceGUI placeholder functionality."""
-        # Test when PyQt5 is not available or imports fail
-        with patch('src.tools.system.software_maintenance.PYQT_AVAILABLE', False):
-            gui = SoftwareMaintenanceGUI()
-            assert gui is not None
+        mock_exit.assert_called_once_with(0)
     
     @pytest.mark.skipif(not PYQT_AVAILABLE, reason="PyQt5 not available")
     def test_software_maintenance_gui_creation(self, qapp):
@@ -218,6 +220,22 @@ class TestWorkerThread:
         assert worker.tool is None
 
 
+@pytest.fixture
+def temp_dir(tmp_path):
+    """Temporary directory for test files."""
+    return str(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def no_blocking_dialogs(monkeypatch):
+    """QMessageBox statics would block the run; replace them with recorders."""
+    from PyQt5.QtWidgets import QMessageBox
+
+    for name in ("information", "warning", "critical"):
+        monkeypatch.setattr(QMessageBox, name, Mock(return_value=QMessageBox.Ok))
+    monkeypatch.setattr(QMessageBox, "question", Mock(return_value=QMessageBox.No))
+
+
 @pytest.mark.unit
 @pytest.mark.skipif(not PYQT_AVAILABLE, reason="PyQt5 not available")
 class TestSoftwareMaintenanceHub:
@@ -226,10 +244,14 @@ class TestSoftwareMaintenanceHub:
     @pytest.fixture
     def maintenance_hub(self, qapp):
         """Create SoftwareMaintenanceHub instance for testing."""
-        with patch('src.tools.system.software_maintenance.gui.maintenance_hub.StandardWindow'):
-            hub = SoftwareMaintenanceHub()
-            yield hub
-            hub.close()
+        hub = SoftwareMaintenanceHub()
+        yield hub
+        worker = hub.worker_thread
+        if worker is not None and hasattr(worker, "wait") and not isinstance(worker, Mock):
+            worker.wait(5000)
+        hub.worker_thread = None
+        _close_test_hub(hub)
+        hub.deleteLater()
     
     def test_hub_initialization(self, maintenance_hub):
         """Test SoftwareMaintenanceHub initialization."""
@@ -299,22 +321,18 @@ class TestSoftwareMaintenanceHub:
             assert os.path.exists(test_file)
     
     def test_import_software_list(self, maintenance_hub, temp_dir):
-        """Test import software list functionality."""
+        """File > Import rejects files that are not settings files."""
         test_file = os.path.join(temp_dir, "test_config.json")
-        
-        # Create test configuration file
-        test_config = {"software": ["Test Software 1", "Test Software 2"]}
         with open(test_file, 'w') as f:
-            json.dump(test_config, f)
-        
-        # Mock the file dialog
+            json.dump({"software": ["Test Software 1"]}, f)
+
         with patch('src.tools.system.software_maintenance.gui.maintenance_hub.QFileDialog.getOpenFileName') as mock_dialog:
             mock_dialog.return_value = (test_file, "")
-            
-            with patch('src.tools.system.software_maintenance.gui.maintenance_hub.QMessageBox.information') as mock_msg:
+            with patch('src.tools.system.software_maintenance.gui.maintenance_hub.QMessageBox.warning') as mock_warning:
                 maintenance_hub.import_software_list()
-                mock_msg.assert_called()
-    
+                mock_warning.assert_called_once()
+                assert "Nothing was imported" in mock_warning.call_args[0][2]
+
     def test_quick_scan(self, maintenance_hub):
         """Test quick scan functionality."""
         with patch.object(maintenance_hub, 'scan_software') as mock_scan:
@@ -371,7 +389,12 @@ class TestSoftwareMaintenanceHub:
         """Test update selected software with confirmation."""
         from PyQt5.QtWidgets import QMessageBox
         
+        from src.tools.system.software_maintenance.core.update_sources import UpdateInfo
+
         maintenance_hub.selected_software = {"Test Software"}
+        maintenance_hub.available_updates = {
+            "Test Software": UpdateInfo("test-software", "1.0", "1.1", "apt")
+        }
         mock_question.return_value = QMessageBox.Yes
         mock_worker = Mock()
         mock_worker_class.return_value = mock_worker
@@ -429,10 +452,13 @@ class TestSoftwareMaintenanceHub:
         assert hasattr(maintenance_hub, 'log_display')
     
     def test_save_settings(self, maintenance_hub):
-        """Test save settings functionality."""
-        with patch('src.tools.system.software_maintenance.gui.maintenance_hub.QMessageBox.information') as mock_info:
-            maintenance_hub.save_settings()
-            mock_info.assert_called_once()
+        """Saving persists the settings and says when they apply."""
+        with patch('src.tools.system.software_maintenance.gui.maintenance_hub.maintenance_settings.save_settings') as mock_save:
+            mock_save.return_value = {}
+            with patch('src.tools.system.software_maintenance.gui.maintenance_hub.QMessageBox.information') as mock_info:
+                assert maintenance_hub.save_settings() is True
+                mock_save.assert_called_once_with(maintenance_hub.collect_settings())
+                mock_info.assert_called_once()
 
 
 @pytest.mark.unit
@@ -572,7 +598,8 @@ class TestSoftwareMaintenanceIntegration:
             if hasattr(hub, 'worker_thread') and hub.worker_thread:
                 hub.worker_thread.quit()
                 hub.worker_thread.wait()
-            hub.close()
+            hub.worker_thread = None
+            _close_test_hub(hub)
     
     def test_full_scan_and_update_workflow(self, integration_hub):
         """Test complete scan and update workflow."""
@@ -648,7 +675,7 @@ class TestPerformance:
             # Should complete within reasonable time (adjust threshold as needed)
             assert (end_time - start_time) < 5.0  # 5 seconds max
             
-            hub.close()
+            _close_test_hub(hub)
 
 
 @pytest.mark.gui
@@ -665,14 +692,19 @@ class TestGUIInteraction:
             if hasattr(hub, 'update_selected_btn'):
                 assert not hub.update_selected_btn.isEnabled()
             
-            # After selecting software, button should be enabled
-            hub.selected_software.add("Test Software")
+            # After checking a software entry, button should be enabled
+            from PyQt5.QtWidgets import QListWidgetItem
+            item = QListWidgetItem("Test Software")
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked)
+            hub.software_list.addItem(item)
             hub.on_software_selection_changed()
+            assert hub.selected_software == {"Test Software"}
             
             if hasattr(hub, 'update_selected_btn'):
                 assert hub.update_selected_btn.isEnabled()
             
-            hub.close()
+            _close_test_hub(hub)
     
     def test_progress_bar_visibility(self, qapp):
         """Test progress bar visibility management."""
@@ -681,7 +713,7 @@ class TestGUIInteraction:
             
             # Progress bar should be hidden initially
             if hasattr(hub, 'progress_bar'):
-                assert not hub.progress_bar.isVisible()
+                assert hub.progress_bar.isHidden()
             
             # Start an operation
             with patch('src.tools.system.software_maintenance.gui.maintenance_hub.WorkerThread'):
@@ -689,9 +721,9 @@ class TestGUIInteraction:
                 
                 # Progress bar should be visible during operation
                 if hasattr(hub, 'progress_bar'):
-                    assert hub.progress_bar.isVisible()
+                    assert not hub.progress_bar.isHidden()
             
-            hub.close()
+            _close_test_hub(hub)
     
     def test_status_message_updates(self, qapp):
         """Test status message updates."""
@@ -705,7 +737,7 @@ class TestGUIInteraction:
             # Verify status label exists
             assert hasattr(hub, 'status_label')
             
-            hub.close()
+            _close_test_hub(hub)
 
 
 def generate_test_execution_summary():

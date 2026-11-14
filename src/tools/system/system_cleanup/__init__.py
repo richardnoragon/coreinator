@@ -1,5 +1,5 @@
 """
-System Cleanup Module for Richard's File Utilities
+System Cleanup Module for coreinator
 
 This module provides comprehensive Windows system optimization and cleanup
 capabilities, including registry cleaning, temporary file removal, cache
@@ -23,18 +23,23 @@ Features:
 __version__ = "1.0.0"
 __author__ = "Richard's File Utilities"
 
+from typing import Any
+
 from .core.cleanup_base import CleanupToolBase
 from .core.safety_manager import SafetyManager
 from .core.windows_utils import WindowsUtils
 
 try:
-    from .system_cleanup import SystemCleanupGUI  # type: ignore[F401]
+    from . import system_cleanup as system_cleanup_module
 
+    system_cleanup_gui_cls: Any = getattr(system_cleanup_module, "SystemCleanupGUI", None)
     SYSTEM_CLEANUP_GUI_AVAILABLE = True
 except ImportError as exc:  # pragma: no cover - availability diagnostic
-    SystemCleanupGUI = None
+    system_cleanup_gui_cls = None
     SYSTEM_CLEANUP_GUI_AVAILABLE = False
     print(f"Warning: Could not import SystemCleanupGUI: {exc}")
+
+SystemCleanupGUI: Any = system_cleanup_gui_cls
 
 __all__ = [
     "CleanupToolBase",

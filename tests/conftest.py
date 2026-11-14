@@ -1,5 +1,8 @@
 import os
+import shutil
 import sys
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -26,6 +29,21 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for headless envs
     install_pyqt5_stubs()
     from PyQt5.QtWidgets import QApplication  # type: ignore
 
+# PyQt5 aborts the whole interpreter when an exception escapes a Qt slot while
+# sys.excepthook is the interpreter default.  The application installs its
+# own hook explicitly at startup (src.core.error_handler.install_exception_hook);
+# importing the handler no longer does so.  For test runs, report such
+# exceptions instead of aborting the session.
+import traceback as _traceback
+
+
+def _report_unhandled_exception(exc_type, exc_value, exc_tb):
+    _traceback.print_exception(exc_type, exc_value, exc_tb)
+
+
+if sys.excepthook is sys.__excepthook__:
+    sys.excepthook = _report_unhandled_exception
+
 # Add the project root to Python path
 test_dir = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.dirname(test_dir)
@@ -45,9 +63,23 @@ def qapp():
     """
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
     yield app
     # Note: QApplication cleanup is handled automatically
+
+
+@pytest.fixture(autouse=True)
+def close_test_windows(qapp):
+    """Close newly created tool windows even when assertions fail."""
+    existing = set(qapp.topLevelWidgets())
+    yield
+    for widget in qapp.topLevelWidgets():
+        if widget not in existing:
+            try:
+                widget.close()
+            except RuntimeError:  # The native widget may already be deleted.
+                pass
+    qapp.processEvents()
 
 
 @pytest.fixture
@@ -69,7 +101,7 @@ def test_config_dir(tmp_path):
 @pytest.fixture
 def mock_rfu_config(test_config_dir, monkeypatch):
     """
-    Fixture that mocks the RFU configuration directory.
+    Fixture that mocks the coreinator configuration directory.
 
     This ensures tests don't modify the actual user configuration.
 
@@ -83,6 +115,105 @@ def mock_rfu_config(test_config_dir, monkeypatch):
     # Mock config directory path in config_manager
     monkeypatch.setenv("RFU_CONFIG_DIR", str(test_config_dir))
     return test_config_dir
+
+
+# Importing parts of ``src`` (e.g. ``src.gui.themes``) opens the configuration
+# and the SQLite database at import time.  For the top-level test modules in
+# ``tests/`` (and the few sibling directories without their own conftest) the
+# process-wide state is pointed at a throw-away sandbox before such a module is
+# imported, mirroring tests/regression/conftest.py and tests/acceptance/conftest.py.
+_SANDBOXED_TEST_DIRS = {
+    Path(test_dir),
+    Path(test_dir) / "phase5_comprehensive",
+    Path(test_dir) / "performance",
+    Path(test_dir) / "cross_platform",
+}
+_session_sandbox: Path | None = None
+
+
+def _ensure_session_sandbox() -> None:
+    global _session_sandbox
+    if _session_sandbox is not None:
+        return
+    _session_sandbox = Path(tempfile.mkdtemp(prefix="coreinator-tests-"))
+    config_dir = _session_sandbox / "config"
+    config_dir.mkdir()
+    source_config = Path(project_root) / "config" / "rfu_config.json"
+    if source_config.exists():
+        shutil.copy2(source_config, config_dir / "rfu_config.json")
+    os.environ.setdefault("RFU_CONFIG_DIR", str(config_dir))
+    try:
+        from src.database.database_manager import DatabaseManager
+
+        if DatabaseManager._instance is None:
+            DatabaseManager(_session_sandbox / "tests.db")
+    except Exception:  # pragma: no cover - database layer unavailable
+        pass
+
+
+def pytest_collectstart(collector):
+    path = getattr(collector, "path", None)
+    if isinstance(collector, pytest.Module) and path is not None:
+        if Path(test_dir) in Path(path).parents:
+            _ensure_session_sandbox()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if _session_sandbox is None:
+        return
+    try:
+        from src.database.database_manager import DatabaseManager
+
+        if DatabaseManager._instance is not None:
+            DatabaseManager._instance.close_all_connections()
+    except Exception:  # pragma: no cover
+        pass
+    shutil.rmtree(_session_sandbox, ignore_errors=True)
+
+
+@pytest.fixture
+def isolated_app_state(tmp_path, monkeypatch):
+    """Run a test against throw-away user locations and fresh app singletons.
+
+    Opt-in (``pytest.mark.usefixtures("isolated_app_state")``).  Points HOME,
+    the platform config/data variables and ``RFU_CONFIG_DIR`` at ``tmp_path``,
+    makes ``tmp_path / "cwd"`` the working directory (the app resolves
+    ``config/``, ``data/`` and ``logs/`` relative to it) and swaps the
+    configuration and database singletons for fresh instances rooted in
+    ``tmp_path``.  Everything is restored when the test ends.
+
+    Returns:
+        Path: the sandbox root (``tmp_path``)
+    """
+    home = tmp_path / "home"
+    home.mkdir()
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.setenv("APPDATA", str(home / "AppData" / "Roaming"))
+    monkeypatch.setenv("LOCALAPPDATA", str(home / "AppData" / "Local"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local" / "share"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(home / ".cache"))
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    monkeypatch.setenv("RFU_CONFIG_DIR", str(config_dir))
+    workdir = tmp_path / "cwd"
+    workdir.mkdir()
+    monkeypatch.chdir(workdir)
+
+    from src.config import config_manager as config_module
+    from src.core import enhanced_config_manager as enhanced_module
+    from src.database import database_manager as database_module
+
+    monkeypatch.setattr(config_module.ConfigManager, "_instance", None)
+    monkeypatch.setattr(config_module, "_config_manager", None)
+    monkeypatch.setattr(enhanced_module.EnhancedConfigManager, "_instance", None)
+    monkeypatch.setattr(database_module.DatabaseManager, "_instance", None)
+    database = database_module.DatabaseManager(tmp_path / "data" / "test.db")
+    try:
+        yield tmp_path
+    finally:
+        database.close_all_connections()
 
 
 def pytest_configure(config):
@@ -102,184 +233,3 @@ def pytest_configure(config):
         ("validation", "Validation tests"),  # HP-04: Added for auth tests
     ):
         config.addinivalue_line("markers", f"{name}: {description}")
-
-
-# HP-04: Collection ignore hook to prevent deprecated module test files from
-# crashing pytest during collection. These files reference deprecated modules
-# like src.file_explorer that were removed in the 007-upgrade-to-login cleanup.
-DEPRECATED_TEST_PATTERNS = [
-    "phase3_enterprise_memory_management_test.py",
-    "phase3_lightweight_memory_test.py",
-    "test_pane_creation.py",
-    "test_minimal_pane.py",
-    "cleanup_validation_test.py",
-    "comprehensive_checksum_validation.py",
-    "comprehensive_integration_test.py",
-    "test_tag_viewer_editor.py",
-    "test_cross_platform.py",
-    "test_database_schema.py",
-    "test_navigation.py",
-    "test_performance_benchmarks.py",
-    # Unit tests with file_utilities_2 imports
-    "test_checksum.py",
-    "test_cmsd_core.py",
-    "test_file_splitter_gui.py",
-    "test_file_splitter_integration.py",
-    "test_file_splitter_core.py",
-    "test_pyqt5_compatibility.py",
-    "test_rename_gui.py",
-    "test_image_metadata.py",
-    "test_secure_delete.py",
-    "test_size_analyzer_config.py",
-    "test_size_analyzer_core.py",
-    "test_size_analyzer_gui.py",
-    "test_size_analyzer_imports.py",
-    # Top-level tests with file_utilities_1/2 imports
-    "test_catalog.py",
-    "test_cmsd.py",
-    "test_compress_decompress.py",
-    "test_compression_logic.py",
-    "test_directory_security.py",
-    "test_duplicate_finder.py",
-    "test_edit_image_metadata.py",
-    "test_empty_folders.py",
-    "test_encryption.py",
-    "test_encryption_dialog.py",
-    "test_file_operations.py",
-    "test_file_touch.py",
-    "test_gui_components.py",
-    "test_import_export_backup_restore.py",
-    "test_import_export_backup_restore_fixed.py",
-    "test_integration.py",
-    "test_main.py",
-    "test_metadata.py",
-    "test_office_meta_data_editor.py",
-    "test_organize.py",
-    "test_pdf_functional_implementation.py",
-    "test_permissions_editor.py",
-    "test_rename.py",
-    "test_rfuhub.py",
-    "test_settings_dialog.py",
-    "test_sync.py",
-    "test_tree_map.py",
-    "test_advanced_folders_gui.py",
-    # Week 6 and Phase 4 tests with missing dependencies
-    "test_week6_deliverables.py",
-    "test_week6_performance.py",
-    "test_phase4_integration.py",
-    "test_phase4_performance.py",
-    "test_phase4_security.py",
-    # Size analyzer tests with deprecated imports
-    "test_size_analyzer.py",
-    "test_size_analyzer_integration.py",
-    "test_file_finder.py",
-]
-
-# HP-04: Directories containing tests for deprecated modules
-DEPRECATED_TEST_DIRECTORIES = [
-    "test_file_explorer",
-    "tests\\file_explorer",
-    "tests/file_explorer",
-    # Validation directory contains legacy migration tests
-    "tests\\validation",
-    "tests/validation",
-    # Phase4/Phase5 enterprise tests with deprecated imports
-    "phase4_enterprise_testing",
-    "phase5_comprehensive",
-    # Cross-platform tests with missing dependencies
-    "cross_platform",
-    # E2E tests with deprecated imports
-    "tests\\e2e",
-    "tests/e2e",
-    # Performance tests with missing fixtures
-    "tests\\performance",
-    "tests/performance",
-    # Integration tests with missing modules
-    "integration\\phase2",
-    "integration/phase2",
-    # HP-04: Embedded tests in src/tools with import issues
-    "src\\tools\\file_management\\advanced_folders\\engine\\test_suite.py",
-    "src/tools/file_management/advanced_folders/engine/test_suite.py",
-    "src\\tools\\file_management\\advanced_folders\\gui\\tests",
-    "src/tools/file_management/advanced_folders/gui/tests",
-    "src\\tools\\network\\network_connectivity_complex\\tests",
-    "src/tools/network/network_connectivity_complex/tests",
-    "src\\tools\\privacy\\privacy_tools\\tests",
-    "src/tools/privacy/privacy_tools/tests",
-    # HP-04: Development testing scripts with syntax errors
-    "scripts\\development\\testing",
-    "scripts/development/testing",
-]
-
-# HP-04: Pattern-based exclusions for dated legacy test files
-DATED_TEST_PATTERNS = [
-    "_2025-08-",  # August 2025 legacy dated tests
-    "_2025-09-",  # September 2025 legacy dated tests
-]
-
-# HP-04: Tests requiring missing break_glass models
-MISSING_MODEL_TEST_PATTERNS = [
-    "test_break_glass_justification.py",
-    "test_secure_reset_workflow.py",
-    "test_always_available_cooldown.py",
-    "test_always_available_protection_guard.py",
-    "test_auto_unblock_after_cooldown.py",
-    "test_bootstrap_pending_user.py",
-    "test_break_glass_login_flow.py",
-    "test_break_glass_logout_rotation.py",
-    "test_break_glass_service.py",
-    "test_break_glass_workflow.py",
-    "test_cli_admin_role_gate.py",
-    "test_cli_approval_flow.py",
-    "test_credential_validation_gate.py",
-    "test_idle_timeout_watchdog.py",
-    "test_lockout_guard.py",
-    "test_lockout_health_check.py",
-    "test_lockout_prevention_guarantee.py",
-    "test_lockout_prevention_service.py",
-    "test_password_reset_terminates_sessions.py",
-    "test_preference_sharing_toggle.py",
-    "test_protected_accounts_list.py",
-    "test_role_permission_check.py",
-    "test_preference_bootstrap_integration.py",
-    "test_bookmark_manager_integration.py",
-    "test_headless_recovery.py",
-    "test_rfu_admin_protected_accounts.py",
-    "test_external_service_integration.py",
-    "test_rfu_admin_cli.py",
-    "test_account_bootstrap_service.py",
-    "test_admin_notification_service.py",
-    "test_role_enforcement_service.py",
-    "test_role_hierarchy.py",
-    "test_role_policy.py",
-    "test_content_index_manager_integration.py",
-    "test_network_complex_real_implementations.py",
-    "test_size_analyzer_performance.py",
-    "test_file_splitter_logic_corrected.py",
-]
-
-
-def pytest_ignore_collect(collection_path, config):
-    """Ignore test files that reference deprecated modules.
-
-    HP-04: Part of Test Infrastructure Dependency Resolution.
-    These files import from src.file_explorer or file_utilities_2
-    which were removed during the 007-upgrade-to-login merge cleanup.
-    """
-    path_str = str(collection_path)
-    for pattern in DEPRECATED_TEST_PATTERNS:
-        if pattern in path_str:
-            return True
-    # Ignore entire deprecated test directories
-    for dir_pattern in DEPRECATED_TEST_DIRECTORIES:
-        if dir_pattern in path_str:
-            return True
-    # Ignore dated legacy test files
-    for date_pattern in DATED_TEST_PATTERNS:
-        if date_pattern in path_str:
-            return True
-    # Ignore tests requiring missing models
-    for model_pattern in MISSING_MODEL_TEST_PATTERNS:
-        if model_pattern in path_str:
-            return True
-    return False

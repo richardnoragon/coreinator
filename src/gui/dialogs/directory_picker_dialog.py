@@ -9,9 +9,7 @@ Governance:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
-from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -32,7 +30,7 @@ class DirectoryPickerDialog(QDialog):
     def __init__(
         self,
         current_directory: str = "",
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Choose Working Directory")

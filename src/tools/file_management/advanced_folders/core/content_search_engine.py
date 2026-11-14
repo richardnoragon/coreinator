@@ -24,12 +24,13 @@ import sqlite3
 import threading
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any
 
 try:
     import chardet
@@ -55,18 +56,17 @@ try:
 except ImportError:
     WHOOSH_AVAILABLE = False
 
-from config.config_manager import get_config_manager
-from file_validator import detect_file_type, validate_file_type
-from file_validator.models import ValidationResult
-from file_validator.utils import canonicalise_allowed_types
-from rfu.hub import dispatch_validator_result
+from src.config.config_manager import get_config_manager
+from src.file_validator import validate_file_type
+from src.file_validator.models import ValidationResult
+from src.file_validator.utils import canonicalise_allowed_types
+from src.rfu.hub import dispatch_validator_result
 
 from ..exceptions.advanced_folders_exceptions import (
     PerformanceException,
     SearchException,
 )
 from .file_system_scanner import FileInfo
-
 
 VALIDATOR_WORKFLOW_NAME = "advanced_folders.content_index"
 
@@ -140,7 +140,7 @@ class ContentExtractorConfig:
     fallback_encoding: str = "utf-8"
     extract_metadata: bool = True
     chunk_size_kb: int = 64
-    supported_mime_types: Set[str] = field(
+    supported_mime_types: set[str] = field(
         default_factory=lambda: {
             "text/plain",
             "text/html",
@@ -156,7 +156,7 @@ class ContentExtractorConfig:
         }
     )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             "max_file_size_mb": self.max_file_size_mb,
@@ -176,15 +176,15 @@ class ContentExtractionResult:
 
     file_path: str
     content_type: str
-    encoding: Optional[str]
+    encoding: str | None
     text_content: str
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
     extraction_time_ms: float
     content_hash: str
-    error_message: Optional[str] = None
-    warnings: List[str] = field(default_factory=list)
+    error_message: str | None = None
+    warnings: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for storage."""
         return {
             "file_path": self.file_path,
@@ -209,14 +209,12 @@ class ContentExtractor(ABC):
     @abstractmethod
     def can_extract(self, file_path: str, mime_type: str) -> bool:
         """Check if this extractor can handle the file."""
-        pass
 
     @abstractmethod
     def extract_content(
         self, file_path: str, config: ContentExtractorConfig
     ) -> ContentExtractionResult:
         """Extract content from the file."""
-        pass
 
 
 class TextContentExtractor(ContentExtractor):
@@ -295,9 +293,7 @@ class TextContentExtractor(ContentExtractor):
 
         except Exception as e:
             extraction_time = (time.time() - start_time) * 1000
-            self.logger.error(
-                f"Content extraction failed for {file_path}: {str(e)}"
-            )
+            self.logger.exception(f'Content extraction failed for {file_path}')
 
             return ContentExtractionResult(
                 file_path=file_path,
@@ -330,13 +326,13 @@ class TextContentExtractor(ContentExtractor):
 
             # Use detected encoding if confidence is high enough
             if confidence > 0.7 and detected_encoding:
-                return detected_encoding
+                return str(detected_encoding)
             else:
                 return config.fallback_encoding
 
         except Exception as e:
             self.logger.warning(
-                f"Encoding detection failed for {file_path}: {str(e)}"
+                f"Encoding detection failed for {file_path}: {e!s}", exc_info=True
             )
             return config.fallback_encoding
 
@@ -364,16 +360,16 @@ class TextContentExtractor(ContentExtractor):
 
             try:
                 return raw_content.decode(encoding, errors="replace")
-            except Exception:
+            except (LookupError, UnicodeError):
                 return raw_content.decode(
                     config.fallback_encoding, errors="replace"
                 )
 
     def _extract_text_metadata(
         self, content: str, file_path: Path
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Extract metadata from text content."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         # Basic statistics
         metadata["character_count"] = len(content)
@@ -399,16 +395,16 @@ class TextContentExtractor(ContentExtractor):
 
         return metadata
 
-    def _extract_python_imports(self, content: str) -> List[str]:
+    def _extract_python_imports(self, content: str) -> list[str]:
         """Extract Python import statements."""
         imports = []
         for line in content.split("\n")[:100]:  # Check first 100 lines
             line = line.strip()
-            if line.startswith("import ") or line.startswith("from "):
+            if line.startswith(("import ", "from ")):
                 imports.append(line)
         return imports
 
-    def _extract_html_title(self, content: str) -> Optional[str]:
+    def _extract_html_title(self, content: str) -> str | None:
         """Extract HTML title."""
         try:
             match = re.search(
@@ -417,7 +413,7 @@ class TextContentExtractor(ContentExtractor):
                 re.IGNORECASE | re.DOTALL,
             )
             return match.group(1).strip() if match else None
-        except Exception:
+        except (re.error, TypeError):
             return None
 
     def _validate_json(self, content: str) -> bool:
@@ -427,7 +423,7 @@ class TextContentExtractor(ContentExtractor):
 
             json.loads(content)
             return True
-        except Exception:
+        except (ValueError, RecursionError):
             return False
 
 
@@ -476,9 +472,7 @@ class BinaryContentExtractor(ContentExtractor):
 
         except Exception as e:
             extraction_time = (time.time() - start_time) * 1000
-            self.logger.error(
-                f"Binary metadata extraction failed for {file_path}: {str(e)}"
-            )
+            self.logger.exception(f'Binary metadata extraction failed for {file_path}')
 
             return ContentExtractionResult(
                 file_path=file_path,
@@ -491,7 +485,7 @@ class BinaryContentExtractor(ContentExtractor):
                 error_message=str(e),
             )
 
-    def _extract_file_metadata(self, file_path: Path) -> Dict[str, Any]:
+    def _extract_file_metadata(self, file_path: Path) -> dict[str, Any]:
         """Extract metadata from file system."""
         try:
             stat = file_path.stat()
@@ -513,11 +507,16 @@ class BinaryContentExtractor(ContentExtractor):
                     file_type = magic.from_file(str(file_path))
                     metadata["magic_type"] = file_type
                 except Exception as e:
+                    self.logger.debug(
+                        "Magic type detection failed for %s",
+                        file_path,
+                        exc_info=True,
+                    )
                     metadata["magic_error"] = str(e)
 
             return metadata
 
-        except Exception as e:
+        except (OSError, ValueError) as e:
             return {"metadata_error": str(e)}
 
     def _calculate_file_hash(
@@ -530,7 +529,7 @@ class BinaryContentExtractor(ContentExtractor):
                 for chunk in iter(lambda: f.read(chunk_size), b""):
                     hasher.update(chunk)
             return hasher.hexdigest()[:16]  # Truncated for storage efficiency
-        except Exception:
+        except OSError:
             return ""
 
 
@@ -541,9 +540,9 @@ class ContentIndexManager:
         self,
         index_path: str,
         indexing_strategy: ContentIndexingStrategy = ContentIndexingStrategy.HYBRID,
-        extractor_config: Optional[ContentExtractorConfig] = None,
-        validator_allowed_types: Optional[Iterable[str]] = None,
-        validator_mode: Optional[str] = None,
+        extractor_config: ContentExtractorConfig | None = None,
+        validator_allowed_types: Iterable[str] | None = None,
+        validator_mode: str | None = None,
     ):
         """
         Initialize content index manager.
@@ -557,12 +556,20 @@ class ContentIndexManager:
         self.indexing_strategy = indexing_strategy
         self.extractor_config = extractor_config or ContentExtractorConfig()
 
-        policy: Optional[Dict[str, Any]] = None
+        policy: dict[str, Any] | None = None
         try:
-            policy = get_config_manager().get_validator_policy(
-                VALIDATOR_WORKFLOW_NAME
+            # ``get_validator_policy`` is optional on the config manager;
+            # older/newer managers may not provide it.
+            get_policy = getattr(
+                get_config_manager(), "get_validator_policy", None
             )
+            if callable(get_policy):
+                loaded = get_policy(VALIDATOR_WORKFLOW_NAME)
+                policy = loaded if isinstance(loaded, dict) else None
         except Exception:
+            logging.getLogger("RFU.ContentIndexManager").debug(
+                "Validator policy unavailable", exc_info=True
+            )
             policy = None
 
         if validator_allowed_types is None:
@@ -587,7 +594,7 @@ class ContentIndexManager:
         else:
             resolved_mode = validator_mode
 
-        self.validator_mode = resolved_mode
+        self.validator_mode = str(resolved_mode)
         self.validator_workflow = (
             policy.get("workflow")
             if policy and policy.get("workflow")
@@ -598,7 +605,7 @@ class ContentIndexManager:
         self.index_path.mkdir(parents=True, exist_ok=True)
 
         # Initialize extractors
-        self.extractors: List[ContentExtractor] = [
+        self.extractors: list[ContentExtractor] = [
             TextContentExtractor(),
             BinaryContentExtractor(),  # Fallback extractor
         ]
@@ -638,7 +645,7 @@ class ContentIndexManager:
         self._init_sqlite_backend()
 
         # Whoosh backend (if available)
-        self.whoosh_index = None
+        self.whoosh_index: Any = None
         if WHOOSH_AVAILABLE:
             self._init_whoosh_backend()
 
@@ -715,11 +722,11 @@ class ContentIndexManager:
 
         except Exception as e:
             self.logger.warning(
-                f"Failed to initialize Whoosh backend: {str(e)}"
+                f"Failed to initialize Whoosh backend: {e!s}", exc_info=True
             )
             self.whoosh_index = None
 
-    def _validate_for_index(self, file_path: str) -> Optional[ValidationResult]:
+    def _validate_for_index(self, file_path: str) -> ValidationResult | None:
         """Run centralized validator for the supplied file."""
         try:
             return validate_file_type(
@@ -728,13 +735,8 @@ class ContentIndexManager:
                 mode=self.validator_mode,
                 workflow=self.validator_workflow,
             )
-        except Exception as exc:
-            self.logger.error(
-                "Validator execution failed for %s: %s",
-                file_path,
-                exc,
-                exc_info=True,
-            )
+        except Exception:
+            self.logger.exception('Validator execution failed for %s', file_path)
             return None
 
     def _increment_validator_stats(self, validation: ValidationResult) -> None:
@@ -768,9 +770,9 @@ class ContentIndexManager:
                     warnings=["File skipped due to indexing strategy"],
                 )
 
-            validation: Optional[ValidationResult] = None
-            validator_metadata: Optional[Dict[str, Any]] = None
-            validator_warnings: List[str] = []
+            validation: ValidationResult | None = None
+            validator_metadata: dict[str, Any] | None = None
+            validator_warnings: list[str] = []
 
             if file_info.is_file:
                 validation = self._validate_for_index(file_info.path)
@@ -805,11 +807,7 @@ class ContentIndexManager:
 
                     if validation.action == "warn":
                         validator_warnings.append(
-                            "Validator warning (%s): %s"
-                            % (
-                                validation.detection.detected_type,
-                                validation.reason,
-                            )
+                            f"Validator warning ({validation.detection.detected_type}): {validation.reason}"
                         )
                         dispatch_validator_result(
                             validation, workflow=self.validator_workflow
@@ -846,8 +844,8 @@ class ContentIndexManager:
             return result
 
     def index_files_batch(
-        self, file_infos: List[FileInfo]
-    ) -> List[ContentExtractionResult]:
+        self, file_infos: list[FileInfo]
+    ) -> list[ContentExtractionResult]:
         """
         Index multiple files concurrently.
 
@@ -882,9 +880,7 @@ class ContentIndexManager:
                     results.append(result)
                 except Exception as e:
                     file_info = future_to_file[future]
-                    self.logger.error(
-                        f"Failed to index {file_info.path}: {str(e)}"
-                    )
+                    self.logger.exception(f'Failed to index {file_info.path}')
 
                     error_result = ContentExtractionResult(
                         file_path=file_info.path,
@@ -903,9 +899,9 @@ class ContentIndexManager:
     def search_content(
         self,
         query: str,
-        content_types: Optional[List[str]] = None,
+        content_types: list[str] | None = None,
         max_results: int = 100,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Search indexed content.
 
@@ -923,7 +919,7 @@ class ContentIndexManager:
                 return self._search_whoosh(query, content_types, max_results)
             except Exception as e:
                 self.logger.warning(
-                    f"Whoosh search failed, falling back to SQLite: {str(e)}"
+                    f"Whoosh search failed, falling back to SQLite: {e!s}", exc_info=True
                 )
 
         # Fallback to SQLite FTS
@@ -1028,8 +1024,8 @@ class ContentIndexManager:
             conn.commit()
             conn.close()
 
-        except Exception as e:
-            self.logger.error(f"Failed to store content in SQLite: {str(e)}")
+        except Exception:
+            self.logger.exception('Failed to store content in SQLite')
 
     def _store_whoosh(self, result: ContentExtractionResult) -> None:
         """Store result in Whoosh backend."""
@@ -1048,12 +1044,12 @@ class ContentIndexManager:
 
             writer.commit()
 
-        except Exception as e:
-            self.logger.error(f"Failed to store content in Whoosh: {str(e)}")
+        except Exception:
+            self.logger.exception('Failed to store content in Whoosh')
 
     def _search_whoosh(
-        self, query: str, content_types: Optional[List[str]], max_results: int
-    ) -> List[Dict[str, Any]]:
+        self, query: str, content_types: list[str] | None, max_results: int
+    ) -> list[dict[str, Any]]:
         """Search using Whoosh backend."""
         results = []
 
@@ -1089,18 +1085,18 @@ class ContentIndexManager:
             searcher.close()
 
         except Exception as e:
-            self.logger.error(f"Whoosh search error: {str(e)}")
+            self.logger.exception('Whoosh search error')
             raise SearchException(
-                f"Content search failed: {str(e)}",
+                f"Content search failed: {e!s}",
                 search_query=query,
                 error_code="CONTENT_SEARCH_ERROR",
-            )
+            ) from e
 
         return results
 
     def _search_sqlite_fts(
-        self, query: str, content_types: Optional[List[str]], max_results: int
-    ) -> List[Dict[str, Any]]:
+        self, query: str, content_types: list[str] | None, max_results: int
+    ) -> list[dict[str, Any]]:
         """Search using SQLite FTS backend."""
         results = []
 
@@ -1110,7 +1106,7 @@ class ContentIndexManager:
 
             # Build query
             sql_query = "SELECT * FROM content_fts WHERE content_fts MATCH ?"
-            params = [query]
+            params: list[Any] = [query]
 
             if content_types:
                 placeholders = ",".join("?" * len(content_types))
@@ -1137,12 +1133,12 @@ class ContentIndexManager:
             conn.close()
 
         except Exception as e:
-            self.logger.error(f"SQLite FTS search error: {str(e)}")
+            self.logger.exception('SQLite FTS search error')
             raise SearchException(
-                f"Content search failed: {str(e)}",
+                f"Content search failed: {e!s}",
                 search_query=query,
                 error_code="CONTENT_SEARCH_ERROR",
-            )
+            ) from e
 
         return results
 
@@ -1161,7 +1157,7 @@ class ContentIndexManager:
             "total_extraction_time_ms"
         ] += result.extraction_time_ms
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get content indexing statistics."""
         stats = self.extraction_stats.copy()
 
@@ -1184,8 +1180,8 @@ class ContentIndexManager:
 
             conn.close()
 
-        except Exception as e:
-            self.logger.error(f"Failed to get statistics: {str(e)}")
+        except Exception:
+            self.logger.exception('Failed to get statistics')
 
         # Average extraction time
         if stats["total_files"] > 0:
@@ -1211,8 +1207,8 @@ class ContentIndexManager:
 
             self.logger.info("Content index optimization completed")
 
-        except Exception as e:
-            self.logger.error(f"Index optimization failed: {str(e)}")
+        except Exception:
+            self.logger.exception('Index optimization failed')
 
     def clear_index(self) -> None:
         """Clear all indexed content."""
@@ -1242,5 +1238,5 @@ class ContentIndexManager:
 
                 self.logger.info("Content index cleared successfully")
 
-            except Exception as e:
-                self.logger.error(f"Failed to clear content index: {str(e)}")
+            except Exception:
+                self.logger.exception('Failed to clear content index')

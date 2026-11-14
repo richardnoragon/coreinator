@@ -148,7 +148,7 @@ def test_gui_initialization():
         # Create QApplication if it doesn't exist
         app = QApplication.instance()
         if app is None:
-            app = QApplication(sys.argv)
+            app = (QApplication.instance() or QApplication(sys.argv))
 
         # Initialize GUI
         editor = ImageMetadataEditor()
@@ -193,7 +193,7 @@ def test_integration_components():
         # Create QApplication if it doesn't exist
         app = QApplication.instance()
         if app is None:
-            app = QApplication(sys.argv)
+            app = (QApplication.instance() or QApplication(sys.argv))
 
         editor = ImageMetadataEditor()
 

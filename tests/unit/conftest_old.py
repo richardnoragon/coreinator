@@ -623,7 +623,7 @@ def test_execution_timer():        yield from _walk(path)
 
     print(f"\nTest execution time: {execution_time.total_seconds():.3f} s")    if not QApplication.instance():
 
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
 
     else:
 

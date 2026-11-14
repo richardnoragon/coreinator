@@ -36,7 +36,6 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 
 # Add the source directory to path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 try:
     from src.tools.network.network_connectivity_complex.core.security_validator import (
@@ -516,7 +515,8 @@ class TestScanTargetValidation:
         
         result = validator.validate_scan_target("8.8.8.8")
         assert isinstance(result, ValidationResponse)
-        assert result.details["target"] == "8.8.8.8" or "ip" in result.details
+        assert result.result == ValidationResult.ALLOWED
+        assert result.details["ip"] == "8.8.8.8"
     
     def test_validate_domain_scan_target(self):
         """Test validation of domain scan targets."""

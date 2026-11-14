@@ -16,8 +16,10 @@ def install_undo_history(window, stack, *, tool_id):
             menu.removeAction(action)
             action.setShortcut("")
     undo = stack.createUndoAction(window, tr("Menu.EDIT_UNDO"))
-    undo.setShortcut("Ctrl+Z")
     redo = stack.createRedoAction(window, tr("Menu.EDIT_REDO"))
+    if undo is None or redo is None:
+        raise RuntimeError("QUndoStack could not create undo/redo actions")
+    undo.setShortcut("Ctrl+Z")
     redo.setShortcut("Ctrl+Shift+Z")
     menu.insertAction(menu.actions()[0] if menu.actions() else None, redo)
     menu.insertAction(redo, undo)

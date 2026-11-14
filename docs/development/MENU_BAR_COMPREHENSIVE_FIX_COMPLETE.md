@@ -80,7 +80,7 @@ We have now ensured menu bars for:
 ## Expected User Experience
 
 Users should now see:
-- **Complete menu bars** on all Richard's File Utilities tools
+- **Complete menu bars** on all Core-inator tools
 - **Consistent menu structure**: File, Edit, View, Tools, Help
 - **Standard keyboard shortcuts** working across all tools
 - **Professional appearance** matching standard desktop applications

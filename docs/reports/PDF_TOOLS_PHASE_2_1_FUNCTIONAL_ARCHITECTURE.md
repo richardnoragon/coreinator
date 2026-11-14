@@ -346,7 +346,7 @@ def calculate_signature_position(page_rect, position, size):
 ### Enhanced Parameter Dialogs
 
 #### **Common Dialog Features**
-- **Modern Styling**: Consistent with RFU hub theme
+- **Modern Styling**: Consistent with Core-inator hub theme
 - **Input Validation**: Real-time validation with visual feedback
 - **Preview Capabilities**: Visual previews where applicable
 - **Help System**: Tooltips and help buttons for complex options

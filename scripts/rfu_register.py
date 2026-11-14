@@ -1,4 +1,4 @@
-"""CLI helper for RFU self-registration workflows."""
+"""CLI helper for Core-inator self-registration workflows."""
 
 from __future__ import annotations
 

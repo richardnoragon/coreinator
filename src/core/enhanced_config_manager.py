@@ -10,7 +10,7 @@ import logging
 import shutil
 from pathlib import Path
 from threading import Lock
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 from .audit_trail import get_audit_trail
 
@@ -26,15 +26,16 @@ except ImportError:
 class EnhancedConfigManager:
     """Enhanced configuration manager with database backend."""
 
-    _instance = None
+    _instance: "EnhancedConfigManager | None" = None
     _lock = Lock()
+    _initialized: bool = False
 
     def __new__(cls):
         """Ensure singleton pattern."""
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
-                    cls._instance = super(EnhancedConfigManager, cls).__new__(cls)
+                    cls._instance = super().__new__(cls)
                     cls._instance._initialized = False
         return cls._instance
 
@@ -55,7 +56,7 @@ class EnhancedConfigManager:
         self.config_dir = Path("config")
         self.config_dir.mkdir(exist_ok=True)
         self.config_file = self.config_dir / "rfu_config.json"
-        self.config: Dict[str, Any] = {}
+        self.config: dict[str, Any] = {}
 
         # Initialize logger
         self.logger = logging.getLogger("RFU.EnhancedConfigManager")
@@ -69,8 +70,8 @@ class EnhancedConfigManager:
                 self.logger.info(
                     "Enhanced ConfigManager with database support initialized"
                 )
-            except Exception as e:
-                self.logger.error(f"Failed to initialize database: {e}")
+            except Exception:
+                self.logger.exception('Failed to initialize database')
                 self.use_database = False
 
         # Load file-based configuration (always needed for fallback)
@@ -109,8 +110,8 @@ class EnhancedConfigManager:
             # Perform migration
             self._migrate_from_file_to_database()
 
-        except Exception as e:
-            self.logger.error(f"Failed to check migration status: {e}")
+        except Exception:
+            self.logger.exception('Failed to check migration status')
             # Continue with file-based config as fallback
             self.use_database = False
 
@@ -125,8 +126,8 @@ class EnhancedConfigManager:
                 self.config = {}
                 self._ensure_default_sections()
                 self.save_config()
-        except Exception as e:
-            self.logger.error(f"Failed to load file configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to load file configuration')
             self.config = {}
 
     def _ensure_default_sections(self):
@@ -229,7 +230,7 @@ class EnhancedConfigManager:
             file_config = json.load(f)
 
         if not isinstance(file_config, dict):
-            raise ValueError("Invalid config file format")
+            raise TypeError("Invalid config file format")
 
         return file_config
 
@@ -248,8 +249,8 @@ class EnhancedConfigManager:
             try:
                 self._store_setting_in_database(section, key, value)
                 count += 1
-            except Exception as e:
-                self.logger.error(f"Failed to migrate {section}.{key}: {e}")
+            except Exception:
+                self.logger.exception(f'Failed to migrate {section}.{key}')
         return count
 
     def _finalize_migration(self, migration_count):
@@ -361,8 +362,12 @@ class EnhancedConfigManager:
                     query, ("general", "auto_save_config")
                 )
                 if result:
-                    value_str, value_type = result[0]
-                    return self._convert_value_from_storage(value_str, value_type)
+                    row = result[0]
+                    return bool(
+                        self._convert_value_from_storage(
+                            row["value"], row["value_type"]
+                        )
+                    )
                 return True  # Default value
             else:
                 # Direct config access without get_setting call
@@ -370,14 +375,14 @@ class EnhancedConfigManager:
                     "general" in self.config
                     and "auto_save_config" in self.config["general"]
                 ):
-                    return self.config["general"]["auto_save_config"]
+                    return bool(self.config["general"]["auto_save_config"])
                 return True  # Default value
         except Exception as e:
-            self.logger.warning(f"Error checking auto_save setting: {e}")
+            self.logger.warning(f"Error checking auto_save setting: {e}", exc_info=True)
             return True  # Safe default
 
     def get_setting(
-        self, section: str, key: Optional[str] = None, default: Any = None
+        self, section: str, key: str | None = None, default: Any = None
     ) -> Any:
         """Get a configuration setting with recursion protection."""
         if not self._increment_recursion_depth():
@@ -390,14 +395,14 @@ class EnhancedConfigManager:
             else:
                 return self._get_setting_from_file(section, key, default)
 
-        except Exception as e:
-            self.logger.error(f"Error getting setting {section}.{key}: {e}")
+        except Exception:
+            self.logger.exception(f'Error getting setting {section}.{key}')
             return default
         finally:
             self._decrement_recursion_depth()
 
     def _get_setting_from_database(
-        self, section: str, key: Optional[str], default: Any
+        self, section: str, key: str | None, default: Any
     ) -> Any:
         """Get setting from database storage."""
         if key is None:
@@ -429,7 +434,7 @@ class EnhancedConfigManager:
         return default
 
     def _get_setting_from_file(
-        self, section: str, key: Optional[str], default: Any
+        self, section: str, key: str | None, default: Any
     ) -> Any:
         """Get setting from file storage."""
         if section not in self.config:
@@ -483,7 +488,7 @@ class EnhancedConfigManager:
                 return True
 
         except Exception as e:
-            self.logger.error(f"Error setting {section}.{key}: {e}")
+            self.logger.exception(f'Error setting {section}.{key}')
             self.audit_trail.log_security_operation(
                 "config_update_failed",
                 status="error",
@@ -533,7 +538,7 @@ class EnhancedConfigManager:
                 return False
 
         except Exception as e:
-            self.logger.error(f"Error removing {section}.{key}: {e}")
+            self.logger.exception(f'Error removing {section}.{key}')
             self.audit_trail.log_security_operation(
                 "config_remove_failed",
                 status="error",
@@ -544,9 +549,10 @@ class EnhancedConfigManager:
         finally:
             self._decrement_recursion_depth()
 
-    def get_section(self, section: str) -> Dict[str, Any]:
+    def get_section(self, section: str) -> dict[str, Any]:
         """Get an entire configuration section."""
-        return self.get_setting(section, None, {})
+        section_values = self.get_setting(section, None, {})
+        return section_values if isinstance(section_values, dict) else {}
 
     def save_config(self) -> bool:
         """Save configuration (only needed for file-based fallback)."""
@@ -564,7 +570,7 @@ class EnhancedConfigManager:
                 )
                 return True
             except Exception as e:
-                self.logger.error(f"Failed to save file configuration: {e}")
+                self.logger.exception('Failed to save file configuration')
                 self.audit_trail.log_security_operation(
                     "config_save_failed",
                     status="error",
@@ -574,7 +580,7 @@ class EnhancedConfigManager:
                 return False
         return True  # Database saves automatically
 
-    def export_config(self, export_path: Union[str, Path]) -> bool:
+    def export_config(self, export_path: str | Path) -> bool:
         """Export configuration to a file."""
         try:
             export_file = Path(export_path)
@@ -588,7 +594,7 @@ class EnhancedConfigManager:
                 )
                 results = self.db_manager.execute_query(query)
 
-                config_data = {}
+                config_data: dict[str, dict[str, Any]] = {}
                 for row in results:
                     section = row["section"]
                     key = row["key"]
@@ -618,7 +624,7 @@ class EnhancedConfigManager:
             return True
 
         except Exception as e:
-            self.logger.error(f"Failed to export configuration: {e}")
+            self.logger.exception('Failed to export configuration')
             self.audit_trail.log_security_operation(
                 "config_export_failed",
                 status="error",
@@ -627,9 +633,9 @@ class EnhancedConfigManager:
             )
             return False
 
-    def get_config_info(self) -> Dict[str, Any]:
+    def get_config_info(self) -> dict[str, Any]:
         """Get information about the configuration system."""
-        info = {
+        info: dict[str, Any] = {
             "backend": "database" if self.use_database else "file",
             "migrated_to_database": self._migrated_to_db,
         }

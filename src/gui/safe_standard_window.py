@@ -5,20 +5,16 @@ This module provides a safe, dependency-free StandardWindow implementation
 that can be used when the full theme system is not available.
 """
 
-import os
-import sys
+import logging
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QIcon, QKeySequence
+from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (
     QAction,
     QFileDialog,
     QGroupBox,
-    QHBoxLayout,
     QLabel,
     QMainWindow,
-    QMenu,
-    QMenuBar,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -29,13 +25,15 @@ from PyQt5.QtWidgets import (
 
 from src.gui.themes import token
 
+logger = logging.getLogger(__name__)
+
 
 class SafeStandardWindow(QMainWindow):
     """Safe StandardWindow implementation without external dependencies."""
 
     def __init__(
         self,
-        title="Richard's File Utilities",
+        title="coreinator",
         window_type="utility",
         parent=None,
     ):
@@ -73,6 +71,8 @@ class SafeStandardWindow(QMainWindow):
         """Create basic menu bar."""
         try:
             menubar = self.menuBar()
+            if menubar is None:
+                return
 
             # File menu
             file_menu = menubar.addMenu("&File")
@@ -80,18 +80,25 @@ class SafeStandardWindow(QMainWindow):
             # Exit action
             exit_action = QAction("E&xit", self)
             exit_action.setShortcut(QKeySequence("Ctrl+Q"))
-            exit_action.triggered.connect(self.close)
-            file_menu.addAction(exit_action)
+            exit_action.triggered.connect(self._close_from_action)
+            if file_menu is not None:
+                file_menu.addAction(exit_action)
 
             # Help menu
             help_menu = menubar.addMenu("&Help")
 
             about_action = QAction("&About", self)
             about_action.triggered.connect(self._show_about)
-            help_menu.addAction(about_action)
+            if help_menu is not None:
+                help_menu.addAction(about_action)
 
         except Exception as e:
+            logger.debug("Menu bar creation failed", exc_info=True)
             print(f"Error creating menu bar: {e}")
+
+    def _close_from_action(self) -> None:
+        """Close the window from a menu action (signal slots must return None)."""
+        self.close()
 
     def _create_status_bar(self):
         """Create standard status bar."""
@@ -102,12 +109,12 @@ class SafeStandardWindow(QMainWindow):
     def _apply_basic_styling(self):
         """Apply basic styling without external dependencies."""
         self.setStyleSheet(
-            """
-            QMainWindow {
+            f"""
+            QMainWindow {{
                 background-color: {token('window_background')};
                 color: {token('text_primary')};
-            }
-            QPushButton {
+            }}
+            QPushButton {{
                 background-color: {token('accent')};
                 color: white;
                 border: none;
@@ -115,46 +122,47 @@ class SafeStandardWindow(QMainWindow):
                 padding: 8px 16px;
                 font-weight: bold;
                 min-height: 30px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('button_primary_hover')};
-            }
-            QPushButton:pressed {
+            }}
+            QPushButton:pressed {{
                 background-color: {token('button_primary_pressed')};
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:disabled {{
                 background-color: {token('text_disabled')};
-            }
-            QLabel {
+            }}
+            QLabel {{
                 color: {token('text_primary')};
-            }
-            QGroupBox {
+            }}
+            QGroupBox {{
                 font-weight: bold;
                 border: 2px solid {token('secondary')};
                 border-radius: 5px;
                 margin-top: 10px;
                 padding-top: 10px;
-            }
-            QGroupBox::title {
+            }}
+            QGroupBox::title {{
                 subcontrol-origin: margin;
                 left: 10px;
                 padding: 0 5px 0 5px;
-            }
+            }}
         """
         )
 
     def ensure_menu_bar(self):
         """Ensure menu bar exists - safe fallback method."""
-        if not self.menuBar() or not self.menuBar().actions():
+        menubar = self.menuBar()
+        if menubar is None or not menubar.actions():
             self._create_menu_bar()
 
     def create_header(self, text):
         """Create a standard header label."""
         header = QLabel(text)
-        header.setAlignment(Qt.AlignCenter)
+        header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
                 font-size: 16px;
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -162,7 +170,7 @@ class SafeStandardWindow(QMainWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         return header
@@ -184,17 +192,17 @@ class SafeStandardWindow(QMainWindow):
         """Create a standard progress bar."""
         progress = QProgressBar()
         progress.setStyleSheet(
-            """
-            QProgressBar {
+            f"""
+            QProgressBar {{
                 border: 1px solid {token('text_disabled')};
                 border-radius: 4px;
                 text-align: center;
                 background-color: {token('dialog_background')};
-            }
-            QProgressBar::chunk {
+            }}
+            QProgressBar::chunk {{
                 background-color: {token('accent')};
                 border-radius: 3px;
-            }
+            }}
         """
         )
         return progress
@@ -233,7 +241,7 @@ class SafeStandardWindow(QMainWindow):
             self,
             "About",
             f"{self.title}\n\n"
-            "Part of Richard's File Utilities\n"
+            "Part of coreinator\n"
             "© 2025 Richard Noragon",
         )
 
@@ -254,5 +262,6 @@ class SafeStandardWindow(QMainWindow):
 
     def refresh_view(self):
         """Refresh the current view - safe fallback."""
-        if hasattr(self, "statusBar"):
-            self.statusBar().showMessage("Refreshed", 2000)
+        status_bar = self.statusBar() if hasattr(self, "statusBar") else None
+        if status_bar is not None:
+            status_bar.showMessage("Refreshed", 2000)

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import secrets
 import string
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from src.core.auth.models.user_account import (
     AccountStatus,
@@ -20,7 +21,7 @@ from src.core.auth.security.password_hasher import PasswordHasher
 # ---------------------------------------------------------------------------
 # Protected account definitions
 # ---------------------------------------------------------------------------
-PROTECTED_ACCOUNTS: List[Dict[str, Any]] = [
+PROTECTED_ACCOUNTS: list[dict[str, Any]] = [
     {
         "username": "rfu_dev_always",
         "role": UserRole.DEV,
@@ -62,7 +63,7 @@ class CreatedAccount:
     username: str
     role: UserRole
     account_type: str
-    temporary_password: Optional[str] = None
+    temporary_password: str | None = None
     password_displayed: bool = False
 
 
@@ -71,21 +72,21 @@ class BootstrapResult:
     """Result from a bootstrap operation."""
 
     success: bool
-    accounts_created: List[CreatedAccount] = field(default_factory=list)
-    accounts_existing: List[str] = field(default_factory=list)
-    credentials_file: Optional[str] = None
+    accounts_created: list[CreatedAccount] = field(default_factory=list)
+    accounts_existing: list[str] = field(default_factory=list)
+    credentials_file: str | None = None
     console_output_shown: bool = False
-    error: Optional[str] = None
+    error: str | None = None
 
     @classmethod
     def completed(
         cls,
         *,
-        accounts_created: List[CreatedAccount],
-        accounts_existing: List[str],
-        credentials_file: Optional[str] = None,
+        accounts_created: list[CreatedAccount],
+        accounts_existing: list[str],
+        credentials_file: str | None = None,
         console_output_shown: bool = False,
-    ) -> "BootstrapResult":
+    ) -> BootstrapResult:
         return cls(
             success=True,
             accounts_created=accounts_created,
@@ -95,7 +96,7 @@ class BootstrapResult:
         )
 
     @classmethod
-    def failed(cls, error: str) -> "BootstrapResult":
+    def failed(cls, error: str) -> BootstrapResult:
         return cls(
             success=False,
             error=error,
@@ -115,8 +116,8 @@ class AccountBootstrapService:
         self,
         *,
         user_repository: Any = None,
-        credentials_dir: Optional[Path] = None,
-        clock: Optional[Callable[[], datetime]] = None,
+        credentials_dir: Path | None = None,
+        clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._repo = user_repository
         self._credentials_dir = credentials_dir
@@ -142,8 +143,8 @@ class AccountBootstrapService:
             )
 
         now = self._clock()
-        accounts_created: List[CreatedAccount] = []
-        accounts_existing: List[str] = []
+        accounts_created: list[CreatedAccount] = []
+        accounts_existing: list[str] = []
 
         for defn in PROTECTED_ACCOUNTS:
             username: str = defn["username"]
@@ -181,7 +182,7 @@ class AccountBootstrapService:
                 )
             )
 
-        credentials_file: Optional[str] = None
+        credentials_file: str | None = None
         if export_credentials and accounts_created and self._credentials_dir:
             credentials_file = self._export_credentials(accounts_created)
 
@@ -192,7 +193,7 @@ class AccountBootstrapService:
             console_output_shown=show_console,
         )
 
-    def get_protected_account_list(self) -> List[Dict[str, Any]]:
+    def get_protected_account_list(self) -> list[dict[str, Any]]:
         """Return metadata about all four protected account definitions."""
         return [
             {
@@ -203,7 +204,7 @@ class AccountBootstrapService:
             for d in PROTECTED_ACCOUNTS
         ]
 
-    def verify_protected_accounts_exist(self) -> Dict[str, Any]:
+    def verify_protected_accounts_exist(self) -> dict[str, Any]:
         """Check which protected accounts exist in the repository."""
         if self._repo is None:
             return {
@@ -235,7 +236,7 @@ class AccountBootstrapService:
         username: str,
         show_console: bool = True,
         export_credential: bool = True,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Rotate credentials for a break-glass account."""
         if self._repo is None:
             return {"success": False, "error": "Repository not configured"}
@@ -258,7 +259,7 @@ class AccountBootstrapService:
         account.reset_required = True
         self._repo.upsert(account)
 
-        credentials_file: Optional[str] = None
+        credentials_file: str | None = None
         if export_credential and self._credentials_dir:
             rotated = CreatedAccount(
                 username=username,
@@ -289,8 +290,8 @@ class AccountBootstrapService:
 
     def _export_credentials(
         self,
-        accounts: List[CreatedAccount],
-    ) -> Optional[str]:
+        accounts: list[CreatedAccount],
+    ) -> str | None:
         if self._credentials_dir is None:
             return None
         cred_dir = Path(self._credentials_dir)

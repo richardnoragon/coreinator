@@ -1,4 +1,4 @@
-"""RFU file splitter package.
+"""coreinator file splitter package.
 
 This package consolidates the legacy ``src.tools.file_operations.splitter``
 module into the enhanced ``file_splitter`` toolkit. It exposes the GUI entry
@@ -23,12 +23,12 @@ FileSplitterGUI = FileSplitJoinGUI
 
 __all__ = [
     "FileSplitJoinGUI",
-    "FileSplitterGUI",
-    "FileSplitterLogic",
-    "FileSplitterError",
-    "FileSplitterValidationError",
-    "FileSplitterIOError",
-    "FileSplitterSecurityError",
     "FileSplitterConfig",
+    "FileSplitterError",
+    "FileSplitterGUI",
+    "FileSplitterIOError",
+    "FileSplitterLogic",
+    "FileSplitterSecurityError",
+    "FileSplitterValidationError",
     "get_file_splitter_logger",
 ]

@@ -1,14 +1,14 @@
-# RFU Hub Overview - Your Command Center
+# Core-inator Hub Overview - Your Command Center
 
 > **Navigation**: [Main Hub](README.md) → [Getting Started](GETTING_STARTED.md) → **Hub Overview**
 > **Persona Fit**: All Users | **Complexity**: Beginner | **Time**: 3-5 minutes
-> **Prerequisites**: RFU installed and launched
+> **Prerequisites**: Core-inator installed and launched
 
-The RFU Hub is your mission control for all file operations. Master this interface in 5 minutes and you'll navigate RFU like a pro. This guide shows you exactly what you need to know to be productive immediately.
+The Core-inator Hub is your mission control for all file operations. Master this interface in 5 minutes and you'll navigate Core-inator like a pro. This guide shows you exactly what you need to know to be productive immediately.
 
 ## 🎯 **Hub Essentials: What You Need to Know**
 
-[SCREENSHOT: hub_main_annotated - RFU Hub main window with numbered callouts highlighting the four essential areas users need to master]
+[SCREENSHOT: hub_main_annotated - Core-inator Hub main window with numbered callouts highlighting the four essential areas users need to master]
 
 ### 🔝 **Tool Category Tabs** (Your Navigation)
 
@@ -37,10 +37,10 @@ Each tool card shows everything you need:
 
 [SCREENSHOT: status_bar_simplified - Clean status bar showing essential information: current status, resource usage, and help links]
 
-Shows what RFU is doing right now:
+Shows what Core-inator is doing right now:
 
 - **Current Status**: "Ready" or "Working on [task]"
-- **Resource Usage**: How much memory RFU is using
+- **Resource Usage**: How much memory Core-inator is using
 - **Quick Help**: One-click access to help
 
 ### 📋 **Menu Bar** (Your Advanced Options)
@@ -55,7 +55,7 @@ File
 ├── 💾 Export Configuration...     # Save current settings
 ├── ⚙️ Preferences...             # Global application settings
 ├── ────────────────────────────
-└── 🚪 Exit                       # Close RFU
+└── 🚪 Exit                       # Close Core-inator
 ```
 
 #### Security Menu
@@ -84,7 +84,7 @@ Help
 ├── 💬 Community & Support...     # GitHub discussions
 ├── 📝 Report Issue...            # Bug reporting
 ├── ────────────────────────────
-└── ℹ️ About RFU...              # Version and credits
+└── ℹ️ About Core-inator...              # Version and credits
 ```
 
 ## 🗂️ **Tool Categories Quick Reference**
@@ -227,7 +227,7 @@ Master these shortcuts for efficient navigation:
 | `Ctrl+Shift+S` | Open Security Preferences |
 | `Ctrl+,` | Open Preferences |
 | `F1` | Open Help |
-| `Ctrl+Q` | Quit RFU |
+| `Ctrl+Q` | Quit Core-inator |
 | `Alt+F4` | Close current tool window |
 
 ### Tool Management
@@ -251,7 +251,7 @@ Master these shortcuts for efficient navigation:
 
 ## Status Indicators and What They Mean
 
-Understanding status indicators helps you monitor RFU's health:
+Understanding status indicators helps you monitor Core-inator's health:
 
 ### Tool Status Indicators
 
@@ -288,9 +288,9 @@ Understanding status indicators helps you monitor RFU's health:
 **Solutions**:
 
 1. **Reset layout**: File → Preferences → Reset Interface
-2. **Check permissions**: Ensure RFU can read configuration files
+2. **Check permissions**: Ensure Core-inator can read configuration files
 3. **Clear cache**: File → Preferences → Advanced → Clear Cache
-4. **Restart RFU**: Close completely and relaunch
+4. **Restart Core-inator**: Close completely and relaunch
 
 ### Tools Won't Launch
 
@@ -312,7 +312,7 @@ Understanding status indicators helps you monitor RFU's health:
 1. **Limit concurrent operations**: Preferences → Performance → Max Operations
 2. **Close unused tools**: File → Close All Tools
 3. **Check system resources**: Status bar → Resource monitor
-4. **Restart RFU**: Close and relaunch to clear memory
+4. **Restart Core-inator**: Close and relaunch to clear memory
 
 ### Interface Issues
 
@@ -368,4 +368,4 @@ Set up protection for your file operations:
 
 ---
 
-*Master the Hub, master RFU. You now have the knowledge to navigate efficiently and work productively.*
+*Master the Hub, master Core-inator. You now have the knowledge to navigate efficiently and work productively.*

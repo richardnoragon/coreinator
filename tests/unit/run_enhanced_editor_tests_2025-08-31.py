@@ -288,7 +288,7 @@ def generate_summary_report(result, execution_time, timestamp):
 
             "test_file": "test_enhanced_editor_2025-08-31.py",        "--json-report",        missing_packages = []
 
-            "target_module": "enhanced_editor.py",
+            "target_module": "src.tools.file_operations.enhanced_editor.enhanced_editor.py",
 
             "test_framework": "pytest",        "--json-report-file=tests/unit/result_enhanced_editor_2025-08-31.json",        for package in required_packages:
 
@@ -556,7 +556,7 @@ if __name__ == "__main__":
 
             "test_file": "test_enhanced_editor_2025-08-31.py",            self.end_time = datetime.datetime.now()
 
-            "target_module": "enhanced_editor.py",            execution_time = (self.end_time - self.start_time).total_seconds()
+            "target_module": "src.tools.file_operations.enhanced_editor.enhanced_editor.py",            execution_time = (self.end_time - self.start_time).total_seconds()
 
             "test_framework": "pytest",            
 

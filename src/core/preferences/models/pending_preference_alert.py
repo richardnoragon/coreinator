@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
-from typing import Any, Dict, Mapping
+from typing import Any
 
 from src.core.auth.models.utils import (
     datetime_to_iso,
@@ -40,10 +41,10 @@ class PendingPreferenceAlert:
     resolved_at: datetime | None = None
     resolved_by: str | None = None
     preference_snapshot_version: int | None = None
-    metadata: Dict[str, Any] | None = None
+    metadata: dict[str, Any] | None = None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> "PendingPreferenceAlert":
+    def from_row(cls, row: Mapping[str, Any]) -> PendingPreferenceAlert:
         return cls(
             alert_id=row["alert_id"],
             user_id=row["user_id"],
@@ -60,7 +61,7 @@ class PendingPreferenceAlert:
             metadata=json_to_dict(row.get("metadata")),
         )
 
-    def to_record(self) -> Dict[str, Any]:
+    def to_record(self) -> dict[str, Any]:
         return {
             "alert_id": self.alert_id,
             "user_id": self.user_id,
@@ -127,7 +128,7 @@ class PendingPreferenceAlert:
         if idx < len(order) - 1:
             self.severity = order[idx + 1]
 
-    def update_metadata(self, data: Dict[str, Any]) -> None:
+    def update_metadata(self, data: dict[str, Any]) -> None:
         merged = dict(self.metadata or {})
         merged.update(data)
         self.metadata = merged

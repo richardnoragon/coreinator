@@ -10,13 +10,13 @@
 
 ## Scope Delivered
 
-This pass documents the package-level architectural decomposition needed to make the RFU application consistent across shared runtime services, GUI entry points, and tool-specific modules. It covers the architectural contract that underpins launch resolution, tool registration, lifecycle tracking, and the shared application-state façade used by hub-style entry points.
+This pass documents the package-level architectural decomposition needed to make the Core-inator application consistent across shared runtime services, GUI entry points, and tool-specific modules. It covers the architectural contract that underpins launch resolution, tool registration, lifecycle tracking, and the shared application-state façade used by hub-style entry points.
 
 The work is scoped to the repo-wide package architecture, not just the active UI/preferences cluster, and it is documented alongside the architecture references already maintained in this repository.
 
 ## Clarification Decisions Applied
 
-- Package scope: full RFU application package architecture across core, GUI, tool, and utility layers.
+- Package scope: full Core-inator application package architecture across core, GUI, tool, and utility layers.
 - Documentation target: architecture docs plus an issue-linked architecture note in the docs set.
 - Repository boundary: repo-wide architecture package documentation, not limited to the current UI/preferences spec cluster.
 

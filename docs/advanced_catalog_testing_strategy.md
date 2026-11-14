@@ -263,7 +263,7 @@ class TestUIIntegration:
 # test_hub_integration.py
 class TestHubIntegration:
     def test_tool_registration(self):
-        """Test tool registration with RFU Hub."""
+        """Test tool registration with Core-inator Hub."""
         
     def test_progress_reporting_to_hub(self):
         """Test progress updates to hub."""

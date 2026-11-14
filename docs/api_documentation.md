@@ -1,8 +1,8 @@
-# RFU Hub Security Framework - API Documentation
+# Core-inator Hub Security Framework - API Documentation
 
 ## Overview
 
-The RFU Hub Security Framework provides comprehensive security capabilities for directory preference management, encryption, PII detection, audit logging, and access control. This documentation covers all public APIs across the security components implemented in Phases 1-3.
+The Core-inator Hub Security Framework provides comprehensive security capabilities for directory preference management, encryption, PII detection, audit logging, and access control. This documentation covers all public APIs across the security components implemented in Phases 1-3.
 
 ## Table of Contents
 

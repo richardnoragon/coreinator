@@ -1,10 +1,10 @@
 # 🧭 Bookmark Manager - User Guide
 
 ## Overview
-The Bookmark Manager is a comprehensive cross-platform bookmark management tool integrated into Richard's File Utilities. It provides a complete solution for organizing, importing, exporting, and managing web bookmarks with advanced features like tagging, search, and folder organization.
+The Bookmark Manager is a comprehensive cross-platform bookmark management tool integrated into Core-inator. It provides a complete solution for organizing, importing, exporting, and managing web bookmarks with advanced features like tagging, search, and folder organization.
 
 ## 🚀 How to Access
-1. Open Richard's File Utilities (`python main.py`)
+1. Open Core-inator (`python main.py`)
 2. Click on the **"Network Tools"** tab
 3. Click the **"Bookmark Manager"** button
 
@@ -165,5 +165,5 @@ For issues or questions about the Bookmark Manager:
 
 ---
 
-*Bookmark Manager v1.0 - Part of Richard's File Utilities*
+*Bookmark Manager v1.0 - Part of Core-inator*
 *Integrated into Network Tools tab for convenient access*

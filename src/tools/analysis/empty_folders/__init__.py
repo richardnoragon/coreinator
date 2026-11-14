@@ -1,26 +1,30 @@
 """Convenience exports for the Empty Folders analysis tool."""
 
-from importlib import import_module
+import logging
+from typing import Any
 
-_import_error = None
+logger = logging.getLogger(__name__)
+
+_import_error: Exception | None = None
+
+
+class _UnavailableEmptyFoldersGUI:
+    """Placeholder that surfaces the original import error when instantiated."""
+
+    def __init__(self, *args, **kwargs):
+        raise ImportError("The Empty Folders GUI could not be imported.") from _import_error
+
+
+EmptyFoldersGUI: type[Any]
 
 try:
-    _module = import_module(".empty_folders", package=__name__)
-    EmptyFoldersGUI = getattr(_module, "EmptyFoldersGUI")
+    from .empty_folders import EmptyFoldersGUI as _EmptyFoldersGUI
+
+    EmptyFoldersGUI = _EmptyFoldersGUI
 except Exception as exc:  # pragma: no cover - defensive guard
+    logger.warning("Empty Folders GUI import failed", exc_info=True)
     _import_error = exc
-    EmptyFoldersGUI = None
-
-
-if EmptyFoldersGUI is None:  # pragma: no cover - only used when imports fail
-
-    class EmptyFoldersGUI:
-        """Placeholder that surfaces the original import error when instantiated."""
-
-        def __init__(self, *args, **kwargs):
-            raise ImportError(
-                "The Empty Folders GUI could not be imported."
-            ) from _import_error
+    EmptyFoldersGUI = _UnavailableEmptyFoldersGUI
 
 
 __all__ = ["EmptyFoldersGUI"]

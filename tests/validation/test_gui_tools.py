@@ -62,7 +62,7 @@ def main():
         "Organization": [
             ("Organize Files", "organize.py"),
             ("Synchronize", "synchronization_backup/sync.py"),
-            ("Find Empty Folders", "empty_folders.py"),
+            ("Find Empty Folders", "src.tools.analysis.empty_folders.empty_folders.py"),
         ],
         "Analysis": [
             ("Analyze Size", "file_utilities_2/gui/size_analyzer_gui.py"),
@@ -74,7 +74,7 @@ def main():
             ("Encrypt/Decrypt", "en_and_decrypt.py"),
             ("Compress/Decompress", "compress_decompress.py"),
             ("Split/Join Files", "file_splitter_joiner.py"),
-            ("File Timestamps", "file_touch.py"),
+            ("File Timestamps", "src.tools.metadata.file_touch.file_touch.py"),
             ("Secure Delete", "secure_delete.py"),
         ],
         "Metadata": [
@@ -87,7 +87,7 @@ def main():
         "System": [("File Permissions", "permissions_editor.py")],
         "Administration": [
             ("Log Manager", "log_manager.py"),
-            ("Settings", "settings_dialog.py"),
+            ("Settings", "src.gui.settings_dialog.py"),
         ],
     }
 

@@ -8,7 +8,7 @@ from ...core.monitor_base import MonitorBase, AlertLevel
 from ...core.data_collector import get_data_collector
 from .health_analyzer import BatteryHealthAnalyzer
 from .cycle_tracker import ChargeCycleTracker
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class BatteryMonitor(MonitorBase):
@@ -146,20 +146,23 @@ class BatteryMonitor(MonitorBase):
             Dict containing battery monitoring data
         """
         try:
+            batteries: List[Dict[str, Any]] = []
+            summary: Dict[str, Any] = {
+                "total_batteries": 0,
+                "healthy_batteries": 0,
+                "warning_batteries": 0,
+                "critical_batteries": 0,
+                "charging_batteries": 0,
+                "average_health": 0.0,
+                "total_capacity_wh": 0.0,
+                "current_capacity_wh": 0.0,
+            }
+
             data = {
                 "timestamp": datetime.now().isoformat(),
-                "batteries": [],
+                "batteries": batteries,
                 "power_consumption": {},
-                "summary": {
-                    "total_batteries": 0,
-                    "healthy_batteries": 0,
-                    "warning_batteries": 0,
-                    "critical_batteries": 0,
-                    "charging_batteries": 0,
-                    "average_health": 0.0,
-                    "total_capacity_wh": 0.0,
-                    "current_capacity_wh": 0.0,
-                },
+                "summary": summary,
             }
 
             total_health = 0.0
@@ -170,7 +173,7 @@ class BatteryMonitor(MonitorBase):
                 try:
                     battery_data = self._collect_battery_data(battery_id)
                     if battery_data:
-                        data["batteries"].append(battery_data)
+                        batteries.append(battery_data)
 
                         # Update summary
                         health_percent = battery_data.get(
@@ -192,14 +195,14 @@ class BatteryMonitor(MonitorBase):
                             "health_status", "unknown"
                         )
                         if health_status == "healthy":
-                            data["summary"]["healthy_batteries"] += 1
+                            summary["healthy_batteries"] += 1
                         elif health_status == "warning":
-                            data["summary"]["warning_batteries"] += 1
+                            summary["warning_batteries"] += 1
                         elif health_status == "critical":
-                            data["summary"]["critical_batteries"] += 1
+                            summary["critical_batteries"] += 1
 
                         if battery_data.get("power_plugged", False):
-                            data["summary"]["charging_batteries"] += 1
+                            summary["charging_batteries"] += 1
 
                 except Exception as e:
                     self.logger.error(
@@ -208,13 +211,13 @@ class BatteryMonitor(MonitorBase):
                     continue
 
             # Update summary totals
-            battery_count = len(data["batteries"])
-            data["summary"]["total_batteries"] = battery_count
-            data["summary"]["average_health"] = (
+            battery_count = len(batteries)
+            summary["total_batteries"] = battery_count
+            summary["average_health"] = (
                 total_health / battery_count if battery_count > 0 else 0.0
             )
-            data["summary"]["total_capacity_wh"] = total_capacity
-            data["summary"]["current_capacity_wh"] = current_capacity
+            summary["total_capacity_wh"] = total_capacity
+            summary["current_capacity_wh"] = current_capacity
 
             # Collect power consumption data
             data["power_consumption"] = self._collect_power_consumption()
@@ -701,7 +704,7 @@ class BatteryMonitor(MonitorBase):
 
             for battery in current_data.get("batteries", []):
                 if battery.get("id") == battery_id:
-                    return battery
+                    return dict(battery)
 
             return None
 

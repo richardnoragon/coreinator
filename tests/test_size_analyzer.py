@@ -1,22 +1,17 @@
 import unittest
 import os
 import json
-from tests.test_utils import TestUtils
-# MIGRATION UPDATE: Import from new file_utilities_2 package location
-# Changed from: from size_analyzer import SizeAnalyzerWindow
-# Changed to: from file_utilities_2.core.size_analyzer_logic import SizeAnalyzer
-# Reason: size_analyzer has been migrated to file_utilities_2 package
-# and tests now use the core SizeAnalyzer class instead of the GUI window
-from file_utilities_2.core.size_analyzer_logic import SizeAnalyzer
+import shutil
+import tempfile
 
-from core.error_handler import error_handler
+from src.tools.analysis.size_analyzer.size_analyzer_logic import SizeAnalyzer
 
 
 class TestSizeAnalyzer(unittest.TestCase):
     """A class that handles test size analyzer."""
     def setUp(self):
         """setup."""
-        self.test_dir = TestUtils.create_temp_dir()
+        self.test_dir = tempfile.mkdtemp(prefix="rfu_size_test_")
         # MIGRATION UPDATE: Use the new SizeAnalyzer class from core logic
         # This provides the same functionality but separates core logic from GUI
         self.analyzer = SizeAnalyzer()
@@ -26,7 +21,7 @@ class TestSizeAnalyzer(unittest.TestCase):
 
     def tearDown(self):
         """teardown."""
-        TestUtils.cleanup_temp_dir(self.test_dir)
+        shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def create_test_structure(self):
         """Create a test directory structure with various file sizes"""
@@ -125,8 +120,8 @@ class TestSizeAnalyzer(unittest.TestCase):
         tree = analysis['directory_tree']
         
         # Verify all main directories are present
-        for dir_name in self.dirs:
-            self.assertIn(dir_name, str(tree))
+        for dir_path in self.dirs.values():
+            self.assertIn(os.path.basename(dir_path), tree['children'])
         
         # Verify tree structure
         self.assertIsInstance(tree, dict)
@@ -191,10 +186,12 @@ class TestSizeAnalyzer(unittest.TestCase):
             restricted_dir = os.path.join(self.test_dir, "restricted")
             os.makedirs(restricted_dir)
             os.chmod(restricted_dir, 0o000)
-            
-            # Should skip inaccessible directories without failing
-            analysis = self.analyzer.analyze_directory(self.test_dir)
-            self.assertIsInstance(analysis, dict)
+            try:
+                # Should skip inaccessible directories without failing
+                analysis = self.analyzer.analyze_directory(self.test_dir)
+            finally:
+                os.chmod(restricted_dir, 0o700)
+            self.assertEqual(analysis['file_count'], len(self.files))
 
     def test_filters(self):
         """Test file filtering during analysis"""

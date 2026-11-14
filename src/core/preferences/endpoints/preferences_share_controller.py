@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Dict, Mapping
+from typing import Any
 
 from src.core.preferences.services.share_service import ShareService
 
@@ -24,9 +25,9 @@ class PreferencesShareController:
             origin_surface="service",
         )
 
-    def post_share(self, payload: Mapping[str, Any]) -> Dict[str, Any]:
+    def post_share(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(payload, Mapping):
-            raise ValueError("payload must be a mapping")
+            raise TypeError("payload must be a mapping")
         username = payload.get("username")
         purpose = payload.get("purpose")
         anonymize = bool(payload.get("anonymize", True))
@@ -49,7 +50,7 @@ class PreferencesShareController:
         return result
 
     @staticmethod
-    def _anonymize_bundle(bundle: Dict[str, Any]) -> Dict[str, Any]:
+    def _anonymize_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         redacted = deepcopy(bundle)
         redacted["username"] = "redacted"
         redacted.pop("preferences_id", None)

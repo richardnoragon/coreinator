@@ -1,5 +1,5 @@
 """
-RFU Multi-Pane File Explorer - Section 8.2 Enterprise Integration Testing Suite
+coreinator Multi-Pane File Explorer - Section 8.2 Enterprise Integration Testing Suite
 ZERO-COMPROMISE ENTERPRISE PRINCIPAL ENGINEER STANDARDS
 
 AUTHORITATIVE REFERENCE: SECTION_8_2_INTEGRATION_TESTING_ANALYSIS.md
@@ -7,7 +7,7 @@ TESTING METHODOLOGY: NO-COMPROMISE Enterprise Standards with DEPLOYMENT BLOCKING
 COVERAGE TARGET: 100% blocker resolution with systematic issue identification
 
 CRITICAL BLOCKERS ADDRESSED:
-1. Missing RFU Core Framework (tool_launcher_framework)
+1. Missing coreinator Core Framework (tool_launcher_framework)
 2. Tool Integration Below Threshold (90% requirement)
 3. Database Transaction Integrity (rollback mechanism)
 4. Database Migration Below Threshold (100% requirement)
@@ -133,7 +133,7 @@ class EnterpriseTestFramework:
 
     def verify_framework_imports(self) -> Dict[str, Any]:
         """
-        CRITICAL TEST: Verify RFU core framework imports (BLOCKER #1)
+        CRITICAL TEST: Verify coreinator core framework imports (BLOCKER #1)
         Enterprise Principal Engineer Authority: DEPLOYMENT BLOCKING
         """
         logger.info("=== CRITICAL FRAMEWORK IMPORT VERIFICATION ===")
@@ -168,19 +168,19 @@ class EnterpriseTestFramework:
                 "critical",
             )
 
-        # Test RFU core module imports
+        # Test coreinator core module imports
         try:
             from src.config.config_manager import get_config_manager
 
             import_results["config_manager_available"] = True
             successful_imports += 1
-            logger.info("✅ RFU config_manager import: SUCCESS")
+            logger.info("✅ coreinator config_manager import: SUCCESS")
         except ImportError as e:
             import_results["import_errors"].append(f"config_manager: {str(e)}")
-            logger.error(f"❌ RFU config_manager import: FAILED - {e}")
+            logger.error(f"❌ coreinator config_manager import: FAILED - {e}")
             self.record_deployment_blocker(
                 "config_manager_import",
-                f"RFU config_manager not available: {e}",
+                f"coreinator config_manager not available: {e}",
                 "critical",
             )
 
@@ -189,13 +189,13 @@ class EnterpriseTestFramework:
 
             import_results["log_manager_available"] = True
             successful_imports += 1
-            logger.info("✅ RFU log_manager import: SUCCESS")
+            logger.info("✅ coreinator log_manager import: SUCCESS")
         except ImportError as e:
             import_results["import_errors"].append(f"log_manager: {str(e)}")
-            logger.error(f"❌ RFU log_manager import: FAILED - {e}")
+            logger.error(f"❌ coreinator log_manager import: FAILED - {e}")
             self.record_deployment_blocker(
                 "log_manager_import",
-                f"RFU log_manager not available: {e}",
+                f"coreinator log_manager not available: {e}",
                 "critical",
             )
 
@@ -205,39 +205,39 @@ class EnterpriseTestFramework:
 
             import_results["hub_class_available"] = True
             successful_imports += 1
-            logger.info("✅ RFU Hub class import: SUCCESS")
+            logger.info("✅ coreinator Hub class import: SUCCESS")
 
             # Verify the class is properly defined
             if hasattr(RFUHub, "__init__"):
-                logger.info("✅ RFU Hub class structure: VALID")
+                logger.info("✅ coreinator Hub class structure: VALID")
             else:
-                logger.error("❌ RFU Hub class structure: INVALID")
+                logger.error("❌ coreinator Hub class structure: INVALID")
                 self.record_deployment_blocker(
                     "hub_class_structure",
-                    "RFU Hub class missing __init__ method",
+                    "coreinator Hub class missing __init__ method",
                     "critical",
                 )
 
         except ImportError as e:
             import_results["import_errors"].append(f"RFUHub: {str(e)}")
-            logger.error(f"❌ RFU Hub class import: FAILED - {e}")
+            logger.error(f"❌ coreinator Hub class import: FAILED - {e}")
             self.record_deployment_blocker(
-                "hub_import", f"RFU Hub class not available: {e}", "critical"
+                "hub_import", f"coreinator Hub class not available: {e}", "critical"
             )
 
-        # Test general RFU core availability
+        # Test general coreinator core availability
         try:
             import rfu
 
             import_results["rfu_core_available"] = True
             successful_imports += 1
-            logger.info("✅ RFU core module import: SUCCESS")
+            logger.info("✅ coreinator core module import: SUCCESS")
         except ImportError as e:
             import_results["import_errors"].append(f"rfu_core: {str(e)}")
-            logger.error(f"❌ RFU core module import: FAILED - {e}")
+            logger.error(f"❌ coreinator core module import: FAILED - {e}")
             self.record_deployment_blocker(
                 "rfu_core_import",
-                f"RFU core module not available: {e}",
+                f"coreinator core module not available: {e}",
                 "critical",
             )
 
@@ -312,7 +312,7 @@ class EnterpriseTestFramework:
                 logger.error(f"❌ Hub instantiation: FAILED - {e}")
                 self.record_deployment_blocker(
                     "hub_instantiation",
-                    f"Cannot instantiate RFU Hub: {e}",
+                    f"Cannot instantiate coreinator Hub: {e}",
                     "critical",
                 )
 

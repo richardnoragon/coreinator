@@ -1,14 +1,14 @@
 """Main disk health monitoring class."""
 
 import psutil
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, cast
 from datetime import datetime
 
 from ...core.monitor_base import MonitorBase, AlertLevel
 from ...core.data_collector import get_data_collector
 from .smart_analyzer import SmartAnalyzer
 from .space_tracker import SpaceTracker
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class DiskMonitor(MonitorBase):
@@ -162,18 +162,20 @@ class DiskMonitor(MonitorBase):
             Dict containing disk monitoring data
         """
         try:
+            summary: Dict[str, int | float] = {
+                "total_disks": 0,
+                "healthy_disks": 0,
+                "warning_disks": 0,
+                "critical_disks": 0,
+                "total_space_gb": 0,
+                "used_space_gb": 0,
+                "free_space_gb": 0,
+            }
+            disks: List[Dict[str, Any]] = []
             data = {
                 "timestamp": datetime.now().isoformat(),
-                "disks": [],
-                "summary": {
-                    "total_disks": 0,
-                    "healthy_disks": 0,
-                    "warning_disks": 0,
-                    "critical_disks": 0,
-                    "total_space_gb": 0,
-                    "used_space_gb": 0,
-                    "free_space_gb": 0,
-                },
+                "disks": disks,
+                "summary": summary,
             }
 
             total_space = 0
@@ -184,7 +186,7 @@ class DiskMonitor(MonitorBase):
                 try:
                     disk_data = self._collect_disk_data(device)
                     if disk_data:
-                        data["disks"].append(disk_data)
+                        disks.append(disk_data)
 
                         # Update summary
                         total_space += disk_data.get("total_bytes", 0)
@@ -196,11 +198,11 @@ class DiskMonitor(MonitorBase):
                             "health_status", "unknown"
                         )
                         if health_status == "healthy":
-                            data["summary"]["healthy_disks"] += 1
+                            summary["healthy_disks"] += 1
                         elif health_status == "warning":
-                            data["summary"]["warning_disks"] += 1
+                            summary["warning_disks"] += 1
                         elif health_status == "critical":
-                            data["summary"]["critical_disks"] += 1
+                            summary["critical_disks"] += 1
 
                 except Exception as e:
                     self.logger.error(
@@ -209,10 +211,10 @@ class DiskMonitor(MonitorBase):
                     continue
 
             # Update summary totals
-            data["summary"]["total_disks"] = len(data["disks"])
-            data["summary"]["total_space_gb"] = total_space / (1024**3)
-            data["summary"]["used_space_gb"] = used_space / (1024**3)
-            data["summary"]["free_space_gb"] = free_space / (1024**3)
+            summary["total_disks"] = len(disks)
+            summary["total_space_gb"] = total_space / (1024**3)
+            summary["used_space_gb"] = used_space / (1024**3)
+            summary["free_space_gb"] = free_space / (1024**3)
 
             return data
 
@@ -306,14 +308,16 @@ class DiskMonitor(MonitorBase):
         smart_data = disk_info.get("smart", {})
         if smart_data:
             # Check for critical SMART indicators
-            reallocated_sectors = smart_data.get("reallocated_sectors", 0)
+            reallocated_sectors = smart_data.get("reallocated_sectors")
+            if not isinstance(reallocated_sectors, (int, float)):
+                reallocated_sectors = 0
             if reallocated_sectors > 100:  # Configurable threshold
                 return "critical"
             elif reallocated_sectors > 10:
                 return "warning"
 
             # Check overall SMART health
-            smart_health = smart_data.get("overall_health", "unknown")
+            smart_health = str(smart_data.get("overall_health") or "unknown")
             if smart_health.lower() in ["failed", "failing"]:
                 return "critical"
             elif smart_health.lower() in ["warning", "degraded"]:
@@ -493,11 +497,14 @@ class DiskMonitor(MonitorBase):
             Detailed disk information or None if not found
         """
         try:
-            current_data = self.get_current_data()
+            current_data: Dict[str, Any] = self.get_current_data() or {}
             if not current_data:
                 return None
 
-            for disk in current_data.get("disks", []):
+            disks: List[Dict[str, Any]] = cast(
+                List[Dict[str, Any]], current_data.get("disks", [])
+            )
+            for disk in disks:
                 if disk.get("device") == device:
                     return disk
 
@@ -548,3 +555,7 @@ class DiskMonitor(MonitorBase):
             self.temp_critical_threshold = temp_critical
 
         self.logger.info("Updated disk monitoring thresholds")
+
+
+# Backward-compatible name used by the diagnostics GUI modules
+DiskHealthMonitor = DiskMonitor

@@ -78,9 +78,12 @@ class PlatformDetector:
         Returns:
             Dict containing Windows-specific details
         """
-        info = {}
+        info: Dict[str, Any] = {}
         try:
-            import winreg
+            import importlib
+
+            # winreg only exists on Windows; load it dynamically
+            winreg: Any = importlib.import_module("winreg")
 
             # Get Windows version from registry
             reg_path = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"
@@ -235,7 +238,8 @@ class PlatformDetector:
             try:
                 import ctypes
 
-                return not ctypes.windll.shell32.IsUserAnAdmin()
+                windll = getattr(ctypes, "windll")  # Windows-only attribute
+                return not windll.shell32.IsUserAnAdmin()
             except Exception:
                 return True
         elif self.is_linux() or self.is_macos():

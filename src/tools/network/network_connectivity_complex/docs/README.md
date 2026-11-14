@@ -133,7 +133,7 @@ The Network Connectivity Toolkit is a comprehensive suite of network analysis an
 - Vulnerability assessment capabilities
 
 ### Integration Capabilities
-- RFU (Richard's File Utilities) integration
+- coreinator (coreinator) integration
 - REST API for external integration
 - Configuration import/export
 - Automated reporting and notifications

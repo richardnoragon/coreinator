@@ -8,7 +8,7 @@ from typing import Dict, Any, List, Optional
 from dataclasses import dataclass, asdict
 from enum import Enum
 
-from core.config_manager import ConfigManager
+from src.config.config_manager import ConfigManager
 from ..core.logging_integration import get_network_logging_manager
 
 

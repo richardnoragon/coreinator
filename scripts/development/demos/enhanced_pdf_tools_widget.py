@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Enhanced PDF Tools Widget for Richard's File Utilities Hub
+Enhanced PDF Tools Widget for Core-inator Hub
 
 This module provides a comprehensive PDF tools interface that dynamically
 discovers and displays tools based on the folder structure, integrating
-seamlessly into the main RFU hub.
+seamlessly into the main Core-inator hub.
 """
 
 import logging
@@ -687,7 +687,7 @@ class EnhancedPDFToolsWidget(QWidget):
         self.main_layout.addWidget(status_frame)
 
     def apply_enhanced_styling(self):
-        """Apply enhanced styling consistent with RFU hub"""
+        """Apply enhanced styling consistent with Core-inator hub"""
         self.setStyleSheet("""
             QWidget {
                 background-color: #ffffff;

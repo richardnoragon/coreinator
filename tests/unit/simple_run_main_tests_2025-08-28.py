@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Simple Test Runner for main.py Unit Tests
-Richard's File Utilities - Main Module Testing Suite
+coreinator - Main Module Testing Suite
 
 This script executes the main.py unit tests and generates the required outputs.
 

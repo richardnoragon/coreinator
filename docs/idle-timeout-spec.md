@@ -4,7 +4,7 @@
 ## 1. Purpose
 
 This document is the canonical specification for idle-session timeout behaviour
-in RFU. It prescribes the per-role default idle timeout values, the 60-minute
+in Core-inator. It prescribes the per-role default idle timeout values, the 60-minute
 ceiling, administrative override rules, watchdog requirements, and CI
 enforcement criteria.
 

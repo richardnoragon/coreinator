@@ -18,10 +18,11 @@ import hashlib
 import os
 import sys
 import tempfile
+import time
 from unittest.mock import Mock, patch
 
 import pytest
-from PyQt5.QtWidgets import QApplication, QMessageBox
+from PyQt5.QtWidgets import QApplication
 
 # Add the source directory to the path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
@@ -33,6 +34,23 @@ except ImportError:
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
     from src.tools.analysis.checksum.check_sum import ChecksumGUI, main
 
+MODAL = "src.tools.analysis.checksum.check_sum.Modal"
+
+
+def _run_checksum(gui, timeout=10.0):
+    """Start a calculation and pump events until the worker thread is joined.
+
+    ``calculate_checksum`` hashes in a background ``QThread`` (PERF-1d); the
+    result/error slots run on the GUI thread once events are processed.
+    """
+    gui.calculate_checksum()
+    deadline = time.monotonic() + timeout
+    while gui._thread is not None and time.monotonic() < deadline:
+        QApplication.processEvents()
+        time.sleep(0.005)
+    QApplication.processEvents()
+    assert gui._thread is None, "checksum worker did not finish"
+
 
 class TestChecksumGUI:
     """Test suite for ChecksumGUI class."""
@@ -41,7 +59,7 @@ class TestChecksumGUI:
     def app(self):
         """Create QApplication instance for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -51,6 +69,8 @@ class TestChecksumGUI:
     def checksum_gui(self, app):
         """Create ChecksumGUI instance for testing."""
         gui = ChecksumGUI()
+        # These tests verify MD5 digests; the tool now defaults to SHA256.
+        gui.algorithm_combo.setCurrentText("MD5")
         yield gui
         gui.close()
 
@@ -107,7 +127,7 @@ class TestChecksumGUI:
         """Test that window title is set correctly."""
         title = checksum_gui.windowTitle()
         assert "Checksum Calculator" in title
-        assert "Richard's File Utilities" in title
+        assert "coreinator" in title
 
     def test_ui_components_creation(self, checksum_gui):
         """Test that all UI components are created properly."""
@@ -142,9 +162,11 @@ class TestChecksumGUI:
 
     def test_calculate_checksum_no_file_selected(self, checksum_gui):
         """Test checksum calculation with no file selected."""
-        with patch.object(QMessageBox, "warning") as mock_warning:
+        with patch(MODAL) as mock_modal:
             checksum_gui.calculate_checksum()
-            mock_warning.assert_called_once()
+            mock_modal.assert_called_once()
+            assert mock_modal.call_args[0][0] == "Warning"
+        assert checksum_gui._thread is None
 
     def test_calculate_checksum_success(self, checksum_gui, temp_test_file):
         """Test successful checksum calculation."""
@@ -154,7 +176,7 @@ class TestChecksumGUI:
         # Calculate expected MD5
         expected_md5 = hashlib.md5(test_content.encode()).hexdigest()
 
-        checksum_gui.calculate_checksum()
+        _run_checksum(checksum_gui)
 
         # Check if result was added to the list
         assert checksum_gui.results_list.count() == 1
@@ -169,7 +191,7 @@ class TestChecksumGUI:
         # Expected MD5 for empty file
         expected_md5 = hashlib.md5(b"").hexdigest()
 
-        checksum_gui.calculate_checksum()
+        _run_checksum(checksum_gui)
 
         assert checksum_gui.results_list.count() == 1
         result_text = checksum_gui.results_list.item(0).text()
@@ -183,7 +205,7 @@ class TestChecksumGUI:
         # Calculate expected MD5
         expected_md5 = hashlib.md5(test_data).hexdigest()
 
-        checksum_gui.calculate_checksum()
+        _run_checksum(checksum_gui)
 
         assert checksum_gui.results_list.count() == 1
         result_text = checksum_gui.results_list.item(0).text()
@@ -193,9 +215,11 @@ class TestChecksumGUI:
         """Test checksum calculation for nonexistent file."""
         checksum_gui.selected_file = "/nonexistent/file/path.txt"
 
-        with patch.object(QMessageBox, "critical") as mock_critical:
-            checksum_gui.calculate_checksum()
-            mock_critical.assert_called_once()
+        with patch(MODAL) as mock_modal:
+            _run_checksum(checksum_gui)
+            mock_modal.assert_called_once()
+            assert mock_modal.call_args[0][0] == "Error"
+        assert checksum_gui.results_list.count() == 0
 
     def test_calculate_checksum_permission_error(self, checksum_gui):
         """Test checksum calculation with permission error."""
@@ -207,9 +231,10 @@ class TestChecksumGUI:
 
             # Mock file open to raise PermissionError
             with patch("builtins.open", side_effect=PermissionError("Access denied")):
-                with patch.object(QMessageBox, "critical") as mock_critical:
-                    checksum_gui.calculate_checksum()
-                    mock_critical.assert_called_once()
+                with patch(MODAL) as mock_modal:
+                    _run_checksum(checksum_gui)
+                    mock_modal.assert_called_once()
+                    assert mock_modal.call_args[0][0] == "Error"
         finally:
             if os.path.exists(temp_path):
                 os.unlink(temp_path)
@@ -220,7 +245,7 @@ class TestChecksumGUI:
         checksum_gui.selected_file = temp_path
 
         # Add some results first
-        checksum_gui.calculate_checksum()
+        _run_checksum(checksum_gui)
         assert checksum_gui.results_list.count() == 1
 
         # Clear results
@@ -229,24 +254,24 @@ class TestChecksumGUI:
 
     def test_show_help(self, checksum_gui):
         """Test help dialog display."""
-        with patch.object(QMessageBox, "information") as mock_info:
+        with patch(MODAL) as mock_info:
             checksum_gui.show_help()
             mock_info.assert_called_once()
 
             # Verify help content
             args, _ = mock_info.call_args
             assert "Checksum Calculator Help" in args
-            assert "How to Calculate Checksums" in args[2]
+            assert "How to Calculate Checksums" in args[1]
 
     def test_show_preferences(self, checksum_gui):
         """Test preferences dialog display."""
-        with patch.object(QMessageBox, "information") as mock_info:
+        with patch(MODAL) as mock_info:
             checksum_gui.show_preferences()
             mock_info.assert_called_once()
 
             # Verify preferences content
             args, _ = mock_info.call_args
-            assert "Preferences" in args[1]
+            assert "Preferences" in args[0]
 
     def test_refresh_view(self, checksum_gui, temp_test_file):
         """Test refresh/clear view functionality."""
@@ -254,7 +279,7 @@ class TestChecksumGUI:
         checksum_gui.selected_file = temp_path
 
         # Add some results first
-        checksum_gui.calculate_checksum()
+        _run_checksum(checksum_gui)
         assert checksum_gui.results_list.count() == 1
 
         # Refresh view
@@ -268,7 +293,7 @@ class TestChecksumGUI:
 
         # Calculate checksum multiple times
         for i in range(3):
-            checksum_gui.calculate_checksum()
+            _run_checksum(checksum_gui)
 
         # Should have 3 results
         assert checksum_gui.results_list.count() == 3
@@ -314,7 +339,7 @@ class TestChecksumGUI:
             try:
                 checksum_gui.selected_file = temp_path
                 checksum_gui.clear_results()
-                checksum_gui.calculate_checksum()
+                _run_checksum(checksum_gui)
 
                 result_text = checksum_gui.results_list.item(0).text()
                 assert expected_md5 in result_text
@@ -327,11 +352,11 @@ class TestChecksumGUI:
 class TestMainFunction:
     """Test suite for main function."""
 
+    @patch("src.tools.analysis.checksum.check_sum.ChecksumGUI")
     @patch("sys.exit")
-    @patch("PyQt5.QtWidgets.QApplication.exec_")
-    def test_main_function_execution(self, mock_exec, mock_exit):
+    def test_main_function_execution(self, mock_exit, mock_window):
         """Test main function creates application and window."""
-        with patch("PyQt5.QtWidgets.QApplication") as mock_app:
+        with patch("src.tools.analysis.checksum.check_sum.QApplication") as mock_app:
             mock_app_instance = Mock()
             mock_app.return_value = mock_app_instance
 
@@ -349,7 +374,7 @@ class TestEdgeCases:
     def app(self):
         """Create QApplication instance for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -358,6 +383,8 @@ class TestEdgeCases:
     def checksum_gui(self, app):
         """Create ChecksumGUI instance for testing."""
         gui = ChecksumGUI()
+        # These tests verify MD5 digests; the tool now defaults to SHA256.
+        gui.algorithm_combo.setCurrentText("MD5")
         yield gui
         gui.close()
 
@@ -371,7 +398,7 @@ class TestEdgeCases:
 
         try:
             checksum_gui.selected_file = temp_path
-            checksum_gui.calculate_checksum()
+            _run_checksum(checksum_gui)
 
             # Verify result was calculated
             assert checksum_gui.results_list.count() == 1
@@ -396,7 +423,7 @@ class TestEdgeCases:
 
         try:
             checksum_gui.selected_file = temp_path
-            checksum_gui.calculate_checksum()
+            _run_checksum(checksum_gui)
 
             # Should handle unicode filenames gracefully
             assert checksum_gui.results_list.count() == 1
@@ -420,7 +447,7 @@ class TestEdgeCases:
                 temp_path = f.name
 
             checksum_gui.selected_file = temp_path
-            checksum_gui.calculate_checksum()
+            _run_checksum(checksum_gui)
 
             assert checksum_gui.results_list.count() == 1
 
@@ -443,7 +470,7 @@ class TestEdgeCases:
             # Rapidly change selected file
             for temp_path in temp_files:
                 checksum_gui.selected_file = temp_path
-                checksum_gui.calculate_checksum()
+                _run_checksum(checksum_gui)
 
             # Should have results for all files
             assert checksum_gui.results_list.count() == 3

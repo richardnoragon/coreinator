@@ -11,7 +11,7 @@
 
 This document is the canonical reference implementation for Constitution §7 —
 Menu Architecture & Nomenclature. It defines the mandatory structure, naming,
-behavior, and interaction rules for all menus across the RFU application suite.
+behavior, and interaction rules for all menus across the Core-inator application suite.
 
 ---
 

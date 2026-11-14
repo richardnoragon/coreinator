@@ -1,7 +1,7 @@
 # Core Consolidation Migration - Delivery Summary
 
 **Date**: September 17, 2025  
-**Project**: Richard's File Utilities (RFU)  
+**Project**: Core-inator  
 **Location**: `docs\core_consolidation\`
 
 ---

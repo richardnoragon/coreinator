@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide provides detailed troubleshooting steps for the System Diagnostics tool in Richard's File Utilities. The tool provides comprehensive system monitoring including disk health, performance tracking, battery monitoring, and system information display.
+This guide provides detailed troubleshooting steps for the System Diagnostics tool in Core-inator. The tool provides comprehensive system monitoring including disk health, performance tracking, battery monitoring, and system information display.
 
 ## Quick Fix Summary
 
@@ -12,7 +12,7 @@ The original issue where the System Diagnostics tool failed to launch has been *
 
 1. **Import Path Issue**: Fixed incorrect import path from `src.utilities.system.diagnostics_monitoring` (subdirectory) to the correct module structure
 2. **Missing Main GUI**: Created comprehensive `SystemDiagnosticsGUI` class with integrated widgets
-3. **Hub Integration**: Added proper integration with the main RFU Hub
+3. **Hub Integration**: Added proper integration with the main Core-inator Hub
 4. **Error Handling**: Implemented graceful fallbacks for missing dependencies
 
 ## Architecture Overview
@@ -111,7 +111,7 @@ print(f"Main GUI: {MAIN_GUI_AVAILABLE}")
 
 **Verification**:
 
-1. Launch RFU Hub
+1. Launch Core-inator Hub
 2. Look for "System Diagnostics" button
 3. Click to launch tool
 
@@ -254,7 +254,7 @@ for dep in deps:
    ```
 
 3. **Full Application Restart**:
-   - Close RFU Hub completely
+   - Close Core-inator Hub completely
    - Restart the application
    - Relaunch System Diagnostics
 

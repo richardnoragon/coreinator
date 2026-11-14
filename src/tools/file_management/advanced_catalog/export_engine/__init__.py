@@ -5,14 +5,14 @@ HTML, PDF, CSV, JSON, XML, and Excel with color preservation.
 """
 
 from .base_exporter import BaseExporter, ExportFormat
-from .html_exporter import HTMLExporter
 from .csv_exporter import CSVExporter
+from .html_exporter import HTMLExporter
 from .json_exporter import JSONExporter
 
 __all__ = [
     "BaseExporter",
+    "CSVExporter",
     "ExportFormat",
     "HTMLExporter",
-    "CSVExporter",
     "JSONExporter",
 ]

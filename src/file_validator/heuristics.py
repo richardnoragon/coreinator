@@ -1,10 +1,8 @@
 """Secondary heuristics for file detection."""
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional, Tuple
 import zipfile
-
+from pathlib import Path
 
 _TEXT_BYTES = set(range(32, 127)) | {9, 10, 13}
 
@@ -20,13 +18,13 @@ def detect_pdf_by_token(header: bytes) -> bool:
     return b"%PDF-" in header[:512]
 
 
-def inspect_zip_container(path: Path) -> Tuple[Optional[str], Optional[str]]:
+def inspect_zip_container(path: Path) -> tuple[str | None, str | None]:
     if not zipfile.is_zipfile(path):
         return None, None
     try:
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
-    except Exception:
+    except (zipfile.BadZipFile, OSError, ValueError, EOFError, NotImplementedError):
         return None, None
 
     lowered = [name.lower() for name in names]

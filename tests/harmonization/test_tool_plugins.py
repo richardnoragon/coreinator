@@ -97,5 +97,5 @@ def test_plugin_declared_command_preferences_and_telemetry(qapp, tmp_path, monke
     monkeypatch.setattr('src.gui.telemetry.emit_telemetry', lambda *args, **kw: events.append(kw))
     services.emit_event('inspected', count=1)
     assert events[-1]['plugin_fields'] == {'count': 1}
-    assert len(ToolManifestRegistry.builtins()) == 36
+    assert len(ToolManifestRegistry.builtins()) == 40
     window.close()

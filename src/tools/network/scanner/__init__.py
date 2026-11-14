@@ -1,4 +1,4 @@
-"""Network scanner tools package for Richard's File Utilities."""
+"""Network scanner tools package for coreinator."""
 
 from .network_scanner import NetworkScannerGUI
 

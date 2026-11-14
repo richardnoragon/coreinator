@@ -30,7 +30,7 @@
 
 ## ⚡ Quick Guidelines
 
-- Provide a single source of truth for file-type verification so all RFU modules rely on consistent outcomes.
+- Provide a single source of truth for file-type verification so all Core-inator modules rely on consistent outcomes.
 - Emphasize detection confidence transparency (high/medium/low) to guide enforcement decisions.
 - Prioritize user data safety: mismatches involving executable content must default to protective actions.
 - Plan staged adoption so existing tools can transition without service disruption.
@@ -41,11 +41,11 @@
 
 ### Primary User Story
 
-As a compliance analyst reviewing large file batches, I need RFU to automatically verify that each file's actual format matches its declared extension so I can quarantine suspect files before they reach downstream systems.
+As a compliance analyst reviewing large file batches, I need Core-inator to automatically verify that each file's actual format matches its declared extension so I can quarantine suspect files before they reach downstream systems.
 
 ### Acceptance Scenarios
 
-1. **Given** RFU receives a batch containing PDFs, images, and executables, **When** the centralized validator evaluates the files, **Then** it must correctly identify each file's true type, flagging any mismatch with confidence notes and recommended action.
+1. **Given** Core-inator receives a batch containing PDFs, images, and executables, **When** the centralized validator evaluates the files, **Then** it must correctly identify each file's true type, flagging any mismatch with confidence notes and recommended action.
 2. **Given** a partner upload pipeline integrates with the validator, **When** it submits a file type allowlist alongside the files, **Then** the validator must indicate whether each file complies and return clear reasons for any rejection or warning.
 
 ### Edge Cases
@@ -57,10 +57,10 @@ As a compliance analyst reviewing large file batches, I need RFU to automaticall
 
 ### Functional Requirements
 
-- **FR-001**: System MUST provide a centralized evaluation service that any RFU module can call to determine a file's true type and confidence level.
+- **FR-001**: System MUST provide a centralized evaluation service that any Core-inator module can call to determine a file's true type and confidence level.
 - **FR-002**: System MUST compare detected file types against declared extensions and return actionable guidance (e.g., accept, warn, reject) for consumer modules.
 - **FR-003**: System MUST record detection evidence (e.g., signature match, container insight, heuristic observation) in responses so auditors understand why a decision was made.
-- **FR-004**: System MUST support policy modes (reject, warn, auto) that dictate how mismatches are handled across different RFU workflows.
+- **FR-004**: System MUST support policy modes (reject, warn, auto) that dictate how mismatches are handled across different Core-inator workflows.
 - **FR-005**: System MUST allow configuration or extension of recognized file signatures to accommodate new formats without code changes by downstream teams.
 - **FR-006**: System MUST differentiate between high-risk mismatches (e.g., disguised executables) and lower-risk discrepancies, escalating protective actions accordingly.
 - **FR-007**: System MUST capture metrics on mismatch frequency and types to inform future tuning and governance reviews.

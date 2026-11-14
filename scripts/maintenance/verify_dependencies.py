@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Dependency Verification Script for RFU Project
+Dependency Verification Script for Core-inator Project
 
 This script checks that all required dependencies are properly installed
 and can be imported.
@@ -108,7 +108,7 @@ def check_dependencies() -> List[Tuple[str, str, bool]]:
 def main():
     """Main function to run dependency checks."""
     print("=" * 60)
-    print("RFU Project Dependency Verification")
+    print("Core-inator Project Dependency Verification")
     print("=" * 60)
     
     results = check_dependencies()

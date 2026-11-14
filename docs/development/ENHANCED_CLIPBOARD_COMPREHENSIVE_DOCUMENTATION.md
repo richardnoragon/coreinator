@@ -2,7 +2,7 @@
 
 ## 📋 Overview
 
-The Enhanced Clipboard Manager is a sophisticated clipboard management system integrated into the RFU System Tools tab. It provides comprehensive clipboard functionality with advanced features including multi-panel interface, searchable database, cloud synchronization, template management, and extensive customization options.
+The Enhanced Clipboard Manager is a sophisticated clipboard management system integrated into the Core-inator System Tools tab. It provides comprehensive clipboard functionality with advanced features including multi-panel interface, searchable database, cloud synchronization, template management, and extensive customization options.
 
 ## 🚀 Key Features
 
@@ -143,7 +143,7 @@ Configuration interface for:
 ### System Integration
 
 #### 1. EnhancedClipboardSystemWidget (`enhanced_clipboard_system_integration.py`)
-RFU System Tools integration providing:
+Core-inator System Tools integration providing:
 - Quick launch buttons
 - Status monitoring
 - System clipboard integration
@@ -174,7 +174,7 @@ RFU System Tools integration providing:
    pip install PyQt5 cryptography requests Pillow
    ```
 
-3. **Integration with RFU**
+3. **Integration with Core-inator**
    - Enhanced Clipboard is automatically integrated into the System Tools tab
    - Access via Tools Menu → System Tools → Enhanced Clipboard Manager
    - Or click the "Enhanced Clipboard Manager" button in the System Tools tab
@@ -278,7 +278,7 @@ Default keyboard shortcuts (customizable in Settings):
 **Solutions**:
 - Verify all required files are in the correct directory
 - Check Python path includes project directory
-- Restart RFU application
+- Restart Core-inator application
 - Check console for error messages
 
 #### 2. Database Errors
@@ -425,7 +425,7 @@ CREATE TABLE clipboard_settings (
 - **Plugin System**: Extensible architecture for custom features
 - **Mobile Companion**: Cross-platform synchronization
 - **Advanced Search**: Full-text search with indexing
-- **Workflow Integration**: Automation with other RFU tools
+- **Workflow Integration**: Automation with other Core-inator tools
 
 ### API Extensions
 - **REST API**: External application integration
@@ -444,17 +444,17 @@ CREATE TABLE clipboard_settings (
 
 ### Reporting Issues
 When reporting issues, please include:
-- RFU version and operating system
+- Core-inator version and operating system
 - Enhanced Clipboard version
 - Steps to reproduce the problem
 - Console error messages
 - Configuration settings (remove sensitive data)
 
 ### Contributing
-The Enhanced Clipboard Manager is part of Richard's File Utilities. Contributions and feedback are welcome for improving functionality and adding new features.
+The Enhanced Clipboard Manager is part of Core-inator. Contributions and feedback are welcome for improving functionality and adding new features.
 
 ---
 
 **Enhanced Clipboard Manager v1.0.0**  
 *Comprehensive clipboard management for power users*  
-*Integrated with Richard's File Utilities System Tools*
+*Integrated with Core-inator System Tools*

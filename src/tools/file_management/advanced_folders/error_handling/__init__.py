@@ -18,8 +18,8 @@ from .error_handler import (
 __all__ = [
     "ErrorHandler",
     "GracefulDegradation",
-    "get_error_handler",
     "get_degradation_manager",
+    "get_error_handler",
     "handle_errors",
     "safe_execute",
     "with_fallback",

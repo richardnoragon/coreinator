@@ -15,18 +15,20 @@ Features:
 - Support for network drives and remote filesystems
 """
 
+import functools
 import hashlib
 import logging
 import mimetypes
 import os
 import stat
 import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from queue import Queue
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Any
 
 try:
     PYTHON_MAGIC_AVAILABLE = True
@@ -47,6 +49,8 @@ from ..exceptions import (
 )
 from ..models.folder_configuration import DirectoryTarget, SecuritySettings
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass
 class ScanStatistics:
@@ -65,8 +69,8 @@ class ScanStatistics:
     average_file_size: float = 0.0
 
     # Timing
-    start_time: Optional[datetime] = None
-    end_time: Optional[datetime] = None
+    start_time: datetime | None = None
+    end_time: datetime | None = None
     elapsed_seconds: float = 0.0
     files_per_second: float = 0.0
 
@@ -75,8 +79,8 @@ class ScanStatistics:
     current_memory_mb: float = 0.0
 
     # Error tracking
-    errors: List[Dict[str, Any]] = field(default_factory=list)
-    warnings: List[Dict[str, Any]] = field(default_factory=list)
+    errors: list[dict[str, Any]] = field(default_factory=list)
+    warnings: list[dict[str, Any]] = field(default_factory=list)
 
     def add_error(self, error_type: str, path: str, message: str):
         """Add error to statistics."""
@@ -111,7 +115,8 @@ class ScanStatistics:
                     self.peak_memory_mb, self.current_memory_mb
                 )
             except Exception:
-                pass  # Ignore memory monitoring errors
+                # Memory monitoring is best-effort.
+                logger.debug("Memory usage update failed", exc_info=True)
 
     def finalize(self):
         """Finalize statistics after scan completion."""
@@ -128,7 +133,7 @@ class ScanStatistics:
         if self.files_scanned > 0:
             self.average_file_size = self.total_size_bytes / self.files_scanned
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert statistics to dictionary."""
         return {
             "files_scanned": self.files_scanned,
@@ -182,7 +187,7 @@ class FileInfo:
 
     # Content information
     mime_type: str
-    encoding: Optional[str] = None
+    encoding: str | None = None
 
     # Computed attributes
     path_hash: str = field(init=False)
@@ -197,7 +202,7 @@ class FileInfo:
     def from_path(
         cls,
         path: Path,
-        base_path: Optional[Path] = None,
+        base_path: Path | None = None,
         include_metadata: bool = True,
     ) -> "FileInfo":
         """
@@ -306,31 +311,33 @@ class FileInfo:
                     "Check file permissions and run with appropriate privileges"
                 ),
                 cause=e,
-            )
+            ) from e
         except OSError as e:
             raise FileSystemException(
                 f"Filesystem error accessing path: {path}",
                 error_code="SCANNER_FILESYSTEM_ERROR",
                 context={"path": str(path), "os_error": str(e)},
                 cause=e,
-            )
+            ) from e
         except Exception as e:
             raise FileSystemException(
                 f"Unexpected error processing path: {path}",
                 error_code="SCANNER_UNEXPECTED_ERROR",
                 context={"path": str(path)},
                 cause=e,
-            )
+            ) from e
 
     @staticmethod
     def _is_hidden_file(path: Path) -> bool:
         """Detect if file is hidden (platform-specific)."""
         if os.name == "nt":  # Windows
             try:
-                attrs = os.stat(path).st_file_attributes
-                return bool(attrs & stat.FILE_ATTRIBUTE_HIDDEN)
-            except (AttributeError, OSError):
+                attrs = getattr(os.stat(path), "st_file_attributes", None)
+            except OSError:
                 return path.name.startswith(".")
+            if attrs is None:
+                return path.name.startswith(".")
+            return bool(attrs & getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0x2))
         else:  # Unix-like systems
             return path.name.startswith(".")
 
@@ -339,10 +346,12 @@ class FileInfo:
         """Detect if file is a system file (platform-specific)."""
         if os.name == "nt":  # Windows
             try:
-                attrs = os.stat(path).st_file_attributes
-                return bool(attrs & stat.FILE_ATTRIBUTE_SYSTEM)
-            except (AttributeError, OSError):
+                attrs = getattr(os.stat(path), "st_file_attributes", None)
+            except OSError:
                 return False
+            if attrs is None:
+                return False
+            return bool(attrs & getattr(stat, "FILE_ATTRIBUTE_SYSTEM", 0x4))
         else:  # Unix-like systems
             # Common system directories
             system_paths = {
@@ -417,16 +426,17 @@ class FileInfo:
                 import magic as magic_lib
 
                 mime = magic_lib.Magic(mime=True)
-                return mime.from_file(str(path))
+                return str(mime.from_file(str(path)))
             except Exception:
-                pass
+                # python-magic failures fall back to mimetypes below.
+                logger.debug("python-magic detection failed", exc_info=True)
 
         # Fallback to mimetypes module
         mime_type, _ = mimetypes.guess_type(str(path))
         return mime_type or "application/octet-stream"
 
     @staticmethod
-    def _detect_encoding(path: Path) -> Optional[str]:
+    def _detect_encoding(path: Path) -> str | None:
         """Detect text file encoding."""
         if not path.is_file() or path.stat().st_size == 0:
             return None
@@ -445,7 +455,8 @@ class FileInfo:
 
                 result = chardet.detect(raw_data)
                 if result and result.get("confidence", 0) > 0.7:
-                    return result.get("encoding")
+                    detected = result.get("encoding")
+                    return str(detected) if detected is not None else None
             except (ImportError, AttributeError):
                 pass
 
@@ -467,9 +478,10 @@ class FileInfo:
             return "binary"
 
         except Exception:
+            logger.debug("Encoding detection failed for %s", path, exc_info=True)
             return None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert FileInfo to dictionary."""
         return {
             "path": self.path,
@@ -517,8 +529,8 @@ class FileSystemScanner:
         max_workers: int = 4,
         batch_size: int = 1000,
         memory_limit_mb: int = 500,
-        progress_callback: Optional[Callable[[int, int], None]] = None,
-        error_callback: Optional[Callable[[Exception, str], None]] = None,
+        progress_callback: Callable[[int, int], None] | None = None,
+        error_callback: Callable[[Exception, str], None] | None = None,
     ):
         """
         Initialize file system scanner.
@@ -567,7 +579,7 @@ class FileSystemScanner:
     def scan_directory(
         self,
         target: DirectoryTarget,
-        security_settings: Optional[SecuritySettings] = None,
+        security_settings: SecuritySettings | None = None,
         include_metadata: bool = True,
     ) -> Iterator[FileInfo]:
         """
@@ -626,15 +638,15 @@ class FileSystemScanner:
                 )
 
         except Exception as e:
-            self.logger.error(f"Scan failed for {target.path}: {str(e)}")
+            self.logger.error(f"Scan failed for {target.path}: {e!s}")
             if isinstance(e, (FileSystemException, PermissionException)):
                 raise
             raise FileSystemException(
-                f"Unexpected error during scan: {str(e)}",
+                f"Unexpected error during scan: {e!s}",
                 error_code="SCANNER_UNEXPECTED_ERROR",
                 context={"path": target.path},
                 cause=e,
-            )
+            ) from e
         finally:
             self._scanning.clear()
             self.statistics.finalize()
@@ -683,7 +695,7 @@ class FileSystemScanner:
                     )  # Unknown total
 
         except Exception as e:
-            self.logger.error(f"Single-threaded scan error: {str(e)}")
+            self.logger.error(f"Single-threaded scan error: {e!s}")
             raise
 
     def _scan_multi_threaded(
@@ -696,16 +708,13 @@ class FileSystemScanner:
         """Multi-threaded directory scanning using ThreadPoolExecutor."""
 
         # Directory queue for processing
-        directory_queue = Queue()
+        directory_queue: Queue[tuple[Path, int]] = Queue()
         directory_queue.put((base_path, 0))  # (path, depth)
-
-        # Results queue
-        results_queue = Queue()
 
         # Worker function for processing directories
         def process_directory_batch(
-            directories: List[Tuple[Path, int]],
-        ) -> List[FileInfo]:
+            directories: list[tuple[Path, int]],
+        ) -> list[FileInfo]:
             """Process a batch of directories."""
             batch_results = []
 
@@ -742,9 +751,7 @@ class FileSystemScanner:
                             )
 
                 except Exception as e:
-                    self.logger.error(
-                        f"Error processing directory {directory}: {str(e)}"
-                    )
+                    self.logger.exception(f'Error processing directory {directory}')
                     self.statistics.add_error(
                         "directory_processing", str(directory), str(e)
                     )
@@ -755,7 +762,7 @@ class FileSystemScanner:
 
         # Process directories with thread pool
         with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-            active_futures = set()
+            active_futures: set[Future[list[FileInfo]]] = set()
 
             while not directory_queue.empty() or active_futures:
                 if self._cancel_requested.is_set():
@@ -812,7 +819,7 @@ class FileSystemScanner:
                                 )
 
                     except Exception as e:
-                        self.logger.error(f"Future processing error: {str(e)}")
+                        self.logger.exception('Future processing error')
                         self.statistics.add_error(
                             "future_processing", "batch", str(e)
                         )
@@ -878,7 +885,7 @@ class FileSystemScanner:
                         self.error_callback(e, str(directory))
 
         except Exception as e:
-            self.logger.error(f"Error walking directory {directory}: {str(e)}")
+            self.logger.exception(f'Error walking directory {directory}')
             self.statistics.add_error("walk", str(directory), str(e))
 
     def _scan_directory_contents(
@@ -943,6 +950,9 @@ class FileSystemScanner:
                     if self.error_callback:
                         self.error_callback(e, str(item))
                 except Exception as e:
+                    self.logger.debug(
+                        "Error processing %s", item, exc_info=True
+                    )
                     self.statistics.add_error("processing", str(item), str(e))
                     if self.error_callback:
                         self.error_callback(e, str(item))
@@ -982,14 +992,13 @@ class FileSystemScanner:
                 return False
 
             # Permission checks
-            if security.respect_file_permissions:
-                if not os.access(path, os.R_OK):
-                    return False
-
-            return True
+            return not (
+                security.respect_file_permissions
+                and not os.access(path, os.R_OK)
+            )
 
         except Exception as e:
-            self.logger.warning(f"Error checking path {path}: {str(e)}")
+            self.logger.warning(f"Error checking path {path}: {e!s}", exc_info=True)
             return False
 
     def _is_hidden(self, path: Path) -> bool:
@@ -1033,8 +1042,8 @@ class BatchFileSystemScanner:
         max_workers: int = 4,
         batch_size: int = 1000,
         memory_limit_mb: int = 500,
-        progress_callback: Optional[Callable[[str, int, int], None]] = None,
-        error_callback: Optional[Callable[[Exception, str, str], None]] = None,
+        progress_callback: Callable[[str, int, int], None] | None = None,
+        error_callback: Callable[[Exception, str, str], None] | None = None,
     ):
         """
         Initialize batch scanner.
@@ -1058,17 +1067,17 @@ class BatchFileSystemScanner:
 
         # Combined statistics
         self.combined_statistics = ScanStatistics()
-        self.target_statistics: Dict[str, ScanStatistics] = {}
+        self.target_statistics: dict[str, ScanStatistics] = {}
 
         # Logging
         self.logger = logging.getLogger("RFU.BatchFileSystemScanner")
 
     def scan_multiple_targets(
         self,
-        targets: List[Tuple[str, DirectoryTarget]],  # (target_id, target)
-        security_settings: Optional[SecuritySettings] = None,
+        targets: list[tuple[str, DirectoryTarget]],  # (target_id, target)
+        security_settings: SecuritySettings | None = None,
         include_metadata: bool = True,
-    ) -> Iterator[Tuple[str, FileInfo]]:
+    ) -> Iterator[tuple[str, FileInfo]]:
         """
         Scan multiple directory targets.
 
@@ -1096,11 +1105,11 @@ class BatchFileSystemScanner:
                     max_workers=workers_per_target,
                     batch_size=self.batch_size,
                     memory_limit_mb=self.memory_limit_mb // len(targets),
-                    progress_callback=lambda c, t, tid=target_id: self._target_progress(
-                        tid, c, t
+                    progress_callback=functools.partial(
+                        self._target_progress, target_id
                     ),
-                    error_callback=lambda e, p, tid=target_id: self._target_error(
-                        tid, e, p
+                    error_callback=functools.partial(
+                        self._target_error, target_id
                     ),
                 )
                 scanners[target_id] = scanner
@@ -1148,9 +1157,7 @@ class BatchFileSystemScanner:
                                 self.combined_statistics.symlinks_found += 1
 
                     except Exception as e:
-                        self.logger.error(
-                            f"Error processing target {target_id}: {str(e)}"
-                        )
+                        self.logger.exception(f'Error processing target {target_id}')
                         if self.error_callback:
                             self.error_callback(
                                 e, target_id, "target_processing"
@@ -1164,9 +1171,9 @@ class BatchFileSystemScanner:
         self,
         scanner: FileSystemScanner,
         target: DirectoryTarget,
-        security_settings: Optional[SecuritySettings],
+        security_settings: SecuritySettings | None,
         include_metadata: bool,
-    ) -> List[FileInfo]:
+    ) -> list[FileInfo]:
         """Scan single target and return results as list."""
         results = []
         for file_info in scanner.scan_directory(
@@ -1202,10 +1209,10 @@ class BatchFileSystemScanner:
 
     def get_target_statistics(
         self, target_id: str
-    ) -> Optional[ScanStatistics]:
+    ) -> ScanStatistics | None:
         """Get statistics for specific target."""
         return self.target_statistics.get(target_id)
 
-    def get_all_target_statistics(self) -> Dict[str, ScanStatistics]:
+    def get_all_target_statistics(self) -> dict[str, ScanStatistics]:
         """Get statistics for all targets."""
         return self.target_statistics.copy()

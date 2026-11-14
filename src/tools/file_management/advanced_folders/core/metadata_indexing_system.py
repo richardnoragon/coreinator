@@ -16,21 +16,19 @@ Features:
 - Enterprise security and access controls
 """
 
-import hashlib
 import json
 import logging
-import mimetypes
 import os
 import sqlite3
 import threading
 import time
 from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 
 # Optional imports for enhanced metadata extraction
 try:
@@ -53,9 +51,6 @@ try:
 except ImportError:
     XATTR_AVAILABLE = False
 
-from ..exceptions.advanced_folders_exceptions import (
-    SearchException, PerformanceException, ValidationException
-)
 from .file_system_scanner import FileInfo
 
 
@@ -93,9 +88,9 @@ class MetadataField:
     indexed: bool = True
     searchable: bool = True
     default_value: Any = None
-    validation_pattern: Optional[str] = None
+    validation_pattern: str | None = None
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for storage."""
         return {
             "name": self.name,
@@ -123,7 +118,7 @@ class MetadataEntry:
     source: str  # Which extractor provided this metadata
     confidence: float = 1.0  # Confidence in the metadata accuracy
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for storage."""
         return {
             "file_path": self.file_path,
@@ -138,14 +133,16 @@ class MetadataEntry:
     
     def _serialize_value(self) -> str:
         """Serialize field value for database storage."""
-        if self.data_type == MetadataType.DATETIME:
-            if isinstance(self.field_value, datetime):
-                return self.field_value.isoformat()
-        elif self.data_type == MetadataType.JSON:
+        if self.data_type == MetadataType.DATETIME and isinstance(
+            self.field_value, datetime
+        ):
+            return self.field_value.isoformat()
+        if self.data_type == MetadataType.JSON:
             return json.dumps(self.field_value)
-        elif self.data_type == MetadataType.BINARY:
-            if isinstance(self.field_value, bytes):
-                return self.field_value.hex()
+        if self.data_type == MetadataType.BINARY and isinstance(
+            self.field_value, bytes
+        ):
+            return self.field_value.hex()
         
         return str(self.field_value)
 
@@ -155,14 +152,14 @@ class MetadataExtractionResult:
     """Result of metadata extraction for a file."""
     
     file_path: str
-    entries: List[MetadataEntry]
+    entries: list[MetadataEntry]
     extraction_time_ms: float
     extractor_name: str
     success: bool = True
-    error_message: Optional[str] = None
-    warnings: List[str] = field(default_factory=list)
+    error_message: str | None = None
+    warnings: list[str] = field(default_factory=list)
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for logging/storage."""
         return {
             "file_path": self.file_path,
@@ -181,17 +178,16 @@ class MetadataExtractor(ABC):
     @abstractmethod
     def get_name(self) -> str:
         """Get extractor name."""
-        pass
     
     @abstractmethod
     def can_extract(self, file_path: str, file_info: FileInfo) -> bool:
         """Check if this extractor can handle the file."""
-        pass
     
     @abstractmethod
-    def extract_metadata(self, file_path: str, file_info: FileInfo) -> None:
+    def extract_metadata(
+        self, file_path: str, file_info: FileInfo
+    ) -> MetadataExtractionResult:
         """Extract metadata from the file."""
-        pass
 
 
 class FilesystemMetadataExtractor(MetadataExtractor):
@@ -214,8 +210,8 @@ class FilesystemMetadataExtractor(MetadataExtractor):
     ) -> MetadataExtractionResult:
         """Extract filesystem metadata."""
         start_time = time.time()
-        entries = []
-        warnings = []
+        entries: list[MetadataEntry] = []
+        warnings: list[str] = []
         
         try:
             file_path_obj = Path(file_path)
@@ -260,7 +256,10 @@ class FilesystemMetadataExtractor(MetadataExtractor):
                             "extended_attributes", xattrs, MetadataType.JSON
                         ))
                 except Exception as e:
-                    warnings.append(f"Failed to extract xattrs: {str(e)}")
+                    self.logger.debug(
+                        "xattr extraction failed for %s", file_path, exc_info=True
+                    )
+                    warnings.append(f"Failed to extract xattrs: {e!s}")
             
             # Create metadata entries
             for field_name, field_value, data_type in metadata_fields:
@@ -288,9 +287,7 @@ class FilesystemMetadataExtractor(MetadataExtractor):
             
         except Exception as e:
             extraction_time = (time.time() - start_time) * 1000
-            self.logger.error(
-                f"Filesystem metadata extraction failed for {file_path}: {e}"
-            )
+            self.logger.exception(f'Filesystem metadata extraction failed for {file_path}')
             
             return MetadataExtractionResult(
                 file_path=file_path,
@@ -301,7 +298,7 @@ class FilesystemMetadataExtractor(MetadataExtractor):
                 error_message=str(e)
             )
     
-    def _get_windows_attributes(self, file_path: Path) -> Dict[str, Any]:
+    def _get_windows_attributes(self, file_path: Path) -> dict[str, Any]:
         """Get Windows-specific file attributes."""
         if not WIN32_AVAILABLE:
             return {}
@@ -330,7 +327,7 @@ class FilesystemMetadataExtractor(MetadataExtractor):
             
         except Exception as e:
             self.logger.warning(
-                f"Failed to get Windows attributes for {file_path}: {e}"
+                f"Failed to get Windows attributes for {file_path}: {e}", exc_info=True
             )
             return {}
 
@@ -360,8 +357,8 @@ class ImageMetadataExtractor(MetadataExtractor):
     ) -> MetadataExtractionResult:
         """Extract image metadata including EXIF."""
         start_time = time.time()
-        entries = []
-        warnings = []
+        entries: list[MetadataEntry] = []
+        warnings: list[str] = []
         
         try:
             with Image.open(file_path) as img:
@@ -385,7 +382,7 @@ class ImageMetadataExtractor(MetadataExtractor):
                         if isinstance(value, bytes):
                             try:
                                 value = value.decode('utf-8', errors='ignore')
-                            except Exception:
+                            except UnicodeError:
                                 value = value.hex()
                         elif hasattr(value, 'isoformat'):
                             value = value.isoformat()
@@ -435,9 +432,7 @@ class ImageMetadataExtractor(MetadataExtractor):
             
         except Exception as e:
             extraction_time = (time.time() - start_time) * 1000
-            self.logger.error(
-                f"Image metadata extraction failed for {file_path}: {e}"
-            )
+            self.logger.exception(f'Image metadata extraction failed for {file_path}')
             
             return MetadataExtractionResult(
                 file_path=file_path,
@@ -474,13 +469,11 @@ class DocumentMetadataExtractor(MetadataExtractor):
     ) -> MetadataExtractionResult:
         """Extract document metadata."""
         start_time = time.time()
-        entries = []
-        warnings = []
+        entries: list[MetadataEntry] = []
+        warnings: list[str] = []
         
         try:
             # For now, extract basic document properties
-            file_path_obj = Path(file_path)
-            
             # Estimate word count for text files
             if file_info.mime_type.startswith('text/'):
                 try:
@@ -510,7 +503,7 @@ class DocumentMetadataExtractor(MetadataExtractor):
                         )
                         entries.append(entry)
                         
-                except Exception as e:
+                except OSError as e:
                     warnings.append(f"Failed to analyze text content: {e}")
             
             extraction_time = (time.time() - start_time) * 1000
@@ -525,9 +518,7 @@ class DocumentMetadataExtractor(MetadataExtractor):
             
         except Exception as e:
             extraction_time = (time.time() - start_time) * 1000
-            self.logger.error(
-                f"Document metadata extraction failed for {file_path}: {e}"
-            )
+            self.logger.exception(f'Document metadata extraction failed for {file_path}')
             
             return MetadataExtractionResult(
                 file_path=file_path,
@@ -563,20 +554,20 @@ class MetadataIndexManager:
         self._init_database()
         
         # Initialize extractors
-        self.extractors: List[MetadataExtractor] = [
+        self.extractors: list[MetadataExtractor] = [
             FilesystemMetadataExtractor(),
             ImageMetadataExtractor(),
             DocumentMetadataExtractor()
         ]
         
         # Metadata field registry
-        self.field_registry: Dict[str, MetadataField] = {}
+        self.field_registry: dict[str, MetadataField] = {}
         self._init_default_fields()
         
         # Threading and caching
         self._index_lock = threading.RLock()
         self._cache_lock = threading.RLock()
-        self._metadata_cache: Dict[str, List[MetadataEntry]] = {}
+        self._metadata_cache: dict[str, list[MetadataEntry]] = {}
         self.cache_size_limit = 10000
         
         # Statistics
@@ -700,8 +691,8 @@ class MetadataIndexManager:
             ),
         ]
         
-        for field in default_fields:
-            self.register_field(field)
+        for field_def in default_fields:
+            self.register_field(field_def)
     
     def register_field(self, field: MetadataField) -> None:
         """
@@ -729,7 +720,7 @@ class MetadataIndexManager:
             conn.commit()
             conn.close()
     
-    def extract_metadata(self, file_info: FileInfo) -> List[MetadataEntry]:
+    def extract_metadata(self, file_info: FileInfo) -> list[MetadataEntry]:
         """
         Extract all metadata for a file.
         
@@ -762,12 +753,9 @@ class MetadataIndexManager:
                         result.extraction_time_ms
                     )
                     
-                except Exception as e:
+                except Exception:
                     self.extraction_stats['failed_extractions'] += 1
-                    self.logger.error(
-                        f"Metadata extractor {extractor.get_name()} failed "
-                        f"for {file_info.path}: {e}"
-                    )
+                    self.logger.exception(f'Metadata extractor {extractor.get_name()} failed for {file_info.path}')
         
         # Store entries in database
         if all_entries:
@@ -782,8 +770,8 @@ class MetadataIndexManager:
         return all_entries
     
     def extract_metadata_batch(
-        self, file_infos: List[FileInfo]
-    ) -> Dict[str, List[MetadataEntry]]:
+        self, file_infos: list[FileInfo]
+    ) -> dict[str, list[MetadataEntry]]:
         """
         Extract metadata for multiple files concurrently.
         
@@ -808,17 +796,15 @@ class MetadataIndexManager:
                 try:
                     entries = future.result(timeout=30.0)
                     results[file_info.path] = entries
-                except Exception as e:
-                    self.logger.error(
-                        f"Failed to extract metadata for {file_info.path}: {e}"
-                    )
+                except Exception:
+                    self.logger.exception(f'Failed to extract metadata for {file_info.path}')
                     results[file_info.path] = []
         
         return results
     
     def get_file_metadata(
         self, file_path: str, use_cache: bool = True
-    ) -> List[MetadataEntry]:
+    ) -> list[MetadataEntry]:
         """
         Get metadata for a specific file.
         
@@ -851,8 +837,8 @@ class MetadataIndexManager:
         field_name: str,
         field_value: str,
         comparison: str = "equals",
-        category: Optional[MetadataCategory] = None
-    ) -> List[str]:
+        category: MetadataCategory | None = None
+    ) -> list[str]:
         """
         Search for files by metadata criteria.
         
@@ -868,6 +854,7 @@ class MetadataIndexManager:
         conn = sqlite3.connect(str(self.db_path))
         
         # Build query based on comparison type
+        params: list[Any]
         if comparison == "equals":
             where_clause = "field_value = ?"
             params = [field_value]
@@ -904,7 +891,7 @@ class MetadataIndexManager:
         
         return results
     
-    def _store_metadata_entries(self, entries: List[MetadataEntry]) -> None:
+    def _store_metadata_entries(self, entries: list[MetadataEntry]) -> None:
         """Store metadata entries in database."""
         if not entries:
             return
@@ -927,7 +914,7 @@ class MetadataIndexManager:
         conn.commit()
         conn.close()
     
-    def _load_metadata_from_db(self, file_path: str) -> List[MetadataEntry]:
+    def _load_metadata_from_db(self, file_path: str) -> list[MetadataEntry]:
         """Load metadata entries from database."""
         conn = sqlite3.connect(str(self.db_path))
         conn.row_factory = sqlite3.Row
@@ -983,7 +970,7 @@ class MetadataIndexManager:
             for key in keys_to_remove:
                 del self._metadata_cache[key]
     
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get metadata indexing statistics."""
         stats = self.extraction_stats.copy()
         
@@ -1009,8 +996,8 @@ class MetadataIndexManager:
             
             conn.close()
             
-        except Exception as e:
-            self.logger.error(f"Failed to get statistics: {e}")
+        except Exception:
+            self.logger.exception('Failed to get statistics')
         
         # Cache statistics
         stats['cache_size'] = len(self._metadata_cache)
@@ -1035,10 +1022,10 @@ class MetadataIndexManager:
             
             self.logger.info("Metadata index optimization completed")
             
-        except Exception as e:
-            self.logger.error(f"Index optimization failed: {e}")
+        except Exception:
+            self.logger.exception('Index optimization failed')
     
-    def clear_metadata(self, file_path: Optional[str] = None) -> None:
+    def clear_metadata(self, file_path: str | None = None) -> None:
         """
         Clear metadata entries.
         

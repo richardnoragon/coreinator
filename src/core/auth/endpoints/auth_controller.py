@@ -15,7 +15,7 @@ import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from src.core.auth.policies import InputValidator
 from src.core.auth.services import (
@@ -25,6 +25,12 @@ from src.core.auth.services import (
 from src.log_manager import get_log_manager
 
 LOGGER = get_log_manager().get_logger("AuthController")
+
+
+
+class PayloadValidationError(ValueError):
+    """Raised when a request payload is missing required, well-typed fields."""
+
 
 # Environment variable to enable break-glass access
 BREAK_GLASS_ENV_VAR = "RFU_ENABLE_BREAK_GLASS"
@@ -55,7 +61,7 @@ class AuthController:
         self.validator = validator or InputValidator()
 
     # ------------------------------------------------------------------
-    def post_login(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def post_login(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Handle login request.
 
         For break-glass accounts:
@@ -73,7 +79,7 @@ class AuthController:
         if surface not in {"gui", "cli"}:
             raise ValueError("surface must be either 'gui' or 'cli'")
         if not isinstance(username, str) or not isinstance(password, str):
-            raise ValueError("username and password are required")
+            raise PayloadValidationError("username and password are required")
 
         # Check if account is break-glass before authentication
         is_break_glass = self._is_break_glass_account(username)
@@ -96,7 +102,7 @@ class AuthController:
             origin_host=origin_host,
         )
 
-    def post_break_glass_login(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def post_break_glass_login(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Dedicated break-glass login endpoint.
 
         Required payload:
@@ -115,7 +121,7 @@ class AuthController:
         enable_flag = payload.get("enable_break_glass", False)
 
         if not isinstance(username, str) or not isinstance(password, str):
-            raise ValueError("username and password are required")
+            raise PayloadValidationError("username and password are required")
 
         # Verify this is a break-glass account
         if not self._is_break_glass_account(username):
@@ -137,9 +143,9 @@ class AuthController:
         password: str,
         surface: str,
         origin_host: str,
-        justification: Optional[str],
+        justification: str | None,
         enable_flag: bool,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Handle break-glass login with validation."""
         # Check enablement
         if not self._is_break_glass_enabled(enable_flag):
@@ -217,7 +223,7 @@ class AuthController:
         password: str,
         surface: str,
         origin_host: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Handle standard (non-break-glass) login."""
         auth_service = build_auth_service(
             database_path=self.db_path,
@@ -263,7 +269,7 @@ class AuthController:
             "session_type": "normal",
         }
 
-    def post_register(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def post_register(self, payload: dict[str, Any]) -> dict[str, Any]:
         username = payload.get("username")
         password = payload.get("password")
         surface = (payload.get("surface") or "gui").lower()
@@ -271,9 +277,9 @@ class AuthController:
         if surface not in {"gui", "cli", "hub"}:
             raise ValueError("surface must be one of gui, cli, or hub")
         if not isinstance(username, str) or not isinstance(password, str):
-            raise ValueError("username and password are required")
+            raise PayloadValidationError("username and password are required")
         if metadata is not None and not isinstance(metadata, dict):
-            raise ValueError("metadata must be an object when provided")
+            raise PayloadValidationError("metadata must be an object when provided")
 
         registration_service = build_registration_service(
             database_path=self.db_path,
@@ -293,7 +299,7 @@ class AuthController:
         )
         return result
 
-    def delete_login(self, session_id: str) -> Optional[Dict[str, Any]]:
+    def delete_login(self, session_id: str) -> dict[str, Any] | None:
         """Handle logout request.
 
         For break-glass sessions, returns rotation requirements.
@@ -361,7 +367,8 @@ class AuthController:
                 if row is None:
                     return False
                 return bool(row["is_break_glass"])
-        except Exception:
+        except (sqlite3.Error, OSError, IndexError):
+            LOGGER.debug("Break-glass lookup failed for %s", username, exc_info=True)
             return False
 
     def _is_break_glass_enabled(self, enable_flag: bool = False) -> bool:
@@ -445,7 +452,7 @@ class AuthController:
         expires_at: datetime,
         idle_deadline: datetime,
         session_type: str = "normal",
-        usage_log_id: Optional[int] = None,
+        usage_log_id: int | None = None,
     ) -> None:
         issued_iso = self._isoformat(issued_at)
         expires_iso = self._isoformat(expires_at)
@@ -486,4 +493,4 @@ class AuthController:
             conn.commit()
 
 
-__all__ = ["AuthController"]
+__all__ = ["AuthController", "PayloadValidationError"]

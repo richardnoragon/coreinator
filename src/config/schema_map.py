@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 
 def map_config_to_preferences(
-    config: Dict[str, Any],
-) -> Dict[str, Dict[str, Any]]:
+    config: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
     """Extract theming and directory preferences from legacy config."""
 
-    result: Dict[str, Dict[str, Any]] = {"theming": {}, "directories": {}}
+    result: dict[str, dict[str, Any]] = {"theming": {}, "directories": {}}
 
     if not isinstance(config, dict):
         return {}

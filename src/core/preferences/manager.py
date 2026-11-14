@@ -1,7 +1,7 @@
 """High-level PreferenceManager built on PreferencesStore.
 
 This module provides a convenient, typed wrapper around the low-level
-PreferencesStore for common RFU user personalization use cases:
+PreferencesStore for common coreinator user personalization use cases:
 
 - Universal theming: get/set active theme and theme profiles
 - Favorites: add/list/remove favorites (paths, tools)
@@ -23,11 +23,18 @@ from __future__ import annotations
 
 import getpass
 import hashlib
+import logging
 import os
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Any
 
 from .store import PreferencesStore
+
+logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from src.core.preferences.uap.models import UAPSettings
 
 DEFAULT_USER_ID = "default"
 
@@ -49,8 +56,8 @@ def _current_user_id() -> str:
         uid = getpass.getuser().strip()
         if uid:
             return uid
-    except Exception:  # noqa: BLE001 - best-effort resolution only
-        pass
+    except (OSError, KeyError, ImportError):
+        logger.debug("Unable to determine the login name", exc_info=True)
 
     return DEFAULT_USER_ID
 
@@ -67,9 +74,9 @@ class PreferenceManager:
 
     def __init__(
         self,
-        store: Optional[PreferencesStore] = None,
+        store: PreferencesStore | None = None,
         *,
-        user_id: Optional[str] = None,
+        user_id: str | None = None,
     ) -> None:
         self.store = store or PreferencesStore()
         self.user_id = user_id or _current_user_id()
@@ -94,7 +101,7 @@ class PreferenceManager:
             is_encrypted=is_encrypted,
         )
 
-    def get_category(self, category: str) -> Dict[str, Any]:
+    def get_category(self, category: str) -> dict[str, Any]:
         return self.store.get_category(self.user_id, category)
 
     # ---------------------- Theming ----------------------
@@ -104,29 +111,28 @@ class PreferenceManager:
 
     def set_theme(self, theme: str) -> None:
         theme = str(theme).strip().lower()
-        if theme not in {"light", "dark"}:
-            # Allow arbitrary names for future theme packs, but keep a guard
-            # for typos
-            if len(theme) == 0:
-                theme = "light"
+        # Allow arbitrary names for future theme packs, but keep a guard
+        # for empty values
+        if theme not in {"light", "dark"} and len(theme) == 0:
+            theme = "light"
         self.set("theming", "theme", theme)
 
     # Theme profile management (named presets)
-    def save_theme_profile(self, name: str, data: Dict[str, Any]) -> None:
+    def save_theme_profile(self, name: str, data: dict[str, Any]) -> None:
         self.set("theming", f"profile:{name}", data)
 
     def load_theme_profile(
         self,
         name: str,
-        default: Optional[Dict[str, Any]] = None,
-    ) -> Optional[Dict[str, Any]]:
+        default: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         value = self.get("theming", f"profile:{name}", default)
         return value if isinstance(value, dict) else default
 
-    def list_theme_profiles(self) -> List[str]:
+    def list_theme_profiles(self) -> list[str]:
         items = self.get_category("theming")
         return sorted(
-            [k.split(":", 1)[1] for k in items.keys() if k.startswith("profile:")]
+            [k.split(":", 1)[1] for k in items if k.startswith("profile:")]
         )
 
     # ---------------------- Favorites ----------------------
@@ -141,7 +147,7 @@ class PreferenceManager:
         self,
         path: str,
         *,
-        label: Optional[str] = None,
+        label: str | None = None,
     ) -> None:
         self.set(
             "favorites",
@@ -153,7 +159,7 @@ class PreferenceManager:
         key = self._path_key(path)
         return self.store.delete(self.user_id, "favorites", key)
 
-    def list_favorite_paths(self) -> List[Dict[str, Any]]:
+    def list_favorite_paths(self) -> list[dict[str, Any]]:
         cat = self.get_category("favorites")
         results = []
         for key, value in cat.items():
@@ -166,7 +172,7 @@ class PreferenceManager:
         return results
 
     def add_favorite_tool(
-        self, tool_name: str, *, module: Optional[str] = None
+        self, tool_name: str, *, module: str | None = None
     ) -> None:
         self.set(
             "favorites",
@@ -178,7 +184,7 @@ class PreferenceManager:
         key = f"tool:{tool_name}"
         return self.store.delete(self.user_id, "favorites", key)
 
-    def list_favorite_tools(self) -> List[Dict[str, Any]]:
+    def list_favorite_tools(self) -> list[dict[str, Any]]:
         cat = self.get_category("favorites")
         results = []
         for key, value in cat.items():
@@ -191,7 +197,7 @@ class PreferenceManager:
         return results
 
     # ---------------------- Directories ----------------------
-    def get_directory_prefs(self) -> Dict[str, Any]:
+    def get_directory_prefs(self) -> dict[str, Any]:
         # keys: default_root (str), recent (list[str]), show_hidden (bool)
         cat = self.get_category("directories")
         return {
@@ -203,11 +209,11 @@ class PreferenceManager:
     def set_directory_prefs(
         self,
         *,
-        default_root: Optional[str] = None,
-        recent: Optional[Iterable[str]] = None,
-        show_hidden: Optional[bool] = None,
+        default_root: str | None = None,
+        recent: Iterable[str] | None = None,
+        show_hidden: bool | None = None,
     ) -> None:
-        updates: Dict[str, Any] = {}
+        updates: dict[str, Any] = {}
         if default_root is not None:
             updates["default_root"] = str(default_root)
         if recent is not None:
@@ -218,13 +224,13 @@ class PreferenceManager:
             self.store.set_category(self.user_id, "directories", updates)
 
     # ---------------------- UAP (Unified Appearance Profile) ----------------------
-    def get_uap_settings(self) -> "UAPSettings":
+    def get_uap_settings(self) -> UAPSettings:
         from src.core.preferences.uap.service import UAPService
 
         svc = UAPService(store=self.store, user_id=self.user_id)
         return svc.load()
 
-    def save_uap_settings(self, settings: "UAPSettings") -> None:
+    def save_uap_settings(self, settings: UAPSettings) -> None:
         from src.core.preferences.uap.service import UAPService
 
         svc = UAPService(store=self.store, user_id=self.user_id)

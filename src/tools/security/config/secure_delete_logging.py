@@ -8,13 +8,15 @@ Migrated from: secure_delete.py logging functionality
 Target: file_utilities_2 package integration
 """
 
-import os
+import json
 import logging
 import logging.handlers
-from typing import Optional, Dict, Any
-from pathlib import Path
+import os
 from datetime import datetime
-import json
+from pathlib import Path
+from typing import Any
+
+from src.core.clock import local_fromtimestamp, local_now, local_timestamp
 
 
 class SecureDeleteLogger:
@@ -26,7 +28,7 @@ class SecureDeleteLogger:
     """
 
     def __init__(
-        self, name: str = "SecureDelete", log_dir: Optional[str] = None
+        self, name: str = "SecureDelete", log_dir: str | None = None
     ):
         """
         Initialize the secure delete logger.
@@ -126,7 +128,7 @@ class SecureDeleteLogger:
             "filepath": filepath,
             "passes": passes,
             "file_size": file_size,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
         }
 
         self.logger.info(
@@ -169,7 +171,7 @@ class SecureDeleteLogger:
             "bytes_processed": bytes_processed,
             "total_bytes": total_bytes,
             "percentage": round(percentage, 2),
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
         }
 
         self.logger.debug(
@@ -202,7 +204,7 @@ class SecureDeleteLogger:
             "filepath": filepath,
             "duration": duration,
             "passes_completed": passes_completed,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
         }
 
         self.logger.info(
@@ -218,7 +220,7 @@ class SecureDeleteLogger:
         operation_id: str,
         filepath: str,
         error_message: str,
-        error_details: Dict[str, Any],
+        error_details: dict[str, Any],
     ):
         """
         Log error during secure delete operation.
@@ -235,7 +237,7 @@ class SecureDeleteLogger:
             "filepath": filepath,
             "error_message": error_message,
             "error_details": error_details,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
         }
 
         self.logger.error(
@@ -247,7 +249,7 @@ class SecureDeleteLogger:
             self._write_audit_log(log_data)
 
     def log_hub_event(
-        self, event_type: str, message: str, details: Dict[str, Any]
+        self, event_type: str, message: str, details: dict[str, Any]
     ):
         """
         Log hub integration events.
@@ -261,7 +263,7 @@ class SecureDeleteLogger:
             "event_type": f"hub_{event_type}",
             "message": message,
             "details": details,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
         }
 
         self.logger.info(f"Hub event [{event_type}]: {message}")
@@ -270,7 +272,7 @@ class SecureDeleteLogger:
             self._write_audit_log(log_data)
 
     def log_security_event(
-        self, event_type: str, filepath: str, details: Dict[str, Any]
+        self, event_type: str, filepath: str, details: dict[str, Any]
     ):
         """
         Log security-related events.
@@ -284,7 +286,7 @@ class SecureDeleteLogger:
             "event_type": f"security_{event_type}",
             "filepath": filepath,
             "details": details,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
         }
 
         self.logger.warning(f"Security event [{event_type}]: {filepath}")
@@ -294,13 +296,13 @@ class SecureDeleteLogger:
 
     def _generate_operation_id(self) -> str:
         """Generate unique operation ID."""
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = local_timestamp("%Y%m%d_%H%M%S")
         import uuid
 
         short_uuid = str(uuid.uuid4())[:8]
         return f"SD_{timestamp}_{short_uuid}"
 
-    def _write_audit_log(self, log_data: Dict[str, Any]):
+    def _write_audit_log(self, log_data: dict[str, Any]):
         """
         Write structured audit log entry.
 
@@ -310,8 +312,8 @@ class SecureDeleteLogger:
         try:
             with open(self.audit_file, "a", encoding="utf-8") as f:
                 f.write(json.dumps(log_data) + "\n")
-        except Exception as e:
-            self.logger.error(f"Failed to write audit log: {e}")
+        except Exception:
+            self.logger.exception('Failed to write audit log')
 
     def get_operation_logs(self, operation_id: str) -> list:
         """
@@ -334,8 +336,8 @@ class SecureDeleteLogger:
                                 logs.append(log_entry)
                         except json.JSONDecodeError:
                             continue
-        except Exception as e:
-            self.logger.error(f"Failed to read operation logs: {e}")
+        except Exception:
+            self.logger.exception('Failed to read operation logs')
 
         return logs
 
@@ -367,8 +369,8 @@ class SecureDeleteLogger:
                                 break
                     except json.JSONDecodeError:
                         continue
-        except Exception as e:
-            self.logger.error(f"Failed to read recent operations: {e}")
+        except Exception:
+            self.logger.exception('Failed to read recent operations')
 
         return operations
 
@@ -380,7 +382,7 @@ class SecureDeleteLogger:
             days_to_keep: Number of days of logs to keep
         """
         try:
-            cutoff_time = datetime.now().timestamp() - (
+            cutoff_time = local_now().timestamp() - (
                 days_to_keep * 24 * 3600
             )
 
@@ -394,8 +396,8 @@ class SecureDeleteLogger:
             if self.audit_file.exists():
                 self._cleanup_audit_file(cutoff_time)
 
-        except Exception as e:
-            self.logger.error(f"Failed to cleanup old logs: {e}")
+        except Exception:
+            self.logger.exception('Failed to cleanup old logs')
 
     def _cleanup_audit_file(self, cutoff_time: float):
         """Clean up old entries from audit file."""
@@ -429,8 +431,8 @@ class SecureDeleteLogger:
                 f"Cleaned audit file, kept {entries_kept} entries"
             )
 
-        except Exception as e:
-            self.logger.error(f"Failed to cleanup audit file: {e}")
+        except Exception:
+            self.logger.exception('Failed to cleanup audit file')
             # Remove temp file if it exists
             if temp_file.exists():
                 temp_file.unlink()
@@ -461,7 +463,7 @@ class SecureDeleteLogger:
             f"Audit logging {'enabled' if enabled else 'disabled'}"
         )
 
-    def get_log_stats(self) -> Dict[str, Any]:
+    def get_log_stats(self) -> dict[str, Any]:
         """
         Get logging statistics.
 
@@ -480,13 +482,13 @@ class SecureDeleteLogger:
         try:
             if self.log_file.exists():
                 stats["log_file_size"] = self.log_file.stat().st_size
-                stats["log_file_modified"] = datetime.fromtimestamp(
+                stats["log_file_modified"] = local_fromtimestamp(
                     self.log_file.stat().st_mtime
                 ).isoformat()
 
             if self.audit_file.exists():
                 stats["audit_file_size"] = self.audit_file.stat().st_size
-                stats["audit_file_modified"] = datetime.fromtimestamp(
+                stats["audit_file_modified"] = local_fromtimestamp(
                     self.audit_file.stat().st_mtime
                 ).isoformat()
 
@@ -494,14 +496,14 @@ class SecureDeleteLogger:
                 with open(self.audit_file, "r", encoding="utf-8") as f:
                     stats["audit_entries"] = sum(1 for _ in f)
 
-        except Exception as e:
+        except (OSError, UnicodeDecodeError) as e:
             stats["error"] = str(e)
 
         return stats
 
 
 # Global logger instance
-_logger_instance: Optional[SecureDeleteLogger] = None
+_logger_instance: SecureDeleteLogger | None = None
 
 
 def get_logger() -> SecureDeleteLogger:
@@ -518,7 +520,7 @@ def get_logger() -> SecureDeleteLogger:
 
 
 def initialize_logger(
-    name: str = "SecureDelete", log_dir: Optional[str] = None
+    name: str = "SecureDelete", log_dir: str | None = None
 ) -> SecureDeleteLogger:
     """
     Initialize the global logger instance.

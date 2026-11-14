@@ -15,7 +15,7 @@
 
 **CURRENT COMPLIANCE POSTURE: SIGNIFICANT GAPS WITH SYSTEMATIC REMEDIATION REQUIRED**
 
-Richard's File Utilities demonstrates **strong security foundations** with advanced encryption and access control frameworks. However, **critical compliance gaps** have been identified across ISO 27001 and NERC CIP standards that **BLOCK Manufacturing/Energy Fortune 500 enterprise deployment** and require **comprehensive regulatory compliance implementation**.
+Core-inator demonstrates **strong security foundations** with advanced encryption and access control frameworks. However, **critical compliance gaps** have been identified across ISO 27001 and NERC CIP standards that **BLOCK Manufacturing/Energy Fortune 500 enterprise deployment** and require **comprehensive regulatory compliance implementation**.
 
 ### 🎯 KEY COMPLIANCE FINDINGS
 
@@ -808,7 +808,7 @@ class CIP005ElectronicSecurityPerimeter:
     def implement_r1_esp_identification(self) -> ESPImplementationResult:
         """Implement CIP-005-6 R1: ESP identification and documentation."""
 
-        # Identify Electronic Security Perimeter for RFU
+        # Identify Electronic Security Perimeter for Core-inator
         esp_definition = self.perimeter_manager.define_esp_boundaries(
             system_scope='rfu_manufacturing_file_management',
             network_boundaries=['enterprise_network', 'ot_network_interface'],

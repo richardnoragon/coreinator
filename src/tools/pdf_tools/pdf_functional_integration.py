@@ -3,18 +3,11 @@
 PDF Functional Integration - Connects operation engine with enhanced PDF tools widget
 Replaces placeholder implementations with functional PDF operations
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
 import os
-import platform
-import subprocess
 import sys
-from pathlib import Path
-from typing import Any, Callable, Dict, Optional
 
-from PyQt5.QtCore import QThread, QTimer, pyqtSignal
+from PyQt5.QtCore import QThread, pyqtSignal
 from PyQt5.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -23,15 +16,14 @@ from PyQt5.QtWidgets import (
 )
 
 from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 # Import our PDF operation components
 try:
     # Import PDF extraction components
-    from pdf_extraction_engine import (
-        ExtractionResult,
-        ExtractionType,
-        PDFExtractionEngine,
-    )
+    from pdf_extraction_engine import PDFExtractionEngine
     from pdf_extraction_parameter_dialogs import (
         PDFImageExtractionDialog,
         PDFLinkExtractionDialog,
@@ -39,13 +31,7 @@ try:
         PDFTableExtractionDialog,
         PDFTextExtractionDialog,
     )
-    from pdf_operation_engine import (
-        OperationResult,
-        OperationType,
-        PDFFileManager,
-        PDFOperationEngine,
-        PDFValidator,
-    )
+    from pdf_operation_engine import OperationResult, PDFOperationEngine, PDFValidator
     from pdf_parameter_dialogs import (
         PDFMergeDialog,
         PDFSignDialog,
@@ -53,13 +39,7 @@ try:
     )
 
     # Import PDF security components
-    from pdf_security_engine import (
-        DigitalSignature,
-        PDFSecurityEngine,
-        SecurityOperation,
-        SecurityResult,
-        SecuritySettings,
-    )
+    from pdf_security_engine import PDFSecurityEngine
     from pdf_security_parameter_dialogs import (
         PDFDecryptionDialog,
         PDFDigitalSignatureDialog,
@@ -103,7 +83,7 @@ class PDFOperationThread(QThread):
             self.operation_completed.emit(self.result)
 
         except Exception as e:
-            logger.error(f"PDF operation failed in thread: {e}", exc_info=True)
+            logger.exception('PDF operation failed in thread')
             self.operation_failed.emit(str(e))
 
     def progress_callback(self, percentage: float, message: str):
@@ -127,22 +107,22 @@ class PDFProgressDialog(QProgressDialog):
 
         # Style the progress dialog
         self.setStyleSheet(
-            """
-            QProgressDialog {
+            f"""
+            QProgressDialog {{
                 background-color: {token('window_background')};
 
-            }
-            QProgressBar {
+            }}
+            QProgressBar {{
                 border: 1px solid {token('border_light')};
                 border-radius: 4px;
                 text-align: center;
                 background-color: {token('dialog_background')};
                 height: 20px;
-            }
-            QProgressBar::chunk {
+            }}
+            QProgressBar::chunk {{
                 background-color: {token('button_primary')};
                 border-radius: 3px;
-            }
+            }}
         """
         )
         font_tokens.bind(self, "font.body")
@@ -222,11 +202,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(f"Error in merge operation: {e}", exc_info=True)
+            self.logger.exception('Error in merge operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Merge Error",
-                f"Failed to start merge operation: {str(e)}",
+                f"Failed to start merge operation: {e!s}",
             )
 
     def split_pdf_functional(self):
@@ -277,11 +257,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(f"Error in split operation: {e}", exc_info=True)
+            self.logger.exception('Error in split operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Split Error",
-                f"Failed to start split operation: {str(e)}",
+                f"Failed to start split operation: {e!s}",
             )
 
     def sign_pdf_functional(self):
@@ -310,7 +290,7 @@ class PDFFunctionalIntegration:
                 return
 
             # Validate input files
-            self.logger.info(f"Validating input files")
+            self.logger.info("Validating input files")
             pdf_validation = PDFValidator.validate_pdf_file(input_file)
             if not pdf_validation["valid_pdf"]:
                 QMessageBox.critical(
@@ -339,11 +319,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(f"Error in sign operation: {e}", exc_info=True)
+            self.logger.exception('Error in sign operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Sign Error",
-                f"Failed to start sign operation: {str(e)}",
+                f"Failed to start sign operation: {e!s}",
             )
 
     def extract_text_functional(self):
@@ -380,11 +360,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(f"Error in text extraction operation: {e}", exc_info=True)
+            self.logger.exception('Error in text extraction operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Text Extraction Error",
-                f"Failed to start text extraction: {str(e)}",
+                f"Failed to start text extraction: {e!s}",
             )
 
     def extract_images_functional(self):
@@ -421,13 +401,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(
-                f"Error in image extraction operation: {e}", exc_info=True
-            )
+            self.logger.exception('Error in image extraction operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Image Extraction Error",
-                f"Failed to start image extraction: {str(e)}",
+                f"Failed to start image extraction: {e!s}",
             )
 
     def extract_metadata_functional(self):
@@ -464,13 +442,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(
-                f"Error in metadata extraction operation: {e}", exc_info=True
-            )
+            self.logger.exception('Error in metadata extraction operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Metadata Extraction Error",
-                f"Failed to start metadata extraction: {str(e)}",
+                f"Failed to start metadata extraction: {e!s}",
             )
 
     def extract_tables_functional(self):
@@ -507,13 +483,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(
-                f"Error in table extraction operation: {e}", exc_info=True
-            )
+            self.logger.exception('Error in table extraction operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Table Extraction Error",
-                f"Failed to start table extraction: {str(e)}",
+                f"Failed to start table extraction: {e!s}",
             )
 
     def extract_links_functional(self):
@@ -550,11 +524,11 @@ class PDFFunctionalIntegration:
             )
 
         except Exception as e:
-            self.logger.error(f"Error in link extraction operation: {e}", exc_info=True)
+            self.logger.exception('Error in link extraction operation')
             QMessageBox.critical(
                 self.parent_widget,
                 "Link Extraction Error",
-                f"Failed to start link extraction: {str(e)}",
+                f"Failed to start link extraction: {e!s}",
             )
 
     def start_pdf_operation(self, operation_name: str, operation_func, *args, **kwargs):
@@ -589,13 +563,13 @@ class PDFFunctionalIntegration:
             self.logger.info(f"Started {operation_name} operation in background thread")
 
         except Exception as e:
-            self.logger.error(f"Error starting operation: {e}", exc_info=True)
+            self.logger.exception('Error starting operation')
             if self.progress_dialog:
                 self.progress_dialog.close()
             QMessageBox.critical(
                 self.parent_widget,
                 "Operation Error",
-                f"Failed to start operation: {str(e)}",
+                f"Failed to start operation: {e!s}",
             )
 
     def on_operation_completed(self, result: OperationResult):
@@ -617,10 +591,8 @@ class PDFFunctionalIntegration:
             else:
                 self.show_operation_error(result)
 
-        except Exception as e:
-            self.logger.error(
-                f"Error handling operation completion: {e}", exc_info=True
-            )
+        except Exception:
+            self.logger.exception('Error handling operation completion')
 
     def on_operation_failed(self, error_message: str):
         """Handle operation failure"""
@@ -643,8 +615,8 @@ class PDFFunctionalIntegration:
                 f"PDF operation failed:\n\n{error_message}",
             )
 
-        except Exception as e:
-            self.logger.error(f"Error handling operation failure: {e}", exc_info=True)
+        except Exception:
+            self.logger.exception('Error handling operation failure')
 
     def cancel_operation(self):
         """Cancel the current operation"""
@@ -666,8 +638,8 @@ class PDFFunctionalIntegration:
                 self.progress_dialog.close()
                 self.progress_dialog = None
 
-        except Exception as e:
-            self.logger.error(f"Error cancelling operation: {e}", exc_info=True)
+        except Exception:
+            self.logger.exception('Error cancelling operation')
 
     def show_operation_success(self, result: OperationResult):
         """Show success message with operation details"""
@@ -716,8 +688,8 @@ class PDFFunctionalIntegration:
 
             self.logger.info(f"{operation_name} operation completed successfully")
 
-        except Exception as e:
-            self.logger.error(f"Error showing success message: {e}", exc_info=True)
+        except Exception:
+            self.logger.exception('Error showing success message')
 
     def show_operation_error(self, result: OperationResult):
         """Show error message with details"""
@@ -740,8 +712,8 @@ class PDFFunctionalIntegration:
                 f"{operation_name} operation failed: {result.error_message}"
             )
 
-        except Exception as e:
-            self.logger.error(f"Error showing error message: {e}", exc_info=True)
+        except Exception:
+            self.logger.exception('Error showing error message')
 
     def open_output_folder(self, file_path: str):
         """Open the output folder containing the result file"""
@@ -752,16 +724,16 @@ class PDFFunctionalIntegration:
             folder_path = os.path.dirname(file_path)
 
             if platform.system() == "Windows":
-                subprocess.run(["explorer", folder_path])
+                subprocess.run(["explorer", folder_path], check=False)
             elif platform.system() == "Darwin":  # macOS
-                subprocess.run(["open", folder_path])
+                subprocess.run(["open", folder_path], check=False)
             else:  # Linux
-                subprocess.run(["xdg-open", folder_path])
+                subprocess.run(["xdg-open", folder_path], check=False)
 
             self.logger.info(f"Opened output folder: {folder_path}")
 
         except Exception as e:
-            self.logger.warning(f"Could not open output folder: {e}")
+            self.logger.warning(f"Could not open output folder: {e}", exc_info=True)
 
     # Security operations - Phase 2.3
     def encrypt_pdf_functional(self):
@@ -822,11 +794,11 @@ class PDFFunctionalIntegration:
                 self.show_security_error(result)
 
         except Exception as e:
-            self.logger.error(f"PDF encryption failed: {e}", exc_info=True)
+            self.logger.exception('PDF encryption failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Encryption Error",
-                f"Failed to encrypt PDF: {str(e)}",
+                f"Failed to encrypt PDF: {e!s}",
             )
 
     def decrypt_pdf_functional(self):
@@ -887,11 +859,11 @@ class PDFFunctionalIntegration:
                 self.show_security_error(result)
 
         except Exception as e:
-            self.logger.error(f"PDF decryption failed: {e}", exc_info=True)
+            self.logger.exception('PDF decryption failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Decryption Error",
-                f"Failed to decrypt PDF: {str(e)}",
+                f"Failed to decrypt PDF: {e!s}",
             )
 
     def sign_digital_pdf_functional(self):
@@ -952,11 +924,11 @@ class PDFFunctionalIntegration:
                 self.show_security_error(result)
 
         except Exception as e:
-            self.logger.error(f"PDF signing failed: {e}", exc_info=True)
+            self.logger.exception('PDF signing failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Signing Error",
-                f"Failed to sign PDF: {str(e)}",
+                f"Failed to sign PDF: {e!s}",
             )
 
     def get_security_info_functional(self):
@@ -992,11 +964,11 @@ class PDFFunctionalIntegration:
                 )
 
         except Exception as e:
-            self.logger.error(f"Security analysis failed: {e}", exc_info=True)
+            self.logger.exception('Security analysis failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Analysis Error",
-                f"Failed to analyze PDF security: {str(e)}",
+                f"Failed to analyze PDF security: {e!s}",
             )
 
     def show_security_success(self, result):
@@ -1011,7 +983,7 @@ class PDFFunctionalIntegration:
                 message += f"Output: {os.path.basename(result.output_path)}\n"
 
             if result.signature_info:
-                message += f"\nSignature Information:\n"
+                message += "\nSignature Information:\n"
                 for key, value in result.signature_info.items():
                     message += f"• {key.title()}: {value}\n"
 
@@ -1023,8 +995,8 @@ class PDFFunctionalIntegration:
             if result.output_path and os.path.exists(result.output_path):
                 self.open_output_folder(os.path.dirname(result.output_path))
 
-        except Exception as e:
-            self.logger.error(f"Error showing security success: {e}")
+        except Exception:
+            self.logger.exception('Error showing security success')
 
     def show_security_error(self, result):
         """Show security operation error message"""
@@ -1035,12 +1007,12 @@ class PDFFunctionalIntegration:
             message += f"Error: {result.message}\n"
 
             if result.errors:
-                message += f"\nDetailed Errors:\n"
+                message += "\nDetailed Errors:\n"
                 for error in result.errors:
                     message += f"• {error}\n"
 
             if result.warnings:
-                message += f"\nWarnings:\n"
+                message += "\nWarnings:\n"
                 for warning in result.warnings:
                     message += f"• {warning}\n"
 
@@ -1048,8 +1020,8 @@ class PDFFunctionalIntegration:
                 self.parent_widget, f"{operation_name} Failed", message
             )
 
-        except Exception as e:
-            self.logger.error(f"Error showing security error: {e}")
+        except Exception:
+            self.logger.exception('Error showing security error')
 
     # Enhancement operations - Phase 2.4
     def add_watermark_functional(self):
@@ -1079,10 +1051,8 @@ class PDFFunctionalIntegration:
                 QDialog,
                 QDialogButtonBox,
                 QHBoxLayout,
-                QInputDialog,
                 QLabel,
                 QLineEdit,
-                QPushButton,
                 QSlider,
                 QVBoxLayout,
             )
@@ -1108,7 +1078,7 @@ class PDFFunctionalIntegration:
             opacity_slider = QSlider()
             _ui_bind(opacity_slider, 'setAccessibleName', 'Legacy.sd101b50a14cc85ab')
             opacity_slider.setMinimumHeight(44)
-            opacity_slider.setOrientation(Qt.Horizontal)
+            opacity_slider.setOrientation(Qt.Orientation.Horizontal)
             opacity_slider.setRange(0, 100)
             opacity_slider.setValue(50)
             opacity_label = _ui_widget(QLabel, 'Legacy.s28fdae8deae31d6e', 'setText')
@@ -1207,7 +1177,7 @@ class PDFFunctionalIntegration:
 
                 folder_path = os.path.dirname(output_file)
                 if platform.system() == "Windows":
-                    subprocess.run(["explorer", folder_path])
+                    subprocess.run(["explorer", folder_path], check=False)
             else:
                 QMessageBox.critical(
                     self.parent_widget,
@@ -1216,11 +1186,11 @@ class PDFFunctionalIntegration:
                 )
 
         except Exception as e:
-            self.logger.error(f"PDF watermark failed: {e}", exc_info=True)
+            self.logger.exception('PDF watermark failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Watermark Error",
-                f"Failed to add watermark: {str(e)}",
+                f"Failed to add watermark: {e!s}",
             )
 
     def perform_ocr_functional(self):
@@ -1386,7 +1356,7 @@ class PDFFunctionalIntegration:
 
                     folder_path = os.path.dirname(output_file)
                     if platform.system() == "Windows":
-                        subprocess.run(["explorer", folder_path])
+                        subprocess.run(["explorer", folder_path], check=False)
             else:
                 QMessageBox.critical(
                     self.parent_widget,
@@ -1395,11 +1365,11 @@ class PDFFunctionalIntegration:
                 )
 
         except Exception as e:
-            self.logger.error(f"PDF OCR failed: {e}", exc_info=True)
+            self.logger.exception('PDF OCR failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "OCR Error",
-                f"Failed to perform OCR: {str(e)}",
+                f"Failed to perform OCR: {e!s}",
             )
 
     def highlight_content_functional(self):
@@ -1483,7 +1453,7 @@ class PDFFunctionalIntegration:
             opacity_slider = QSlider()
             _ui_bind(opacity_slider, 'setAccessibleName', 'Legacy.s9cb66f7dfb06ee47')
             opacity_slider.setMinimumHeight(44)
-            opacity_slider.setOrientation(Qt.Horizontal)
+            opacity_slider.setOrientation(Qt.Orientation.Horizontal)
             opacity_slider.setRange(0, 100)
             opacity_slider.setValue(80)
             opacity_label = _ui_widget(QLabel, 'Legacy.sf39dda09980ef9a6', 'setText')
@@ -1619,7 +1589,7 @@ class PDFFunctionalIntegration:
 
                 folder_path = os.path.dirname(output_file)
                 if platform.system() == "Windows":
-                    subprocess.run(["explorer", folder_path])
+                    subprocess.run(["explorer", folder_path], check=False)
             else:
                 QMessageBox.critical(
                     self.parent_widget,
@@ -1628,11 +1598,11 @@ class PDFFunctionalIntegration:
                 )
 
         except Exception as e:
-            self.logger.error(f"PDF highlighting failed: {e}", exc_info=True)
+            self.logger.exception('PDF highlighting failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Highlighting Error",
-                f"Failed to highlight content: {str(e)}",
+                f"Failed to highlight content: {e!s}",
             )
 
     # Conversion operations - Phase 2.5
@@ -1702,7 +1672,7 @@ class PDFFunctionalIntegration:
 
             # Get parameters
             output_file = output_edit.text()
-            create_folder = create_folder_check.isChecked()
+            create_folder_requested = create_folder_check.isChecked()
 
             # Parse pages
             pages = None
@@ -1731,7 +1701,7 @@ class PDFFunctionalIntegration:
 
                 success = convert_pdf2docx(input_file, output_file, pages)
 
-                if create_folder and success:
+                if create_folder_requested and success:
                     folder_name = "converted_docx"
                     create_folder(folder_name)
 
@@ -1771,11 +1741,11 @@ class PDFFunctionalIntegration:
                     )
 
         except Exception as e:
-            self.logger.error(f"PDF to DOCX conversion failed: {e}", exc_info=True)
+            self.logger.exception('PDF to DOCX conversion failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Conversion Error",
-                f"Failed to convert to DOCX: {str(e)}",
+                f"Failed to convert to DOCX: {e!s}",
             )
 
     def convert_to_image_functional(self):
@@ -1928,237 +1898,22 @@ class PDFFunctionalIntegration:
                     )
 
         except Exception as e:
-            self.logger.error(f"PDF to Image conversion failed: {e}", exc_info=True)
+            self.logger.exception('PDF to Image conversion failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Conversion Error",
-                f"Failed to convert to images: {str(e)}",
+                f"Failed to convert to images: {e!s}",
             )
 
     def convert_html_to_pdf_functional(self):
-        """Functional HTML to PDF conversion implementation"""
-        try:
-            self.logger.info("Starting functional HTML to PDF conversion")
+        """Open the shared asynchronous Chromium converter from PDF Tools."""
+        from src.tools.pdf_tools.pdf_conversion.convert_html_to_pdf import HtmlToPdfConverter
 
-            # Get conversion parameters
-            from PyQt5.QtWidgets import (
-                QComboBox,
-                QDialog,
-                QDialogButtonBox,
-                QHBoxLayout,
-                QLabel,
-                QLineEdit,
-                QPushButton,
-                QTabWidget,
-                QTextEdit,
-                QVBoxLayout,
-                QWidget,
-            )
-
-            # Create conversion parameter dialog
-            dialog = QDialog(self.parent_widget)
-            _ui_bind(dialog, 'setWindowTitle', 'Legacy.s3b3039336225bb9e')
-            dialog.setModal(True)
-            dialog.resize(500, 400)
-
-            layout = QVBoxLayout(dialog)
-
-            # Create tabs for different input methods
-            tab_widget = QTabWidget()
-            _ui_bind(tab_widget, 'setAccessibleName', 'Legacy.sfce5909db84d2826')
-            layout.addWidget(tab_widget)
-
-            # URL Tab
-            url_tab = QWidget()
-            url_layout = QVBoxLayout(url_tab)
-            url_layout.addWidget(_ui_widget(QLabel, 'Legacy.s337c1eee64c21620', 'setText'))
-            url_edit = QLineEdit()
-            _ui_bind(url_edit, 'setAccessibleName', 'Legacy.seb650fa1243ee6ca')
-            _ui_bind(url_edit, 'setPlaceholderText', 'Legacy.s100680ad546ce6a5')
-            url_layout.addWidget(url_edit)
-            tab_widget.addTab(url_tab, "From URL")
-
-            # File Tab
-            file_tab = QWidget()
-            file_layout = QVBoxLayout(file_tab)
-            file_layout.addWidget(_ui_widget(QLabel, 'Legacy.se8474de124b1e083', 'setText'))
-            file_input_layout = QHBoxLayout()
-            file_edit = QLineEdit()
-            _ui_bind(file_edit, 'setAccessibleName', 'Legacy.sfcaca5fd3577d0cb')
-            browse_btn = _ui_widget(QPushButton, 'Legacy.s3227aa9666253f7a', 'setText')
-            _ui_bind(browse_btn, 'setAccessibleName', 'Legacy.sf27c2a505bdc527a')
-            browse_btn.setMinimumHeight(44)
-
-            def browse_html_file():
-                filename, _ = QFileDialog.getOpenFileName(
-                    dialog,
-                    "Select HTML File",
-                    "",
-                    "HTML files (*.html *.htm);;All files (*.*)",
-                )
-                if filename:
-                    file_edit.setText(filename)
-
-            browse_btn.clicked.connect(browse_html_file)
-            file_input_layout.addWidget(file_edit)
-            file_input_layout.addWidget(browse_btn)
-            file_layout.addLayout(file_input_layout)
-            tab_widget.addTab(file_tab, "From File")
-
-            # HTML Content Tab
-            html_tab = QWidget()
-            html_layout = QVBoxLayout(html_tab)
-            html_layout.addWidget(_ui_widget(QLabel, 'Legacy.s4556e3a532f2d839', 'setText'))
-            html_edit = QTextEdit()
-            _ui_bind(html_edit, 'setAccessibleName', 'Legacy.sbee0cc8829770f04')
-            _ui_bind(html_edit, 'setPlaceholderText', 'Legacy.s78b6d464aa45a561')
-            html_layout.addWidget(html_edit)
-            tab_widget.addTab(html_tab, "HTML Code")
-
-            # Output file
-            layout.addWidget(_ui_widget(QLabel, 'Legacy.s9a473dc0fcefb929', 'setText'))
-            output_input_layout = QHBoxLayout()
-            output_edit = QLineEdit()
-            _ui_bind(output_edit, 'setAccessibleName', 'Legacy.se1073b1ca8f9326d')
-            output_edit.setText("output.pdf")
-            output_browse_btn = _ui_widget(QPushButton, 'Legacy.s3227aa9666253f7a', 'setText')
-            _ui_bind(output_browse_btn, 'setAccessibleName', 'Legacy.sdd70525b8e60871b')
-            output_browse_btn.setMinimumHeight(44)
-
-            def browse_output_file():
-                filename, _ = QFileDialog.getSaveFileName(
-                    dialog,
-                    "Save PDF File",
-                    "",
-                    "PDF files (*.pdf);;All files (*.*)",
-                )
-                if filename:
-                    output_edit.setText(filename)
-
-            output_browse_btn.clicked.connect(browse_output_file)
-            output_input_layout.addWidget(output_edit)
-            output_input_layout.addWidget(output_browse_btn)
-            layout.addLayout(output_input_layout)
-
-            # Buttons
-            buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-            buttons.accepted.connect(dialog.accept)
-            buttons.rejected.connect(dialog.reject)
-            layout.addWidget(buttons)
-
-            if dialog.exec_() != QDialog.Accepted:
-                return
-
-            # Get parameters based on selected tab
-            current_tab = tab_widget.currentIndex()
-            output_file = output_edit.text()
-
-            if not output_file:
-                QMessageBox.warning(
-                    self.parent_widget,
-                    "Invalid Output",
-                    "Please specify output PDF file.",
-                )
-                return
-
-            # Show progress
-            progress = PDFProgressDialog("Converting HTML to PDF", self.parent_widget)
-            progress.update_progress(0, "Preparing conversion...")
-            progress.show()
-
-            # Import and use the conversion function
-            try:
-                sys.path.insert(
-                    0, r"C:\Users\HP1\1_2\src\tools\pdf_tools\pdf_conversion"
-                )
-                import pdfkit
-
-                success = False
-
-                if current_tab == 0:  # URL
-                    url = url_edit.text()
-                    if not url:
-                        progress.close()
-                        QMessageBox.warning(
-                            self.parent_widget,
-                            "Invalid URL",
-                            "Please enter a valid URL.",
-                        )
-                        return
-                    progress.update_progress(50, "Converting URL to PDF...")
-                    pdfkit.from_url(url, output_file)
-                    success = True
-
-                elif current_tab == 1:  # File
-                    input_file = file_edit.text()
-                    if not input_file or not os.path.exists(input_file):
-                        progress.close()
-                        QMessageBox.warning(
-                            self.parent_widget,
-                            "Invalid File",
-                            "Please select a valid HTML file.",
-                        )
-                        return
-                    progress.update_progress(50, "Converting HTML file to PDF...")
-                    pdfkit.from_file(input_file, output_file)
-                    success = True
-
-                elif current_tab == 2:  # HTML Content
-                    html_content = html_edit.toPlainText()
-                    if not html_content.strip():
-                        progress.close()
-                        QMessageBox.warning(
-                            self.parent_widget,
-                            "Invalid Content",
-                            "Please enter HTML content.",
-                        )
-                        return
-                    progress.update_progress(50, "Converting HTML content to PDF...")
-                    pdfkit.from_string(html_content, output_file)
-                    success = True
-
-                progress.close()
-
-                if success and os.path.exists(output_file):
-                    QMessageBox.information(
-                        self.parent_widget,
-                        "Conversion Complete",
-                        f"HTML successfully converted to PDF:\n{output_file}",
-                    )
-                    # Open output folder
-                    self.open_output_folder(output_file)
-                else:
-                    QMessageBox.critical(
-                        self.parent_widget,
-                        "Conversion Failed",
-                        "Failed to convert HTML to PDF.",
-                    )
-
-            except ImportError:
-                progress.close()
-                QMessageBox.critical(
-                    self.parent_widget,
-                    "Missing Dependencies",
-                    "HTML to PDF conversion requires pdfkit and wkhtmltopdf.\n\n"
-                    "Please install:\n"
-                    "- pip install pdfkit\n"
-                    "- Download and install wkhtmltopdf",
-                )
-            except Exception as conv_error:
-                progress.close()
-                QMessageBox.critical(
-                    self.parent_widget,
-                    "Conversion Error",
-                    f"Failed to convert HTML to PDF:\n{str(conv_error)}",
-                )
-
-        except Exception as e:
-            self.logger.error(f"HTML to PDF conversion failed: {e}", exc_info=True)
-            QMessageBox.critical(
-                self.parent_widget,
-                "Conversion Error",
-                f"Failed to convert HTML to PDF: {str(e)}",
-            )
+        if getattr(self, '_html_converter', None) is None:
+            self._html_converter = HtmlToPdfConverter(self.parent_widget)
+        self._html_converter.show()
+        self._html_converter.raise_()
+        self._html_converter.activateWindow()
 
     # View and Analysis operations - Phase 2.6
     def view_pdf_functional(self):
@@ -2227,7 +1982,7 @@ class PDFFunctionalIntegration:
                     self.pdf_viewer_window.show_page()
                     self.pdf_viewer_window.previousButton.setEnabled(True)
                     self.pdf_viewer_window.nextButton.setEnabled(True)
-                    self.pdf_viewer_window.statusBar().showMessage(
+                    self.pdf_viewer_window._status_bar().showMessage(
                         f"Loaded {os.path.basename(input_file)}", 3000
                     )
 
@@ -2242,19 +1997,19 @@ class PDFFunctionalIntegration:
                 # Fallback viewer implementation
                 self._view_pdf_fallback(input_file)
             except Exception as viewer_error:
-                self.logger.error(f"PDF viewer error: {viewer_error}", exc_info=True)
+                self.logger.exception('PDF viewer error')
                 QMessageBox.critical(
                     self.parent_widget,
                     "Viewer Error",
-                    f"Failed to open PDF viewer:\n{str(viewer_error)}",
+                    f"Failed to open PDF viewer:\n{viewer_error!s}",
                 )
 
         except Exception as e:
-            self.logger.error(f"PDF viewer failed: {e}", exc_info=True)
+            self.logger.exception('PDF viewer failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Viewer Error",
-                f"Failed to open PDF viewer: {str(e)}",
+                f"Failed to open PDF viewer: {e!s}",
             )
 
     def analyze_pdf_functional(self):
@@ -2276,18 +2031,7 @@ class PDFFunctionalIntegration:
                 return
 
             # Show analysis options dialog
-            from PyQt5.QtWidgets import (
-                QCheckBox,
-                QDialog,
-                QDialogButtonBox,
-                QHBoxLayout,
-                QLabel,
-                QPushButton,
-                QTabWidget,
-                QTextEdit,
-                QVBoxLayout,
-                QWidget,
-            )
+            from PyQt5.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QLabel, QVBoxLayout
 
             # Create analysis dialog
             dialog = QDialog(self.parent_widget)
@@ -2453,21 +2197,19 @@ class PDFFunctionalIntegration:
                 )
             except Exception as analysis_error:
                 progress.close()
-                self.logger.error(
-                    f"PDF analysis error: {analysis_error}", exc_info=True
-                )
+                self.logger.exception('PDF analysis error')
                 QMessageBox.critical(
                     self.parent_widget,
                     "Analysis Error",
-                    f"Failed to analyze PDF:\n{str(analysis_error)}",
+                    f"Failed to analyze PDF:\n{analysis_error!s}",
                 )
 
         except Exception as e:
-            self.logger.error(f"PDF analysis failed: {e}", exc_info=True)
+            self.logger.exception('PDF analysis failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Analysis Error",
-                f"Failed to analyze PDF: {str(e)}",
+                f"Failed to analyze PDF: {e!s}",
             )
 
     def cleanup(self):
@@ -2483,8 +2225,8 @@ class PDFFunctionalIntegration:
                 # Security engine cleanup if needed
                 pass
 
-        except Exception as e:
-            self.logger.error(f"Error during cleanup: {e}", exc_info=True)
+        except Exception:
+            self.logger.exception('Error during cleanup')
 
     def _add_watermark_fallback(
         self, input_file, watermark_text, pages=None, opacity=0.5
@@ -2531,8 +2273,8 @@ class PDFFunctionalIntegration:
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Fallback watermark failed: {e}")
+        except Exception:
+            self.logger.exception('Fallback watermark failed')
             return False
 
     def _perform_ocr_fallback(
@@ -2582,8 +2324,8 @@ class PDFFunctionalIntegration:
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Fallback OCR failed: {e}")
+        except Exception:
+            self.logger.exception('Fallback OCR failed')
             return False
 
     def _highlight_content_fallback(
@@ -2656,8 +2398,8 @@ class PDFFunctionalIntegration:
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Fallback highlighting failed: {e}")
+        except Exception:
+            self.logger.exception('Fallback highlighting failed')
             return False
 
     def _convert_to_docx_fallback(self, input_file, output_file, pages=None):
@@ -2696,8 +2438,8 @@ class PDFFunctionalIntegration:
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Fallback DOCX conversion failed: {e}")
+        except Exception:
+            self.logger.exception('Fallback DOCX conversion failed')
             return False
 
     def _convert_to_image_fallback(
@@ -2736,8 +2478,8 @@ class PDFFunctionalIntegration:
             pdf.close()
             return True
 
-        except Exception as e:
-            self.logger.error(f"Fallback image conversion failed: {e}")
+        except Exception:
+            self.logger.exception('Fallback image conversion failed')
             return False
 
     def _view_pdf_fallback(self, input_file):
@@ -2753,7 +2495,6 @@ class PDFFunctionalIntegration:
                 QHBoxLayout,
                 QLabel,
                 QPushButton,
-                QScrollArea,
                 QVBoxLayout,
             )
 
@@ -2806,7 +2547,7 @@ class PDFFunctionalIntegration:
                     scene.clear()
                     scene.addPixmap(pixmap)
                     graphics_view.fitInView(
-                        scene.itemsBoundingRect(), Qt.KeepAspectRatio
+                        scene.itemsBoundingRect(), Qt.AspectRatioMode.KeepAspectRatio
                     )
 
                     page_label.setText(f"Page {current_page + 1} of {total_pages}")
@@ -2838,11 +2579,11 @@ class PDFFunctionalIntegration:
             return True
 
         except Exception as e:
-            self.logger.error(f"Fallback PDF viewer failed: {e}")
+            self.logger.exception('Fallback PDF viewer failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Viewer Error",
-                f"Failed to open PDF viewer:\n{str(e)}",
+                f"Failed to open PDF viewer:\n{e!s}",
             )
             return False
 
@@ -2910,11 +2651,11 @@ class PDFFunctionalIntegration:
             return True
 
         except Exception as e:
-            self.logger.error(f"Fallback PDF analysis failed: {e}")
+            self.logger.exception('Fallback PDF analysis failed')
             QMessageBox.critical(
                 self.parent_widget,
                 "Analysis Error",
-                f"Failed to analyze PDF:\n{str(e)}",
+                f"Failed to analyze PDF:\n{e!s}",
             )
             return False
 
@@ -2955,7 +2696,7 @@ class PDFFunctionalIntegration:
                 result_str += "\n"
 
             if "page_count" in results:
-                result_str += f"DOCUMENT STRUCTURE:\n"
+                result_str += "DOCUMENT STRUCTURE:\n"
                 result_str += f"  Total Pages: {results['page_count']}\n"
 
             if "total_size" in results:
@@ -2963,7 +2704,7 @@ class PDFFunctionalIntegration:
                 result_str += f"  File Size: {size_mb:.2f} MB\n"
 
             if "page_dimensions" in results:
-                result_str += f"  Page Dimensions:\n"
+                result_str += "  Page Dimensions:\n"
                 for dim in results["page_dimensions"][:5]:  # Show first 5 pages
                     result_str += f"    Page {dim['page']}: {dim['width']:.1f} x {dim['height']:.1f} pts\n"
                 if len(results["page_dimensions"]) > 5:
@@ -2971,7 +2712,7 @@ class PDFFunctionalIntegration:
                 result_str += "\n"
 
             if "total_text_length" in results:
-                result_str += f"TEXT ANALYSIS:\n"
+                result_str += "TEXT ANALYSIS:\n"
                 result_str += f"  Total Characters: {results['total_text_length']:,}\n"
                 result_str += f"  Total Words: {results['word_count']:,}\n"
                 avg_words_per_page = results["word_count"] / results.get(
@@ -2980,7 +2721,7 @@ class PDFFunctionalIntegration:
                 result_str += f"  Average Words per Page: {avg_words_per_page:.1f}\n\n"
 
             if "image_count" in results:
-                result_str += f"IMAGE ANALYSIS:\n"
+                result_str += "IMAGE ANALYSIS:\n"
                 result_str += f"  Total Images: {results['image_count']}\n\n"
 
             results_text.setPlainText(result_str)
@@ -2996,8 +2737,8 @@ class PDFFunctionalIntegration:
             # Show dialog
             results_dialog.exec_()
 
-        except Exception as e:
-            self.logger.error(f"Error showing analysis results: {e}")
+        except Exception:
+            self.logger.exception('Error showing analysis results')
             QMessageBox.information(
                 self.parent_widget,
                 "Analysis Complete",
@@ -3077,19 +2818,16 @@ def integrate_functional_pdf_operations(enhanced_pdf_widget):
                 integration.cleanup()
                 if original_cleanup:
                     original_cleanup()
-            except Exception as e:
-                logger.error(f"Error during enhanced cleanup: {e}")
+            except Exception:
+                logger.exception('Error during enhanced cleanup')
 
         enhanced_pdf_widget.cleanup = enhanced_cleanup
 
         logger.info("Functional PDF operations integrated successfully")
         return True
 
-    except Exception as e:
-        logger.error(
-            f"Failed to integrate functional PDF operations: {e}",
-            exc_info=True,
-        )
+    except Exception:
+        logger.exception('Failed to integrate functional PDF operations')
         return False
 
 

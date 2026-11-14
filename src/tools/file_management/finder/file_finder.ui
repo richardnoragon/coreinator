@@ -396,10 +396,10 @@ QDateEdit {
          <item>
           <widget class="QCheckBox" name="office_checkBox">
            <property name="text">
-            <string>Office Files (.pptx)</string>
+            <string>Office Files (.doc, .docx, .xls, .xlsx, .ppt, .pptx)</string>
            </property>
            <property name="toolTip">
-            <string>Search for Office files (PowerPoint)</string>
+            <string>Search for Office files (Word, Excel, PowerPoint)</string>
            </property>
            <property name="rfuLocale_setText" stdset="0">
             <string notr="true">Legacy.s24f65927c54d227a</string>
@@ -412,10 +412,10 @@ QDateEdit {
          <item>
           <widget class="QCheckBox" name="media_checkBox">
            <property name="text">
-            <string>Media Files (.avi, .mp3, .mkv)</string>
+            <string>Media Files (audio, video, images)</string>
            </property>
            <property name="toolTip">
-            <string>Search for media files</string>
+            <string>Search for media files (.mp3, .mp4, .avi, .mkv, .jpg, .png, .gif)</string>
            </property>
            <property name="rfuLocale_setText" stdset="0">
             <string notr="true">Legacy.s3c6110b3990228c9</string>

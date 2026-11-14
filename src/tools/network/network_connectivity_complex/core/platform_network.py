@@ -4,7 +4,7 @@ import platform
 import logging
 import subprocess
 import re
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from dataclasses import dataclass
 from enum import Enum
 from abc import ABC, abstractmethod
@@ -229,8 +229,8 @@ class WindowsNetworkDetector(NetworkDetectorBase):
 
     def _parse_ipconfig_output(self, output: str) -> List[NetworkInterface]:
         """Parse ipconfig output to extract interface information."""
-        interfaces = []
-        current_interface = None
+        interfaces: List[Dict[str, Any]] = []
+        current_interface: Optional[Dict[str, Any]] = None
 
         for line in output.split("\n"):
             line = line.strip()
@@ -642,8 +642,8 @@ class MacOSNetworkDetector(NetworkDetectorBase):
 
     def _parse_ifconfig_output(self, output: str) -> List[NetworkInterface]:
         """Parse ifconfig output."""
-        interfaces = []
-        current_interface = None
+        interfaces: List[NetworkInterface] = []
+        current_interface: Optional[Dict[str, Any]] = None
 
         for line in output.split("\n"):
             if line and not line.startswith("\t") and not line.startswith(" "):

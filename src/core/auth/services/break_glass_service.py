@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:  # pragma: no cover
     from src.core.auth.repositories.user_account_repository import (
@@ -21,10 +24,10 @@ class ActivationResult:
     """Result of a break-glass activation attempt."""
 
     success: bool
-    session_id: Optional[str] = None
-    account_username: Optional[str] = None
-    expires_at: Optional[datetime] = None
-    error: Optional[str] = None
+    session_id: str | None = None
+    account_username: str | None = None
+    expires_at: datetime | None = None
+    error: str | None = None
 
     @classmethod
     def ok(
@@ -33,7 +36,7 @@ class ActivationResult:
         session_id: str,
         account_username: str,
         expires_at: datetime,
-    ) -> "ActivationResult":
+    ) -> ActivationResult:
         return cls(
             success=True,
             session_id=session_id,
@@ -42,8 +45,16 @@ class ActivationResult:
         )
 
     @classmethod
-    def failed(cls, error: str) -> "ActivationResult":
+    def failed(cls, error: str) -> ActivationResult:
         return cls(success=False, error=error)
+
+
+@dataclass(slots=True)
+class BreakGlassSessionStatus:
+    """Lightweight compatibility status for break-glass sessions."""
+
+    is_active: bool
+    action_count: int = 0
 
 
 class BreakGlassService:
@@ -58,8 +69,8 @@ class BreakGlassService:
     def __init__(
         self,
         *,
-        user_repository: "UserAccountRepository",
-        audit_logger: Optional["AuditLogger"] = None,
+        user_repository: UserAccountRepository,
+        audit_logger: AuditLogger | None = None,
         session_duration_hours: int = _DEFAULT_SESSION_DURATION_HOURS,
     ) -> None:
         self._repo = user_repository
@@ -109,6 +120,7 @@ class BreakGlassService:
             action_type="break_glass_login",
             actor_username=username,
             target_username=username,
+            correlation_id=session_id,
             details={
                 "session_id": session_id,
                 "justification": justification,
@@ -122,7 +134,7 @@ class BreakGlassService:
             expires_at=expires_at,
         )
 
-    def deactivate(self, *, username: str) -> bool:
+    def deactivate(self, *, username: str, now: datetime | None = None) -> bool:
         """End the active break-glass session for *username*.
 
         Returns ``True`` if a session was found and closed,
@@ -136,6 +148,7 @@ class BreakGlassService:
                 action_type="break_glass_logout",
                 actor_username=username,
                 target_username=username,
+                correlation_id=username,
                 details={"note": "No active in-process session found"},
             )
             return False
@@ -144,9 +157,17 @@ class BreakGlassService:
             action_type="break_glass_logout",
             actor_username=username,
             target_username=username,
+            correlation_id=session_id,
             details={"session_id": session_id},
         )
         return True
+
+    def get_session_status(self, username: str) -> BreakGlassSessionStatus | None:
+        """Return a minimal compatibility status for *username*."""
+
+        if username not in self._active_sessions:
+            return None
+        return BreakGlassSessionStatus(is_active=True)
 
     # ------------------------------------------------------------------
     # Private helpers
@@ -158,6 +179,7 @@ class BreakGlassService:
         action_type: str,
         actor_username: str,
         target_username: str,
+        correlation_id: str,
         details: Any = None,
     ) -> None:
         if self._audit_logger is None:
@@ -167,10 +189,12 @@ class BreakGlassService:
                 action_type=action_type,
                 actor_username=actor_username,
                 target_username=target_username,
+                correlation_id=correlation_id,
                 details=details or {},
             )
         except Exception:  # pylint: disable=broad-except
-            pass  # Logging failures must never break the auth flow
+            # Logging failures must never break the auth flow
+            logger.warning("Break-glass audit logging failed", exc_info=True)
 
 
-__all__ = ["ActivationResult", "BreakGlassService"]
+__all__ = ["ActivationResult", "BreakGlassService", "BreakGlassSessionStatus"]

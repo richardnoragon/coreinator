@@ -4,14 +4,14 @@ import os
 import hashlib
 import threading
 import time
-from datetime import datetime
-from typing import Dict, Any, List, Optional, Callable, Set
+from datetime import datetime, timezone
+from typing import Dict, Any, List, Optional, Callable, Set, TypedDict, NotRequired
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from enum import Enum
 
 from ...core.platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class ScanMode(Enum):
@@ -33,6 +33,18 @@ class FileType(Enum):
     UNKNOWN = "unknown"
 
 
+class ScanStatistics(TypedDict):
+    files_scanned: int
+    directories_scanned: int
+    errors_encountered: int
+    bytes_scanned: int
+    start_time: datetime | None
+    current_path: str
+    estimated_total: int
+    progress_percent: float
+    timestamp: NotRequired[str]
+
+
 class ScannerEngine:
     """Automated file system scanning engine.
 
@@ -52,12 +64,13 @@ class ScannerEngine:
         self._is_scanning = False
         self._scan_cancelled = False
         self._scan_lock = threading.Lock()
+        self._visited_directories: set[str] = set()
 
         # Progress tracking
         self._progress_callback: Optional[Callable[[Dict[str, Any]], None]] = (
             None
         )
-        self._scan_stats = {
+        self._scan_stats: ScanStatistics = {
             "files_scanned": 0,
             "directories_scanned": 0,
             "errors_encountered": 0,
@@ -69,7 +82,7 @@ class ScannerEngine:
         }
 
         # Default configuration
-        self.default_config = {
+        self.default_config: Dict[str, Any] = {
             "max_depth": 10,
             "follow_symlinks": False,
             "include_hidden": False,
@@ -122,12 +135,18 @@ class ScannerEngine:
 
             # Initialize scan
             self._reset_scan_stats()
-            self._scan_stats["start_time"] = datetime.now()
+            self._visited_directories.clear()
+            started_at = datetime.now(timezone.utc)
+            started_clock = time.monotonic()
+            self._scan_stats["start_time"] = started_at
 
             # Get scan paths
-            scan_paths = scan_config.get("scan_paths", [])
-            if not scan_paths:
-                scan_paths = self._get_default_scan_paths()
+            raw_paths = scan_config.get("scan_paths", [])
+            if not isinstance(raw_paths, (list, tuple)) or not all(
+                isinstance(path, str) for path in raw_paths
+            ):
+                raise ValueError("scan_paths must be a list of path strings")
+            scan_paths = list(raw_paths) or self._get_default_scan_paths()
 
             # Estimate total files for progress tracking
             if scan_config.get("estimate_progress", True):
@@ -136,16 +155,22 @@ class ScannerEngine:
             # Run the scan
             scan_results = self._execute_scan(scan_paths, scan_config)
 
+            # Derive final counters from merged results, including all worker errors.
+            self._scan_stats["files_scanned"] = len(scan_results["files"])
+            self._scan_stats["directories_scanned"] = len(scan_results["directories"])
+            self._scan_stats["errors_encountered"] = len(scan_results["errors"])
+            self._scan_stats["bytes_scanned"] = sum(
+                item["size"] for item in scan_results["files"]
+            )
+
             # Finalize results
-            end_time = datetime.now()
-            duration = (
-                end_time - self._scan_stats["start_time"]
-            ).total_seconds()
+            end_time = datetime.now(timezone.utc)
+            duration = time.monotonic() - started_clock
 
             final_results = {
                 "scan_id": scan_config.get("scan_id", "unknown"),
                 "scan_type": scan_config.get("scan_type", "standard"),
-                "start_time": self._scan_stats["start_time"].isoformat(),
+                "start_time": started_at.isoformat(),
                 "end_time": end_time.isoformat(),
                 "duration_seconds": duration,
                 "scan_paths": scan_paths,
@@ -159,7 +184,7 @@ class ScannerEngine:
             return final_results
 
         except Exception as e:
-            error_handler.handle_error(e, "ScannerEngine.run_scan")
+            error_handler.handle_error(e, "ScannerEngine.run_scan", show_dialog=False)
             return {
                 "error": str(e),
                 "success": False,
@@ -318,7 +343,7 @@ class ScannerEngine:
         Returns:
             Dict containing scan results
         """
-        scan_results = {
+        scan_results: Dict[str, Any] = {
             "files": [],
             "directories": [],
             "errors": [],
@@ -405,7 +430,7 @@ class ScannerEngine:
         Returns:
             Scan results for this path
         """
-        isolated_results = {
+        isolated_results: Dict[str, Any] = {
             "files": [],
             "directories": [],
             "errors": [],
@@ -446,7 +471,7 @@ class ScannerEngine:
             self._update_progress()
 
             # Check if path exists
-            if not os.path.exists(path):
+            if not os.path.lexists(path):
                 results["errors"].append(
                     {
                         "path": path,
@@ -459,12 +484,12 @@ class ScannerEngine:
             # Get path information
             path_info = self._get_path_info(path, config)
 
-            if path_info["type"] == FileType.DIRECTORY:
+            if path_info["type"] == FileType.DIRECTORY.value:
                 self._scan_directory(path, config, results, depth)
-            elif path_info["type"] == FileType.REGULAR:
+            elif path_info["type"] == FileType.REGULAR.value:
                 self._scan_file(path, config, results)
-            elif path_info["type"] == FileType.SYMLINK:
-                self._scan_symlink(path, config, results)
+            elif path_info["type"] == FileType.SYMLINK.value:
+                self._scan_symlink(path, config, results, depth)
             else:
                 results["special_files"].append(path_info)
 
@@ -503,6 +528,13 @@ class ScannerEngine:
             depth: Current recursion depth
         """
         try:
+            # Avoid repeated traversal through overlapping roots or symlink cycles.
+            canonical_path = os.path.realpath(dir_path)
+            with self._scan_lock:
+                if canonical_path in self._visited_directories:
+                    return
+                self._visited_directories.add(canonical_path)
+
             # Add directory to results
             dir_info = self._get_path_info(dir_path, config)
             results["directories"].append(dir_info)
@@ -596,7 +628,7 @@ class ScannerEngine:
             )
 
     def _scan_symlink(
-        self, link_path: str, config: Dict[str, Any], results: Dict[str, Any]
+        self, link_path: str, config: Dict[str, Any], results: Dict[str, Any], depth: int
     ) -> None:
         """Scan a symbolic link.
 
@@ -612,7 +644,9 @@ class ScannerEngine:
             try:
                 target = os.readlink(link_path)
                 link_info["target"] = target
-                link_info["target_exists"] = os.path.exists(target)
+                resolved_target = os.path.join(os.path.dirname(link_path), target)
+                link_info["resolved_target"] = os.path.abspath(resolved_target)
+                link_info["target_exists"] = os.path.exists(resolved_target)
             except OSError as e:
                 link_info["target_error"] = str(e)
 
@@ -622,11 +656,11 @@ class ScannerEngine:
             if config.get("follow_symlinks", False) and link_info.get(
                 "target_exists"
             ):
-                target_path = link_info.get("target")
+                target_path = link_info.get("resolved_target")
                 if target_path and not self._is_circular_link(
                     link_path, target_path
                 ):
-                    self._scan_path(target_path, config, results, 0)
+                    self._scan_path(target_path, config, results, depth + 1)
 
         except Exception as e:
             results["errors"].append(
@@ -849,7 +883,7 @@ class ScannerEngine:
             link_abs = os.path.abspath(link_path)
             target_abs = os.path.abspath(target_path)
 
-            return link_abs.startswith(target_abs)
+            return os.path.commonpath([link_abs, target_abs]) == target_abs
         except Exception:
             return True  # Assume circular if we can't determine
 
@@ -895,7 +929,7 @@ class ScannerEngine:
             if self._progress_callback:
                 progress_data = self._scan_stats.copy()
                 progress_data["timestamp"] = datetime.now().isoformat()
-                self._progress_callback(progress_data)
+                self._progress_callback(dict(progress_data))
 
         except Exception:
             # Don't let progress updates break the scan

@@ -6,7 +6,8 @@ Responsibilities:
   - Apply UAP to a window: geometry, font, browse root (T021)
   - Cascade / centre window placement (T023)
   - Profile CRUD (T024)
-  - Signal-based live propagation via ThemeManager (T025)
+  - Live propagation through ``uap.events``; the GUI theme layer forwards the
+    notifications to ThemeManager's Qt signals (T025)
 
 Governance constraints:
   P3-M02 — apply() is the final geometry step; nothing resizes after it
@@ -23,7 +24,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Any
 
 try:
     from PyQt5.QtGui import QFont, QFontDatabase
@@ -36,13 +37,7 @@ except ImportError:
     QWidget = None  # type: ignore
     QFont = None  # type: ignore
 
-# Deferred import to avoid circular dependency at module load time.
-# Patched in tests as 'src.core.preferences.uap.service.ThemeManager'.
-try:
-    from src.gui.themes import ThemeManager
-except ImportError:
-    ThemeManager = None  # type: ignore
-
+from . import events as uap_events
 from .defaults import FACTORY_DEFAULTS, get_platform_font_family
 from .models import AppearanceProfile, UAPSettings
 
@@ -67,7 +62,7 @@ class UAPService:
         User identifier for preference key scoping.
     """
 
-    def __init__(self, store=None, user_id: str = _USER_ID) -> None:
+    def __init__(self, store: Any = None, user_id: str = _USER_ID) -> None:
         if store is None:
             from src.core.preferences.store import PreferencesStore
 
@@ -75,7 +70,7 @@ class UAPService:
         self.store = store
         self.user_id = user_id
         self._settings: UAPSettings = UAPSettings()
-        self._profiles: dict = {}
+        self._profiles: dict[str, AppearanceProfile] = {}
         self.load()
 
     # ------------------------------------------------------------------
@@ -84,7 +79,7 @@ class UAPService:
 
     def load(self) -> UAPSettings:
         """Load UAPSettings from store; seed factory default on first run."""
-        data: dict = self.store.get_category(self.user_id, _CATEGORY) or {}
+        data: dict[str, Any] = self.store.get_category(self.user_id, _CATEGORY) or {}
 
         self._settings = UAPSettings(
             mode=str(data.get("mode", FACTORY_DEFAULTS["mode"])),
@@ -182,7 +177,7 @@ class UAPService:
     # T020 — get_active_settings
     # ------------------------------------------------------------------
 
-    def get_active_settings(self) -> Union[UAPSettings, AppearanceProfile]:
+    def get_active_settings(self) -> UAPSettings | AppearanceProfile:
         """Return active settings object based on current mode."""
         if self._settings.mode == "predefined":
             profile_id = self._settings.active_profile_id
@@ -197,7 +192,7 @@ class UAPService:
     # T021 — apply
     # ------------------------------------------------------------------
 
-    def apply(self, window, manifest_entry=None) -> None:
+    def apply(self, window: Any, manifest_entry: Any = None) -> None:
         """Apply UAP geometry, font, and browse root to a window.
 
         P3-M02: This is the FINAL geometry step. Nothing resizes after apply().
@@ -263,7 +258,9 @@ class UAPService:
     # T023 — place_window
     # ------------------------------------------------------------------
 
-    def place_window(self, window, open_windows: Optional[list] = None) -> None:
+    def place_window(
+        self, window: Any, open_windows: list[Any] | None = None
+    ) -> None:
         """Place window using stored coords, cascade, or centre (FR-023)."""
         if open_windows is None:
             open_windows = []
@@ -292,7 +289,7 @@ class UAPService:
                 try:
                     w = window.width()
                     h = window.height()
-                except Exception:
+                except (RuntimeError, AttributeError):
                     w = self._settings.last_used_width
                     h = self._settings.last_used_height
                 window.move(center.x() - w // 2, center.y() - h // 2)
@@ -328,7 +325,7 @@ class UAPService:
     def get_profile(self, profile_id: str) -> AppearanceProfile:
         return self._profiles[profile_id]
 
-    def list_profiles(self) -> List[AppearanceProfile]:
+    def list_profiles(self) -> list[AppearanceProfile]:
         return list(self._profiles.values())
 
     def rename_profile(self, profile_id: str, new_name: str) -> None:
@@ -388,12 +385,7 @@ class UAPService:
         """
         size = max(6, min(32, size))
         self.set_font_preferences(family, size)
-        if ThemeManager is not None:
-            try:
-                ThemeManager.instance().uap_font_changed.emit(family, size)
-            except AttributeError:
-                # ThemeManager not yet a QObject — T042 pending
-                pass
+        uap_events.publish_font_changed(family, size)
 
     def set_font_preferences(self, font_family: str, font_size: int) -> None:
         """Persist ONLY last_used_font_family and last_used_font_size (N5, A2).
@@ -415,11 +407,7 @@ class UAPService:
         self.store.set(self.user_id, _CATEGORY, "last_used_height", height)
         self.store.set(self.user_id, _CATEGORY, "last_used_x", x)
         self.store.set(self.user_id, _CATEGORY, "last_used_y", y)
-        if ThemeManager is not None:
-            try:
-                ThemeManager.instance().uap_geometry_changed.emit(width, height, x, y)
-            except AttributeError:
-                pass
+        uap_events.publish_geometry_changed(width, height, x, y)
 
     def set_directory(self, path: str) -> None:
         """Persist last-used directory only; MUST NOT touch geometry (BC-006b, I4)."""

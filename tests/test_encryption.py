@@ -5,6 +5,7 @@ This module tests all components of the encryption migration including
 core logic, configuration, logging, GUI, and integration.
 """
 
+import logging
 import os
 import sys
 import tempfile
@@ -13,13 +14,19 @@ import unittest
 from unittest.mock import Mock, patch, MagicMock
 from pathlib import Path
 
-# Add the project root to the path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pytest
 
-from file_utilities_2.core.encryption_logic import EncryptionLogic
-from file_utilities_2.core.encryption_config import EncryptionConfig
-from file_utilities_2.core.encryption_logging import EncryptionLogger, LogLevel, SecurityEvent
-from file_utilities_2.integration.encryption_connector import EncryptionHubConnector
+from src.tools.security.config.encryption_config import EncryptionConfig
+from src.tools.security.config.encryption_logging import (
+    EncryptionLogger,
+    LogLevel,
+    SecurityEvent,
+)
+from src.tools.security.core.encryption_logic import EncryptionLogic
+
+# EncryptionConfig persists through the shared preference store: give every
+# test a fresh, throw-away configuration and database.
+pytestmark = pytest.mark.usefixtures("isolated_app_state")
 
 
 class TestEncryptionLogic(unittest.TestCase):
@@ -33,8 +40,8 @@ class TestEncryptionLogic(unittest.TestCase):
         self.hub_instance = Mock()
         
         self.encryption_logic = EncryptionLogic(
-            config=self.config,
-            logger=self.logger,
+            config_instance=self.config,
+            logger_instance=self.logger,
             hub_instance=self.hub_instance
         )
     
@@ -124,15 +131,16 @@ class TestEncryptionLogic(unittest.TestCase):
         results = self.encryption_logic.encrypt_directory(test_dir, key, recursive=True)
         
         self.assertIsInstance(results, dict)
-        self.assertIn('success_count', results)
-        self.assertIn('error_count', results)
-        self.assertEqual(results['error_count'], 0)
-        self.assertGreater(results['success_count'], 0)
+        self.assertEqual(results['failed'], 0)
+        self.assertEqual(results['errors'], [])
+        # three top-level files plus the one in the subdirectory
+        self.assertEqual(results['total_files'], 4)
+        self.assertEqual(results['successful'], 4)
     
     def test_operation_cancellation(self):
         """Test operation cancellation."""
-        self.encryption_logic.cancel_operation()
-        self.assertTrue(self.encryption_logic._cancel_requested)
+        self.encryption_logic.stop()
+        self.assertTrue(self.encryption_logic._should_stop)
     
     def test_progress_tracking(self):
         """Test progress tracking functionality."""
@@ -281,98 +289,6 @@ class TestEncryptionLogger(unittest.TestCase):
         self.assertIn('session_duration_seconds', stats)
 
 
-class TestEncryptionHubConnector(unittest.TestCase):
-    """Test cases for EncryptionHubConnector class."""
-    
-    def setUp(self):
-        """Set up test environment."""
-        self.hub_instance = Mock()
-        self.connector = EncryptionHubConnector(hub_instance=self.hub_instance)
-    
-    def test_operation_registration(self):
-        """Test operation registration."""
-        operation_id = self.connector.register_operation(
-            "encrypt_file", 
-            {"file_path": "test.txt", "key": "test_key"}
-        )
-        
-        self.assertIsInstance(operation_id, str)
-        self.assertIn(operation_id, self.connector.active_operations)
-        
-        operation = self.connector.get_operation_status(operation_id)
-        self.assertEqual(operation['type'], 'encrypt_file')
-        self.assertEqual(operation['status'], 'starting')
-    
-    def test_progress_tracking(self):
-        """Test progress tracking."""
-        operation_id = self.connector.register_operation("test_operation", {})
-        
-        # Update progress
-        self.connector.update_operation_progress(operation_id, 50, 100, "Half done")
-        
-        operation = self.connector.get_operation_status(operation_id)
-        self.assertEqual(operation['progress'], 50)
-        self.assertEqual(operation['total'], 100)
-        self.assertEqual(operation['message'], "Half done")
-        self.assertEqual(operation['status'], 'in_progress')
-    
-    def test_operation_completion(self):
-        """Test operation completion."""
-        operation_id = self.connector.register_operation("test_operation", {})
-        
-        # Complete operation
-        results = {"success": True, "bytes_processed": 1024}
-        self.connector.complete_operation(operation_id, results)
-        
-        # Operation should be removed from active operations
-        self.assertNotIn(operation_id, self.connector.active_operations)
-        
-        # Metrics should be updated
-        metrics = self.connector.get_performance_metrics()
-        self.assertEqual(metrics['successful_operations'], 1)
-        self.assertEqual(metrics['total_bytes_processed'], 1024)
-    
-    def test_operation_failure(self):
-        """Test operation failure handling."""
-        operation_id = self.connector.register_operation("test_operation", {})
-        
-        # Fail operation
-        self.connector.fail_operation(operation_id, "Test error")
-        
-        # Operation should be removed from active operations
-        self.assertNotIn(operation_id, self.connector.active_operations)
-        
-        # Metrics should be updated
-        metrics = self.connector.get_performance_metrics()
-        self.assertEqual(metrics['failed_operations'], 1)
-    
-    def test_resource_management(self):
-        """Test resource management functionality."""
-        # Update resource usage
-        self.connector.update_resource_usage(
-            memory_mb=100, 
-            cpu_percent=25, 
-            disk_io_mb=10,
-            active_files=["file1.txt", "file2.txt"]
-        )
-        
-        usage = self.connector.get_resource_usage()
-        self.assertEqual(usage['memory_usage'], 100)
-        self.assertEqual(usage['cpu_usage'], 25)
-        self.assertEqual(usage['disk_io'], 10)
-        self.assertEqual(len(usage['active_files']), 2)
-    
-    def test_hub_communication(self):
-        """Test hub communication functionality."""
-        # Test resource allocation request
-        result = self.connector.request_resource_allocation("memory", 512)
-        self.assertTrue(result)  # Should default to True if no hub
-        
-        # Test coordination message
-        result = self.connector.coordinate_with_other_tools("test_message", {"data": "test"})
-        self.assertFalse(result)  # Should default to False if no hub method
-
-
 class TestEncryptionIntegration(unittest.TestCase):
     """Integration tests for encryption components."""
     
@@ -383,11 +299,11 @@ class TestEncryptionIntegration(unittest.TestCase):
         # Create integrated components
         self.config = EncryptionConfig()
         self.logger = EncryptionLogger(log_directory=self.temp_dir)
-        self.hub_connector = EncryptionHubConnector()
+        self.hub_connector = Mock()
         
         self.encryption_logic = EncryptionLogic(
-            config=self.config,
-            logger=self.logger,
+            config_instance=self.config,
+            logger_instance=self.logger,
             hub_instance=self.hub_connector
         )
     
@@ -405,29 +321,39 @@ class TestEncryptionIntegration(unittest.TestCase):
         with open(test_file, 'w', encoding='utf-8') as f:
             f.write(test_content)
         
-        # Generate and save key
-        key = self.encryption_logic.generate_key()
-        key_file = os.path.join(self.temp_dir, "test.key")
-        self.encryption_logic.save_key(key, key_file)
-        
-        # Encrypt file
-        encrypted_file = test_file + ".encrypted"
-        result = self.encryption_logic.encrypt_file(test_file, key, encrypted_file)
-        self.assertTrue(result)
-        
-        # Decrypt file
-        decrypted_file = test_file + ".decrypted"
-        result = self.encryption_logic.decrypt_file(encrypted_file, key, decrypted_file)
-        self.assertTrue(result)
-        
+        # The Encrypt/Decrypt tool wires the logic to a plain logging.Logger,
+        # which receives one record per security event.
+        audit_logger = logging.getLogger("tests.encryption.audit")
+        logic = EncryptionLogic(
+            config_instance=self.config, logger_instance=audit_logger
+        )
+
+        with self.assertLogs(audit_logger, level="INFO") as captured:
+            # Generate and save key
+            key = logic.generate_key()
+            key_file = os.path.join(self.temp_dir, "test.key")
+            self.assertTrue(logic.save_key(key, key_file))
+            self.assertEqual(logic.load_key(key_file), key)
+
+            # Encrypt file
+            encrypted_file = test_file + ".encrypted"
+            self.assertTrue(logic.encrypt_file(test_file, key, encrypted_file))
+            with open(encrypted_file, 'rb') as f:
+                self.assertNotIn(test_content.encode(), f.read())
+
+            # Decrypt file
+            decrypted_file = test_file + ".decrypted"
+            self.assertTrue(logic.decrypt_file(encrypted_file, key, decrypted_file))
+
         # Verify content
         with open(decrypted_file, 'r', encoding='utf-8') as f:
             decrypted_content = f.read()
         self.assertEqual(test_content, decrypted_content)
-        
-        # Verify logging occurred
-        audit_entries = self.logger.export_audit_log()
-        self.assertGreater(len(audit_entries), 0)
+
+        # Verify security events were logged
+        self.assertTrue(
+            any("key_generation" in line for line in captured.output), captured.output
+        )
     
     def test_configuration_integration(self):
         """Test configuration integration with other components."""
@@ -447,30 +373,4 @@ class TestEncryptionIntegration(unittest.TestCase):
             "output.txt"
         )
         self.assertFalse(result)
-        
-        # Verify error was logged
-        # Note: In a real implementation, we'd check the log files
-
-
-def run_encryption_tests():
-    """Run all encryption tests."""
-    # Create test suite
-    test_suite = unittest.TestSuite()
-    
-    # Add test cases
-    test_suite.addTest(unittest.makeSuite(TestEncryptionLogic))
-    test_suite.addTest(unittest.makeSuite(TestEncryptionConfig))
-    test_suite.addTest(unittest.makeSuite(TestEncryptionLogger))
-    test_suite.addTest(unittest.makeSuite(TestEncryptionHubConnector))
-    test_suite.addTest(unittest.makeSuite(TestEncryptionIntegration))
-    
-    # Run tests
-    runner = unittest.TextTestRunner(verbosity=2)
-    result = runner.run(test_suite)
-    
-    return result.wasSuccessful()
-
-
-if __name__ == "__main__":
-    success = run_encryption_tests()
-    sys.exit(0 if success else 1)
+        self.assertFalse(os.path.exists("output.txt"))

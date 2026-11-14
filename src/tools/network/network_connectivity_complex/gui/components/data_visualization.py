@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from gui.themes import Colors, Fonts, Spacing, ThemeManager
+from src.gui.themes import Colors, Fonts, Spacing, ThemeManager
 
 
 class RealTimeChart(QWidget):

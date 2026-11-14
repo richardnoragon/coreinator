@@ -7,7 +7,7 @@
 
 ## Overview
 
-This document provides comprehensive documentation for the unit testing suite created for `main.py`, the main entry point of Richard's File Utilities application. The testing suite follows industry best practices and provides thorough coverage of all functions, methods, and edge cases.
+This document provides comprehensive documentation for the unit testing suite created for `main.py`, the main entry point of Core-inator application. The testing suite follows industry best practices and provides thorough coverage of all functions, methods, and edge cases.
 
 ## Test Suite Structure
 
@@ -307,7 +307,7 @@ Upon execution, the following files will be generated:
 
 ## Conclusion
 
-This comprehensive unit testing suite for `main.py` provides thorough validation of all functionality while maintaining isolation and reproducibility. The testing framework is designed to scale with the application and provide ongoing quality assurance for the Richard's File Utilities project.
+This comprehensive unit testing suite for `main.py` provides thorough validation of all functionality while maintaining isolation and reproducibility. The testing framework is designed to scale with the application and provide ongoing quality assurance for the Core-inator project.
 
 The test suite serves as both validation and documentation of the expected behavior of the main application module, ensuring reliability and maintainability for future development efforts.
 

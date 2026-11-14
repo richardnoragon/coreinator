@@ -15,23 +15,46 @@ import shutil
 import sys
 import tempfile
 from datetime import datetime
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
-# Add the source directory to Python path
-src_path = os.path.join(
-    os.path.dirname(__file__), '..', '..', 'src', 'utilities',
-    'pdf_tools', 'pdf_conversion'
-)
-sys.path.insert(0, src_path)
+import importlib
+import logging
+import types
 
-# Import the module under test
-try:
-    import convert_to_image
-    from convert_to_image import ConvertToImageUI, convert_pdf2img
-except ImportError as e:
-    pytest.skip(f"Could not import convert_to_image module: {e}", allow_module_level=True)
+
+def _import_legacy_pdf_module(dotted):
+    """Import a legacy PDF script module as a package module.
+
+    These scripts do a bare ``from log_config import setup_logger`` (they were
+    written to run from their own directory); give them a plain logging shim
+    for the duration of the import only.
+    """
+    shim = types.ModuleType("log_config")
+    shim.setup_logger = logging.getLogger
+    saved = sys.modules.get("log_config")
+    sys.modules["log_config"] = shim
+    try:
+        return importlib.import_module(dotted)
+    finally:
+        if saved is None:
+            sys.modules.pop("log_config", None)
+        else:
+            sys.modules["log_config"] = saved
+
+
+MODULE_PATH = "src.tools.pdf_tools.pdf_conversion.convert_to_image"
+convert_to_image = _import_legacy_pdf_module(MODULE_PATH)
+ConvertToImageUI = convert_to_image.ConvertToImageUI
+convert_pdf2img = convert_to_image.convert_pdf2img
+
+
+@pytest.fixture(autouse=True)
+def _sandbox(qapp, tmp_path, monkeypatch):
+    """Run in a throw-away cwd (the module writes relative output paths) with a QApplication."""
+    monkeypatch.chdir(tmp_path)
+    yield
 
 
 class TestConvertPdf2Img:
@@ -56,14 +79,14 @@ class TestConvertPdf2Img:
         if os.path.exists("converted_images"):
             shutil.rmtree("converted_images")
 
-    @patch('convert_to_image.fitz')
-    @patch('convert_to_image.Image')
-    @patch('convert_to_image.os.makedirs')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.fitz')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.Image')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.os.makedirs')
     def test_convert_pdf2img_success_all_pages(self, mock_makedirs,
                                                mock_image, mock_fitz):
         """Test successful conversion of all pages"""
         # Setup mocks
-        mock_pdf = Mock()
+        mock_pdf = MagicMock()
         mock_fitz.open.return_value = mock_pdf
         
         # Configure mock PDF properly
@@ -92,12 +115,12 @@ class TestConvertPdf2Img:
         mock_pdf.close.assert_called_once()
         assert mock_pil_image.save.call_count == 3
 
-    @patch('convert_to_image.fitz')
-    @patch('convert_to_image.Image')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.fitz')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.Image')
     def test_convert_pdf2img_specific_pages(self, mock_image, mock_fitz):
         """Test conversion of specific pages"""
         # Setup mocks
-        mock_pdf = Mock()
+        mock_pdf = MagicMock()
         mock_fitz.open.return_value = mock_pdf
         mock_pdf.__len__ = Mock(return_value=5)
         mock_pdf.close = Mock()
@@ -132,11 +155,11 @@ class TestConvertPdf2Img:
         
         assert "Input file not found" in str(exc_info.value)
 
-    @patch('convert_to_image.fitz')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.fitz')
     def test_convert_pdf2img_pages_out_of_range(self, mock_fitz):
         """Test handling of page numbers out of range"""
         # Setup mocks
-        mock_pdf = Mock()
+        mock_pdf = MagicMock()
         mock_fitz.open.return_value = mock_pdf
         mock_pdf.__len__.return_value = 2  # Only 2 pages
         
@@ -157,7 +180,7 @@ class TestConvertPdf2Img:
         assert isinstance(result, list)
         mock_fitz.open.assert_called_once_with(self.test_pdf_path)
 
-    @patch('convert_to_image.fitz')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.fitz')
     def test_convert_pdf2img_fitz_exception(self, mock_fitz):
         """Test handling of PyMuPDF exceptions"""
         mock_fitz.open.side_effect = Exception("PDF parsing error")
@@ -167,13 +190,13 @@ class TestConvertPdf2Img:
         
         assert "PDF parsing error" in str(exc_info.value)
 
-    @patch('convert_to_image.fitz')
-    @patch('convert_to_image.Image')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.fitz')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.Image')
     def test_convert_pdf2img_page_conversion_error(self, mock_image,
                                                    mock_fitz):
         """Test handling of individual page conversion errors"""
         # Setup mocks
-        mock_pdf = Mock()
+        mock_pdf = MagicMock()
         mock_fitz.open.return_value = mock_pdf
         mock_pdf.__len__.return_value = 2
         
@@ -188,15 +211,15 @@ class TestConvertPdf2Img:
         assert isinstance(result, list)
         assert len(result) == 0
 
-    @patch('convert_to_image.os.path.exists')
-    @patch('convert_to_image.os.makedirs')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.os.path.exists')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.os.makedirs')
     def test_convert_pdf2img_creates_output_directory(self, mock_makedirs,
                                                       mock_exists):
         """Test that output directory is created if it doesn't exist"""
         mock_exists.side_effect = lambda path: path != "converted_images"
         
-        with patch('convert_to_image.fitz') as mock_fitz:
-            mock_pdf = Mock()
+        with patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.fitz') as mock_fitz:
+            mock_pdf = MagicMock()
             mock_fitz.open.return_value = mock_pdf
             # No pages to avoid further mocking
             mock_pdf.__len__.return_value = 0
@@ -218,8 +241,8 @@ class TestConvertToImageUI:
         if os.path.exists(self.test_dir):
             shutil.rmtree(self.test_dir)
 
-    @patch('convert_to_image.QtWidgets.QApplication')
-    @patch('convert_to_image.uic.loadUi')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QtWidgets.QApplication')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.uic.loadUi')
     def test_init_success(self, mock_loadui, mock_qapp):
         """Test successful initialization of UI"""
         with patch.object(ConvertToImageUI, 'show'):
@@ -231,6 +254,7 @@ class TestConvertToImageUI:
             
             with patch.multiple(
                     ConvertToImageUI,
+                    create=True,
                     browseButton=mock_ui.browseButton,
                     convertButton=mock_ui.convertButton,
                     actionExit=mock_ui.actionExit):
@@ -240,8 +264,8 @@ class TestConvertToImageUI:
                 # Verify signal connections were attempted
                 mock_loadui.assert_called_once_with('convert_to_image.ui', ui)
 
-    @patch('convert_to_image.QtWidgets.QApplication')
-    @patch('convert_to_image.uic.loadUi')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QtWidgets.QApplication')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.uic.loadUi')
     def test_init_failure(self, mock_loadui, mock_qapp):
         """Test initialization failure handling"""
         mock_loadui.side_effect = Exception("UI loading error")
@@ -251,7 +275,7 @@ class TestConvertToImageUI:
         
         assert "UI loading error" in str(exc_info.value)
 
-    @patch('convert_to_image.QFileDialog.getOpenFileName')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QFileDialog.getOpenFileName')
     def test_browse_file_success(self, mock_dialog):
         """Test successful file browsing"""
         mock_dialog.return_value = ("/path/to/test.pdf", "PDF Files (*.pdf)")
@@ -266,7 +290,7 @@ class TestConvertToImageUI:
             ui.inputFileEdit.setText.assert_called_once_with(expected_path)
             mock_dialog.assert_called_once()
 
-    @patch('convert_to_image.QFileDialog.getOpenFileName')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QFileDialog.getOpenFileName')
     def test_browse_file_cancel(self, mock_dialog):
         """Test file browsing when user cancels"""
         mock_dialog.return_value = ("", "")
@@ -280,8 +304,8 @@ class TestConvertToImageUI:
             # setText should not be called when no file is selected
             ui.inputFileEdit.setText.assert_not_called()
 
-    @patch('convert_to_image.QFileDialog.getOpenFileName')
-    @patch('convert_to_image.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QFileDialog.getOpenFileName')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QMessageBox.critical')
     def test_browse_file_exception(self, mock_msgbox, mock_dialog):
         """Test file browsing exception handling"""
         mock_dialog.side_effect = Exception("Dialog error")
@@ -294,7 +318,7 @@ class TestConvertToImageUI:
             
             mock_msgbox.assert_called_once()
 
-    @patch('convert_to_image.convert_pdf2img')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.convert_pdf2img')
     def test_convert_file_success(self, mock_convert):
         """Test successful file conversion"""
         mock_convert.return_value = ["image1.png", "image2.png"]
@@ -313,7 +337,7 @@ class TestConvertToImageUI:
             output_text = ui.outputText.setText.call_args[0][0]
             assert "Conversion completed successfully!" in output_text
 
-    @patch('convert_to_image.QMessageBox.warning')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QMessageBox.warning')
     def test_convert_file_no_input(self, mock_warning):
         """Test conversion when no input file is selected"""
         with patch.object(ConvertToImageUI, '__init__', lambda x: None):
@@ -327,7 +351,7 @@ class TestConvertToImageUI:
             args = mock_warning.call_args[0]
             assert "Please select a PDF file first!" in args[2]
 
-    @patch('convert_to_image.QMessageBox.warning')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QMessageBox.warning')
     def test_convert_file_invalid_pages(self, mock_warning):
         """Test conversion with invalid page numbers"""
         with patch.object(ConvertToImageUI, '__init__', lambda x: None):
@@ -343,8 +367,8 @@ class TestConvertToImageUI:
             args = mock_warning.call_args[0]
             assert "Invalid page numbers!" in args[2]
 
-    @patch('convert_to_image.convert_pdf2img')
-    @patch('convert_to_image.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.convert_pdf2img')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QMessageBox.critical')
     def test_convert_file_conversion_error(self, mock_critical, mock_convert):
         """Test conversion error handling"""
         mock_convert.side_effect = Exception("Conversion failed")
@@ -361,7 +385,7 @@ class TestConvertToImageUI:
             
             mock_critical.assert_called_once()
 
-    @patch('convert_to_image.convert_pdf2img')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.convert_pdf2img')
     def test_convert_file_with_specific_pages(self, mock_convert):
         """Test conversion with specific page numbers"""
         mock_convert.return_value = ["image1.png"]
@@ -385,9 +409,9 @@ class TestConvertToImageUI:
 class TestMainFunction:
     """Test class for main function"""
 
-    @patch('convert_to_image.QtWidgets.QApplication')
-    @patch('convert_to_image.ConvertToImageUI')
-    @patch('convert_to_image.sys.exit')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QtWidgets.QApplication')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.ConvertToImageUI')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.sys.exit')
     def test_main_success(self, mock_exit, mock_ui, mock_qapp):
         """Test successful main function execution"""
         mock_app = Mock()
@@ -400,8 +424,8 @@ class TestMainFunction:
         mock_ui.assert_called_once()
         mock_exit.assert_called_once_with(0)
 
-    @patch('convert_to_image.QtWidgets.QApplication')
-    @patch('convert_to_image.sys.exit')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.QtWidgets.QApplication')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.sys.exit')
     def test_main_exception(self, mock_exit, mock_qapp):
         """Test main function exception handling"""
         mock_qapp.side_effect = Exception("Application error")
@@ -426,12 +450,12 @@ class TestIntegration:
         if os.path.exists("converted_images"):
             shutil.rmtree("converted_images")
 
-    @patch('convert_to_image.fitz')
-    @patch('convert_to_image.Image')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.fitz')
+    @patch('src.tools.pdf_tools.pdf_conversion.convert_to_image.Image')
     def test_full_conversion_workflow(self, mock_image, mock_fitz):
         """Test complete PDF to image conversion workflow"""
         # Setup comprehensive mocks
-        mock_pdf = Mock()
+        mock_pdf = MagicMock()
         mock_fitz.open.return_value = mock_pdf
         mock_pdf.__len__.return_value = 2
         
@@ -476,7 +500,7 @@ def test_session_info():
     """Provide test session information"""
     return {
         "start_time": datetime.now(),
-        "test_file": "convert_to_image.py",
+        "test_file": "src.tools.pdf_tools.pdf_conversion.convert_to_image.py",
         "test_date": "2025-08-24"
     }
 

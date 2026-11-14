@@ -115,7 +115,7 @@ UnicodeEncodeError: 'charmap' codec can't encode character '\u2705' in position 
 
 - Direct Python execution shows silent import failures
 - IDE shows import resolution warnings
-- Test files cannot import core RFU modules
+- Test files cannot import core Core-inator modules
 
 **Required Investigation:**
 

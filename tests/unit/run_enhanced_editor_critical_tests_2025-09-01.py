@@ -39,7 +39,7 @@ def create_execution_summary(test_results, start_time, end_time):
                 "%Y-%m-%d %H:%M:%S"
             ),
             "test_file": "test_enhanced_editor_critical_functionality_2025-09-01.py",
-            "target_module": "enhanced_editor.py",
+            "target_module": "src.tools.file_operations.enhanced_editor.enhanced_editor.py",
             "purpose": "Resolve utilities-overview.md High Priority Item 2",
             "execution_time_seconds": execution_time,
             "execution_time_formatted": f"{int(execution_time // 60)}m {int(execution_time % 60)}s",

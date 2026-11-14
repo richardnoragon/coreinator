@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Integration Cleanup Script for Richard's File Utilities
+Integration Cleanup Script for Core-inator
 
 This script will:
 1. Remove duplicate files from the root directory that exist in src/utilities
@@ -247,7 +247,7 @@ def update_main_py():
 def main():
     """Main integration cleanup process."""
     print("=" * 60)
-    print("Richard's File Utilities - Integration Cleanup Script")
+    print("Core-inator - Integration Cleanup Script")
     print("=" * 60)
 
     # Change to script directory

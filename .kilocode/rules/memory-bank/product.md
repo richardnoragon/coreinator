@@ -1,6 +1,6 @@
-# Richard's File Utilities - Product Specification
+# coreinator - Product Specification
 
-**Product Name:** Richard's File Utilities (RFU)  
+**Product Name:** coreinator  
 **Target Market:** Individual users and enterprise environments  
 **Product Type:** Desktop GUI Application  
 **Last Updated:** September 4, 2025
@@ -49,7 +49,7 @@
 #### 1. Unified Hub Experience
 
 ```
-User Opens RFU → Main Hub with 9 Tool Categories → Select Tool → Perform Operation → Return to Hub
+User Opens coreinator → Main Hub with 9 Tool Categories → Select Tool → Perform Operation → Return to Hub
 ```
 
 **Design Principles:**
@@ -464,4 +464,4 @@ Large Dataset → Streaming Processing → Multi-threading → Progress Updates 
 - 🌍 Multi-platform availability (Windows/Linux/macOS)
 - 🔗 10+ third-party integrations
 
-This product specification serves as the definitive guide for all product development decisions, ensuring consistent vision alignment and measurable progress toward establishing RFU as the industry standard for comprehensive file management solutions.
+This product specification serves as the definitive guide for all product development decisions, ensuring consistent vision alignment and measurable progress toward establishing coreinator as the industry standard for comprehensive file management solutions.

@@ -60,7 +60,7 @@ center_container.addWidget(center_splitter_bottom)
 
 **Rationale**:
 
-- RFU already uses ConfigManager singleton pattern with JSON persistence
+- Core-inator already uses ConfigManager singleton pattern with JSON persistence
 - Atomic writes prevent corruption
 - Centralized configuration reduces coupling
 - Easy migration/versioning support
@@ -176,11 +176,11 @@ class RecentItemsService:
 
 ### 4. Tool Discovery Integration
 
-**Decision**: Leverage existing RFU tool discovery in `main.py` with filter for executables
+**Decision**: Leverage existing Core-inator tool discovery in `main.py` with filter for executables
 
 **Rationale**:
 
-- RFU already has a tool registration system in `main.py` (`launch_tool()` pattern)
+- Core-inator already has a tool registration system in `main.py` (`launch_tool()` pattern)
 - Tools are organized by category with metadata (name, description, launcher function)
 - No need to reinvent discovery mechanism
 
@@ -189,7 +189,7 @@ class RecentItemsService:
 ```python
 class ToolsDiscoveryService:
     def __init__(self, main_app):
-        self.main_app = main_app  # Reference to RFU main application
+        self.main_app = main_app  # Reference to Core-inator main application
 
     def get_all_executable_tools(self):
         """Extract tool list from main app's tool registry"""
@@ -411,8 +411,8 @@ class NotificationWidget(QWidget):
 
 - Python 3.8+
 - PyQt5 (GUI framework)
-- ConfigManager (RFU singleton)
-- LogManager (RFU logging)
+- ConfigManager (Core-inator singleton)
+- LogManager (Core-inator logging)
 
 ### New Dependencies
 

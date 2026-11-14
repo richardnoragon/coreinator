@@ -1,7 +1,7 @@
-Okay, here are some suggestions for improving your `README.md` file for the RFU Hub project, presented in Markdown format. These aim to make the project more accessible, understandable, and usable for others (and your future self!).
+Okay, here are some suggestions for improving your `README.md` file for the Core-inator Hub project, presented in Markdown format. These aim to make the project more accessible, understandable, and usable for others (and your future self!).
 
 ```markdown
-# Suggestions for Improving RFU Hub README.md
+# Suggestions for Improving Core-inator Hub README.md
 
 Here are several suggestions to enhance your project's README file, making it more comprehensive and user-friendly.
 
@@ -100,7 +100,7 @@ Since it's a PyQt5 GUI application, visuals are extremely helpful.
 
 Example:
 ![Main Window](link/to/screenshot_main.png)
-*Fig 1: The main RFU Hub interface.*
+*Fig 1: The main Core-inator Hub interface.*
 
 ![File Catalog Generator](link/to/screenshot_catalog.png)
 *Fig 2: Generating an HTML file catalog.*
@@ -176,7 +176,7 @@ Badges at the top of the README provide quick visual information.
 **Suggestion:** Add relevant badges (e.g., from shields.io).
 
 ```markdown
-# Richard's File Utilities (RFU) Hub
+# Core-inator Hub
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python Version](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
@@ -208,5 +208,5 @@ Maybe:
 
 This adds a little context ("easy-to-navigate", "ideal for archiving"). Apply selectively where it adds value.
 
-By incorporating these suggestions, your README will become a much more effective entry point for users and potential contributors to your RFU Hub project.
+By incorporating these suggestions, your README will become a much more effective entry point for users and potential contributors to your Core-inator Hub project.
 ```

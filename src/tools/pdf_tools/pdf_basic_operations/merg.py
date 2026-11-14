@@ -1,11 +1,12 @@
 import os
-import pikepdf
 import sys
+
+import pikepdf
 from PyQt5 import QtWidgets, uic
-from PyQt5.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBox
-from log_config import setup_logger
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
 
 from src.gui.components.loading_indicator import LoadingIndicator
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
@@ -48,17 +49,15 @@ def merge_pdfs(input_files: list, output_file: str) -> bool:
                 QMessageBox.critical(
                     None,
                     "Error",
-                    f"Error processing PDF {input_file}: {str(e)}",
+                    f"Error processing PDF {input_file}: {e!s}",
                 )
                 return False
             except Exception as e:
-                logger.error(
-                    "Error processing file %s: %s", input_file, str(e)
-                )
+                logger.exception('Error processing file %s', input_file)
                 QMessageBox.critical(
                     None,
                     "Error",
-                    f"Error processing file {input_file}: {str(e)}",
+                    f"Error processing file {input_file}: {e!s}",
                 )
                 return False
 
@@ -77,22 +76,18 @@ def merge_pdfs(input_files: list, output_file: str) -> bool:
                 f"Permission denied when saving output file: {output_file}",
             )
         except Exception as e:
-            logger.error("Error saving merged file: %s", str(e))
+            logger.exception('Error saving merged file')
             QMessageBox.critical(
-                None, "Error", f"Error saving merged file: {str(e)}"
+                None, "Error", f"Error saving merged file: {e!s}"
             )
         return False
 
     except Exception as e:
-        logger.error(
-            "Unexpected error during merge operation: %s",
-            str(e),
-            exc_info=True,
-        )
+        logger.exception('Unexpected error during merge operation')
         QMessageBox.critical(
             None,
             "Error",
-            f"Unexpected error during merge operation: {str(e)}",
+            f"Unexpected error during merge operation: {e!s}",
         )
         return False
 
@@ -100,7 +95,7 @@ def merge_pdfs(input_files: list, output_file: str) -> bool:
 class MergeUI(QMainWindow):
     def __init__(self):
         try:
-            super(MergeUI, self).__init__()
+            super().__init__()
             logger.info("Initializing Merge UI")
 
             # Load UI file
@@ -112,7 +107,7 @@ class MergeUI(QMainWindow):
 
             # Add progress bar
             self.progressBar = LoadingIndicator(parent=self, message="Working...")
-            self.statusBar().addPermanentWidget(self.progressBar)
+            self._status_bar().addPermanentWidget(self.progressBar)
             self.progressBar.hide()
 
             # Connect signals
@@ -131,12 +126,20 @@ class MergeUI(QMainWindow):
             self.show()
 
         except Exception as e:
-            logger.error("Failed to initialize UI: %s", str(e), exc_info=True)
+            logger.exception('Failed to initialize UI')
             QMessageBox.critical(
-                self, "Error", f"Failed to initialize UI: {str(e)}"
+                self, "Error", f"Failed to initialize UI: {e!s}"
             )
             self.close()
 
+
+    def _status_bar(self) -> QtWidgets.QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QtWidgets.QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def update_button_states(self):
         """Update enabled/disabled state of buttons based on selection"""
         has_files = len(self.files) > 0
@@ -175,9 +178,9 @@ class MergeUI(QMainWindow):
                 logger.debug("Files added successfully")
 
         except Exception as e:
-            logger.error("Error adding files: %s", str(e))
+            logger.exception('Error adding files')
             QMessageBox.critical(
-                self, "Error", f"Error adding files: {str(e)}"
+                self, "Error", f"Error adding files: {e!s}"
             )
 
     def remove_file(self):
@@ -190,9 +193,9 @@ class MergeUI(QMainWindow):
                 self.update_button_states()
                 logger.info("Removed file at index %d", current)
         except Exception as e:
-            logger.error("Error removing file: %s", str(e))
+            logger.exception('Error removing file')
             QMessageBox.critical(
-                self, "Error", f"Error removing file: {str(e)}"
+                self, "Error", f"Error removing file: {e!s}"
             )
 
     def clear_files(self):
@@ -203,9 +206,9 @@ class MergeUI(QMainWindow):
             self.update_button_states()
             logger.info("Cleared file list")
         except Exception as e:
-            logger.error("Error clearing files: %s", str(e))
+            logger.exception('Error clearing files')
             QMessageBox.critical(
-                self, "Error", f"Error clearing files: {str(e)}"
+                self, "Error", f"Error clearing files: {e!s}"
             )
 
     def move_up(self):
@@ -223,9 +226,9 @@ class MergeUI(QMainWindow):
                 self.update_button_states()
                 logger.info("Moved file up from index %d", current)
         except Exception as e:
-            logger.error("Error moving file up: %s", str(e))
+            logger.exception('Error moving file up')
             QMessageBox.critical(
-                self, "Error", f"Error moving file up: {str(e)}"
+                self, "Error", f"Error moving file up: {e!s}"
             )
 
     def move_down(self):
@@ -243,9 +246,9 @@ class MergeUI(QMainWindow):
                 self.update_button_states()
                 logger.info("Moved file down from index %d", current)
         except Exception as e:
-            logger.error("Error moving file down: %s", str(e))
+            logger.exception('Error moving file down')
             QMessageBox.critical(
-                self, "Error", f"Error moving file down: {str(e)}"
+                self, "Error", f"Error moving file down: {e!s}"
             )
 
     def merge_files(self):
@@ -264,7 +267,7 @@ class MergeUI(QMainWindow):
             if output_file:
                 self.progressBar.start()
                 self.progressBar.set_progress(0)
-                self.statusBar().showMessage("Preparing to merge PDFs...")
+                self._status_bar().showMessage("Preparing to merge PDFs...")
                 QtWidgets.QApplication.processEvents()
 
                 logger.info("Starting merge operation to: %s", output_file)
@@ -275,13 +278,13 @@ class MergeUI(QMainWindow):
                         (i / total_files) * 90
                     )  # Leave 10% for final operations
                     self.progressBar.set_progress(progress)
-                    self.statusBar().showMessage(
+                    self._status_bar().showMessage(
                         f"Processing file {i} of {total_files}..."
                     )
                     QtWidgets.QApplication.processEvents()
 
                 self.progressBar.set_progress(95)
-                self.statusBar().showMessage("Finalizing merge...")
+                self._status_bar().showMessage("Finalizing merge...")
                 QtWidgets.QApplication.processEvents()
 
                 if merge_pdfs(self.files, output_file):
@@ -290,24 +293,22 @@ class MergeUI(QMainWindow):
                     QMessageBox.information(
                         self, "Success", "PDFs merged successfully!"
                     )
-                    self.statusBar().showMessage("Merge complete", 3000)
+                    self._status_bar().showMessage("Merge complete", 3000)
                 else:
                     logger.warning("Merge operation failed")
                     QMessageBox.warning(
                         self, "Warning", "Failed to merge PDFs!"
                     )
-                    self.statusBar().showMessage("Merge failed", 3000)
+                    self._status_bar().showMessage("Merge failed", 3000)
 
                 self.progressBar.stop()
 
         except Exception as e:
-            logger.error(
-                "Error during merge operation: %s", str(e), exc_info=True
-            )
+            logger.exception('Error during merge operation')
             QMessageBox.critical(
-                self, "Error", f"Error during merge operation: {str(e)}"
+                self, "Error", f"Error during merge operation: {e!s}"
             )
-            self.statusBar().showMessage("Error during merge", 3000)
+            self._status_bar().showMessage("Error during merge", 3000)
             self.progressBar.stop()
 
 
@@ -322,7 +323,7 @@ def main():
             "Application failed to start: %s", str(e), exc_info=True
         )
         QMessageBox.critical(
-            None, "Fatal Error", f"Application failed to start: {str(e)}"
+            None, "Fatal Error", f"Application failed to start: {e!s}"
         )
         sys.exit(1)
 

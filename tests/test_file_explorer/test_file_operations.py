@@ -1,6 +1,6 @@
 """
 Enterprise-Grade Unit Tests for File Operations Manager
-RFU Multi-Pane File Explorer Testing Framework
+coreinator Multi-Pane File Explorer Testing Framework
 
 Test Coverage: All CRUD operations, permission handling, error conditions,
 and atomic transaction verification with security validation.
@@ -218,7 +218,7 @@ class TestFileOperationManager:
     def app(self):
         """Provide QApplication instance for Qt tests."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -674,7 +674,7 @@ class TestFileOperationManagerSecurity:
     def app(self):
         """Provide QApplication instance for Qt tests."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -911,7 +911,7 @@ class TestFileOperationManagerPerformance:
     def app(self):
         """Provide QApplication instance for Qt tests."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app

@@ -11,7 +11,7 @@
 1. Parse user description from Input
    → Feature description provided with detailed requirements
 2. Extract key concepts from description
-   → Actors: RFU users navigating files/folders/tools
+   → Actors: Core-inator users navigating files/folders/tools
    → Actions: Browse files, bookmark items, preview content, switch layouts, toggle interfaces
    → Data: File paths, bookmarks, recent items, tool executables, drive locations
    → Constraints: 1-4 pane configurations, specific layout rules per pane count
@@ -54,13 +54,13 @@
 
 ### Primary User Story
 
-A user launches Richards File Utilities (RFU) and is presented with the Multi-Pane Explorer as one of two hub interface options. The user seamlessly navigates their file system across multiple synchronized panes, quickly accesses bookmarked tools and locations, previews files before opening them, and switches between different pane layouts to optimize their workflow. The user can quickly toggle between the Multi-Pane Explorer and the alternative tabbed interface using a quick-change button.
+A user launches Core-inator and is presented with the Multi-Pane Explorer as one of two hub interface options. The user seamlessly navigates their file system across multiple synchronized panes, quickly accesses bookmarked tools and locations, previews files before opening them, and switches between different pane layouts to optimize their workflow. The user can quickly toggle between the Multi-Pane Explorer and the alternative tabbed interface using a quick-change button.
 
 ### Acceptance Scenarios
 
 #### Hub Interface Selection
 
-1. **Given** the user launches RFU for the first time, **When** the application opens, **Then** the Multi-Pane Explorer hub interface is displayed as the default with 4 parallel panes
+1. **Given** the user launches Core-inator for the first time, **When** the application opens, **Then** the Multi-Pane Explorer hub interface is displayed as the default with 4 parallel panes
 2. **Given** the user is in Multi-Pane Explorer mode, **When** the user clicks the quick-change button, **Then** the interface switches to the tabbed interface while preserving the user's current working context
 3. **Given** the user is in the tabbed interface, **When** the user clicks the quick-change button, **Then** the interface switches back to Multi-Pane Explorer with 4 panes restored
 
@@ -69,7 +69,7 @@ A user launches Richards File Utilities (RFU) and is presented with the Multi-Pa
 4. **Given** the Multi-Pane Explorer is displayed, **When** the interface loads, **Then** the left pane shows three tabs (Bookmarks, Recent, Tools) with the Recent tab selected by default
 5. **Given** the user is viewing the Bookmarks tab, **When** the pane renders, **Then** the top half displays bookmarked tools and the bottom half displays bookmarked drives/folders/network locations
 6. **Given** the user is viewing the Recent tab, **When** the pane renders, **Then** the top half displays recently accessed tools and the bottom half displays recently accessed files, folders, drives, and network locations
-7. **Given** the user is viewing the Tools tab, **When** the pane renders, **Then** only executable programs from RFU are displayed (no folders)
+7. **Given** the user is viewing the Tools tab, **When** the pane renders, **Then** only executable programs from Core-inator are displayed (no folders)
 8. **Given** the user has set a preference for the default left pane tab, **When** the Multi-Pane Explorer opens, **Then** the user's preferred tab is selected instead of Recent
 
 #### Center Panes File Navigation
@@ -132,7 +132,7 @@ A user launches Richards File Utilities (RFU) and is presented with the Multi-Pa
 - **FR-012**: Bookmarks tab MUST display bookmarked drives, folders, and network locations in the bottom half of the pane
 - **FR-013**: Recent tab MUST display recently accessed tools in the top half of the pane
 - **FR-013a**: Recent tab MUST display recently accessed files, folders, drives, and network locations in the bottom half of the pane
-- **FR-014**: Tools tab MUST display only executable programs from RFU (no folder items)
+- **FR-014**: Tools tab MUST display only executable programs from Core-inator (no folder items)
 - **FR-015**: System MUST allow users to bookmark tools, drives, folders, and network locations
 - **FR-016**: System MUST track recently accessed items for display in the Recent tab
 - **FR-016a**: System MUST limit recent items to 10 tools and 10 files/folders/drives/locations (20 items total), displaying the most recently accessed first
@@ -260,7 +260,7 @@ A user launches Richards File Utilities (RFU) and is presented with the Multi-Pa
 
 #### Tool
 
-- Represents an executable program within RFU
+- Represents an executable program within Core-inator
 - Displayed in Tools tab and available for bookmarking
 - Contains metadata: name, path, description, icon
 
@@ -310,7 +310,7 @@ All clarifications have been addressed. See the Clarifications section above for
 
 ## Notes for Planning Phase
 
-- This refactor represents a significant user experience enhancement to RFU's main hub interface
+- This refactor represents a significant user experience enhancement to Core-inator's main hub interface
 - The flexibility of pane configurations (1-4 panes, multiple layouts) will require careful state management
 - User preference persistence is critical for this feature's success
 - The quick-change button between hub interfaces must preserve user context to avoid frustration

@@ -11,10 +11,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Tuple
 
+winreg: Any
 try:
-    import winreg
+    import winreg as _winreg
+
+    winreg = _winreg
 except ImportError:  # pragma: no cover - Windows-only dependency
     winreg = None
 
@@ -57,7 +60,8 @@ class WindowsUtils:
     def is_admin(cls) -> bool:
         """Check if running with administrator privileges."""
         try:
-            return ctypes.windll.shell32.IsUserAnAdmin() != 0
+            windll = getattr(ctypes, "windll")  # Windows-only attribute
+            return bool(windll.shell32.IsUserAnAdmin() != 0)
         except Exception:
             return False
 
@@ -69,7 +73,8 @@ class WindowsUtils:
                 return True
             else:
                 # Re-run the program with admin rights
-                ctypes.windll.shell32.ShellExecuteW(
+                windll = getattr(ctypes, "windll")  # Windows-only attribute
+                windll.shell32.ShellExecuteW(
                     None, "runas", sys.executable, " ".join(sys.argv), None, 1
                 )
                 return False

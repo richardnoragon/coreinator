@@ -1,71 +1,56 @@
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-from src.gui import menu_surfaces
 # Import Libraries
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
-from log_config import setup_logger
-from PyQt5 import QtGui, QtWidgets
+from PyQt5 import QtWidgets
 from PyQt5.QtWidgets import (
     QAction,
     QApplication,
     QFileDialog,
     QMainWindow,
-    QMenu,
-    QMenuBar,
     QMessageBox,
 )
 
+from src.core.document_export import atomic_export
+from src.gui import menu_surfaces
 from src.gui.components.buttons import SecondaryButton
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
 
+parse: Any
 try:
-    from typing import Tuple
-
-    from pdf2docx import parse
-except ImportError as e:
-    logger.critical("Required package not found: %s", str(e))
-    print(
-        f"Error: Required package not found. Please run 'pip install pdf2docx' ({str(e)})"
-    )
-    sys.exit(1)
+    from pdf2docx import parse as _parse
+    parse = _parse
+except ImportError:
+    parse = None
 
 
-def convert_pdf2docx(input_file: str, output_file: str, pages: Tuple = None):
-    """Converts pdf to docx"""
+def convert_pdf2docx(input_file: str, output_file: str, pages: tuple | None = None) -> bool:
+    """Export to the selected DOCX path without replacing an incomplete result."""
     try:
-        if not os.path.exists(input_file):
-            logger.error("Input file not found: %s", input_file)
+        source = Path(input_file)
+        if not source.is_file():
             raise FileNotFoundError(f"Input file '{input_file}' not found")
-
-        if pages:
-            pages = [int(i) for i in list(pages) if i.isnumeric()]
-
-        logger.info("Converting PDF to DOCX: %s -> %s", input_file, output_file)
-        logger.debug("Pages to convert: %s", pages if pages else "all")
-
-        result = parse(pdf_file=input_file, docx_with_path=output_file, pages=pages)
-
-        summary = {
-            "File": input_file,
-            "Pages": str(pages),
-            "Output File": output_file,
-        }
-        # Printing Summary
-        logger.info("Conversion summary:")
-        for key, value in summary.items():
-            logger.info("%s: %s", key, value)
-
-        return result
-
-    except Exception as e:
-        logger.error("Error converting PDF to DOCX: %s", str(e))
-        print(f"Error converting PDF to DOCX: {str(e)}")
-        sys.exit(1)
+        if parse is None:
+            raise RuntimeError('Install the pdf2docx dependency to enable this conversion.')
+        page_list = None if pages is None else [int(page) for page in pages]
+        if page_list is not None and any(page < 0 for page in page_list):
+            raise ValueError('Page indices must be nonnegative.')
+        atomic_export(output_file, [source], lambda temporary: parse(
+            pdf_file=str(source), docx_file=str(temporary), pages=page_list
+        ))
+        logger.info('Converted PDF to DOCX: %s -> %s', input_file, output_file)
+        return True
+    except Exception:
+        logger.exception('Error converting PDF to DOCX')
+        return False
 
 
 # create folder for converted files
@@ -77,8 +62,8 @@ def create_folder(folder_name: str):
             os.makedirs(folder_name)
             return True
         return True
-    except Exception as e:
-        logger.error("Error creating folder %s: %s", folder_name, str(e))
+    except Exception:
+        logger.exception('Error creating folder %s', folder_name)
         return False
 
 
@@ -100,8 +85,8 @@ def move_files(input_file: str, output_file: str, folder_name: str):
         )
         logger.info("Files moved successfully")
         return True
-    except Exception as e:
-        logger.error("Error moving files: %s", str(e))
+    except Exception:
+        logger.exception('Error moving files')
         return False
 
 
@@ -183,6 +168,9 @@ class ConvertWindow(QMainWindow):
 
                     result = convert_pdf2docx(input_file, output_file)
 
+                    if not result:
+                        self.status_label.setText("Conversion failed; see log for details.")
+                        return
                     if result:
                         logger.info("Conversion successful: %s", output_file)
                         QMessageBox.information(
@@ -193,15 +181,15 @@ class ConvertWindow(QMainWindow):
                     self.status_label.setText("Select a PDF file to convert")
 
                 except Exception as e:
-                    logger.error("Error converting file: %s", str(e))
+                    logger.exception('Error converting file')
                     QMessageBox.critical(
-                        self, "Error", f"Error converting file: {str(e)}"
+                        self, "Error", f"Error converting file: {e!s}"
                     )
                     self.status_label.setText("Error occurred during conversion")
 
         except Exception as e:
-            logger.error("Error in file selection: %s", str(e))
-            QMessageBox.critical(self, "Error", f"Error selecting file: {str(e)}")
+            logger.exception('Error in file selection')
+            QMessageBox.critical(self, "Error", f"Error selecting file: {e!s}")
 
 
 if __name__ == "__main__":
@@ -212,5 +200,5 @@ if __name__ == "__main__":
         logger.info("Application started")
         sys.exit(app.exec_())
     except Exception as e:
-        logger.critical("Application failed to start: %s", str(e))
+        logger.critical("Application failed to start: %s", str(e), exc_info=True)
         sys.exit(1)

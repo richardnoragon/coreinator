@@ -2,7 +2,7 @@
 """
 Test Security Menu Integration
 
-This script tests the integration of security menu items into the main RFU Hub application.
+This script tests the integration of security menu items into the main coreinator Hub application.
 Verifies that all security preferences and menu actions are properly accessible.
 """
 
@@ -202,7 +202,7 @@ def test_security_preferences_dialog_features():
 
 def main():
     """Main test execution function."""
-    print("🚀 RFU Hub Security Menu Integration Test")
+    print("🚀 coreinator Hub Security Menu Integration Test")
     print("=" * 60)
     print("Testing comprehensive security menu integration...")
     

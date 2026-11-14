@@ -4,11 +4,11 @@ The discovery and checksum steps never modify inputs. Export is a separate,
 explicit operation, so cancelling inspection cannot leave a partial report.
 """
 
-from dataclasses import dataclass
-import hashlib
 import csv
+import hashlib
 import os
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Event
 

@@ -1,175 +1,57 @@
 #!/usr/bin/env python3
 """
-Size Analyzer Tool for Richard's File Utilities
+Size Analyzer Tool for coreinator
 
 A streamlined size analyzer utility with essential functionality.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import contextlib
 import logging
 import sys
+from collections.abc import Callable
 
-try:
-    from PyQt5.QtWidgets import (
-        QApplication,
-        QFileDialog,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QListWidget,
-        QMainWindow,
-        QMessageBox,
-        QVBoxLayout,
-        QWidget,
-    )
+from PyQt5.QtCore import pyqtBoundSignal
+from PyQt5.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QGroupBox,
+    QLabel,
+    QListWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
-    from src.gui.themes import ThemeManager, token
-except ImportError:
-    print("PyQt5 not available. Please install PyQt5.")
-    sys.exit(1)
+from src.core.guardian import register_gui_component
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.inputs import TextInput
+from src.gui.components.loading_indicator import LoadingIndicator
+from src.gui.components.modal import Modal
+from src.gui.components.toast import ToastNotification
 
-try:
-    from .size_analyzer_logic import SizeAnalyzer, SizeAnalyzerWorker
-except ImportError:  # Allow running as standalone script
-    from src.tools.analysis.size_analyzer.size_analyzer_logic import (
-        SizeAnalyzer,
-        SizeAnalyzerWorker,
-    )
+# SafeStandardWindow provides reliable menu integration
+from src.gui.safe_standard_window import SafeStandardWindow as StandardWindow
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.telemetry import emit_telemetry
+from src.gui.themes import ThemeManager, token
+from src.log_manager import get_log_manager
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import SizeAnalyzer as _SizeAnalyzerStrings
 
-try:
-    from ....log_manager import get_log_manager
+from .size_analyzer_logic import SizeAnalyzer, SizeAnalyzerWorker
 
-    LOG_MANAGER_AVAILABLE = True
-except ImportError:
-    try:
-        from src.log_manager import get_log_manager
-
-        LOG_MANAGER_AVAILABLE = True
-    except ImportError:
-        get_log_manager = None
-        LOG_MANAGER_AVAILABLE = False
+# Legacy availability flags (kept for compatibility; dependencies are now
+# imported unconditionally because they ship with the application).
+LOG_MANAGER_AVAILABLE = True
+STANDARD_WINDOW_AVAILABLE = True
+_CP_AVAILABLE = True
 
 SIZE_ANALYZER_LABEL = "Size Analyzer"
 
-# Import SafeStandardWindow for reliable menu integration
-try:
-    # Add the correct path for imports
-    from ....gui.safe_standard_window import (
-        SafeStandardWindow as StandardWindow,
-    )
 
-    STANDARD_WINDOW_AVAILABLE = True
-except ImportError:
-    try:
-        from src.gui.safe_standard_window import (
-            SafeStandardWindow as StandardWindow,
-        )
-
-        STANDARD_WINDOW_AVAILABLE = True
-    except ImportError as safe_error:
-        print(f"SafeStandardWindow not available: {safe_error}")
-        # Try original StandardWindow as fallback
-        try:
-            from ....gui.standard_window import StandardWindow
-
-            STANDARD_WINDOW_AVAILABLE = True
-        except ImportError:
-            try:
-                from src.gui.standard_window import StandardWindow
-
-                STANDARD_WINDOW_AVAILABLE = True
-            except ImportError:
-                # Final fallback - minimal implementation
-                class StandardWindow(QMainWindow):
-                    def __init__(
-                        self,
-                        title="Window",
-                        window_type="utility",
-                        parent=None,
-                    ):
-                        super().__init__(parent)
-                        self.setWindowTitle(title)
-                        self.window_type = window_type
-
-                    def ensure_menu_bar(self):
-                        """Safe no-op when full menu system is unavailable."""
-                        return None
-
-                STANDARD_WINDOW_AVAILABLE = False
-
-
-# ---------------------------------------------------------------------------
-# GRD-1a: Guardian registration (graceful no-op when guardian absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
-
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# TEL: Telemetry helpers (graceful no-op when telemetry absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
-
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# STR: Centralised string constants with fallback (P1-C15 / STR-1)
-# ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import SizeAnalyzer as _SizeAnalyzerStrings
-except ImportError:
-
-    class _SizeAnalyzerStrings:  # type: ignore[no-redef]
-        TITLE = "Size Analyzer"
-        WINDOW_TITLE = "Size Analyzer — RFU"
-        LOADING = "Loading Size Analyzer…"
-        MODAL_ERROR_TITLE = "Size Analyzer"
-        ERR_INIT_FAILED = (
-            "Could not start Size Analyzer. "
-            "Please try again or restart the application."
-        )
-        ERR_ANALYSIS_FAILED = "Could not analyze directory. Please try again."
-        ERR_FILTER_INVALID = (
-            "Invalid name filter. "
-            "Please enter a valid file name pattern or leave the filter empty."
-        )
-        ERR_EXPORT_FAILED = (
-            "Could not export analysis results. "
-            "Check that you have write permission to the chosen location."
-        )
-
-
-# ---------------------------------------------------------------------------
-# ERR: Modal helper (graceful no-op when modal absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.inputs import TextInput
-    from src.gui.components.loading_indicator import LoadingIndicator
-    from src.gui.components.modal import Modal
-    from src.gui.components.toast import ToastNotification
-
-    _CP_AVAILABLE = True
-except ImportError:
-    Modal = None  # type: ignore[assignment,misc]
-    PrimaryButton = QPushButton
-    SecondaryButton = QPushButton
-    LoadingIndicator = None
-    ToastNotification = None
-    _CP_AVAILABLE = False
+def _emit_telemetry(event_type, **kw):
+    """TEL: forward telemetry events to the shared emitter."""
+    emit_telemetry(event_type, **kw)
 
 
 class SizeAnalyzerGUI(StandardWindow):
@@ -193,38 +75,42 @@ class SizeAnalyzerGUI(StandardWindow):
         self.worker_thread: SizeAnalyzerWorker | None = None
         self._last_selected_path: str | None = None
         self._worker_signals_connected = False
-        self._worker_signal_pairs = []
+        self._worker_signal_pairs: list[tuple[pyqtBoundSignal, Callable[..., None]]] = []
         self.init_ui()
         if STANDARD_WINDOW_AVAILABLE:
             self._setup_menu_callbacks()
         # Ensure menu bar exists (safe to call in both modes)
         self.ensure_menu_bar()
         register_gui_component(
-            self, tool_id="size_analyzer", recovery_callback=self.degraded_fallback
+            self, tool_id="size_analyzer", recovery_callback=self._degraded_recovery
         )
         _emit_telemetry("ui_view_load", tool_id="size_analyzer")
+        make_central_widget_scrollable(self)
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return hasattr(self, "results_list") and self.results_list is not None
-        except Exception:
+        except (AttributeError, RuntimeError):
             return False
 
     def degraded_fallback(self) -> None:
         """Enter degraded / read-only state (GRD-3b)."""
-        try:
+        with contextlib.suppress(AttributeError):
             self._logger.warning("SizeAnalyzerGUI entering degraded mode")
-        except Exception:
-            pass
         _emit_telemetry(
             "ui_error_event", tool_id="size_analyzer", error_type="degraded"
         )
+
+    def _degraded_recovery(self) -> bool:
+        """Guardian recovery hook: enter degraded mode, report not recovered."""
+        self.degraded_fallback()
+        return False
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -305,10 +191,7 @@ class SizeAnalyzerGUI(StandardWindow):
         </ul>
         """
 
-        if Modal:
-            Modal("Size Analyzer Help", help_text, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Size Analyzer Help", help_text)
+        Modal("Size Analyzer Help", help_text, ["OK"], parent=self).exec_()
 
     def show_preferences(self):
         """Show Size Analyzer preferences."""
@@ -320,10 +203,7 @@ class SizeAnalyzerGUI(StandardWindow):
             "• Sort and grouping options\n\n"
             "Advanced preferences coming soon!"
         )
-        if Modal:
-            Modal("Size Analyzer Preferences", _msg, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Size Analyzer Preferences", _msg)
+        Modal("Size Analyzer Preferences", _msg, ["OK"], parent=self).exec_()
 
     def refresh_view(self):
         """Refresh/clear the current analysis results."""
@@ -343,8 +223,8 @@ class SizeAnalyzerGUI(StandardWindow):
         # Add header
         header_label = QLabel(SIZE_ANALYZER_LABEL)
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -352,7 +232,7 @@ class SizeAnalyzerGUI(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -403,14 +283,11 @@ class SizeAnalyzerGUI(StandardWindow):
         layout.addWidget(content_label)
 
         # Loading indicator for background analysis (CP-6)
-        if LoadingIndicator:
-            self._loading = LoadingIndicator(
-                parent=self, cancellable=True, message="Analyzing…"
-            )
-            self._loading.cancelled.connect(self.stop_analysis)
-            layout.addWidget(self._loading)
-        else:
-            self._loading = None
+        self._loading = LoadingIndicator(
+            parent=self, cancellable=True, message="Analyzing…"
+        )
+        self._loading.cancelled.connect(self.stop_analysis)
+        layout.addWidget(self._loading)
 
         # Add action button
         self.action_button = _ui_widget(SecondaryButton, 'Legacy.sbb791fe68da8c0d5', 'setText')
@@ -423,10 +300,7 @@ class SizeAnalyzerGUI(StandardWindow):
             warning_text = (
                 "An analysis is already running. Please wait for it to finish."
             )
-            if Modal:
-                Modal(SIZE_ANALYZER_LABEL, warning_text, ["OK"], parent=self).exec_()
-            else:
-                QMessageBox.warning(self, SIZE_ANALYZER_LABEL, warning_text)
+            Modal(SIZE_ANALYZER_LABEL, warning_text, ["OK"], parent=self).exec_()
             return
 
         if self._worker_signals_connected:
@@ -439,17 +313,14 @@ class SizeAnalyzerGUI(StandardWindow):
 
         try:
             start_value, end_value = self._get_name_range_filters()
-        except (
-            ValueError
-        ) as error:  # ERR: non-fatal — surfaced via Modal; invalid filter input
-            self.logger.error(f"Invalid name range filter: {error}", exc_info=True)
-            if Modal:
-                Modal(
-                    _SizeAnalyzerStrings.MODAL_ERROR_TITLE,
-                    _SizeAnalyzerStrings.ERR_FILTER_INVALID,
-                    ["OK"],
-                    self,
-                ).exec_()
+        except ValueError:  # ERR: non-fatal — surfaced via Modal; invalid filter input
+            self.logger.exception('Invalid name range filter')
+            Modal(
+                _SizeAnalyzerStrings.MODAL_ERROR_TITLE,
+                _SizeAnalyzerStrings.ERR_FILTER_INVALID,
+                ["OK"],
+                self,
+            ).exec_()
             return
 
         name_range = None
@@ -489,19 +360,12 @@ class SizeAnalyzerGUI(StandardWindow):
     def stop_analysis(self):
         """Allow the user to cancel the running analysis."""
         if not self.worker_thread or not self.worker_thread.isRunning():
-            if Modal:
-                Modal(
-                    SIZE_ANALYZER_LABEL,
-                    "No analysis is currently running.",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.information(
-                    self,
-                    SIZE_ANALYZER_LABEL,
-                    "No analysis is currently running.",
-                )
+            Modal(
+                SIZE_ANALYZER_LABEL,
+                "No analysis is currently running.",
+                ["OK"],
+                parent=self,
+            ).exec_()
             return
 
         self.status_label.setText("Cancelling analysis...")
@@ -514,19 +378,12 @@ class SizeAnalyzerGUI(StandardWindow):
     def execute_action(self):
         """Main action method for this tool."""
         if not self.analysis_results:
-            if Modal:
-                Modal(
-                    SIZE_ANALYZER_LABEL,
-                    "Run an analysis before exporting results.",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.information(
-                    self,
-                    SIZE_ANALYZER_LABEL,
-                    "Run an analysis before exporting results.",
-                )
+            Modal(
+                SIZE_ANALYZER_LABEL,
+                "Run an analysis before exporting results.",
+                ["OK"],
+                parent=self,
+            ).exec_()
             return
 
         export_path, _ = QFileDialog.getSaveFileName(
@@ -544,25 +401,17 @@ class SizeAnalyzerGUI(StandardWindow):
                 self.analysis_results,
                 export_path,
             )
-            if ToastNotification:
-                ToastNotification(parent=self).show_message(
-                    f"Exported to {export_path}", "success"
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    SIZE_ANALYZER_LABEL,
-                    f"Analysis results exported to:\n{export_path}",
-                )
-        except OSError as exc:  # ERR: non-fatal — surfaced via Modal
-            self.logger.error(f"Error exporting analysis results: {exc}", exc_info=True)
-            if Modal:
-                Modal(
-                    _SizeAnalyzerStrings.MODAL_ERROR_TITLE,
-                    _SizeAnalyzerStrings.ERR_EXPORT_FAILED,
-                    ["OK"],
-                    self,
-                ).exec_()
+            ToastNotification(parent=self).show_message(
+                f"Exported to {export_path}", "success"
+            )
+        except OSError:  # ERR: non-fatal — surfaced via Modal
+            self.logger.exception('Error exporting analysis results')
+            Modal(
+                _SizeAnalyzerStrings.MODAL_ERROR_TITLE,
+                _SizeAnalyzerStrings.ERR_EXPORT_FAILED,
+                ["OK"],
+                self,
+            ).exec_()
 
     def _prompt_drive_selection(self) -> str | None:
         """Show a directory picker so the user can choose the drive/folder."""
@@ -653,8 +502,7 @@ class SizeAnalyzerGUI(StandardWindow):
 
         self.status_label.setText("Analysis complete.")
         self._set_analysis_running(False)
-        if ToastNotification:
-            ToastNotification(parent=self).show_message("Analysis complete", "success")
+        ToastNotification(parent=self).show_message("Analysis complete", "success")
         if self.logger:
             self.logger.info(
                 "Analysis finished: files=%s total_bytes=%s",
@@ -666,10 +514,7 @@ class SizeAnalyzerGUI(StandardWindow):
         """Show errors and restore UI state."""
         self.status_label.setText("Analysis failed.")
         self.results_list.addItem(error_message)
-        if Modal:
-            Modal(SIZE_ANALYZER_LABEL, error_message, ["OK"], parent=self).exec_()
-        else:
-            QMessageBox.critical(self, SIZE_ANALYZER_LABEL, error_message)
+        Modal(SIZE_ANALYZER_LABEL, error_message, ["OK"], parent=self).exec_()
         self._set_analysis_running(False)
         if self.logger:
             self.logger.error("Analysis error: %s", error_message)
@@ -728,7 +573,7 @@ class SizeAnalyzerGUI(StandardWindow):
         if not self.worker_thread:
             return
 
-        connections = [
+        connections: list[tuple[pyqtBoundSignal, Callable[..., None]]] = [
             (self.worker_thread.progress_update, self._handle_progress_update),
             (self.worker_thread.status_update, self._handle_status_update),
             (
@@ -771,7 +616,7 @@ class SizeAnalyzerGUI(StandardWindow):
     def _init_logger(self):
         """Initialize a logger instance for diagnostics."""
         try:
-            if LOG_MANAGER_AVAILABLE and get_log_manager:
+            if LOG_MANAGER_AVAILABLE:
                 return get_log_manager().get_logger("SizeAnalyzerGUI")
         except (AttributeError, RuntimeError, ImportError) as error:
             logging.getLogger("SizeAnalyzerGUI").debug(

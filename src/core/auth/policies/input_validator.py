@@ -1,10 +1,9 @@
-"""Credential input validation helpers for RFU."""
+"""Credential input validation helpers for coreinator."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Tuple
 
 from src.core.auth.security.credential_rules import (
     PasswordPolicy,
@@ -52,27 +51,27 @@ class InputValidator:
         lowered = candidate.lower()
         if len(lowered) < self._MIN_USERNAME_LENGTH:
             raise UsernameValidationError(
-                (
+                
                     "Username must be at least "
                     f"{self._MIN_USERNAME_LENGTH} characters in length"
-                )
+                
             )
 
         if self._SQL_INJECTION_PATTERN.search(candidate):
             raise UsernameValidationError(
-                (
+                
                     "Username contains unsafe patterns that "
                     "resemble injection payloads"
-                )
+                
             )
 
         if not self._USERNAME_PATTERN.fullmatch(lowered):
             raise UsernameValidationError(
-                (
+                
                     "Username contains invalid characters; lowercase "
                     "letters, numbers, underscores, and single hyphen "
                     "separators are allowed"
-                )
+                
             )
 
         return lowered
@@ -85,7 +84,7 @@ class InputValidator:
         assert self.password_policy is not None
         return self.password_policy.validate(raw_password)
 
-    def validate_credentials(self, username: str, password: str) -> Tuple[str, str]:
+    def validate_credentials(self, username: str, password: str) -> tuple[str, str]:
         """Validate username/password and return sanitized values."""
 
         return (

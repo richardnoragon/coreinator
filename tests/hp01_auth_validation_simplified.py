@@ -216,7 +216,7 @@ class HP01AuthValidator:
         """Simulate tool integration across all categories"""
         print("\n[6] Testing Tool Categories Integration...")
 
-        # RFU tool categories (from architecture documentation)
+        # coreinator tool categories (from architecture documentation)
         categories = {
             "File Management": 4,  # File Finder, Catalog Files, etc.
             "File Operations": 4,  # CMSD, Compression, etc.

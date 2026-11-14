@@ -1,4 +1,4 @@
-# Richard's File Utilities (RFU) Enterprise Modernization Roadmap
+# Core-inator Enterprise Modernization Roadmap
 
 ## 1. Current State Assessment
 
@@ -118,7 +118,7 @@
 
 ## 10. Long-Term Maintenance & Governance
 
-- **Governance Board**: Establish RFU Steering Committee (meets monthly) to review KPIs, approve roadmap adjustments, and manage risk register.
+- **Governance Board**: Establish Core-inator Steering Committee (meets monthly) to review KPIs, approve roadmap adjustments, and manage risk register.
 - **Lifecycle Policies**: Semantic versioning, quarterly feature releases, monthly patch cadence, end-of-life policy for deprecated tools (12-month sunset).
 - **Configuration Management**: Centralized config repository with change control board, automated drift detection, and encrypted secrets storage.
 - **Continuous Improvement**: Quarterly retrospectives, backlog grooming for modernization follow-up, annual architecture review with external audit.

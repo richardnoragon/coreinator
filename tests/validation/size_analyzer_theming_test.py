@@ -52,7 +52,7 @@ class ThemingValidator:
     def setup_test_environment(self):
         """Setup test environment."""
         try:
-            self.app = QApplication(sys.argv)
+            self.app = (QApplication.instance() or QApplication(sys.argv))
             self.app.setStyle("Fusion")  # Use consistent style for testing
             return True
         except Exception as e:

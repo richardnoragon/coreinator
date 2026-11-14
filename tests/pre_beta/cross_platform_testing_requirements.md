@@ -1,4 +1,4 @@
-# Cross-Platform Testing Requirements for Richard's File Utilities
+# Cross-Platform Testing Requirements for Core-inator
 
 **Based on:** PRE_BETA_TESTING_CHECKLIST.md Phase 1 Critical Must-Have Tests  
 **Target Platforms:** Windows 10/11, macOS 10.15+, Linux (Ubuntu 20.04+, CentOS 8+, Fedora 35+)  
@@ -849,4 +849,4 @@ quality_gates = {
 }
 ```
 
-This comprehensive testing requirements document provides the foundation for implementing rigorous cross-platform validation for Richard's File Utilities, ensuring robust operation across all target desktop platforms.
+This comprehensive testing requirements document provides the foundation for implementing rigorous cross-platform validation for Core-inator, ensuring robust operation across all target desktop platforms.

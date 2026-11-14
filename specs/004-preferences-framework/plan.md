@@ -49,7 +49,7 @@ structure below.
    - Peer review with operations SMEs; record approval in fleeting notes.
 
 1. **CLI Integration**
-   - Expose portability tooling via the RFU hub launcher:
+   - Expose portability tooling via the Core-inator hub launcher:
      - Add a menu/button entry calling `self.launch_tool("Preference Portability", ...)` (follow tool discovery conventions).
      - Validate that launching opens a small wrapper window or terminal prompt per UX guidelines.
      - Acceptance criteria: UI entry visible in hub, manual launch completes without error, CLI smoke test passes, telemetry event recorded.

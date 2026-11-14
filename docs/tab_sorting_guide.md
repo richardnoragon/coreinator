@@ -5,7 +5,7 @@ while reserving priority slots for pinned categories.
 
 ## One-Time Alphabetical Reorganization
 
-1. Open the **Tools** menu in the main RFU window.
+1. Open the **Tools** menu in the main Core-inator window.
 2. Click **Refresh Tool List**. The hub invokes
    `AlphabeticalTabWidget.sort_tabs()` and rebuilds the tab order.
 3. Confirm that pinned tabs (`File Management`, `File Operations` by default)

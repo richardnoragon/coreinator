@@ -1,6 +1,6 @@
 # Simple to Advanced Process Monitor Roadmap
 
-This roadmap outlines how to evolve the basic RFU Process Monitor into an enterprise-grade observability platform. Each phase builds on the previous one, adding depth across architecture, performance, scalability, security, monitoring, integration, and operations.
+This roadmap outlines how to evolve the basic Core-inator Process Monitor into an enterprise-grade observability platform. Each phase builds on the previous one, adding depth across architecture, performance, scalability, security, monitoring, integration, and operations.
 
 | Phase   | Priority  | Goal                                                                 | Estimated Complexity |
 | ------- | --------- | -------------------------------------------------------------------- | -------------------- |
@@ -21,7 +21,7 @@ This roadmap outlines how to evolve the basic RFU Process Monitor into an enterp
 - **Security Hygiene**: Validate user inputs (filter strings) to prevent regex or wildcard misuse when advanced filtering lands. Ensure PyQt widgets use safe defaults (no shell execution).
 - **Monitoring Metric Inventory**: Document currently captured metrics (PID, name, cpu_percent, memory_percent, status, start). Add TODO placeholders for CPU time, I/O counters, thread counts.
 - **Error Handling**: Wrap `ProcessMonitorWorker.run` with structured try/except logging to a temporary `monitor_errors.log` via Python `logging`.
-- **Logging Setup**: Register a namespaced logger using RFU `log_manager`. Example:
+- **Logging Setup**: Register a namespaced logger using Core-inator `log_manager`. Example:
 
 ```python
 from src.rfu.core.log_manager import get_log_manager
@@ -55,7 +55,7 @@ logger = get_log_manager().get_logger("ProcessMonitor")
 - **Architecture Improvements**: Introduce a middle tier `ProcessDataService` exposing query methods (`get_top_processes`, `get_process_history`). Back it with thread-safe shared state, enabling multiple UI widgets to consume data.
 - **Performance Optimization**: Move heavy metric computations (e.g., percentile calculations) onto background worker threads. Use batching to execute `psutil.process_iter` once per refresh shared across subscribers.
 - **Scalability Considerations**: Support remote data collectors via TCP or WebSocket feeds to monitor multiple hosts. Design a collector protocol (JSON payload per refresh) with authentication headers.
-- **Security Enhancements**: Encrypt remote collector traffic using TLS. Manage credentials with the RFU `ConfigManager` secure storage hooks.
+- **Security Enhancements**: Encrypt remote collector traffic using TLS. Manage credentials with the Core-inator `ConfigManager` secure storage hooks.
 - **Monitoring Metrics Expansion**: Add system-level metrics (load average, total memory usage, swap, disk IO). Provide rollups per user session and per app category.
 - **Alerting Mechanisms**: Integrate with OS notifications (Windows toast) for high CPU or memory events. Add per-process alert rules that can trigger external actions (e.g., script execution) guarded by user confirmation.
 - **Data Storage Strategies**: Persist historical snapshots to SQLite (leveraging `standalone_database_manager`). Schema example:
@@ -77,7 +77,7 @@ CREATE TABLE process_metrics (
 - **API Development**: Expose a REST-ish local API via `FastAPI` (`/metrics/top`, `/metrics/process/{pid}`). Enforce CORS rules and API key authentication for remote access.
 - **Integration Patterns**: Publish metrics to message queues (e.g., RabbitMQ, Kafka) for downstream analytics. Implement a pluggable exporter interface.
 - **Error Handling**: Introduce retry policies for remote collectors with exponential backoff.
-- **Logging Framework**: Centralize logs through RFU logging, tagging each entry with host and collector ID.
+- **Logging Framework**: Centralize logs through Core-inator logging, tagging each entry with host and collector ID.
 
 ## Phase 3: Security, Alerting, and Compliance (Priority: Medium, Complexity: Medium)
 
@@ -147,4 +147,4 @@ CREATE TABLE process_metrics (
 - **Documentation**: Keep this roadmap in sync with user-facing manuals, changelog entries, and onboarding guides.
 - **Complexity Estimates**: Treat estimates as engineering effort approximations assuming a small team (2-3 developers) familiar with PyQt and backend services.
 
-Adhering to this progressive roadmap ensures the RFU Process Monitor matures from a local utility into a resilient, secure, and extensible enterprise observability platform.
+Adhering to this progressive roadmap ensures the Core-inator Process Monitor matures from a local utility into a resilient, secure, and extensible enterprise observability platform.

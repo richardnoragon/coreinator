@@ -1,4 +1,4 @@
-# File Validation Exemption — "Written by RFU Itself" Boundary Specification
+# File Validation Exemption — "Written by Core-inator Itself" Boundary Specification
 
 **Constitutional authority**: §IX.X.1–§IX.X.7  
 **Status**: Normative  
@@ -10,7 +10,7 @@
 ## 1. Purpose
 
 §IX (File Validation & Content Integrity) exempts "internal temporary files
-written and subsequently read back by RFU itself" from per-`open()` content
+written and subsequently read back by Core-inator itself" from per-`open()` content
 validation. This specification formally defines the **boundary** of that
 exemption, closing the ambiguity that existed for cross-tool IPC, plugin-
 written files, cross-session files, and shared temporary directories.
@@ -96,7 +96,7 @@ function backed by an **in-process, in-memory registry**:
 ```python
 """
 file_validation_gate.py
-Central entry point for all file-read operations in RFU.
+Central entry point for all file-read operations in Core-inator.
 
 This module enforces §IX validation requirements and the §IX.X exemption.
 MUST NOT be imported by plugin code or cross-tool IPC layers.
@@ -122,7 +122,7 @@ def register_internal_temp(path: Path) -> None:
     """
     Register a file as written by this process/instance/session.
     MUST be called immediately after writing the file and only by core
-    RFU tool code — never by plugins or cross-tool code.
+    Core-inator tool code — never by plugins or cross-tool code.
     """
     _internal_temp_registry.add(
         (str(path.resolve()), _PROCESS_ID, _SESSION_ID)
@@ -153,7 +153,7 @@ def open_validated(path: Path, mode: str = "rb") -> IO:
     Central file-open entry point. Applies full validation unless the
     file qualifies for the same-instance exemption (§IX.X.2).
 
-    All RFU code MUST use this function instead of open() or
+    All Core-inator code MUST use this function instead of open() or
     Path.open() directly.
     """
     if _is_same_instance_internal_temp(path):
@@ -293,7 +293,7 @@ Add the reference implementation above as `src/utilities/security/file_validatio
 
 ### Step 2 — Audit all `open()` / `Path.open()` calls
 
-Find every direct `open()` or `Path.open()` call in the RFU codebase and
+Find every direct `open()` or `Path.open()` call in the Core-inator codebase and
 replace with `open_validated()`. Use the audit query:
 
 ```bash

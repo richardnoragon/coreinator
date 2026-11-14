@@ -11,10 +11,16 @@ import logging
 import os
 import random
 import string
-import tempfile
+from collections.abc import Callable
 from datetime import datetime
-from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any
+
+from src.core.clock import local_now
+from src.core.file_ops.secure_delete_safety import (
+    describe_unsafe,
+    open_for_overwrite,
+    plan_deletion,
+)
 
 # Constants
 CHUNK_SIZE = 1024 * 1024  # 1MB buffer for overwriting
@@ -36,7 +42,7 @@ class SecureDeleteLogic:
     def __init__(self):
         """Initialize the secure delete logic."""
         self._is_running = False
-        self._filepath: Optional[str] = None
+        self._filepath: str | None = None
         self._current_pass = 0
         self._total_passes = DEFAULT_PASSES
         self._bytes_processed = 0
@@ -47,10 +53,10 @@ class SecureDeleteLogic:
         self._setup_logging()
 
         # Operation tracking
-        self._operation_start_time = None
+        self._operation_start_time: datetime | None = None
 
         # Statistics tracking
-        self.stats = {
+        self.stats: dict[str, Any] = {
             "files_processed": 0,
             "total_bytes_processed": 0,
             "total_time": 0,
@@ -71,15 +77,13 @@ class SecureDeleteLogic:
                 self.logger.addHandler(handler)
                 self.logger.setLevel(logging.INFO)
 
-        except Exception as e:
+        except (TypeError, ValueError) as e:
             print(f"Failed to setup logging: {e}")
 
     def _get_operation_duration(self) -> float:
         """Get the duration of the current operation in seconds."""
         if self._operation_start_time:
-            return (
-                datetime.now() - self._operation_start_time
-            ).total_seconds()
+            return (local_now() - self._operation_start_time).total_seconds()
         return 0.0
 
     def stop(self) -> None:
@@ -99,8 +103,8 @@ class SecureDeleteLogic:
         """
         try:
             return os.urandom(length)
-        except Exception as e:
-            self.logger.error(f"Failed to generate random bytes: {e}")
+        except Exception:
+            self.logger.exception('Failed to generate random bytes')
             # Fallback to less secure but functional random generation
             return bytes(random.getrandbits(8) for _ in range(length))
 
@@ -121,8 +125,8 @@ class SecureDeleteLogic:
         self,
         filepath: str,
         passes: int = DEFAULT_PASSES,
-        progress_callback: Optional[Callable[[int], None]] = None,
-        cancel_check: Optional[Callable[[], bool]] = None,
+        progress_callback: Callable[[int], None] | None = None,
+        cancel_check: Callable[[], bool] | None = None,
     ) -> bool:
         """
         Securely delete a file by overwriting it multiple times.
@@ -136,7 +140,7 @@ class SecureDeleteLogic:
         Returns:
             True if successful, False otherwise
         """
-        self._operation_start_time = datetime.now()
+        self._operation_start_time = local_now()
         self._is_running = True
         self._filepath = filepath
         self._total_passes = max(1, min(passes, MAX_PASSES))
@@ -148,10 +152,24 @@ class SecureDeleteLogic:
         )
 
         try:
+            # Never follow a symlink: remove the link itself, leave the target.
+            if os.path.islink(filepath):
+                os.unlink(filepath)
+                self.logger.info(
+                    f"Removed symbolic link (target untouched): {filepath}"
+                )
+                return True
+
             # Validate file exists
             if not os.path.isfile(filepath):
                 error_msg = f"File not found: {filepath}"
                 self.logger.error(error_msg)
+                self.stats["errors_count"] += 1
+                return False
+
+            unsafe = describe_unsafe(filepath, os.lstat(filepath))
+            if unsafe:
+                self.logger.error(unsafe)
                 self.stats["errors_count"] += 1
                 return False
 
@@ -203,15 +221,15 @@ class SecureDeleteLogic:
                     self.stats["files_processed"] += 1
                     self.stats["total_bytes_processed"] += self._total_bytes
                     self.stats["total_time"] += self._get_operation_duration()
-                    self.stats["last_operation"] = datetime.now().isoformat()
+                    self.stats["last_operation"] = local_now().isoformat()
 
                 return success
 
             return False
 
         except Exception as e:
-            error_msg = f"Secure deletion failed: {str(e)}"
-            self.logger.error(error_msg)
+            error_msg = f"Secure deletion failed: {e!s}"
+            self.logger.exception(error_msg)
             self.stats["errors_count"] += 1
             return False
         finally:
@@ -228,7 +246,7 @@ class SecureDeleteLogic:
             True if successful, False otherwise
         """
         try:
-            with open(filepath, "r+b") as f:
+            with os.fdopen(open_for_overwrite(filepath), "r+b") as f:
                 f.seek(0)
                 bytes_written = 0
 
@@ -249,8 +267,8 @@ class SecureDeleteLogic:
 
                 return bytes_written == self._total_bytes
 
-        except Exception as e:
-            self.logger.error(f"Failed to overwrite file: {e}")
+        except Exception:
+            self.logger.exception('Failed to overwrite file')
             return False
 
     def _perform_final_deletion(self, filepath: str) -> bool:
@@ -296,15 +314,15 @@ class SecureDeleteLogic:
 
         except Exception as e:
             error_msg = f"Failed during final deletion: {e}"
-            self.logger.error(error_msg)
+            self.logger.exception(error_msg)
             return False
 
     def delete_files(
         self,
         filepaths: list,
         passes: int = DEFAULT_PASSES,
-        progress_callback: Optional[Callable[[int], None]] = None,
-        cancel_check: Optional[Callable[[], bool]] = None,
+        progress_callback: Callable[[int], None] | None = None,
+        cancel_check: Callable[[], bool] | None = None,
     ) -> bool:
         """
         Securely delete multiple files.
@@ -348,8 +366,8 @@ class SecureDeleteLogic:
         self,
         directory_path: str,
         passes: int = DEFAULT_PASSES,
-        progress_callback: Optional[Callable[[int], None]] = None,
-        cancel_check: Optional[Callable[[], bool]] = None,
+        progress_callback: Callable[[int], None] | None = None,
+        cancel_check: Callable[[], bool] | None = None,
     ) -> bool:
         """
         Securely delete a directory and all its contents.
@@ -369,38 +387,46 @@ class SecureDeleteLogic:
                 self.logger.error(error_msg)
                 return False
 
-            # Collect all files in directory recursively
-            all_files = []
-            for root, dirs, files in os.walk(directory_path):
-                for file in files:
-                    file_path = os.path.join(root, file)
-                    all_files.append(file_path)
+            # Symlinks are unlinked (never followed); special and hard-linked
+            # files are skipped, which keeps their folders (rmdir fails).
+            plan = plan_deletion([directory_path])
+            for reason in plan.skipped + plan.missing:
+                self.logger.warning(reason)
 
-            # Delete all files securely
+            # Delete all regular files securely
             success = self.delete_files(
-                all_files, passes, progress_callback, cancel_check
+                plan.files, passes, progress_callback, cancel_check
             )
+            if cancel_check and cancel_check():
+                return False
 
-            if success and self._is_running:
-                # Remove empty directories
+            for link in plan.symlinks:
                 try:
-                    import shutil
-
-                    shutil.rmtree(directory_path)
-                    self.logger.info(f"Directory deleted: {directory_path}")
-                    return True
+                    os.unlink(link)
                 except OSError as e:
-                    self.logger.error(f"Failed to remove directory: {e}")
-                    return False
+                    self.logger.error(f"Failed to remove symbolic link {link}: {e}")
+                    success = False
 
+            # Remove folders bottom-up; a folder that still holds skipped or
+            # failed items is kept.
+            for directory in plan.directories:
+                try:
+                    os.rmdir(directory)
+                except OSError as e:
+                    self.logger.error(f"Kept folder {directory}: {e}")
+                    success = False
+
+            if success and not plan.skipped:
+                self.logger.info(f"Directory deleted: {directory_path}")
+                return True
             return False
 
         except Exception as e:
             error_msg = f"Directory deletion failed: {e}"
-            self.logger.error(error_msg)
+            self.logger.exception(error_msg)
             return False
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """
         Get operation statistics.
 

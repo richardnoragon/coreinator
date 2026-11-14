@@ -1,12 +1,12 @@
 """Read-only archive plans and cancellable execution away from the GUI thread."""
-from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
 import os
-import shutil
 import stat
 import tarfile
 import tempfile
 import zipfile
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
 from src.core.document_export import atomic_export, check_cancel
 
 
@@ -72,11 +72,11 @@ def plan_extraction(source, destination, cancel=None):
                 add(member.filename, member.is_dir(), member.file_size)
     else:
         format = 'TAR'
-        with tarfile.open(source) as archive:
-            for member in archive:
-                if not (member.isfile() or member.isdir()):
+        with tarfile.open(source) as tar_archive:
+            for tar_member in tar_archive:
+                if not (tar_member.isfile() or tar_member.isdir()):
                     raise ValueError('Archive links and special files are unsupported.')
-                add(member.name, member.isdir(), member.size)
+                add(tar_member.name, tar_member.isdir(), tar_member.size)
     return ArchivePlan(source, destination, 'extract', tuple(members), format)
 
 
@@ -86,18 +86,32 @@ def _copy(source, target, cancel):
         target.write(chunk)
 
 
+def _open_archive_writer(temporary, plan):
+    """Return an archive opened for writing; the caller owns closing it."""
+    if plan.format == 'ZIP':
+        return zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=plan.level)
+    if plan.format == 'TAR.GZ':
+        return tarfile.open(temporary, 'w:gz', compresslevel=plan.level)
+    return tarfile.open(temporary, 'w:bz2', compresslevel=plan.level)
+
+
+def _open_archive_reader(source, archive_format):
+    """Return an archive opened for reading; the caller owns closing it."""
+    if archive_format == 'ZIP':
+        return zipfile.ZipFile(source)
+    return tarfile.open(source)
+
+
 def execute_compression(plan, cancel=None):
     def write(temporary):
-        mode = 'w:gz' if plan.format == 'TAR.GZ' else 'w:bz2'
-        archive = zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=plan.level) if plan.format == 'ZIP' else tarfile.open(temporary, mode, compresslevel=plan.level)
-        with archive:
+        with _open_archive_writer(temporary, plan) as archive:
             for name, directory, size, modified in plan.members:
                 check_cancel(cancel)
                 path = plan.source / name
                 info = path.stat()
                 if path.is_symlink() or (info.st_size, info.st_mtime_ns) != (size, modified):
                     raise OSError('Archive input changed since preview.')
-                if plan.format == 'ZIP':
+                if isinstance(archive, zipfile.ZipFile):
                     if directory:
                         archive.writestr(name.rstrip('/') + '/', b'')
                     else:
@@ -121,9 +135,8 @@ def execute_extraction(plan, password='', cancel=None):
         raise OSError('Archive changed since preview.')
     with tempfile.TemporaryDirectory(prefix='.rfu-extract-', dir=plan.destination.parent) as temporary:
         stage = Path(temporary)
-        archive = zipfile.ZipFile(plan.source) if plan.format == 'ZIP' else tarfile.open(plan.source)
-        with archive:
-            names = archive.namelist() if plan.format == "ZIP" else archive.getnames()
+        with _open_archive_reader(plan.source, plan.format) as archive:
+            names = archive.namelist() if isinstance(archive, zipfile.ZipFile) else archive.getnames()
             original_names = {_validated_name(name): name for name in names}
             for name, directory, _, _ in plan.members:
                 check_cancel(cancel)
@@ -132,7 +145,9 @@ def execute_extraction(plan, password='', cancel=None):
                     path.mkdir(parents=True, exist_ok=True)
                     continue
                 path.parent.mkdir(parents=True, exist_ok=True)
-                source = archive.open(original_names[name], pwd=password.encode() or None) if plan.format == 'ZIP' else archive.extractfile(original_names[name])
+                source = archive.open(original_names[name], pwd=password.encode() or None) if isinstance(archive, zipfile.ZipFile) else archive.extractfile(original_names[name])
+                if source is None:
+                    raise ValueError('Archive member has no file contents.')
                 with source, path.open('xb') as target:
                     _copy(source, target, cancel)
         check_cancel(cancel)

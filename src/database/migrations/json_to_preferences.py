@@ -146,7 +146,7 @@ def _create_config_backup(config_manager) -> Optional[str]:
     try:
         backup_path = create_backup()
         logger.info("Config backup stored at %s", backup_path)
-        return backup_path
+        return str(backup_path)
     except Exception:  # noqa: BLE001
         logger.warning(
             "Unable to create config backup prior to migration",

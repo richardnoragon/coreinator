@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from cryptography.fernet import Fernet  # type: ignore[import]
+from cryptography.fernet import Fernet
 
 from src.core.auth.models.admin_action_audit import AdminActionType
 from src.core.auth.models.reset_request import ResetChannel, ResetRequest
@@ -174,7 +174,7 @@ class SecureSecretDispatcher:
     ) -> SecretDispatchOutcome:
         if not confirm_display:
             raise SecretConfirmationRequiredError(
-                ("Explicit confirmation is required to display the " "temporary secret")
+                "Explicit confirmation is required to display the " "temporary secret"
             )
         self._finalize_delivery(request)
         self._log_dispatch(request, actor_username=actor_username)
@@ -241,10 +241,10 @@ class SecureSecretDispatcher:
 
 
 __all__ = [
+    "SecretAlreadyDeliveredError",
+    "SecretConfirmationRequiredError",
     "SecretDispatchOutcome",
     "SecretDispatcherError",
-    "SecretConfirmationRequiredError",
-    "SecretAlreadyDeliveredError",
     "SecretExpiredError",
     "SecretUnavailableError",
     "SecureSecretDispatcher",

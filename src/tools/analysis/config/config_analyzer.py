@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Configuration Analyzer for Richard's File Utilities
+Configuration Analyzer for coreinator
 
 This module provides comprehensive configuration analysis capabilities, including
 validation, optimization, migration, and security assessment of configuration files.
@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import yaml
 
@@ -52,9 +52,9 @@ class ConfigIssue:
     category: str
     message: str
     file_path: str
-    line_number: Optional[int] = None
-    suggestion: Optional[str] = None
-    details: Optional[Dict[str, Any]] = None
+    line_number: int | None = None
+    suggestion: str | None = None
+    details: dict[str, Any] | None = None
 
 
 @dataclass
@@ -65,10 +65,10 @@ class ConfigAnalysisResult:
     config_type: ConfigType
     is_valid: bool
     size_bytes: int
-    issues: List[ConfigIssue]
-    metrics: Dict[str, Any]
+    issues: list[ConfigIssue]
+    metrics: dict[str, Any]
     security_score: float
-    recommendations: List[str]
+    recommendations: list[str]
     analysis_time: float
 
 
@@ -78,7 +78,7 @@ class ConfigurationAnalyzer:
     and best practices validation.
     """
 
-    def __init__(self, logger: Optional[logging.Logger] = None):
+    def __init__(self, logger: logging.Logger | None = None):
         """Initialize the configuration analyzer."""
         self.logger = logger or logging.getLogger(__name__)
         self.supported_extensions = {
@@ -97,28 +97,28 @@ class ConfigurationAnalyzer:
         # Security patterns to detect sensitive information
         self.security_patterns = {
             "password": [
-                r'password\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'passwd\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'pwd\s*[=:]\s*["\']?([^"\'\\s]+)',
+                r'password\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'passwd\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'pwd\s*[=:]\s*["\']?([^"\'\s]+)',
             ],
             "api_key": [
-                r'api[_-]?key\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'apikey\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'secret[_-]?key\s*[=:]\s*["\']?([^"\'\\s]+)',
+                r'api[_-]?key\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'apikey\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'secret[_-]?key\s*[=:]\s*["\']?([^"\'\s]+)',
             ],
             "token": [
-                r'token\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'auth[_-]?token\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'access[_-]?token\s*[=:]\s*["\']?([^"\'\\s]+)',
+                r'token\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'auth[_-]?token\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'access[_-]?token\s*[=:]\s*["\']?([^"\'\s]+)',
             ],
             "private_key": [
-                r'private[_-]?key\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'priv[_-]?key\s*[=:]\s*["\']?([^"\'\\s]+)',
+                r'private[_-]?key\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'priv[_-]?key\s*[=:]\s*["\']?([^"\'\s]+)',
             ],
             "connection_string": [
-                r'connection[_-]?string\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'conn[_-]?str\s*[=:]\s*["\']?([^"\'\\s]+)',
-                r'database[_-]?url\s*[=:]\s*["\']?([^"\'\\s]+)',
+                r'connection[_-]?string\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'conn[_-]?str\s*[=:]\s*["\']?([^"\'\s]+)',
+                r'database[_-]?url\s*[=:]\s*["\']?([^"\'\s]+)',
             ],
         }
 
@@ -152,16 +152,16 @@ class ConfigurationAnalyzer:
                     try:
                         json.loads(content[:500])
                         return ConfigType.JSON
-                    except:
-                        pass
+                    except ValueError:
+                        self.logger.debug("Content is not JSON: %s", file_path)
 
                 # YAML detection
                 if "---" in content or ":" in content:
                     try:
                         yaml.safe_load(content[:500])
                         return ConfigType.YAML
-                    except:
-                        pass
+                    except yaml.YAMLError:
+                        self.logger.debug("Content is not YAML: %s", file_path)
 
                 # INI detection
                 if "[" in content and "]" in content:
@@ -173,7 +173,7 @@ class ConfigurationAnalyzer:
 
         except Exception as e:
             self.logger.warning(
-                f"Error detecting config type for {file_path}: {e}"
+                f"Error detecting config type for {file_path}: {e}", exc_info=True
             )
 
         return ConfigType.UNKNOWN
@@ -181,6 +181,8 @@ class ConfigurationAnalyzer:
     def analyze_file(self, file_path: str) -> ConfigAnalysisResult:
         """Perform comprehensive analysis of a configuration file."""
         start_time = time.time()
+        if not Path(file_path).exists():
+            raise FileNotFoundError(f"Configuration file not found: {file_path}")
 
         try:
             path = Path(file_path)
@@ -235,14 +237,12 @@ class ConfigurationAnalyzer:
             result.analysis_time = time.time() - start_time
 
         except Exception as e:
-            self.logger.error(
-                f"Error analyzing configuration file {file_path}: {e}"
-            )
+            self.logger.exception(f'Error analyzing configuration file {file_path}')
             result.issues.append(
                 ConfigIssue(
                     level=SecurityLevel.CRITICAL,
                     category="error",
-                    message=f"Analysis failed: {str(e)}",
+                    message=f"Analysis failed: {e!s}",
                     file_path=file_path,
                 )
             )
@@ -252,7 +252,7 @@ class ConfigurationAnalyzer:
 
     def _parse_configuration(
         self, content: str, config_type: ConfigType
-    ) -> Optional[Any]:
+    ) -> Any | None:
         """Parse configuration content based on type."""
         try:
             if config_type == ConfigType.JSON:
@@ -260,6 +260,8 @@ class ConfigurationAnalyzer:
             elif config_type == ConfigType.YAML:
                 return yaml.safe_load(content)
             elif config_type == ConfigType.INI:
+                if re.search(r"(?m)^\s*(?:http|server|events|upstream)\b[^;\n]*\{", content):
+                    return self._parse_nginx(content)
                 parser = configparser.ConfigParser()
                 parser.read_string(content)
                 return {
@@ -281,11 +283,11 @@ class ConfigurationAnalyzer:
 
         except Exception as e:
             self.logger.warning(
-                f"Failed to parse {config_type.value} configuration: {e}"
+                f"Failed to parse {config_type.value} configuration: {e}", exc_info=True
             )
             return None
 
-    def _parse_properties(self, content: str) -> Dict[str, str]:
+    def _parse_properties(self, content: str) -> dict[str, str]:
         """Parse Java properties file format."""
         properties = {}
         for line in content.split("\n"):
@@ -300,12 +302,15 @@ class ConfigurationAnalyzer:
     ):
         """Analyze configuration for security issues."""
         content_lower = content.lower()
+        self._analyze_structured_security(parsed_config, result)
 
         # Check for sensitive information exposure
         for category, patterns in self.security_patterns.items():
             for pattern in patterns:
                 matches = re.finditer(pattern, content_lower, re.IGNORECASE)
                 for match in matches:
+                    if re.search(r"\$\{[^}]+\}|\$[A-Za-z_]\w*|^\{\{.*\}\}$", match.group(1)):
+                        continue
                     line_num = content[: match.start()].count("\n") + 1
                     result.issues.append(
                         ConfigIssue(
@@ -323,7 +328,7 @@ class ConfigurationAnalyzer:
         weak_crypto_patterns = [
             r"md5",
             r"sha1(?![\d])",
-            r"des",
+            r"\bdes\b",
             r"rc4",
             r"ssl\s*v?[12]",
         ]
@@ -358,6 +363,104 @@ class ConfigurationAnalyzer:
                     )
                 )
                 result.security_score -= 5
+
+        result.security_score = max(0.0, result.security_score)
+
+    @staticmethod
+    def _parse_nginx(content: str) -> dict[str, Any] | None:
+        """Parse nginx directive boundaries without executing includes or variables.
+
+        This checks balanced blocks and terminated directives, not nginx's full
+        module-specific grammar. Quoted delimiters and comments remain literal.
+        """
+        tokens = re.findall(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\#[^\n]*|[{};]|[^\s{};\#]+', content)
+        depth = 0
+        pending: list[str] = []
+        directives: list[list[str]] = []
+        for part in tokens:
+            if part.startswith("#"):
+                continue
+            if part == "{":
+                if not pending:
+                    return None
+                directives.append(pending)
+                pending = []
+                depth += 1
+            elif part == "}":
+                if pending or depth == 0:
+                    return None
+                depth -= 1
+            elif part == ";":
+                if not pending:
+                    return None
+                directives.append(pending)
+                pending = []
+            else:
+                pending.append(part.strip("\'\""))
+        return {"nginx_directives": directives} if depth == 0 and not pending else None
+
+    def _analyze_structured_security(self, config: Any, result: ConfigAnalysisResult) -> None:
+        """Inspect nested configuration values; never put secret values in reports."""
+        def issue(message: str, path: str, *, high: bool = True) -> None:
+            result.issues.append(ConfigIssue(
+                level=SecurityLevel.HIGH if high else SecurityLevel.MEDIUM,
+                category="security", message=message, file_path=result.file_path,
+                suggestion="Review this setting before deploying to production",
+                details={"configuration_path": path},
+            ))
+            result.security_score -= 15 if high else 5
+
+        def enabled(value: Any) -> bool:
+            return value is True or isinstance(value, str) and value.lower() in {"true", "yes", "on", "1"}
+
+        def literal(value: Any) -> bool:
+            if not isinstance(value, str) or not value.strip():
+                return False
+            return not re.search(r"\$\{[^}]+\}|\$[A-Za-z_]\w*|^\{\{.*\}\}$", value.strip())
+
+        def secret_key(key: str) -> bool:
+            return bool(re.search(r"password|passwd|(?:^|_)pwd$|api_?key|secret|token|private_?key|access_?key", key))
+
+        def visit(value: Any, path: str = "") -> None:
+            if isinstance(value, dict):
+                # Kubernetes literal env values differ from valueFrom references.
+                name = value.get("name")
+                if isinstance(name, str) and secret_key(name.lower()) and literal(value.get("value")):
+                    issue("Potential credential exposure in environment variable", path)
+                for key, child in value.items():
+                    name = str(key)
+                    normalized = name.lower().replace("-", "_")
+                    location = f"{path}.{name}" if path else name
+                    if secret_key(normalized) and literal(child):
+                        label = "password" if any(part in normalized for part in ("password", "passwd", "pwd")) else normalized.replace("_", " ")
+                        issue(f"Potential {label} exposure detected", location)
+                    elif normalized in {"database_url", "connection_string", "conn_str"} and literal(child):
+                        if re.search(r"://[^/\s:]+:[^/@\s]+@", child):
+                            issue("Potential connection string credential exposure", location)
+                    if normalized in {"debug", "development", "verbose", "privileged", "hostnetwork"} and enabled(child):
+                        issue(f"Unsafe {name} setting enabled", location, high=normalized == "debug")
+                    if normalized == "allowed_hosts" and isinstance(child, (list, str)) and "*" in child:
+                        issue("Django ALLOWED_HOSTS allows every host", location)
+                    if normalized in {"ssl_verify", "verify_ssl", "verify_tls"} and (child is False or isinstance(child, str) and child.lower() in {"false", "off", "0"}):
+                        issue("TLS certificate verification disabled", location)
+                    if normalized in {"action", "resource"} and str(value.get("Effect", value.get("effect", ""))).lower() == "allow":
+                        values = child if isinstance(child, list) else [child]
+                        if "*" in values:
+                            issue(f"AWS policy permits wildcard {name}", location)
+                    if normalized == "nginx_directives" and isinstance(child, list):
+                        for directive in child:
+                            if directive and directive[0] == "error_log" and directive[-1] == "debug":
+                                issue("Nginx debug logging enabled", location, high=False)
+                    if isinstance(child, str) and "=" in child:
+                        for embedded_key, embedded_value in re.findall(r"([\w.-]+)\s*=\s*([^\s;]+)", child):
+                            if secret_key(embedded_key.lower()) and literal(embedded_value):
+                                issue("Potential embedded credential exposure", location)
+                    visit(child, location)
+            elif isinstance(value, list):
+                for index, child in enumerate(value):
+                    visit(child, f"{path}[{index}]")
+        visit(config)
+        result.security_score = max(0.0, result.security_score)
 
     def _analyze_performance(
         self, content: str, parsed_config: Any, result: ConfigAnalysisResult
@@ -543,8 +646,8 @@ class ConfigurationAnalyzer:
         return 0
 
     def _get_all_keys(
-        self, obj: Any, keys: Optional[List[str]] = None
-    ) -> List[str]:
+        self, obj: Any, keys: list[str] | None = None
+    ) -> list[str]:
         """Get all keys from a nested structure."""
         if keys is None:
             keys = []
@@ -608,9 +711,9 @@ class ConfigurationAnalyzer:
 
     def analyze_directory(
         self, directory_path: str, recursive: bool = True
-    ) -> List[ConfigAnalysisResult]:
+    ) -> list[ConfigAnalysisResult]:
         """Analyze all configuration files in a directory."""
-        results = []
+        results: list[ConfigAnalysisResult] = []
         path = Path(directory_path)
 
         if not path.exists() or not path.is_dir():
@@ -626,15 +729,13 @@ class ConfigurationAnalyzer:
                     try:
                         result = self.analyze_file(str(file_path))
                         results.append(result)
-                    except Exception as e:
-                        self.logger.error(
-                            f"Failed to analyze {file_path}: {e}"
-                        )
+                    except Exception:
+                        self.logger.exception(f'Failed to analyze {file_path}')
 
         return results
 
     def generate_report(
-        self, results: List[ConfigAnalysisResult], format_type: str = "text"
+        self, results: list[ConfigAnalysisResult], format_type: str = "text"
     ) -> str:
         """Generate analysis report in specified format."""
         if format_type.lower() == "json":
@@ -645,7 +746,7 @@ class ConfigurationAnalyzer:
             return self._generate_text_report(results)
 
     def _generate_text_report(
-        self, results: List[ConfigAnalysisResult]
+        self, results: list[ConfigAnalysisResult]
     ) -> str:
         """Generate text-based analysis report."""
         if not results:
@@ -716,16 +817,17 @@ class ConfigurationAnalyzer:
         return "\n".join(report)
 
     def _generate_json_report(
-        self, results: List[ConfigAnalysisResult]
+        self, results: list[ConfigAnalysisResult]
     ) -> str:
         """Generate JSON analysis report."""
-        report_data = {
+        report_data: dict[str, Any] = {
             "metadata": {
                 "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "total_files": len(results),
                 "analyzer_version": "1.0.0",
             },
             "summary": {
+                "total_files": len(results),
                 "valid_configurations": len(
                     [r for r in results if r.is_valid]
                 ),
@@ -765,7 +867,7 @@ class ConfigurationAnalyzer:
         return json.dumps(report_data, indent=2)
 
     def _generate_html_report(
-        self, results: List[ConfigAnalysisResult]
+        self, results: list[ConfigAnalysisResult]
     ) -> str:
         """Generate HTML analysis report."""
         html = f"""
@@ -868,7 +970,7 @@ def analyze_config_file(file_path: str) -> ConfigAnalysisResult:
 
 def analyze_config_directory(
     directory_path: str, recursive: bool = True
-) -> List[ConfigAnalysisResult]:
+) -> list[ConfigAnalysisResult]:
     """Quick function to analyze all configuration files in a directory."""
     analyzer = ConfigurationAnalyzer()
     return analyzer.analyze_directory(directory_path, recursive)

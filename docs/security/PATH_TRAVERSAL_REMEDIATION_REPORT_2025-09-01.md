@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-A critical path traversal vulnerability was identified and successfully remediated in the File Splitter utility component of Richard's File Utilities Project. The vulnerability allowed potential attackers to write files outside intended directories using directory traversal patterns. This report documents the complete remediation process, security improvements implemented, and verification of the fixes.
+A critical path traversal vulnerability was identified and successfully remediated in the File Splitter utility component of Core-inator Project. The vulnerability allowed potential attackers to write files outside intended directories using directory traversal patterns. This report documents the complete remediation process, security improvements implemented, and verification of the fixes.
 
 ## Vulnerability Details
 

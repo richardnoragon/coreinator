@@ -79,7 +79,7 @@ class TestLaunchMainModule:
         """Create a test version of launch_main.py."""
         launch_main_content = '''#!/usr/bin/env python3
 """
-Simple launcher for RFU from the rfu directory
+Simple launcher for coreinator from the rfu directory
 """
 import sys
 import os

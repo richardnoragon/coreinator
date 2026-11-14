@@ -188,12 +188,12 @@ try:
         def __init__(self):
             if STANDARD_WINDOW_AVAILABLE:
                 super().__init__(
-                    title="Image Metadata Editor - Richard's File Utilities",
+                    title="Image Metadata Editor - Core-inator",
                     window_type="utility"
                 )
             else:
                 super().__init__()
-                self.setWindowTitle("Image Metadata Editor - Richard's File Utilities")
+                self.setWindowTitle("Image Metadata Editor - Core-inator")
                 self.setGeometry(100, 100, 1200, 800)
             
             self.worker = None

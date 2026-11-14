@@ -18,14 +18,12 @@ from unittest.mock import patch
 
 import pytest
 
-# Import the modules to test
-sys.path.insert(0, os.path.join(
-    os.path.dirname(__file__), '..', '..', 'src', 'utilities', 'network',
-    'network_connectivity_complex', 'core'
-))
-
-from performance_analyzer import (PerformanceAnalyzer, PerformanceMeasurement,
-                                  PerformanceMetric, PerformanceReport)
+from src.tools.network.network_connectivity_complex.core.performance_analyzer import (
+    PerformanceAnalyzer,
+    PerformanceMeasurement,
+    PerformanceMetric,
+    PerformanceReport,
+)
 
 
 class TestPerformanceMetric:
@@ -494,7 +492,7 @@ class TestPerformanceAnalyzer:
                 metric=PerformanceMetric.LATENCY,
                 value=20.0,  # Stable value
                 unit="ms",
-                timestamp=now - timedelta(minutes=i * 10),
+                timestamp=now - timedelta(minutes=(4 - i) * 10),
                 interface_name="eth0"
             )
             analyzer.add_measurement(measurement)
@@ -516,7 +514,7 @@ class TestPerformanceAnalyzer:
                 metric=PerformanceMetric.LATENCY,
                 value=float(10 + i * 10),  # Increasing values
                 unit="ms",
-                timestamp=now - timedelta(minutes=i * 10),
+                timestamp=now - timedelta(minutes=(4 - i) * 10),
                 interface_name="eth0"
             )
             analyzer.add_measurement(measurement)
@@ -536,7 +534,7 @@ class TestPerformanceAnalyzer:
                 metric=PerformanceMetric.LATENCY,
                 value=float(50 - i * 5),  # Decreasing values
                 unit="ms",
-                timestamp=now - timedelta(minutes=i * 10),
+                timestamp=now - timedelta(minutes=(4 - i) * 10),
                 interface_name="eth0"
             )
             analyzer.add_measurement(measurement)
@@ -628,36 +626,36 @@ class TestPerformanceAnalyzer:
         assert stats['mean'] == pytest.approx(20.0)
         assert stats['std_dev'] == pytest.approx(0.0)  # Single value has no deviation
     
-    @patch('performance_analyzer.datetime')
+    @patch('src.tools.network.network_connectivity_complex.core.performance_analyzer.datetime')
     def test_time_based_filtering_edge_cases(self, mock_datetime, analyzer):
         """Test edge cases in time-based filtering."""
         # Mock current time
         mock_now = datetime(2025, 8, 28, 12, 0, 0)
         mock_datetime.now.return_value = mock_now
         
-        # Add measurement exactly at the cutoff time
-        cutoff_measurement = PerformanceMeasurement(
+        mock_datetime.side_effect = lambda *a, **kw: datetime(*a, **kw)
+
+        # Just inside the window (included)
+        analyzer.add_measurement(PerformanceMeasurement(
             metric=PerformanceMetric.LATENCY,
             value=20.0,
             unit="ms",
-            timestamp=mock_now - timedelta(hours=1),  # Exactly 1 hour ago
+            timestamp=mock_now - timedelta(hours=1) + timedelta(seconds=1),
             interface_name="eth0"
-        )
-        analyzer.add_measurement(cutoff_measurement)
-        
-        # Add measurement just after cutoff (should be excluded)
-        old_measurement = PerformanceMeasurement(
-            metric=PerformanceMetric.LATENCY,
-            value=30.0,
-            unit="ms",
-            timestamp=mock_now - timedelta(hours=1, seconds=1),
-            interface_name="eth0"
-        )
-        analyzer.add_measurement(old_measurement)
-        
+        ))
+        # Exactly at the cutoff (the window is exclusive) and older: excluded
+        for age, value in ((timedelta(hours=1), 25.0), (timedelta(hours=1, seconds=1), 30.0)):
+            analyzer.add_measurement(PerformanceMeasurement(
+                metric=PerformanceMetric.LATENCY,
+                value=value,
+                unit="ms",
+                timestamp=mock_now - age,
+                interface_name="eth0"
+            ))
+
         stats = analyzer.calculate_statistics("eth0", PerformanceMetric.LATENCY, 1)
-        
-        # Should only include the cutoff measurement
+
+        # Should only include the in-window measurement
         assert stats['count'] == 1
         assert stats['mean'] == pytest.approx(20.0)
     
@@ -680,7 +678,7 @@ class TestPerformanceAnalyzer:
                 metric=PerformanceMetric.LATENCY,
                 value=0.0,
                 unit="ms",
-                timestamp=now - timedelta(minutes=i * 10),
+                timestamp=now - timedelta(minutes=(4 - i) * 10),
                 interface_name="eth0"
             )
             analyzer.add_measurement(measurement)
@@ -843,7 +841,7 @@ class TestIntegrationScenarios:
         # Simulate degrading performance
         for i in range(20):
             # Latency increases over time
-            latency_value = 20.0 + i * 2.0
+            latency_value = 120.0 + i * 10.0  # well above the 100 ms advisory threshold
             
             measurement = PerformanceMeasurement(
                 metric=PerformanceMetric.LATENCY,
@@ -888,12 +886,4 @@ def test_session_info(test_start_time):
 
 
 # Test markers for categorizing tests
-pytestmark = [
-    pytest.mark.unit,
-    pytest.mark.performance_analyzer
-]
-
-
-if __name__ == "__main__":
-    # Allow running tests directly
-    pytest.main([__file__, "-v", "--tb=short"])
+pytestmark = [pytest.mark.unit]

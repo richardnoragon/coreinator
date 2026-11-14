@@ -2,7 +2,7 @@
 
 ## 🎯 Project Overview
 
-Phase 2.2 focuses on integrating the PDF extraction tools (extract_images, extract_links, extract_metadata, extract_tables_camelot, extract_text) into the RFU hub following the exact same patterns and architecture established in Phase 2.1 for split, merge, and sign operations.
+Phase 2.2 focuses on integrating the PDF extraction tools (extract_images, extract_links, extract_metadata, extract_tables_camelot, extract_text) into the Core-inator hub following the exact same patterns and architecture established in Phase 2.1 for split, merge, and sign operations.
 
 ## 📋 Integration Requirements
 
@@ -86,7 +86,7 @@ class PDFBatchExtractionDialog(QDialog):   # Unified batch extraction dialog
 ```
 
 **Key Features (mirroring Phase 2.1):**
-- **Modern Styling**: Consistent with RFU hub theme
+- **Modern Styling**: Consistent with Core-inator hub theme
 - **Interactive Validation**: Real-time input validation
 - **Preview Capabilities**: Visual feedback for user selections
 - **Responsive Design**: Adaptive layouts for different screen sizes
@@ -225,30 +225,30 @@ class PDFExtractionErrorHandler:
 - **Caching**: Frequently used operations cached for performance
 - **Background Processing**: Long operations run in separate threads
 
-## 📈 **Integration with RFU Hub Infrastructure**
+## 📈 **Integration with Core-inator Hub Infrastructure**
 
 ### **1. Authentication Integration**
-- Use existing RFU hub authentication system
+- Use existing Core-inator hub authentication system
 - Maintain user session state across extraction operations
 - Implement permission-based access control
 
 ### **2. File Management Integration**
-- Integrate with RFU hub file handling system
+- Integrate with Core-inator hub file handling system
 - Use consistent file path management
 - Implement secure file access patterns
 
 ### **3. Output Handling Integration**
-- Use RFU hub output directory management
+- Use Core-inator hub output directory management
 - Implement consistent result file naming
 - Add automatic cleanup of temporary files
 
 ### **4. Configuration Management**
-- Integrate with RFU hub configuration system
+- Integrate with Core-inator hub configuration system
 - Maintain user preferences for extraction operations
 - Implement operation history and favorites
 
 ### **5. Logging Integration**
-- Use RFU hub logging infrastructure
+- Use Core-inator hub logging infrastructure
 - Implement detailed operation logging
 - Add performance metrics tracking
 
@@ -399,4 +399,4 @@ batch_processor.py                        # Add extraction batch support
 
 **🎯 Phase 2.2 Goal: Complete integration of PDF extraction tools following the exact patterns and architecture established in Phase 2.1, ensuring consistent API endpoints, error handling, logging, user interface components, and data flow patterns while maintaining the same code structure, naming conventions, configuration management, and testing approaches.**
 
-*This plan ensures seamless integration with existing RFU hub infrastructure including authentication, file management, and output handling systems while creating unified extraction workflows that allow users to perform single or batch operations across multiple PDF files.*
+*This plan ensures seamless integration with existing Core-inator hub infrastructure including authentication, file management, and output handling systems while creating unified extraction workflows that allow users to perform single or batch operations across multiple PDF files.*

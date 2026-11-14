@@ -1,9 +1,11 @@
 """Shared nonblocking task lifecycle for legacy windows."""
 from threading import Event
-from PyQt5.QtCore import QObject, QThreadPool, QEvent
-from src.gui.document_tool import Job
-from src.gui.components import LoadingIndicator
+
+from PyQt5.QtCore import QEvent, QObject, QThreadPool
+
 from src.core.error_codes import resolve_error
+from src.gui.components import LoadingIndicator
+from src.gui.document_tool import Job
 
 
 class BackgroundTask(QObject):
@@ -24,7 +26,8 @@ class BackgroundTask(QObject):
         self.cancel_callback()
 
     def start(self, name, work, completed):
-        if self.job is not None:
+        pool = QThreadPool.globalInstance()
+        if self.job is not None or pool is None:
             return False
         self.pending_close = False
         self.cancel.clear()
@@ -38,7 +41,7 @@ class BackgroundTask(QObject):
         self.job.signals.result.connect(self.result)
         self.job.signals.failed.connect(self.failed)
         self.job.signals.finished.connect(self.finished)
-        QThreadPool.globalInstance().start(self.job)
+        pool.start(self.job)
         return True
 
     def result(self, value):
@@ -64,7 +67,7 @@ class BackgroundTask(QObject):
             self._completed(self._result)
 
     def eventFilter(self, watched, event):
-        if event.type() == QEvent.Close and self.job is not None:
+        if event.type() == QEvent.Type.Close and self.job is not None:
             self.pending_close = True
             self.request_cancel()
             event.ignore()

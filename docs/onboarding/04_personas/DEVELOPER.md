@@ -1,10 +1,10 @@
-# Developer's Guide to RFU
+# Developer's Guide to Core-inator
 
 > **Navigation**: [Main Hub](../01_foundation/README.md) → **Developer Journey**
 > **Persona Fit**: Software Developers & Technical Professionals | **Complexity**: Intermediate to Advanced | **Time**: 45-60 minutes
-> **Prerequisites**: RFU installed, completed [Getting Started](../01_foundation/GETTING_STARTED.md), programming background
+> **Prerequisites**: Core-inator installed, completed [Getting Started](../01_foundation/GETTING_STARTED.md), programming background
 
-Welcome, developer! This guide is specifically designed for software developers, DevOps engineers, and technical professionals who want to integrate RFU into their development workflows, automate file operations, and leverage RFU's technical capabilities for advanced use cases. We'll cover API integration, automation scripting, performance optimization, and custom tool development.
+Welcome, developer! This guide is specifically designed for software developers, DevOps engineers, and technical professionals who want to integrate Core-inator into their development workflows, automate file operations, and leverage Core-inator's technical capabilities for advanced use cases. We'll cover API integration, automation scripting, performance optimization, and custom tool development.
 
 ## Developer's Technical Challenges
 
@@ -21,8 +21,8 @@ As a technical professional, you face unique requirements when working with file
 
 - **Programmatic Access**: Scripting file operations for automation workflows
 - **Performance Optimization**: Handling large datasets and concurrent operations
-- **Custom Tool Development**: Extending RFU with domain-specific functionality
-- **Integration Points**: Connecting RFU with existing development tools and systems
+- **Custom Tool Development**: Extending Core-inator with domain-specific functionality
+- **Integration Points**: Connecting Core-inator with existing development tools and systems
 
 ### 📊 **Data Processing and Analysis**
 
@@ -38,15 +38,15 @@ As a technical professional, you face unique requirements when working with file
 - **Monitoring Integration**: Connecting file operations with monitoring systems
 - **Containerization**: Managing files in containerized development environments
 
-## RFU Technical Solution Framework
+## Core-inator Technical Solution Framework
 
-RFU addresses these technical challenges through comprehensive developer-oriented capabilities designed for technical professionals:
+Core-inator addresses these technical challenges through comprehensive developer-oriented capabilities designed for technical professionals:
 
 [SCREENSHOT: developer_technical_dashboard - Development interface showing API integration panel, automation scripting environment, performance monitoring tools, and quick access to technical configuration options]
 
 ## Developer Quick Start: Automated Build Workflow
 
-Let's walk through a complete automated development workflow to demonstrate RFU's technical capabilities.
+Let's walk through a complete automated development workflow to demonstrate Core-inator's technical capabilities.
 
 **Scenario**: Setting up automated file management for a multi-service application build pipeline
 
@@ -57,7 +57,7 @@ Let's walk through a complete automated development workflow to demonstrate RFU'
 1. **Create Automated Project Organization**:
 
    ```python
-   # RFU Automation Script: dev_project_setup.py
+   # Core-inator Automation Script: dev_project_setup.py
    import rfu_api
    
    def setup_development_structure():
@@ -86,7 +86,7 @@ Let's walk through a complete automated development workflow to demonstrate RFU'
            }
        }
        
-       # Create directory structure with RFU automation
+       # Create directory structure with Core-inator automation
        rfu_api.create_project_structure(project_structure)
        return project_structure
    ```
@@ -136,7 +136,7 @@ Let's walk through a complete automated development workflow to demonstrate RFU'
 
    ```python
    def setup_git_integration():
-       """Integrate RFU with Git workflows"""
+       """Integrate Core-inator with Git workflows"""
        
        git_integration = {
            "pre_commit_hooks": {
@@ -196,7 +196,7 @@ Let's walk through a complete automated development workflow to demonstrate RFU'
 
    ```yaml
    # .github/workflows/rfu-integration.yml
-   name: RFU Development Workflow
+   name: Core-inator Development Workflow
    
    on:
      push:
@@ -210,7 +210,7 @@ Let's walk through a complete automated development workflow to demonstrate RFU'
        steps:
          - uses: actions/checkout@v3
          
-         - name: Setup RFU Integration
+         - name: Setup Core-inator Integration
            run: |
              pip install rfu-automation-sdk
              rfu configure --project-type=web-application
@@ -246,7 +246,7 @@ Let's walk through a complete automated development workflow to demonstrate RFU'
                --upload-to=s3://builds-bucket/
    ```
 
-[SCREENSHOT: cicd_pipeline_integration - CI/CD integration interface showing automated build artifact organization, documentation generation, and deployment pipeline integration with RFU]
+[SCREENSHOT: cicd_pipeline_integration - CI/CD integration interface showing automated build artifact organization, documentation generation, and deployment pipeline integration with Core-inator]
 
 2. **Implement Automated Testing File Management**:
 
@@ -338,13 +338,13 @@ Let's walk through a complete automated development workflow to demonstrate RFU'
 
 ### Phase 3: Advanced API Integration (15 minutes)
 
-#### Step 5: Implement Custom RFU Extensions
+#### Step 5: Implement Custom Core-inator Extensions
 
 1. **Create Custom Tool Integration**:
 
    ```python
    class CustomDevelopmentTool:
-       """Custom RFU tool for development-specific workflows"""
+       """Custom Core-inator tool for development-specific workflows"""
        
        def __init__(self):
            self.rfu_api = rfu_api.RFUClient()
@@ -530,15 +530,15 @@ Infrastructure_Management/
 
 ### Custom API Development
 
-#### RFU SDK Integration
+#### Core-inator SDK Integration
 
-Create sophisticated integrations using RFU's Python SDK:
+Create sophisticated integrations using Core-inator's Python SDK:
 
 ```python
 from rfu_sdk import RFUClient, FileOperation, BulkProcessor
 
 class AdvancedDeveloperIntegration:
-    """Advanced RFU integration for developer workflows"""
+    """Advanced Core-inator integration for developer workflows"""
     
     def __init__(self, config_path="rfu_dev_config.json"):
         self.client = RFUClient(config_path)
@@ -573,7 +573,7 @@ class AdvancedDeveloperIntegration:
 
 ```python
 class TestingIntegration:
-    """Integrate RFU with testing frameworks"""
+    """Integrate Core-inator with testing frameworks"""
     
     def setup_test_data_management(self, test_config):
         """Set up automated test data management"""
@@ -607,7 +607,7 @@ class TestingIntegration:
 
 #### API Integration Problems
 
-**Problem**: RFU API calls fail intermittently in CI/CD pipelines
+**Problem**: Core-inator API calls fail intermittently in CI/CD pipelines
 **Diagnostic Steps**:
 
 1. **Analyze API Call Patterns**:
@@ -697,7 +697,7 @@ class TestingIntegration:
 
 #### Integration with Development Tools
 
-**Problem**: RFU integration conflicts with existing development tools
+**Problem**: Core-inator integration conflicts with existing development tools
 **Diagnostic Steps**:
 
 1. **Tool Compatibility Analysis**:
@@ -719,7 +719,7 @@ class TestingIntegration:
    ```python
    class ToolIntegrationManager:
        def configure_tool_harmony(self, tools_config):
-           """Configure RFU to work harmoniously with other tools"""
+           """Configure Core-inator to work harmoniously with other tools"""
            
            integration_config = {
                "file_watcher_coordination": {
@@ -769,7 +769,7 @@ class TestingIntegration:
 
 #### Build Optimization Strategies
 
-**Challenge**: Optimizing build processes with RFU integration
+**Challenge**: Optimizing build processes with Core-inator integration
 **Solutions**:
 
 1. **Build Artifact Management**:
@@ -806,9 +806,9 @@ class TestingIntegration:
 ### 🚀 **Immediate Actions**
 
 1. **Set Up Development Integration**: Implement the automated build workflow
-2. **Configure API Access**: Set up programmatic access to RFU capabilities
-3. **Establish Testing Integration**: Connect RFU with your testing frameworks
-4. **Create Custom Extensions**: Develop domain-specific RFU tools
+2. **Configure API Access**: Set up programmatic access to Core-inator capabilities
+3. **Establish Testing Integration**: Connect Core-inator with your testing frameworks
+4. **Create Custom Extensions**: Develop domain-specific Core-inator tools
 
 ### 📈 **Advanced Technical Features**
 
@@ -839,4 +839,4 @@ class TestingIntegration:
 
 ---
 
-*Enhance your development workflow with RFU's powerful automation capabilities. Code efficiently, deploy confidently.*
+*Enhance your development workflow with Core-inator's powerful automation capabilities. Code efficiently, deploy confidently.*

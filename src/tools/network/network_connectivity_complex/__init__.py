@@ -1,4 +1,4 @@
-"""Network Connectivity Module for Richard's File Utilities.
+"""Network Connectivity Module for coreinator.
 
 This module provides comprehensive network connectivity tools including
 bandwidth monitoring, connectivity testing, port scanning, and network

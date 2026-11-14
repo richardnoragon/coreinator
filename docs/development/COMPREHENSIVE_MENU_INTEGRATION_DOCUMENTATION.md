@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the comprehensive menu bar integration implemented across all Richard's File Utilities (RFU) application components. The system ensures uniform navigation, functionality access, and user experience throughout the entire project ecosystem while preserving all existing menu operations and extending them contextually to each tool's specific requirements.
+This document describes the comprehensive menu bar integration implemented across all Core-inator application components. The system ensures uniform navigation, functionality access, and user experience throughout the entire project ecosystem while preserving all existing menu operations and extending them contextually to each tool's specific requirements.
 
 ## Architecture
 
@@ -96,7 +96,7 @@ class FileFinderGUI(QMainWindow):
 class FileFinderGUI(StandardWindow):
     def __init__(self):
         super().__init__(
-            title="File Finder - Richard's File Utilities",
+            title="File Finder - Core-inator",
             window_type="search"
         )
 ```
@@ -282,4 +282,4 @@ The architecture supports easy extension for:
 
 ## Conclusion
 
-The comprehensive menu system integration provides Richard's File Utilities with a professional, unified interface that enhances user productivity while maintaining the powerful functionality of individual tools. The system is designed for both current needs and future expansion, ensuring a consistent and polished user experience across the entire application suite.
+The comprehensive menu system integration provides Core-inator with a professional, unified interface that enhances user productivity while maintaining the powerful functionality of individual tools. The system is designed for both current needs and future expansion, ensuring a consistent and polished user experience across the entire application suite.

@@ -47,7 +47,7 @@ def test_restored_pdf_functionality():
         
         # Test that the core functionality methods exist
         from PyQt5.QtWidgets import QApplication
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
         
         class MockParentWidget:
             def __init__(self):

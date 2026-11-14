@@ -4,11 +4,11 @@
 > **Persona Fit**: All Users | **Complexity**: Intermediate | **Time**: 20-35 minutes
 > **Prerequisites**: Completed [Quick Wins](../01_foundation/QUICK_WINS.md), familiar with [Hub Overview](../01_foundation/HUB_OVERVIEW.md)
 
-This guide covers the essential security configurations every RFU user should implement to protect their data and operations. These fundamentals form the foundation for all secure file management workflows in RFU.
+This guide covers the essential security configurations every Core-inator user should implement to protect their data and operations. These fundamentals form the foundation for all secure file management workflows in Core-inator.
 
 ## Security Overview
 
-RFU implements enterprise-grade security across four key areas:
+Core-inator implements enterprise-grade security across four key areas:
 
 ```
 🔐 Database Security  → Schema protection and migration rollback
@@ -27,7 +27,7 @@ The current repo-wide hardening baseline is documented in [docs/security/ISSUE_8
 
 #### Understanding Database Protection
 
-RFU's security begins with protecting your configuration and operational data:
+Core-inator's security begins with protecting your configuration and operational data:
 
 **What is Protected:**
 
@@ -89,7 +89,7 @@ RFU's security begins with protecting your configuration and operational data:
 
 #### Understanding Theme Encryption
 
-RFU encrypts UI customization data using AES-256-GCM:
+Core-inator encrypts UI customization data using AES-256-GCM:
 
 **Why Theme Encryption Matters:**
 
@@ -194,7 +194,7 @@ Protect sensitive directories and monitor file access:
 
 #### Understanding Audit Requirements
 
-RFU provides enterprise-grade audit logging for compliance:
+Core-inator provides enterprise-grade audit logging for compliance:
 
 **Compliance Standards Supported:**
 
@@ -337,7 +337,7 @@ Recovery (5-10 minutes):
 - Minimum 12 characters for theme encryption
 - Include uppercase, lowercase, numbers, symbols
 - Avoid dictionary words and personal information
-- Use unique passwords for RFU (don't reuse)
+- Use unique passwords for Core-inator (don't reuse)
 
 **Key Storage:**
 
@@ -418,7 +418,7 @@ Warning Alerts:
 
 #### SOX (Sarbanes-Oxley) Compliance
 
-**Requirements Met by RFU:**
+**Requirements Met by Core-inator:**
 
 - Complete audit trails for financial data access
 - Secure storage and retention of financial records
@@ -437,7 +437,7 @@ Warning Alerts:
 
 #### GDPR (General Data Protection Regulation) Compliance
 
-**Requirements Met by RFU:**
+**Requirements Met by Core-inator:**
 
 - Audit trails for personal data processing
 - Secure deletion capabilities for data erasure requests
@@ -456,7 +456,7 @@ Warning Alerts:
 
 #### HIPAA (Health Insurance Portability and Accountability Act) Compliance
 
-**Requirements Met by RFU:**
+**Requirements Met by Core-inator:**
 
 - Comprehensive audit logs for healthcare data access
 - Encryption of Protected Health Information (PHI)
@@ -508,7 +508,7 @@ Warning Alerts:
 1. Verify master password is correct
 2. Check system time and date accuracy
 3. Ensure adequate entropy for key generation
-4. Restart RFU and retry rotation
+4. Restart Core-inator and retry rotation
 ```
 
 **Problem**: Theme data corruption
@@ -636,7 +636,7 @@ Warning Alerts:
 
 **System Updates:**
 
-- Check for RFU security updates
+- Check for Core-inator security updates
 - Review and update security configurations
 - Test backup and recovery procedures
 - Update emergency contact procedures

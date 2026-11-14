@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:  # pragma: no cover
     from src.core.auth.repositories.user_account_repository import (
@@ -24,7 +27,7 @@ class CheckResult:
     account_username: str
     should_unblock: bool
     reason: str
-    time_remaining: Optional[timedelta] = None
+    time_remaining: timedelta | None = None
 
 
 @dataclass
@@ -35,7 +38,7 @@ class AccessiblePath:
     role: str
     account_type: str
     is_accessible: bool
-    will_auto_unblock_at: Optional[str] = None
+    will_auto_unblock_at: str | None = None
 
 
 @dataclass
@@ -47,7 +50,7 @@ class HealthStatus:
     has_dev_access: bool = False
     has_admin_access: bool = False
     blocked_count: int = 0
-    accessible_paths: List[AccessiblePath] = field(default_factory=list)
+    accessible_paths: list[AccessiblePath] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
@@ -58,7 +61,7 @@ class LockoutPreventionService:
 
     COOLDOWN_MINUTES: int = _COOLDOWN_MINUTES
 
-    def __init__(self, *, user_repository: "UserAccountRepository") -> None:
+    def __init__(self, *, user_repository: UserAccountRepository) -> None:
         self._repo = user_repository
 
     # ------------------------------------------------------------------
@@ -140,12 +143,17 @@ class LockoutPreventionService:
         account.updated_at = datetime.now(timezone.utc)
         self._repo.upsert(account)
 
-    def trigger_cooldown(self, *, username: str) -> datetime:
+    def trigger_cooldown(
+        self,
+        *,
+        username: str,
+        now: datetime | None = None,
+    ) -> datetime:
         """Block an always-available account for ``COOLDOWN_MINUTES``.
 
         Returns the ``auto_unblock_at`` datetime so callers can store it.
         """
-        now = datetime.now(timezone.utc)
+        now = now or datetime.now(timezone.utc)
         unblock_at = now + timedelta(minutes=self.COOLDOWN_MINUTES)
 
         account = self._repo.get(username)
@@ -173,13 +181,14 @@ class LockoutPreventionService:
             always_available = self._repo.get_always_available_accounts()
             break_glass = self._repo.get_break_glass_accounts()
         except Exception:  # pylint: disable=broad-except
+            logger.warning("Protected account query failed", exc_info=True)
             return HealthStatus(
                 healthy=False,
                 reason="Failed to query protected accounts from repository.",
             )
 
         now = datetime.now(timezone.utc)
-        paths: List[AccessiblePath] = []
+        paths: list[AccessiblePath] = []
         has_dev = False
         has_admin = False
         blocked = 0
@@ -195,7 +204,7 @@ class LockoutPreventionService:
             accessible = not account.is_blocked
 
             # Always-available accounts may auto-unblock.
-            will_unblock: Optional[str] = None
+            will_unblock: str | None = None
             if (
                 account.is_blocked
                 and account.is_always_available

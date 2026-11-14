@@ -1,19 +1,21 @@
 """Accessible, nonblocking file discovery → checksum → report workflow."""
 
-from threading import Event
+import logging
 from contextvars import copy_context
 from pathlib import Path
+from threading import Event
 
 from PyQt5.QtCore import QObject, QRunnable, QThreadPool, pyqtSignal
-from PyQt5.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout
+from PyQt5.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLabel, QVBoxLayout
 
 from src.core.error_codes import resolve_error
 from src.core.operations import operation
-from src.core.workflows import inspect_files, export_report, WorkflowCancelled
+from src.core.workflows import export_report, inspect_files
 from src.gui.components import LoadingIndicator, PrimaryButton, SecondaryButton
 from src.rfu import font_tokens
 from src.rfu.localization import service, tr
 
+logger = logging.getLogger(__name__)
 
 class _Signals(QObject):
     result = pyqtSignal(object)
@@ -36,6 +38,7 @@ class _Job(QRunnable):
         try:
             self.signals.result.emit(self.work())
         except Exception as exc:
+            logger.debug("File workflow job failed", exc_info=True)
             self.signals.failure.emit(resolve_error(exc).code)
         finally:
             self.signals.finished.emit()
@@ -51,7 +54,7 @@ class FileWorkflowDialog(QDialog):
         self.resize(650, 280)
         self.records = []
         self.root = None
-        self._job = None
+        self._job: _Job | None = None
         self._pending_close = False
         self._cancel = Event()
         layout = QVBoxLayout(self)
@@ -73,7 +76,7 @@ class FileWorkflowDialog(QDialog):
         self.inspect = PrimaryButton(tr("Workflow.INSPECT"))
         self.inspect.clicked.connect(self.choose_folder)
         self.close_button = SecondaryButton(tr("Workflow.CLOSE"))
-        self.close_button.clicked.connect(self.close)
+        self.close_button.clicked.connect(self._close_clicked)
         for button, key in ((self.close_button, "Workflow.CLOSE"), (self.export, "Workflow.EXPORT"), (self.inspect, "Workflow.INSPECT")):
             service.bind(button, "setText", key)
             service.bind(button, "setAccessibleName", key)
@@ -87,7 +90,15 @@ class FileWorkflowDialog(QDialog):
         self.root = Path(root).resolve()
         self.records = []
         self._start(lambda: inspect_files(root, cancel=self._cancel,
-                    progress=self._job.signals.progress.emit), self._inspected)
+                    progress=self._emit_progress), self._inspected)
+
+    def _close_clicked(self) -> None:
+        self.close()
+
+    def _emit_progress(self, count) -> None:
+        job = self._job
+        if job is not None:
+            job.signals.progress.emit(count)
 
     def _start(self, work, completed):
         self._pending_close = False
@@ -101,7 +112,9 @@ class FileWorkflowDialog(QDialog):
         self._job.signals.failure.connect(self._failed)
         self._job.signals.progress.connect(self._progress)
         self._job.signals.finished.connect(self._finished)
-        QThreadPool.globalInstance().start(self._job)
+        pool = QThreadPool.globalInstance()
+        if pool is not None:
+            pool.start(self._job)
 
     def _progress(self, count):
         self.loading.set_message(tr("Workflow.COUNT").format(count=count))

@@ -41,9 +41,9 @@ import sys
 from PyQt5.QtWidgets import QApplication, QVBoxLayout, QHBoxLayout
 from PyQt5.QtCore import Qt
 
-from gui.standard_window import StandardWindow
-from gui.themes import ThemeManager
-from gui.common.dialogs import get_open_file_name, get_existing_directory
+from src.gui.standard_window import StandardWindow
+from src.gui.themes import ThemeManager
+from src.gui.common.dialogs import get_open_file_name, get_existing_directory
 
 
 class {class_name}(StandardWindow):

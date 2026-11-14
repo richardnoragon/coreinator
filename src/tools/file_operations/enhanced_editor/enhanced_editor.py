@@ -1,8 +1,8 @@
 """
-Enhanced Editor - Advanced Text Editor for Richard's File Utilities
+Enhanced Editor - Advanced Text Editor for coreinator
 
 A comprehensive text editor with syntax highlighting, advanced search/replace,
-file operations, and integration with the RFU ecosystem.
+file operations, and integration with the coreinator ecosystem.
 
 Features:
 - Multi-document tabbed interface
@@ -14,132 +14,85 @@ Features:
 - Plugin architecture for extensibility
 - Integration with StandardWindow for consistent UI
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
 import codecs
-import json
+import logging
 import os
 import re
 import sys
-import tempfile
 from dataclasses import dataclass
 from enum import Enum
+from functools import partial
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 from PyQt5.QtCore import (
-    QDir,
-    QEasingCurve,
-    QFileInfo,
-    QFileSystemWatcher,
-    QMimeData,
-    QObject,
-    QPoint,
-    QPropertyAnimation,
     QRect,
-    QSettings,
     QSize,
-    QStandardPaths,
     Qt,
-    QTextCodec,
-    QThread,
-    QTimer,
-    QUrl,
     pyqtSignal,
 )
 from PyQt5.QtGui import (
-    QClipboard,
     QColor,
-    QDragEnterEvent,
-    QDropEvent,
     QFont,
     QFontDatabase,
     QFontMetrics,
-    QIcon,
-    QKeyEvent,
     QKeySequence,
-    QMouseEvent,
     QPainter,
-    QPalette,
-    QPixmap,
     QSyntaxHighlighter,
-    QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
     QTextDocument,
     QTextFormat,
-    QTextOption,
-    QWheelEvent,
 )
 from PyQt5.QtWidgets import (
-    QAbstractItemView,
     QAction,
     QApplication,
-    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
-    QFrame,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
-    QHeaderView,
-    QInputDialog,
     QLabel,
-    QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMainWindow,
-    QMenu,
-    QMenuBar,
     QMessageBox,
     QPlainTextEdit,
-    QProgressBar,
-    QPushButton,
-    QRadioButton,
-    QScrollArea,
-    QSlider,
     QSpinBox,
     QSplitter,
-    QStatusBar,
-    QTableWidget,
-    QTableWidgetItem,
     QTabWidget,
-    QTextBrowser,
     QTextEdit,
-    QToolBar,
     QTreeWidget,
-    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-# Import StandardWindow for RFU integration
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.inputs import TextInput
-    from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-    try:
-        from src.gui.standard_window import StandardWindow
-    except ImportError:
-        # Final fallback - create a minimal StandardWindow substitute
-        class StandardWindow(QMainWindow):
-            def __init__(self, title="", window_type="utility"):
-                super().__init__()
-                self.setWindowTitle(title)
-                self.central_widget = QWidget()
-                self.setCentralWidget(self.central_widget)
-                self.main_layout = QVBoxLayout(self.central_widget)
+# coreinator integration widgets (always available inside the application package)
+from src.core.runtime_env import interactive_dialogs_allowed
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.inputs import TextInput
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
-            def show_status_message(self, message, timeout=3000):
-                status_bar = self.statusBar()
-                if status_bar:
-                    status_bar.showMessage(message, timeout)
+logger = logging.getLogger(__name__)
+
+
+def _message(kind: str, *args: Any, **kwargs: Any) -> Any:
+    if interactive_dialogs_allowed():
+        return getattr(QMessageBox, kind)(*args, **kwargs)
+    logger.warning("Editor notification: %s", args[2] if len(args) > 2 else kind)
+    return QMessageBox.Cancel if kind == "question" else None
+
+
+_critical = partial(_message, "critical")
+_warning = partial(_message, "warning")
+_information = partial(_message, "information")
+_question = partial(_message, "question")
+
 
 
 class DocumentType(Enum):
@@ -196,7 +149,7 @@ class SyntaxHighlighter(QSyntaxHighlighter):
     def __init__(self, document, language: DocumentType):
         super().__init__(document)
         self.language = language
-        self.highlighting_rules = []
+        self.highlighting_rules: list[tuple[re.Pattern[str], QTextCharFormat]] = []
         self._setup_highlighting_rules()
 
     def _setup_highlighting_rules(self):
@@ -314,7 +267,7 @@ class DocumentManager:
         self.recent_files = []
         self.max_recent_files = 10
 
-    def create_document(self, content: str = "", file_path: str = None) -> str:
+    def create_document(self, content: str = "", file_path: str | None = None) -> str:
         """Create a new document and return its ID."""
         doc_id = f"doc_{len(self.documents)}"
         document = {
@@ -332,7 +285,7 @@ class DocumentManager:
         self.current_document = doc_id
         return doc_id
 
-    def _detect_document_type(self, file_path: str) -> DocumentType:
+    def _detect_document_type(self, file_path: str | None) -> DocumentType:
         """Detect document type based on file extension."""
         if not file_path:
             return DocumentType.TEXT
@@ -362,8 +315,10 @@ class DocumentManager:
         }
         return type_mapping.get(extension, DocumentType.TEXT)
 
-    def get_document(self, doc_id: str) -> Optional[Dict]:
-        """Get document by ID."""
+    def get_document(self, doc_id: str | None) -> dict | None:
+        """Get document by ID (``None`` yields ``None``)."""
+        if doc_id is None:
+            return None
         return self.documents.get(doc_id)
 
     def update_document(self, doc_id: str, **kwargs):
@@ -522,7 +477,7 @@ class TextEditor(QPlainTextEdit):
         digits = 1
         max_val = max(1, self.blockCount())
         while max_val >= 10:
-            max_val /= 10
+            max_val //= 10
             digits += 1
         space = 3 + self.fontMetrics().width("9") * digits
         return space
@@ -540,7 +495,8 @@ class TextEditor(QPlainTextEdit):
                 0, rect.y(), self.line_number_area.width(), rect.height()
             )
 
-        if rect.contains(self.viewport().rect()):
+        viewport = self.viewport()
+        if viewport is not None and rect.contains(viewport.rect()):
             self.update_line_number_area_width(0)
 
     def resizeEvent(self, event):
@@ -557,7 +513,7 @@ class TextEditor(QPlainTextEdit):
 
         if not self.isReadOnly():
             selection = QTextEdit.ExtraSelection()
-            line_color = QColor(Qt.yellow).lighter(160)
+            line_color = QColor(Qt.GlobalColor.yellow).lighter(160)
             selection.format.setBackground(line_color)
             selection.format.setProperty(QTextFormat.FullWidthSelection, True)
             selection.cursor = self.textCursor()
@@ -576,7 +532,7 @@ class TextEditor(QPlainTextEdit):
     def line_number_area_paint_event(self, event):
         """Paint line numbers."""
         painter = QPainter(self.line_number_area)
-        painter.fillRect(event.rect(), Qt.lightGray)
+        painter.fillRect(event.rect(), Qt.GlobalColor.lightGray)
 
         block = self.firstVisibleBlock()
         block_number = block.blockNumber()
@@ -588,13 +544,13 @@ class TextEditor(QPlainTextEdit):
         while block.isValid() and top <= event.rect().bottom():
             if block.isVisible() and bottom >= event.rect().top():
                 number = str(block_number + 1)
-                painter.setPen(Qt.black)
+                painter.setPen(Qt.GlobalColor.black)
                 painter.drawText(
                     0,
                     top,
                     self.line_number_area.width(),
                     self.fontMetrics().height(),
-                    Qt.AlignRight,
+                    Qt.AlignmentFlag.AlignRight,
                     number,
                 )
 
@@ -622,7 +578,7 @@ class LineNumberArea(QWidget):
 
 class EnhancedEditor(StandardWindow):
     """
-    Enhanced Editor - Advanced text editor for Richard's File Utilities.
+    Enhanced Editor - Advanced text editor for coreinator.
 
     Provides comprehensive text editing capabilities including:
     - Multi-document tabbed interface
@@ -636,7 +592,7 @@ class EnhancedEditor(StandardWindow):
     def __init__(self):
         try:
             super().__init__(
-                title="Enhanced Editor - Richard's File Utilities",
+                title="Enhanced Editor - coreinator",
                 window_type="utility",
             )
         except TypeError:
@@ -652,6 +608,7 @@ class EnhancedEditor(StandardWindow):
         # Setup UI
         self.setup_ui()
         self.setup_menu_callbacks()
+        make_central_widget_scrollable(self)
         self.load_settings()
 
         # Create initial document
@@ -665,7 +622,7 @@ class EnhancedEditor(StandardWindow):
 
     def _create_main_splitter(self):
         """Create and configure the main splitter widget."""
-        main_splitter = QSplitter(Qt.Horizontal)
+        main_splitter = QSplitter(Qt.Orientation.Horizontal)
 
         # Add to existing layout or create new one
         if hasattr(self, "main_layout"):
@@ -688,6 +645,10 @@ class EnhancedEditor(StandardWindow):
         main_splitter.addWidget(center_panel)
         main_splitter.addWidget(right_panel)
         main_splitter.setSizes([200, 600, 200])
+        # Extra width goes to the editor, not to the side panels.
+        main_splitter.setStretchFactor(0, 0)
+        main_splitter.setStretchFactor(1, 1)
+        main_splitter.setStretchFactor(2, 0)
 
     def _finalize_ui_setup(self):
         """Finalize the UI setup with toolbar and status bar."""
@@ -840,7 +801,7 @@ class EnhancedEditor(StandardWindow):
 
         directory_path = Path(directory_text).expanduser()
         if not directory_path.exists():
-            QMessageBox.warning(
+            _warning(
                 self,
                 "Invalid Directory",
                 f"Directory does not exist:\n{directory_path}",
@@ -868,7 +829,7 @@ class EnhancedEditor(StandardWindow):
                 if len(matches) >= 500:
                     break
         except (OSError, ValueError) as exc:
-            QMessageBox.critical(
+            _critical(
                 self,
                 "Search Error",
                 f"Could not complete search:\n{exc}",
@@ -878,7 +839,7 @@ class EnhancedEditor(StandardWindow):
         self.file_search_results.clear()
         for path in matches:
             item = QListWidgetItem(path.name)
-            item.setData(Qt.UserRole, str(path))
+            item.setData(Qt.ItemDataRole.UserRole, str(path))
             item.setToolTip(str(path))
             self.file_search_results.addItem(item)
 
@@ -890,17 +851,17 @@ class EnhancedEditor(StandardWindow):
 
     def open_file_from_search(self, item: QListWidgetItem):
         """Open a file selected from the search results."""
-        file_path = item.data(Qt.UserRole)
+        file_path = item.data(Qt.ItemDataRole.UserRole)
         if file_path and os.path.exists(file_path):
             self.open_document(file_path)
         else:
-            QMessageBox.warning(
+            _warning(
                 self,
                 "File Unavailable",
                 f"The file could not be located:\n{file_path}",
             )
 
-    def set_file_search_directory(self, file_path: Optional[str]):
+    def set_file_search_directory(self, file_path: str | None):
         """Update default file search directory based on a document path."""
         if file_path and hasattr(self, "file_search_directory"):
             directory = Path(file_path).resolve().parent
@@ -909,41 +870,32 @@ class EnhancedEditor(StandardWindow):
     def create_toolbar(self):
         """Create the main toolbar."""
         toolbar = self.addToolBar("Main")
+        if toolbar is None:
+            return
 
-        # File operations
-        new_action = toolbar.addAction("New")
-        new_action.setShortcut(QKeySequence.New)
-        new_action.triggered.connect(self.new_document)
-
-        open_action = toolbar.addAction("Open")
-        open_action.setShortcut(QKeySequence.Open)
-        open_action.triggered.connect(self.open_document)
-
-        save_action = toolbar.addAction("Save")
-        save_action.setShortcut(QKeySequence.Save)
-        save_action.triggered.connect(self.save_document)
-
-        toolbar.addSeparator()
-
-        # Edit operations
-        undo_action = toolbar.addAction("Undo")
-        undo_action.setShortcut(QKeySequence.Undo)
-        undo_action.triggered.connect(self.undo)
-
-        redo_action = toolbar.addAction("Redo")
-        redo_action.setShortcut(QKeySequence.Redo)
-        redo_action.triggered.connect(self.redo)
-
-        toolbar.addSeparator()
-
-        # Search operations
-        find_action = toolbar.addAction("Find")
-        find_action.setShortcut(QKeySequence.Find)
-        find_action.triggered.connect(self.show_search_dialog)
-
-        replace_action = toolbar.addAction("Replace")
-        replace_action.setShortcut(QKeySequence.Replace)
-        replace_action.triggered.connect(self.show_replace_dialog)
+        groups = (
+            (
+                ("New", QKeySequence.New, self.new_document),
+                ("Open", QKeySequence.Open, self.open_document),
+                ("Save", QKeySequence.Save, self.save_document),
+            ),
+            (
+                ("Undo", QKeySequence.Undo, self.undo),
+                ("Redo", QKeySequence.Redo, self.redo),
+            ),
+            (
+                ("Find", QKeySequence.Find, self.show_search_dialog),
+                ("Replace", QKeySequence.Replace, self.show_replace_dialog),
+            ),
+        )
+        for index, group in enumerate(groups):
+            if index:
+                toolbar.addSeparator()
+            for text, shortcut, slot in group:
+                action = QAction(text, self)
+                action.setShortcut(shortcut)
+                action.triggered.connect(slot)
+                toolbar.addAction(action)
 
     def setup_menu_callbacks(self):
         """Setup menu callbacks for StandardWindow integration."""
@@ -977,12 +929,12 @@ class EnhancedEditor(StandardWindow):
                 "text_statistics", self.show_text_statistics
             )
 
-    def get_current_editor(self) -> Optional[TextEditor]:
+    def get_current_editor(self) -> TextEditor | None:
         """Get the currently active text editor."""
         current_tab = self.tab_widget.currentWidget()
         return current_tab if isinstance(current_tab, TextEditor) else None
 
-    def new_document(self, content: str = "", file_path: str = None):
+    def new_document(self, content: str = "", file_path: str | None = None):
         """Create a new document."""
         doc_id = self.document_manager.create_document(content, file_path)
 
@@ -1011,7 +963,7 @@ class EnhancedEditor(StandardWindow):
         self.update_status_bar()
         return doc_id
 
-    def open_document(self, file_path: str = None):
+    def open_document(self, file_path: str | None = None):
         """Open a document from file."""
         if not file_path:
             file_path = self._get_file_path_from_dialog()
@@ -1050,6 +1002,7 @@ class EnhancedEditor(StandardWindow):
             return doc_id
 
         except Exception as e:
+            logger.exception("Failed to open %s", file_path)
             self._handle_file_opening_error(file_path, e)
             return None
 
@@ -1071,19 +1024,21 @@ class EnhancedEditor(StandardWindow):
 
     def _handle_file_opening_error(self, file_path, error):
         """Handle errors during file opening."""
-        QMessageBox.critical(
+        _critical(
             self,
             "Error Opening File",
-            f"Could not open file {file_path}:\n{str(error)}",
+            f"Could not open file {file_path}:\n{error!s}",
         )
 
-    def save_document(self, doc_id: str = None):
+    def save_document(self, doc_id: str | None = None):
         """Save the current or specified document."""
         if not doc_id:
             current_tab = self.tab_widget.currentIndex()
             if current_tab >= 0:
                 doc_id = self.tab_to_doc_mapping.get(current_tab)
 
+        if not doc_id:
+            return False
         document = self.document_manager.get_document(doc_id)
         if not document:
             return False
@@ -1112,21 +1067,24 @@ class EnhancedEditor(StandardWindow):
                 return True
 
         except Exception as e:
-            QMessageBox.critical(
+            logger.exception("Failed to save %s", file_path)
+            _critical(
                 self,
                 "Error Saving File",
-                f"Could not save file {file_path}:\n{str(e)}",
+                f"Could not save file {file_path}:\n{e!s}",
             )
 
         return False
 
-    def save_document_as(self, doc_id: str = None):
+    def save_document_as(self, doc_id: str | None = None):
         """Save document with a new filename."""
         if not doc_id:
             current_tab = self.tab_widget.currentIndex()
             if current_tab >= 0:
                 doc_id = self.tab_to_doc_mapping.get(current_tab)
 
+        if not doc_id:
+            return False
         document = self.document_manager.get_document(doc_id)
         if not document:
             return False
@@ -1169,7 +1127,7 @@ class EnhancedEditor(StandardWindow):
         document = self.document_manager.get_document(doc_id) if doc_id else None
 
         if document and document.get("is_modified", False):
-            reply = QMessageBox.question(
+            reply = _question(
                 self,
                 "Unsaved Changes",
                 "Document has unsaved changes. Save before closing?",
@@ -1208,7 +1166,7 @@ class EnhancedEditor(StandardWindow):
                 self.update_document_properties()
                 self.update_status_bar()
 
-    def get_editor_for_document(self, doc_id: str) -> Optional[TextEditor]:
+    def get_editor_for_document(self, doc_id: str) -> TextEditor | None:
         """Get the editor widget for a document."""
         for tab_index, d_id in self.tab_to_doc_mapping.items():
             if d_id == doc_id:
@@ -1241,25 +1199,26 @@ class EnhancedEditor(StandardWindow):
             self.tab_widget.setTabText(tab_index, title)
 
     def detect_encoding(self, file_path: str) -> str:
-        """Detect file encoding."""
+        """Prefer BOMs and valid UTF-8 before an optional statistical guess."""
+        with open(file_path, "rb") as stream:
+            raw_data = stream.read(10000)
+        if raw_data.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+            return "utf-32"
+        if raw_data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+            return "utf-16"
+        if raw_data.startswith(codecs.BOM_UTF8):
+            return "utf-8-sig"
+        if b"\x00" not in raw_data:
+            try:
+                codecs.getincrementaldecoder("utf-8")().decode(raw_data, final=False)
+                return "utf-8"
+            except UnicodeDecodeError:
+                pass
         try:
             import chardet
-
-            with open(file_path, "rb") as f:
-                raw_data = f.read(10000)  # Read first 10KB
-                result = chardet.detect(raw_data)
-                return result.get("encoding", "utf-8") or "utf-8"
+            return chardet.detect(raw_data).get("encoding") or "latin-1"
         except ImportError:
-            # Fallback to common encodings
-            encodings = ["utf-8", "utf-16", "ascii", "latin-1"]
-            for encoding in encodings:
-                try:
-                    with open(file_path, "r", encoding=encoding) as f:
-                        f.read(1000)  # Try to read a portion
-                    return encoding
-                except UnicodeDecodeError:
-                    continue
-            return "utf-8"  # Default fallback
+            return "latin-1"
 
     def show_search_dialog(self):
         """Show the search dialog."""
@@ -1320,7 +1279,11 @@ class EnhancedEditor(StandardWindow):
         cursor = editor.textCursor()
 
         if options.use_regex:
-            return self._perform_regex_search(editor, search_text, options, forward)
+            try:
+                return self._perform_regex_search(editor, search_text, options, forward)
+            except re.error as exc:
+                self.show_status_message(f"Invalid regular expression: {exc}")
+                return False
         else:
             return self._perform_standard_search(
                 editor, search_text, options, forward, cursor
@@ -1389,11 +1352,11 @@ class EnhancedEditor(StandardWindow):
         flags = QTextDocument.FindFlags()
 
         if not forward:
-            flags |= QTextDocument.FindBackward
+            flags |= QTextDocument.FindFlag.FindBackward
         if options.case_sensitive:
-            flags |= QTextDocument.FindCaseSensitively
+            flags |= QTextDocument.FindFlag.FindCaseSensitively
         if options.whole_words:
-            flags |= QTextDocument.FindWholeWords
+            flags |= QTextDocument.FindFlag.FindWholeWords
 
         return flags
 
@@ -1418,7 +1381,7 @@ class EnhancedEditor(StandardWindow):
 
     def _show_not_found_message(self):
         """Show text not found message."""
-        QMessageBox.information(self, "Search", "Text not found.")
+        _information(self, "Search", "Text not found.")
 
     def replace_current(self):
         """Replace current selection."""
@@ -1453,9 +1416,15 @@ class EnhancedEditor(StandardWindow):
             return
 
         options = self.search_dialog.get_search_options()
-        replacements = self._perform_replace_all(
-            editor, search_text, replace_text, options
-        )
+        import re
+
+        try:
+            replacements = self._perform_replace_all(
+                editor, search_text, replace_text, options
+            )
+        except re.error as exc:
+            self.show_status_message(f"Invalid regular expression: {exc}")
+            return
         self._show_replace_result(replacements)
 
     def _perform_replace_all(self, editor, search_text, replace_text, options):
@@ -1495,26 +1464,30 @@ class EnhancedEditor(StandardWindow):
             new_text, replacements = result
             editor = self.get_current_editor()
             if editor and replacements > 0:
-                editor.setPlainText(new_text)
+                cursor = editor.textCursor()
+                cursor.beginEditBlock()
+                cursor.select(QTextCursor.SelectionType.Document)
+                cursor.insertText(new_text)
+                cursor.endEditBlock()
 
             if replacements > 0:
-                QMessageBox.information(
+                _information(
                     self,
                     "Replace All",
                     f"Replaced {replacements} occurrences.",
                 )
             else:
-                QMessageBox.information(self, "Replace All", "No occurrences found.")
+                _information(self, "Replace All", "No occurrences found.")
         else:
             replacements = result
             if replacements > 0:
-                QMessageBox.information(
+                _information(
                     self,
                     "Replace All",
                     f"Replaced {replacements} occurrences.",
                 )
             else:
-                QMessageBox.information(self, "Replace All", "No occurrences found.")
+                _information(self, "Replace All", "No occurrences found.")
 
     # Standard edit operations
     def undo(self):
@@ -1611,29 +1584,28 @@ class EnhancedEditor(StandardWindow):
         Paragraphs: {paragraph_count:,}
         """
 
-        QMessageBox.information(self, "Text Statistics", stats_text)
+        _information(self, "Text Statistics", stats_text)
 
     def update_recent_files_list(self):
         """Update recent files list widget."""
         self.recent_list.clear()
         for file_path in self.document_manager.recent_files:
             item = QListWidgetItem(os.path.basename(file_path))
-            item.setData(Qt.UserRole, file_path)
+            item.setData(Qt.ItemDataRole.UserRole, file_path)
             item.setToolTip(file_path)
             self.recent_list.addItem(item)
 
     def open_recent_file(self, item: QListWidgetItem):
         """Open a recent file."""
-        file_path = item.data(Qt.UserRole)
+        file_path = item.data(Qt.ItemDataRole.UserRole)
         if file_path and os.path.exists(file_path):
             self.open_document(file_path)
         else:
-            QMessageBox.warning(self, "File Not Found", f"File not found: {file_path}")
+            _warning(self, "File Not Found", f"File not found: {file_path}")
 
     def goto_search_result(self, item: QListWidgetItem):
         """Go to search result location."""
         # Implementation for navigating to search results
-        pass
 
     def update_cursor_position(self, line: int, column: int):
         """Update cursor position display."""
@@ -1675,6 +1647,7 @@ class EnhancedEditor(StandardWindow):
     def load_settings(self):
         """Load application settings."""
         from PyQt5.QtCore import QByteArray
+
         from src.core.preferences.qt_adapter import DeclaredSettings
         fields = {key: getattr(self.settings, key) for key in (
             "font_family", "font_size", "tab_width", "use_spaces", "word_wrap", "line_numbers", "syntax_highlighting")}
@@ -1719,6 +1692,7 @@ class EnhancedEditor(StandardWindow):
     def save_settings(self):
         """Save application settings."""
         from PyQt5.QtCore import QByteArray
+
         from src.core.preferences.qt_adapter import DeclaredSettings
         fields = {key: getattr(self.settings, key) for key in (
             "font_family", "font_size", "tab_width", "use_spaces", "word_wrap", "line_numbers", "syntax_highlighting")}
@@ -1744,9 +1718,8 @@ class EnhancedEditor(StandardWindow):
         """Handle close event."""
         unsaved_docs = self._get_unsaved_documents()
 
-        if unsaved_docs:
-            if not self._handle_unsaved_documents(unsaved_docs, event):
-                return
+        if unsaved_docs and not self._handle_unsaved_documents(unsaved_docs, event):
+            return
 
         self.save_settings()
         event.accept()
@@ -1754,9 +1727,9 @@ class EnhancedEditor(StandardWindow):
     def _get_unsaved_documents(self):
         """Get list of unsaved document names."""
         unsaved_docs = []
-        for doc_id, document in self.document_manager.documents.items():
+        for document in self.document_manager.documents.values():
             if document.get("is_modified", False):
-                file_path = document.get("file_path", "Untitled")
+                file_path = document.get("file_path") or "Untitled"
                 unsaved_docs.append(os.path.basename(file_path))
         return unsaved_docs
 
@@ -1774,7 +1747,7 @@ class EnhancedEditor(StandardWindow):
 
     def _show_unsaved_confirmation_dialog(self, unsaved_docs):
         """Show confirmation dialog for unsaved documents."""
-        return QMessageBox.question(
+        return _question(
             self,
             "Unsaved Changes",
             f"There are unsaved changes in {len(unsaved_docs)} document(s):\n"
@@ -1786,17 +1759,16 @@ class EnhancedEditor(StandardWindow):
     def _save_all_modified_documents(self, event):
         """Save all modified documents."""
         for doc_id, document in self.document_manager.documents.items():
-            if document.get("is_modified", False):
-                if not self.save_document(doc_id):
-                    event.ignore()
-                    return False
+            if document.get("is_modified", False) and not self.save_document(doc_id):
+                event.ignore()
+                return False
         return True
 
 
 class PreferencesDialog(QDialog):
     """Preferences dialog for editor settings."""
 
-    def __init__(self, parent=None, settings: EditorSettings = None):
+    def __init__(self, parent=None, settings: EditorSettings | None = None):
         super().__init__(parent)
         self.settings = settings or EditorSettings()
         _ui_bind(self, 'setWindowTitle', 'Legacy.s9ca8e0c6027541df')

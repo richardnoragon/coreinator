@@ -84,12 +84,12 @@ class EnhancedToolGUI(StandardWindow):
     def __init__(self):
         if STANDARD_WINDOW_AVAILABLE:
             super().__init__(
-                title="Tool Name - Richard's File Utilities",
+                title="Tool Name - Core-inator",
                 window_type="category"
             )
         else:
             super().__init__()
-            self.setWindowTitle("Tool Name - Richard's File Utilities")
+            self.setWindowTitle("Tool Name - Core-inator")
 ```
 
 ### Menu Callback Registration
@@ -272,7 +272,7 @@ Created `enhanced_tools_demo.py` to showcase all enhanced tools:
 3. **Help Access**: Press F1 in any enhanced tool for comprehensive help
 
 ### Integration with Existing Project
-- Enhanced tools can be integrated into the main RFU project
+- Enhanced tools can be integrated into the main Core-inator project
 - StandardWindow compatibility ensures seamless integration
 - Fallback mode provides compatibility for different environments
 

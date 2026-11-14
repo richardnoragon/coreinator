@@ -1,5 +1,5 @@
 """
-Directory Path Encryption for RFU Hub
+Directory Path Encryption for coreinator Hub
 
 Handles encryption and decryption of directory paths with
 user-specific key derivation and integrity protection.
@@ -9,16 +9,16 @@ Date: 2024
 Version: 1.0.0
 """
 
-import os
 import hashlib
 import logging
+import os
 import secrets
-from typing import Optional
 from dataclasses import dataclass
+
+from cryptography.hazmat.backends import default_backend
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.backends import default_backend
 
 
 @dataclass
@@ -26,13 +26,13 @@ class DirectoryEncryptionResult:
     """Result of directory encryption operation"""
 
     success: bool
-    encrypted_data: Optional[bytes] = None
-    salt: Optional[bytes] = None
-    nonce: Optional[bytes] = None
-    path_hash: Optional[str] = None
-    integrity_hash: Optional[str] = None
+    encrypted_data: bytes | None = None
+    salt: bytes | None = None
+    nonce: bytes | None = None
+    path_hash: str | None = None
+    integrity_hash: str | None = None
     encryption_version: int = 1
-    error: Optional[str] = None
+    error: str | None = None
 
 
 @dataclass
@@ -40,9 +40,9 @@ class DirectoryDecryptionResult:
     """Result of directory decryption operation"""
 
     success: bool
-    directory_path: Optional[str] = None
+    directory_path: str | None = None
     integrity_verified: bool = False
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class DirectoryPathEncryption:
@@ -122,7 +122,7 @@ class DirectoryPathEncryption:
             )
 
         except Exception as e:
-            self.logger.error(f"Directory path encryption failed: {e}")
+            self.logger.exception('Directory path encryption failed')
             return DirectoryEncryptionResult(
                 success=False, error=f"Encryption failed: {e}"
             )
@@ -133,7 +133,7 @@ class DirectoryPathEncryption:
         salt: bytes,
         nonce: bytes,
         user_id: str,
-        integrity_hash: Optional[str] = None,
+        integrity_hash: str | None = None,
     ) -> DirectoryDecryptionResult:
         """
         Decrypt directory path with user-specific key
@@ -190,7 +190,7 @@ class DirectoryPathEncryption:
             )
 
         except Exception as e:
-            self.logger.error(f"Directory path decryption failed: {e}")
+            self.logger.exception('Directory path decryption failed')
             return DirectoryDecryptionResult(
                 success=False, error=f"Decryption failed: {e}"
             )
@@ -274,7 +274,11 @@ class DirectoryPathEncryption:
         Returns:
             Metadata dictionary
         """
-        if not encryption_result.success:
+        if (
+            not encryption_result.success
+            or encryption_result.salt is None
+            or encryption_result.nonce is None
+        ):
             return {}
 
         return {
@@ -349,12 +353,10 @@ class DirectoryPathEncryption:
             if not isinstance(nonce, bytes) or len(nonce) != self.nonce_length:
                 return False
 
-            if not isinstance(user_id, str) or len(user_id) == 0:
-                return False
-
-            return True
+            return isinstance(user_id, str) and len(user_id) > 0
 
         except Exception:
+            self.logger.debug("Encryption parameter validation failed", exc_info=True)
             return False
 
     def get_encryption_info(self) -> dict:
@@ -392,7 +394,7 @@ class DirectoryPathEncryption:
                 del mutable_copy
 
         except Exception as e:
-            self.logger.warning(f"Secure key deletion failed: {e}")
+            self.logger.warning(f"Secure key deletion failed: {e}", exc_info=True)
 
 
 class DirectoryKeyManager:

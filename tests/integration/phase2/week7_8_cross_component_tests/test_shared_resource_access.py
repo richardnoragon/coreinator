@@ -1,6 +1,6 @@
 """
 Shared Resource Access Tests - Phase 2 Week 7-8
-Cross-component shared resource access testing for RFU system
+Cross-component shared resource access testing for coreinator system
 
 Test Categories:
 - Concurrent resource utilization
@@ -24,7 +24,7 @@ from unittest.mock import Mock
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..', 
                              '..'))
 
@@ -35,7 +35,7 @@ try:
     from resources.resource_manager import ResourceManager
     from utils.logging_utils import setup_logger
 except ImportError as e:
-    print(f"Warning: Could not import RFU resource components: {e}")
+    print(f"Warning: Could not import coreinator resource components: {e}")
     
     # Create mock resource management classes for testing
     class ConnectionPool:

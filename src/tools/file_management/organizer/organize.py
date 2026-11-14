@@ -3,15 +3,12 @@
 This module provides functionality to organize files based on
 customizable rules such as file type, size, date, and naming patterns.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
 import logging
 import os
 import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 from PyQt5 import uic
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
@@ -25,119 +22,43 @@ from PyQt5.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMessageBox,
-    QPushButton,
     QVBoxLayout,
 )
-
-from src.gui.themes import ThemeManager, token
-
-# Import StandardWindow for menu integration
-try:
-    from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-    from PyQt5.QtWidgets import QMainWindow
-
-    class StandardWindow(QMainWindow):
-        """Fallback StandardWindow when the main one isn't available."""
-
-        def __init__(
-            self,
-            title="Organize Files",
-            window_type="file_operations",
-            **kwargs,
-        ):
-            super().__init__()
-            self.setWindowTitle(title)
-            self.window_type = window_type
-
 
 # ---------------------------------------------------------------------------
 # GRD-1a: Guardian registration (graceful no-op when guardian absent)
 # ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
+from src.core.guardian import register_gui_component
+from src.gui.scroll_layout import make_central_widget_scrollable
 
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
-
+# Import StandardWindow for menu integration
+from src.gui.standard_window import StandardWindow
 
 # ---------------------------------------------------------------------------
 # TEL: Telemetry helpers (graceful no-op when telemetry absent)
 # ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
+from src.gui.telemetry import emit_telemetry
+from src.gui.themes import ThemeManager
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
 
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
+def _emit_telemetry(event_type, **kw):
+    emit_telemetry(event_type, **kw)
 
 
 # ---------------------------------------------------------------------------
 # STR: Centralised string constants with fallback (P1-C15 / STR-1)
 # ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import Organizer as _OrganizerStrings
-except ImportError:
-
-    class _OrganizerStrings:  # type: ignore[no-redef]
-        TITLE = "File Organizer"
-        WINDOW_TITLE = "File Organizer — RFU"
-        LOADING = "Loading File Organizer…"
-        MODAL_ERROR_TITLE = "Error"
-        ERR_INIT_FAILED = (
-            "Could not start File Organizer. "
-            "Please try again or restart the application."
-        )
-        ERR_ORGANIZE_FAILED = (
-            "File organization could not be completed. "
-            "Check that the source folder is accessible and try again."
-        )
-        ERR_SAVE_SETTINGS_FAILED = (
-            "Could not save organizer settings. "
-            "Check that the destination folder is writable and try again."
-        )
-        ERR_LOAD_SETTINGS_FAILED = (
-            "Could not load organizer settings. "
-            "Check that the file is a valid settings file and try again."
-        )
-        ERR_EXPORT_RESULTS_FAILED = (
-            "Could not export results. "
-            "Check that you have write permission to the chosen location."
-        )
-        ERR_PREVIEW_FAILED = (
-            "Could not generate a preview. "
-            "Make sure the source folder is accessible and try again."
-        )
-        ERR_READ_DIR_FAILED = (
-            "Could not read the source directory. "
-            "Check that the folder exists and you have the required permissions."
-        )
-        ERR_UNDO_FAILED = (
-            "Could not undo the last organization. "
-            "The files may have already been moved or deleted."
-        )
-
-
 # ---------------------------------------------------------------------------
 # ERR: Modal helper (graceful no-op when modal absent)
 # ---------------------------------------------------------------------------
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.modal import Modal
-    from src.gui.components.toast import ToastNotification
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.modal import Modal
+from src.gui.components.toast import ToastNotification
+from src.rfu.ui_strings import Organizer as _OrganizerStrings
 
-    _CP_AVAILABLE = True
-except ImportError:
-    Modal = None  # type: ignore[assignment,misc]
-    PrimaryButton = SecondaryButton = None  # type: ignore[assignment,misc]
-    ToastNotification = None
-    _CP_AVAILABLE = False
+_CP_AVAILABLE = True
 
 
 def get_existing_directory(parent, title):
@@ -167,10 +88,7 @@ class OrganizeRule:
 # ---------------------------------------------------------------------------
 # LI: LoadingIndicator import (PERF-3a/3b)
 # ---------------------------------------------------------------------------
-try:
-    from src.gui.components.loading_indicator import LoadingIndicator
-except ImportError:  # pragma: no cover
-    LoadingIndicator = None  # type: ignore[misc,assignment]
+from src.gui.components.loading_indicator import LoadingIndicator
 
 
 # ---------------------------------------------------------------------------
@@ -203,6 +121,7 @@ class _FileListWorker(QObject):
                         files.append(str(path))
             self.finished.emit(sorted(files))
         except Exception as exc:  # ERR: non-fatal
+            logging.getLogger(__name__).exception("Run failed")
             self.error.emit(str(exc))
 
 
@@ -246,6 +165,7 @@ class _OrganizeWorker(QObject):
                     break
             self.finished.emit(count, organized_files)
         except Exception as exc:  # ERR: non-fatal
+            logging.getLogger(__name__).exception("Run failed")
             self.error.emit(str(exc))
 
 
@@ -271,6 +191,7 @@ class _UndoWorker(QObject):
                     count += 1
             self.finished.emit(count)
         except Exception as exc:  # ERR: non-fatal
+            logging.getLogger(__name__).exception("Run failed")
             self.error.emit(str(exc))
 
 
@@ -320,13 +241,15 @@ class OrganizeWindow(StandardWindow):
         self._hub = hub_instance
         # PERF: thread tracking for background workers
         self._op_thread: QThread | None = None
-        self._op_worker = None
-        self._loading_indicator = None  # instantiated in _setup_ui if available
+        self._op_worker: _FileListWorker | _OrganizeWorker | _UndoWorker | None = None
+        self._loading_indicator: LoadingIndicator | None = None
+        self._rules: list[OrganizeRule] = []
         try:
             from src.rfu.log_manager import get_log_manager
 
             self._logger = get_log_manager().get_logger("OrganizeWindow")
         except Exception:
+            logging.getLogger(__name__).exception("Init failed")
             self._logger = logging.getLogger("OrganizeWindow")
         self._init_models()
         self._setup_ui()
@@ -340,25 +263,29 @@ class OrganizeWindow(StandardWindow):
         )
         _emit_telemetry("ui_view_load", tool_id="organizer")
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
+        make_central_widget_scrollable(self)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return self.centralWidget() is not None
         except Exception:
+            logging.getLogger(__name__).exception("Health check failed")
             return False
 
-    def degraded_fallback(self) -> None:
-        """Enter degraded / read-only state (GRD-3b)."""
-        try:
-            self._logger.warning("OrganizeWindow entering degraded mode")
-        except Exception:
-            pass
+    def degraded_fallback(self) -> bool:
+        """Disable file changes while the component is degraded."""
+        for name in ("organizePushButton", "previewPushButton", "rulesButton"):
+            button = getattr(self, name, None)
+            if button is not None:
+                button.setEnabled(False)
+        self._logger.warning("OrganizeWindow entering degraded mode")
         _emit_telemetry("ui_error_event", tool_id="organizer", error_type="degraded")
+        return True
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -418,25 +345,17 @@ class OrganizeWindow(StandardWindow):
                 with open(file_path, "w", encoding="utf-8") as f:
                     json.dump(settings, f, indent=2)
 
-                if ToastNotification:
-                    ToastNotification(parent=self).show_message(
-                        f"Settings saved to {file_path}", "success"
-                    )
-                else:
-                    QMessageBox.information(
-                        self, "Success", f"Settings saved to {file_path}"
-                    )
-            except Exception as e:  # ERR: non-fatal — surfaced via Modal
-                self._logger.error(
-                    f"Error saving organizer settings: {e}", exc_info=True
+                ToastNotification(parent=self).show_message(
+                    f"Settings saved to {file_path}", "success"
                 )
-                if Modal:
-                    Modal(
-                        _OrganizerStrings.MODAL_ERROR_TITLE,
-                        _OrganizerStrings.ERR_SAVE_SETTINGS_FAILED,
-                        ["OK"],
-                        self,
-                    ).exec_()
+            except Exception:  # ERR: non-fatal — surfaced via Modal
+                self._logger.exception('Error saving organizer settings')
+                Modal(
+                    _OrganizerStrings.MODAL_ERROR_TITLE,
+                    _OrganizerStrings.ERR_SAVE_SETTINGS_FAILED,
+                    ["OK"],
+                    self,
+                ).exec_()
 
     def load_organize_settings(self):
         """Load organize settings from file."""
@@ -457,7 +376,7 @@ class OrganizeWindow(StandardWindow):
                     settings = json.load(f)
 
                 # Apply settings
-                if "directory" in settings and settings["directory"]:
+                if settings.get("directory"):
                     self._current_dir = settings["directory"]
                     if hasattr(self, "directory_label"):
                         self.directory_label.setText(settings["directory"])
@@ -474,40 +393,27 @@ class OrganizeWindow(StandardWindow):
                         for rule in settings["rules"]
                     ]
 
-                if ToastNotification:
-                    ToastNotification(parent=self).show_message(
-                        f"Settings loaded from {file_path}", "success"
-                    )
-                else:
-                    QMessageBox.information(
-                        self, "Success", f"Settings loaded from {file_path}"
-                    )
-            except Exception as e:  # ERR: non-fatal — surfaced via Modal
-                self._logger.error(
-                    f"Error loading organizer settings: {e}", exc_info=True
+                ToastNotification(parent=self).show_message(
+                    f"Settings loaded from {file_path}", "success"
                 )
-                if Modal:
-                    Modal(
-                        _OrganizerStrings.MODAL_ERROR_TITLE,
-                        _OrganizerStrings.ERR_LOAD_SETTINGS_FAILED,
-                        ["OK"],
-                        self,
-                    ).exec_()
+            except Exception:  # ERR: non-fatal — surfaced via Modal
+                self._logger.exception('Error loading organizer settings')
+                Modal(
+                    _OrganizerStrings.MODAL_ERROR_TITLE,
+                    _OrganizerStrings.ERR_LOAD_SETTINGS_FAILED,
+                    ["OK"],
+                    self,
+                ).exec_()
 
     def export_organize_results(self):
         """Export organize preview results."""
         if not self._current_dir:
-            if Modal:
-                Modal(
-                    "No Directory",
-                    "No directory selected for organizing.",
-                    ["OK"],
-                    parent=self,
-                ).exec_()
-            else:
-                QMessageBox.information(
-                    self, "No Directory", "No directory selected for organizing."
-                )
+            Modal(
+                "No Directory",
+                "No directory selected for organizing.",
+                ["OK"],
+                parent=self,
+            ).exec_()
             return
 
         from PyQt5.QtWidgets import QFileDialog
@@ -536,35 +442,26 @@ class OrganizeWindow(StandardWindow):
                         f.write(f"{rule_desc}\n")
 
                     f.write(f"\nFiles organized: {len(self._organized_files)}\n")
-                    for original, new in self._organized_files:
-                        f.write(f"{original} → {new}\n")
+                    f.writelines(f"{original} → {new}\n" for original, new in self._organized_files)
 
-                if ToastNotification:
-                    ToastNotification(parent=self).show_message(
-                        f"Results exported to {file_path}", "success"
-                    )
-                else:
-                    QMessageBox.information(
-                        self, "Success", f"Results exported to {file_path}"
-                    )
-            except Exception as e:  # ERR: non-fatal — surfaced via Modal
-                self._logger.error(
-                    f"Error exporting organizer results: {e}", exc_info=True
+                ToastNotification(parent=self).show_message(
+                    f"Results exported to {file_path}", "success"
                 )
-                if Modal:
-                    Modal(
-                        _OrganizerStrings.MODAL_ERROR_TITLE,
-                        _OrganizerStrings.ERR_EXPORT_RESULTS_FAILED,
-                        ["OK"],
-                        self,
-                    ).exec_()
+            except Exception:  # ERR: non-fatal — surfaced via Modal
+                self._logger.exception('Error exporting organizer results')
+                Modal(
+                    _OrganizerStrings.MODAL_ERROR_TITLE,
+                    _OrganizerStrings.ERR_EXPORT_RESULTS_FAILED,
+                    ["OK"],
+                    self,
+                ).exec_()
 
     def _init_models(self) -> None:
         """Initialize data models and internal state."""
         self._current_dir = ""
-        self._rules: List[OrganizeRule] = []
+        self._rules = []
         self._list_model = QStandardItemModel()
-        self._organized_files: List[Tuple[str, str]] = []
+        self._organized_files: list[tuple[str, str]] = []
 
         if hasattr(self, "listListView"):
             self.listListView.setModel(self._list_model)
@@ -581,21 +478,21 @@ class OrganizeWindow(StandardWindow):
         except (
             FileNotFoundError,
             ValueError,
-        ) as e:  # ERR: fatal — UI setup failed; tool cannot render
-            self._logger.error(
-                f"UI setup failed for OrganizeWindow: {e}", exc_info=True
-            )
+        ):  # ERR: fatal — UI setup failed; tool cannot render
+            self._logger.exception('UI setup failed for OrganizeWindow')
             raise
-            sys.exit(1)
 
         # PERF-3a/3b: add LoadingIndicator to the central widget layout
-        if LoadingIndicator:
-            cw = self.centralWidget()
-            if cw and cw.layout():
-                self._loading_indicator = LoadingIndicator(
-                    parent=self, message="Working…"
-                )
-                cw.layout().addWidget(self._loading_indicator)
+        cw = self.centralWidget()
+        layout = cw.layout() if cw is not None else None
+        if layout is not None:
+            self._loading_indicator = LoadingIndicator(
+                parent=self, message="Working…"
+            )
+            layout.addWidget(self._loading_indicator)
+
+    def _close_window(self) -> None:
+        self.close()
 
     def _connect_signals(self) -> None:
         """Connect UI signals to their respective slots."""
@@ -610,7 +507,7 @@ class OrganizeWindow(StandardWindow):
 
         # Connect menu actions
         if hasattr(self, "actionexit"):
-            self.actionexit.triggered.connect(self.close)
+            self.actionexit.triggered.connect(self._close_window)
         if hasattr(self, "actionselect"):
             self.actionselect.triggered.connect(self._load_directory)
 
@@ -688,15 +585,14 @@ class OrganizeWindow(StandardWindow):
 
     def _on_file_list_error(self, message: str) -> None:  # ERR: non-fatal
         self._logger.error(
-            f"Error reading directory '{self._current_dir}': {message}", exc_info=True
+            f"Error reading directory '{self._current_dir}': {message}"
         )
-        if Modal:
-            Modal(
-                _OrganizerStrings.MODAL_ERROR_TITLE,
-                _OrganizerStrings.ERR_READ_DIR_FAILED,
-                ["OK"],
-                self,
-            ).exec_()
+        Modal(
+            _OrganizerStrings.MODAL_ERROR_TITLE,
+            _OrganizerStrings.ERR_READ_DIR_FAILED,
+            ["OK"],
+            self,
+        ).exec_()
 
     def _stop_op_indicator(self) -> None:
         """Stop the loading indicator and clean up the operation thread."""
@@ -704,10 +600,13 @@ class OrganizeWindow(StandardWindow):
             self._loading_indicator.stop()
         if self._op_thread:
             self._op_thread.quit()
+            # Join before dropping the last reference: destroying a running
+            # QThread aborts the whole process.
+            self._op_thread.wait()
             self._op_thread = None
         self._op_worker = None
 
-    def _get_file_list(self) -> List[str]:
+    def _get_file_list(self) -> list[str]:
         """Get list of files from the current directory.
 
         Returns:
@@ -770,7 +669,7 @@ class OrganizeWindow(StandardWindow):
                     unmatched.append(file_path_obj.name)
 
             msg_parts = [
-                f"DRY RUN \u2014 no files will be moved.\n",
+                "DRY RUN \u2014 no files will be moved.\n",
                 f"{len(preview_lines)} file(s) would be organized:\n",
             ]
             if preview_lines:
@@ -797,17 +696,14 @@ class OrganizeWindow(StandardWindow):
                     f"Preview: {len(preview_lines)} file(s) would be moved"
                 )
 
-        except Exception as e:  # ERR: non-fatal — surfaced via Modal
-            self._logger.error(
-                f"Error generating organization preview: {e}", exc_info=True
-            )
-            if Modal:
-                Modal(
-                    _OrganizerStrings.MODAL_ERROR_TITLE,
-                    _OrganizerStrings.ERR_PREVIEW_FAILED,
-                    ["OK"],
-                    self,
-                ).exec_()
+        except Exception:  # ERR: non-fatal — surfaced via Modal
+            self._logger.exception('Error generating organization preview')
+            Modal(
+                _OrganizerStrings.MODAL_ERROR_TITLE,
+                _OrganizerStrings.ERR_PREVIEW_FAILED,
+                ["OK"],
+                self,
+            ).exec_()
 
     def _organize_files(self) -> None:
         """Organize files based on the current rules (off UI thread, PERF-1d)."""
@@ -858,8 +754,8 @@ class OrganizeWindow(StandardWindow):
             shutil.move(str(source_path), str(dest_path))
             organized_files.append((str(source_path), str(dest_path)))
             return True
-        except Exception as e:  # ERR: non-fatal — per-file error logged only
-            self._logger.error(f"Error moving file '{file_path}': {e}", exc_info=True)
+        except Exception:  # ERR: non-fatal — per-file error logged only
+            self._logger.exception(f"Error moving file '{file_path}'")
             return False
 
     def _on_organize_done(self, count: int, organized_files: list) -> None:
@@ -873,15 +769,14 @@ class OrganizeWindow(StandardWindow):
 
     def _on_organize_error(self, message: str) -> None:  # ERR: non-fatal
         self._logger.error(
-            f"Error organizing files in '{self._current_dir}': {message}", exc_info=True
+            f"Error organizing files in '{self._current_dir}': {message}"
         )
-        if Modal:
-            Modal(
-                _OrganizerStrings.MODAL_ERROR_TITLE,
-                _OrganizerStrings.ERR_ORGANIZE_FAILED,
-                ["OK"],
-                self,
-            ).exec_()
+        Modal(
+            _OrganizerStrings.MODAL_ERROR_TITLE,
+            _OrganizerStrings.ERR_ORGANIZE_FAILED,
+            ["OK"],
+            self,
+        ).exec_()
 
     def _organize_single_file(self, file_path: str) -> bool:
         """Organize a single file based on rules.
@@ -945,8 +840,8 @@ class OrganizeWindow(StandardWindow):
 
         except (
             Exception
-        ) as e:  # ERR: non-fatal — logged only; per-file error during batch
-            self._logger.error(f"Error moving file '{file_path}': {e}", exc_info=True)
+        ):  # ERR: non-fatal — logged only; per-file error during batch
+            self._logger.exception(f"Error moving file '{file_path}'")
             return False
 
     def _show_rules_dialog(self) -> None:
@@ -985,20 +880,19 @@ class OrganizeWindow(StandardWindow):
         )
 
     def _on_undo_error(self, message: str) -> None:  # ERR: non-fatal
-        self._logger.error(f"Error undoing file organization: {message}", exc_info=True)
-        if Modal:
-            Modal(
-                _OrganizerStrings.MODAL_ERROR_TITLE,
-                _OrganizerStrings.ERR_UNDO_FAILED,
-                ["OK"],
-                self,
-            ).exec_()
+        self._logger.error(f"Error undoing file organization: {message}")
+        Modal(
+            _OrganizerStrings.MODAL_ERROR_TITLE,
+            _OrganizerStrings.ERR_UNDO_FAILED,
+            ["OK"],
+            self,
+        ).exec_()
 
 
 class RulesDialog(QDialog):
     """Dialog for managing organization rules."""
 
-    def __init__(self, rules: List[OrganizeRule], parent=None) -> None:
+    def __init__(self, rules: list[OrganizeRule], parent=None) -> None:
         """Initialize the rules dialog.
 
         Args:
@@ -1026,7 +920,7 @@ class RulesDialog(QDialog):
         # Buttons
         button_layout = QHBoxLayout()
 
-        _SB = SecondaryButton if SecondaryButton else QPushButton
+        _SB = SecondaryButton
 
         add_button = _SB("Add Rule")
         add_button.clicked.connect(self._add_rule)
@@ -1043,7 +937,7 @@ class RulesDialog(QDialog):
         layout.addLayout(button_layout)
 
         # OK/Cancel buttons
-        _PB = PrimaryButton if PrimaryButton else QPushButton
+        _PB = PrimaryButton
         ok_button = _PB("OK")
         ok_button.clicked.connect(self.accept)
         layout.addWidget(ok_button)
@@ -1082,7 +976,7 @@ class RulesDialog(QDialog):
             del self._rules[current_row]
             self._populate_rules_list()
 
-    def get_rules(self) -> List[OrganizeRule]:
+    def get_rules(self) -> list[OrganizeRule]:
         """Get the current list of rules.
 
         Returns:
@@ -1094,7 +988,7 @@ class RulesDialog(QDialog):
 class RuleEditDialog(QDialog):
     """Dialog for editing individual organization rules."""
 
-    def __init__(self, parent=None, rule: Optional[OrganizeRule] = None) -> None:
+    def __init__(self, parent=None, rule: OrganizeRule | None = None) -> None:
         """Initialize the rule edit dialog.
 
         Args:
@@ -1144,8 +1038,8 @@ class RuleEditDialog(QDialog):
 
         # OK/Cancel buttons
         button_layout = QHBoxLayout()
-        _PB = PrimaryButton if PrimaryButton else QPushButton
-        _SB = SecondaryButton if SecondaryButton else QPushButton
+        _PB = PrimaryButton
+        _SB = SecondaryButton
         ok_button = _PB("OK")
         ok_button.clicked.connect(self.accept)
         button_layout.addWidget(ok_button)

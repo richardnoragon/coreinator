@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Enhanced Encrypt/Decrypt Tool for Richard's File Utilities
+Enhanced Encrypt/Decrypt Tool for Core-inator
 
 A comprehensive encrypt/decrypt utility with menu integration and essential functionality.
 """
@@ -36,12 +36,12 @@ class EnAndDecryptGUI(StandardWindow):
     def __init__(self):
         if STANDARD_WINDOW_AVAILABLE:
             super().__init__(
-                title="Encrypt/Decrypt - Richard's File Utilities",
+                title="Encrypt/Decrypt - Core-inator",
                 window_type="security"
             )
         else:
             super().__init__()
-            self.setWindowTitle("Encrypt/Decrypt - Richard's File Utilities")
+            self.setWindowTitle("Encrypt/Decrypt - Core-inator")
             self.setGeometry(100, 100, 800, 600)
         
         self.selected_files = []

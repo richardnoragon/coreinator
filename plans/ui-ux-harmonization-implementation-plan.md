@@ -285,7 +285,7 @@ One namespace class per tool. Example structure:
 
 ```python
 class Hub:
-    TITLE = "Richard's File Utilities"
+    TITLE = "Core-inator"
     LOADING = "Loading…"
 
 class FileFinder:

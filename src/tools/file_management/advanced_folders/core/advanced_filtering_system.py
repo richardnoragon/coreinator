@@ -23,11 +23,14 @@ import operator
 import threading
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any
+
+from src.core.clock import local_now, local_strptime
 
 from ..exceptions.advanced_folders_exceptions import (
     ConfigurationException,
@@ -127,43 +130,41 @@ class FilterCriterion:
             )
 
         # Validate operator compatibility with filter type
-        if self.filter_type == FilterType.FILESIZE:
-            if self.operator not in [
-                ComparisonOperator.EQUALS,
-                ComparisonOperator.NOT_EQUALS,
-                ComparisonOperator.LESS_THAN,
-                ComparisonOperator.LESS_EQUAL,
-                ComparisonOperator.GREATER_THAN,
-                ComparisonOperator.GREATER_EQUAL,
-                ComparisonOperator.BETWEEN,
-                ComparisonOperator.NOT_BETWEEN,
-            ]:
-                raise ValidationException(
-                    f"Operator {self.operator.value} not compatible "
-                    f"with size filter",
-                    field_name="operator",
-                    field_value=self.operator.value,
-                    validation_rule="operator_compatibility",
-                )
+        if self.filter_type == FilterType.FILESIZE and self.operator not in [
+            ComparisonOperator.EQUALS,
+            ComparisonOperator.NOT_EQUALS,
+            ComparisonOperator.LESS_THAN,
+            ComparisonOperator.LESS_EQUAL,
+            ComparisonOperator.GREATER_THAN,
+            ComparisonOperator.GREATER_EQUAL,
+            ComparisonOperator.BETWEEN,
+            ComparisonOperator.NOT_BETWEEN,
+        ]:
+            raise ValidationException(
+                f"Operator {self.operator.value} not compatible "
+                f"with size filter",
+                field_name="operator",
+                field_value=self.operator.value,
+                validation_rule="operator_compatibility",
+            )
 
         # Validate date filters
         if self.filter_type in [
             FilterType.MODIFIED_DATE,
             FilterType.CREATED_DATE,
             FilterType.ACCESSED_DATE,
-        ]:
-            if isinstance(self.value, str):
-                try:
-                    datetime.fromisoformat(self.value.replace("Z", "+00:00"))
-                except ValueError:
-                    raise ValidationException(
-                        f"Invalid date format: {self.value}",
-                        field_name="value",
-                        field_value=self.value,
-                        validation_rule="date_format",
-                    )
+        ] and isinstance(self.value, str):
+            try:
+                datetime.fromisoformat(self.value.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValidationException(
+                    f"Invalid date format: {self.value}",
+                    field_name="value",
+                    field_value=self.value,
+                    validation_rule="date_format",
+                )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         data = asdict(self)
         data["filter_type"] = self.filter_type.value
@@ -171,7 +172,7 @@ class FilterCriterion:
         return data
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "FilterCriterion":
+    def from_dict(cls, data: dict[str, Any]) -> "FilterCriterion":
         """Create from dictionary."""
         data = data.copy()
         data["filter_type"] = FilterType(data["filter_type"])
@@ -183,7 +184,7 @@ class FilterCriterion:
 class FilterGroup:
     """Group of filter criteria with logical operations."""
 
-    criteria: List[FilterCriterion] = field(default_factory=list)
+    criteria: list[FilterCriterion] = field(default_factory=list)
     operator: LogicalOperator = LogicalOperator.AND
     name: str = ""
     description: str = ""
@@ -202,11 +203,11 @@ class FilterGroup:
         else:
             raise IndexError(f"Criterion index {index} out of range")
 
-    def get_enabled_criteria(self) -> List[FilterCriterion]:
+    def get_enabled_criteria(self) -> list[FilterCriterion]:
         """Get only enabled criteria."""
         return [c for c in self.criteria if c.enabled]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             "criteria": [c.to_dict() for c in self.criteria],
@@ -218,7 +219,7 @@ class FilterGroup:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "FilterGroup":
+    def from_dict(cls, data: dict[str, Any]) -> "FilterGroup":
         """Create from dictionary."""
         data = data.copy()
         data["criteria"] = [
@@ -232,12 +233,12 @@ class FilterGroup:
 class FilterChain:
     """Chain of filter groups with complex logical operations."""
 
-    groups: List[FilterGroup] = field(default_factory=list)
+    groups: list[FilterGroup] = field(default_factory=list)
     name: str = ""
     description: str = ""
     version: str = "1.0"
     author: str = ""
-    tags: Set[str] = field(default_factory=set)
+    tags: set[str] = field(default_factory=set)
     created_at: float = field(default_factory=time.time)
     last_modified: float = field(default_factory=time.time)
     usage_count: int = 0
@@ -255,18 +256,18 @@ class FilterChain:
         else:
             raise IndexError(f"Group index {index} out of range")
 
-    def get_enabled_groups(self) -> List[FilterGroup]:
+    def get_enabled_groups(self) -> list[FilterGroup]:
         """Get only enabled groups."""
         return [g for g in self.groups if g.enabled]
 
-    def get_all_criteria(self) -> List[FilterCriterion]:
+    def get_all_criteria(self) -> list[FilterCriterion]:
         """Get all criteria from all groups."""
         criteria = []
         for group in self.groups:
             criteria.extend(group.criteria)
         return criteria
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             "groups": [g.to_dict() for g in self.groups],
@@ -281,7 +282,7 @@ class FilterChain:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "FilterChain":
+    def from_dict(cls, data: dict[str, Any]) -> "FilterChain":
         """Create from dictionary."""
         data = data.copy()
         data["groups"] = [FilterGroup.from_dict(g) for g in data["groups"]]
@@ -294,7 +295,7 @@ class FilterEvaluator(ABC):
 
     @abstractmethod
     def evaluate(
-        self, criterion: FilterCriterion, file_info: Dict[str, Any]
+        self, criterion: FilterCriterion, file_info: dict[str, Any]
     ) -> bool:
         """
         Evaluate a filter criterion against file information.
@@ -306,7 +307,6 @@ class FilterEvaluator(ABC):
         Returns:
             True if criterion matches, False otherwise
         """
-        pass
 
 
 class StandardFilterEvaluator(FilterEvaluator):
@@ -317,7 +317,7 @@ class StandardFilterEvaluator(FilterEvaluator):
         self.logger = logging.getLogger("RFU.StandardFilterEvaluator")
 
         # Operator implementations
-        self.operators = {
+        self.operators: dict[ComparisonOperator, Callable[[Any, Any], Any]] = {
             ComparisonOperator.EQUALS: operator.eq,
             ComparisonOperator.NOT_EQUALS: operator.ne,
             ComparisonOperator.LESS_THAN: operator.lt,
@@ -336,7 +336,7 @@ class StandardFilterEvaluator(FilterEvaluator):
         }
 
     def evaluate(
-        self, criterion: FilterCriterion, file_info: Dict[str, Any]
+        self, criterion: FilterCriterion, file_info: dict[str, Any]
     ) -> bool:
         """Evaluate filter criterion against file information."""
         if not criterion.enabled:
@@ -363,16 +363,16 @@ class StandardFilterEvaluator(FilterEvaluator):
             if criterion.negate:
                 result = not result
 
-            return result
+            return bool(result)
 
         except Exception as e:
             self.logger.warning(
-                f"Filter evaluation error for {criterion.field_name}: {str(e)}"
+                f"Filter evaluation error for {criterion.field_name}: {e!s}", exc_info=True
             )
             return False
 
     def _get_field_value(
-        self, criterion: FilterCriterion, file_info: Dict[str, Any]
+        self, criterion: FilterCriterion, file_info: dict[str, Any]
     ) -> Any:
         """Extract field value from file info based on filter type."""
         field_name = criterion.field_name
@@ -443,18 +443,18 @@ class StandardFilterEvaluator(FilterEvaluator):
         except re.error:
             return False
 
-    def _in(self, field_value: Any, criterion_value: List[Any]) -> bool:
+    def _in(self, field_value: Any, criterion_value: list[Any]) -> bool:
         """Check if field value is in criterion list."""
         return field_value in criterion_value
 
-    def _not_in(self, field_value: Any, criterion_value: List[Any]) -> bool:
+    def _not_in(self, field_value: Any, criterion_value: list[Any]) -> bool:
         """Check if field value is not in criterion list."""
         return field_value not in criterion_value
 
     def _between(
         self,
-        field_value: Union[int, float],
-        range_value: Tuple[Union[int, float], Union[int, float]],
+        field_value: float,
+        range_value: tuple[int | float, int | float],
     ) -> bool:
         """Check if field value is between range values."""
         min_val, max_val = range_value
@@ -462,8 +462,8 @@ class StandardFilterEvaluator(FilterEvaluator):
 
     def _not_between(
         self,
-        field_value: Union[int, float],
-        range_value: Tuple[Union[int, float], Union[int, float]],
+        field_value: float,
+        range_value: tuple[int | float, int | float],
     ) -> bool:
         """Check if field value is not between range values."""
         return not self._between(field_value, range_value)
@@ -584,27 +584,27 @@ class DateParser:
     def __init__(self):
         """Initialize date parser."""
         self.relative_patterns = {
-            "today": lambda: datetime.now().replace(
+            "today": lambda: local_now().replace(
                 hour=0, minute=0, second=0, microsecond=0
             ),
-            "yesterday": lambda: (datetime.now() - timedelta(days=1)).replace(
+            "yesterday": lambda: (local_now() - timedelta(days=1)).replace(
                 hour=0, minute=0, second=0, microsecond=0
             ),
-            "this_week": lambda: datetime.now()
-            - timedelta(days=datetime.now().weekday()),
-            "last_week": lambda: datetime.now()
-            - timedelta(days=datetime.now().weekday() + 7),
-            "this_month": lambda: datetime.now().replace(
+            "this_week": lambda: local_now()
+            - timedelta(days=local_now().weekday()),
+            "last_week": lambda: local_now()
+            - timedelta(days=local_now().weekday() + 7),
+            "this_month": lambda: local_now().replace(
                 day=1, hour=0, minute=0, second=0, microsecond=0
             ),
             "last_month": lambda: (
-                datetime.now().replace(day=1) - timedelta(days=1)
+                local_now().replace(day=1) - timedelta(days=1)
             ).replace(day=1),
-            "this_year": lambda: datetime.now().replace(
+            "this_year": lambda: local_now().replace(
                 month=1, day=1, hour=0, minute=0, second=0, microsecond=0
             ),
-            "last_year": lambda: datetime.now().replace(
-                year=datetime.now().year - 1, month=1, day=1
+            "last_year": lambda: local_now().replace(
+                year=local_now().year - 1, month=1, day=1
             ),
         }
 
@@ -638,15 +638,15 @@ class DateParser:
             value = int(value)
 
             if unit.startswith("day"):
-                return datetime.now() - timedelta(days=value)
+                return local_now() - timedelta(days=value)
             elif unit.startswith("week"):
-                return datetime.now() - timedelta(weeks=value)
+                return local_now() - timedelta(weeks=value)
             elif unit.startswith("month"):
-                return datetime.now() - timedelta(
+                return local_now() - timedelta(
                     days=value * 30
                 )  # Approximate
             elif unit.startswith("year"):
-                return datetime.now() - timedelta(
+                return local_now() - timedelta(
                     days=value * 365
                 )  # Approximate
 
@@ -670,7 +670,7 @@ class DateParser:
 
         for fmt in formats:
             try:
-                return datetime.strptime(date_str, fmt)
+                return local_strptime(date_str, fmt)
             except ValueError:
                 continue
 
@@ -681,7 +681,7 @@ class DateParser:
             validation_rule="date_format",
         )
 
-    def parse_date_range(self, range_str: str) -> Tuple[datetime, datetime]:
+    def parse_date_range(self, range_str: str) -> tuple[datetime, datetime]:
         """
         Parse date range string.
 
@@ -719,7 +719,7 @@ class AdvancedFilterEngine:
     Enterprise advanced filtering engine with comprehensive capabilities.
     """
 
-    def __init__(self, config_dir: Optional[str] = None):
+    def __init__(self, config_dir: str | None = None):
         """
         Initialize advanced filter engine.
 
@@ -735,8 +735,8 @@ class AdvancedFilterEngine:
         self.date_parser = DateParser()
 
         # Filter storage
-        self.filter_chains: Dict[str, FilterChain] = {}
-        self.predefined_filters: Dict[str, FilterChain] = {}
+        self.filter_chains: dict[str, FilterChain] = {}
+        self.predefined_filters: dict[str, FilterChain] = {}
 
         # Performance tracking
         self.evaluation_stats = {
@@ -815,7 +815,7 @@ class AdvancedFilterEngine:
             tags={"date", "recent", "activity"},
         )
         recent_group = FilterGroup(name="Date Criteria")
-        week_ago = datetime.now() - timedelta(days=7)
+        week_ago = local_now() - timedelta(days=7)
         recent_group.add_criterion(
             FilterCriterion(
                 filter_type=FilterType.MODIFIED_DATE,
@@ -903,12 +903,12 @@ class AdvancedFilterEngine:
 
         except Exception as e:
             raise ConfigurationException(
-                f"Failed to save filter chain: {str(e)}",
+                f"Failed to save filter chain: {e!s}",
                 setting_name="filter_chain_save",
                 setting_value=chain.name,
-            )
+            ) from e
 
-    def load_filter_chain(self, name: str) -> Optional[FilterChain]:
+    def load_filter_chain(self, name: str) -> FilterChain | None:
         """
         Load a filter chain from disk.
 
@@ -934,8 +934,8 @@ class AdvancedFilterEngine:
 
             return chain
 
-        except Exception as e:
-            self.logger.error(f"Failed to load filter chain {name}: {str(e)}")
+        except Exception:
+            self.logger.exception(f'Failed to load filter chain {name}')
             return None
 
     def _load_filter_chains(self) -> None:
@@ -950,7 +950,7 @@ class AdvancedFilterEngine:
                     self.load_filter_chain(name)
                 except Exception as e:
                     self.logger.warning(
-                        f"Failed to load filter chain {name}: {str(e)}"
+                        f"Failed to load filter chain {name}: {e!s}", exc_info=True
                     )
 
     def delete_filter_chain(self, name: str) -> bool:
@@ -974,16 +974,14 @@ class AdvancedFilterEngine:
                 file_path.unlink()
                 self.logger.info(f"Deleted filter chain: {name}")
                 return True
-            except Exception as e:
-                self.logger.error(
-                    f"Failed to delete filter chain file: {str(e)}"
-                )
+            except Exception:
+                self.logger.exception('Failed to delete filter chain file')
 
         return False
 
     def apply_filter_chain(
-        self, chain: FilterChain, file_infos: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
+        self, chain: FilterChain, file_infos: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         """
         Apply a filter chain to a list of file information.
 
@@ -1024,17 +1022,15 @@ class AdvancedFilterEngine:
             return filtered_files
 
         except Exception as e:
-            self.logger.error(
-                f"Error applying filter chain '{chain.name}': {str(e)}"
-            )
+            self.logger.exception(f"Error applying filter chain '{chain.name}'")
             raise SearchException(
-                f"Filter execution failed: {str(e)}",
+                f"Filter execution failed: {e!s}",
                 search_type="filter_chain",
                 search_parameters={"chain_name": chain.name},
-            )
+            ) from e
 
     def _evaluate_groups(
-        self, groups: List[FilterGroup], file_info: Dict[str, Any]
+        self, groups: list[FilterGroup], file_info: dict[str, Any]
     ) -> bool:
         """Evaluate multiple filter groups against file information."""
         if not groups:
@@ -1049,7 +1045,7 @@ class AdvancedFilterEngine:
         return True
 
     def _evaluate_group(
-        self, group: FilterGroup, file_info: Dict[str, Any]
+        self, group: FilterGroup, file_info: dict[str, Any]
     ) -> bool:
         """Evaluate a filter group against file information."""
         criteria = group.get_enabled_criteria()
@@ -1087,12 +1083,12 @@ class AdvancedFilterEngine:
 
         return False
 
-    def get_filter_chains(self) -> Dict[str, FilterChain]:
+    def get_filter_chains(self) -> dict[str, FilterChain]:
         """Get all available filter chains."""
         with self._lock:
             return self.filter_chains.copy()
 
-    def get_predefined_filters(self) -> Dict[str, FilterChain]:
+    def get_predefined_filters(self) -> dict[str, FilterChain]:
         """Get predefined filter templates."""
         return self.predefined_filters.copy()
 
@@ -1155,6 +1151,7 @@ class AdvancedFilterEngine:
                 validation_rule="valid_date_type",
             )
 
+        value: float | tuple[float, float]
         if operator == ComparisonOperator.BETWEEN:
             start_date, end_date = self.date_parser.parse_date_range(date_spec)
             value = (start_date.timestamp(), end_date.timestamp())
@@ -1177,7 +1174,7 @@ class AdvancedFilterEngine:
             or f"{date_type.value} {operator.value} {date_spec}",
         )
 
-    def validate_filter_chain(self, chain: FilterChain) -> Dict[str, Any]:
+    def validate_filter_chain(self, chain: FilterChain) -> dict[str, Any]:
         """
         Validate a filter chain for conflicts and issues.
 
@@ -1187,7 +1184,7 @@ class AdvancedFilterEngine:
         Returns:
             Validation report
         """
-        report = {
+        report: dict[str, Any] = {
             "valid": True,
             "issues": [],
             "warnings": [],
@@ -1260,20 +1257,20 @@ class AdvancedFilterEngine:
                 return True
 
             # Size conflicts
-            if criterion1.filter_type == FilterType.FILESIZE:
-                if (
-                    criterion1.operator == ComparisonOperator.GREATER_THAN
-                    and criterion2.operator == ComparisonOperator.LESS_THAN
-                    and criterion1.value >= criterion2.value
-                ):
-                    return True
+            if (
+                criterion1.filter_type == FilterType.FILESIZE
+                and criterion1.operator == ComparisonOperator.GREATER_THAN
+                and criterion2.operator == ComparisonOperator.LESS_THAN
+                and criterion1.value >= criterion2.value
+            ):
+                return True
 
         return False
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get filter engine statistics."""
         with self._lock:
-            stats = self.evaluation_stats.copy()
+            stats: dict[str, Any] = dict(self.evaluation_stats)
 
         # Calculate derived statistics
         if stats["total_evaluations"] > 0:

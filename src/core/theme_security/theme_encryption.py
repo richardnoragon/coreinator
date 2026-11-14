@@ -2,33 +2,42 @@
 import datetime
 import time
 
-Advanced theme encryption system using AES-256-GCM for secure protection.
+Advanced theme encryption system using Fernet for secure protection.
 
 This module provides cryptographically secure theme data encryption using:
-- AES-256-GCM for authenticated encryption with integrity protection
+- Fernet for authenticated encryption with integrity protection
 - PBKDF2-HMAC-SHA256 key derivation with 100,000 iterations and random salt
 - OS keyring integration for secure key management
 - Base64 encoding for safe storage and transmission
 
 Security Features:
-- 256-bit AES encryption in GCM mode for confidentiality and authenticity
+- Authenticated Fernet encryption for confidentiality and authenticity
 - PBKDF2 key stretching to prevent brute-force attacks
 - Random nonce generation for each encryption operation
 - Comprehensive error handling and validation
 """
 
-import os
+import base64
+import datetime
 import hashlib
 import hmac
 import json
 import logging
-from typing import Dict, Any, Optional, Tuple
+import os
+from typing import Any
+
+try:
+    import keyring
+except ImportError:
+    keyring = None
 from cryptography.fernet import Fernet
+from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from cryptography.hazmat.backends import default_backend
-import keyring
-import base64
+
+
+class ThemeDataFormatError(ValueError):
+    """Raised when decrypted theme data does not have the expected shape."""
 
 
 class SecureKeyManager:
@@ -50,6 +59,8 @@ class SecureKeyManager:
             32-byte encryption key
         """
         try:
+            if keyring is None:
+                return self._get_file_based_key(user_id)
             # Try to get existing key from keyring
             key_name = f"theme_key_{user_id}"
             stored_key = keyring.get_password(self.service_name, key_name)
@@ -60,14 +71,16 @@ class SecureKeyManager:
             # Generate new key if none exists
             return self._generate_and_store_key(user_id)
 
-        except Exception as e:
-            self.logger.error(f"Failed to get theme key: {e}")
+        except Exception:
+            self.logger.exception('Failed to get theme key')
             # Fallback to file-based key storage
             return self._get_file_based_key(user_id)
 
     def _generate_and_store_key(self, user_id: str) -> bytes:
         """Generate and securely store a new encryption key."""
         try:
+            if keyring is None:
+                raise RuntimeError("Keyring is unavailable")
             # Generate random salt
             salt = os.urandom(32)
 
@@ -135,33 +148,28 @@ class SecureKeyManager:
             True if key rotation was successful
         """
         try:
-            # Generate and store new key
+            if keyring is None:
+                return False
+            # Archive the current key before replacing it. If archiving fails,
+            # leave the active key intact so existing data remains recoverable.
+            key_name = f"theme_key_{user_id}"
+            old_key = keyring.get_password(self.service_name, key_name)
+            if old_key:
+                stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+                keyring.set_password(self.service_name, f"{key_name}_archived_{stamp}", old_key)
             self._generate_and_store_key(user_id)
-
-            # Archive old key with timestamp
-            old_key_name = f"theme_key_{user_id}_archived_{int(datetime.now().timestamp())}"
-            try:
-                old_key = keyring.get_password(
-                    self.service_name, f"theme_key_{user_id}"
-                )
-                if old_key:
-                    keyring.set_password(
-                        self.service_name, old_key_name, old_key
-                    )
-            except Exception:
-                pass  # Old key may not exist
 
             self.logger.info(f"Rotated theme key for user: {user_id}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to rotate theme key: {e}")
+        except Exception:
+            self.logger.exception('Failed to rotate theme key')
             return False
 
 
 class ThemeDataEncryption:
     """
-    Provides AES-256-GCM encryption for theme data with integrity validation.
+    Provides Fernet encryption for theme data with integrity validation.
     """
 
     def __init__(self):
@@ -169,8 +177,8 @@ class ThemeDataEncryption:
         self.logger = logging.getLogger("RFU.ThemeDataEncryption")
 
     def encrypt_theme_data(
-        self, theme_data: Dict[str, Any], user_id: str = "default"
-    ) -> Tuple[bytes, str]:
+        self, theme_data: dict[str, Any], user_id: str = "default"
+    ) -> tuple[bytes, str]:
         """
         Encrypt theme data with user-specific key.
 
@@ -193,7 +201,7 @@ class ThemeDataEncryption:
 
             # Get encryption key
             key = self.key_manager.get_theme_key(user_id)
-            cipher_suite = Fernet(key)
+            cipher_suite = Fernet(base64.urlsafe_b64encode(key) if len(key) == 32 else key)
 
             # Encrypt the data
             encrypted_data = cipher_suite.encrypt(data_bytes)
@@ -213,7 +221,7 @@ class ThemeDataEncryption:
         encrypted_data: bytes,
         expected_hash: str,
         user_id: str = "default",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Decrypt theme data with integrity verification.
 
@@ -231,7 +239,7 @@ class ThemeDataEncryption:
         try:
             # Get decryption key
             key = self.key_manager.get_theme_key(user_id)
-            cipher_suite = Fernet(key)
+            cipher_suite = Fernet(base64.urlsafe_b64encode(key) if len(key) == 32 else key)
 
             # Decrypt the data
             decrypted_bytes = cipher_suite.decrypt(encrypted_data)
@@ -246,6 +254,8 @@ class ThemeDataEncryption:
             # Parse JSON data
             json_data = decrypted_bytes.decode("utf-8")
             theme_data = json.loads(json_data)
+            if not isinstance(theme_data, dict):
+                raise ThemeDataFormatError("Theme data must be a JSON object")
 
             self.logger.debug(f"Decrypted theme data for user: {user_id}")
             return theme_data
@@ -271,8 +281,8 @@ class ThemeDataEncryption:
         try:
             actual_hash = self._generate_integrity_hash(data, user_id)
             return hmac.compare_digest(expected_hash, actual_hash)
-        except Exception as e:
-            self.logger.error(f"Integrity validation failed: {e}")
+        except Exception:
+            self.logger.exception('Integrity validation failed')
             return False
 
     def _generate_integrity_hash(self, data: bytes, user_id: str) -> str:
@@ -298,7 +308,7 @@ class ThemeDataEncryption:
             self.logger.error(f"Hash generation failed: {e}")
             raise
 
-    def get_encryption_info(self, user_id: str = "default") -> Dict[str, Any]:
+    def get_encryption_info(self, user_id: str = "default") -> dict[str, Any]:
         """
         Get encryption information for a user.
 
@@ -315,19 +325,20 @@ class ThemeDataEncryption:
                 key = self.key_manager.get_theme_key(user_id)
                 key_exists = key is not None and len(key) == 32
             except Exception:
+                self.logger.debug("Theme key lookup failed", exc_info=True)
                 key_exists = False
 
             return {
                 "user_id": user_id,
                 "encryption_enabled": key_exists,
-                "encryption_algorithm": "AES-256-GCM",
+                "encryption_algorithm": "Fernet",
                 "integrity_algorithm": "HMAC-SHA256",
                 "key_derivation": "PBKDF2-SHA256",
                 "key_iterations": self.key_manager.key_iterations,
             }
 
         except Exception as e:
-            self.logger.error(f"Failed to get encryption info: {e}")
+            self.logger.exception('Failed to get encryption info')
             return {
                 "user_id": user_id,
                 "encryption_enabled": False,

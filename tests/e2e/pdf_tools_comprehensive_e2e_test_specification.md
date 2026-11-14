@@ -7,7 +7,7 @@
 
 ## Test Suite Overview
 
-This specification defines comprehensive integration testing for all PDF Tools with cross-tool workflows, user journey validation, hub coordination, and performance regression testing. This suite validates the complete PDF tools ecosystem as an integrated solution within the Richard's File Utilities framework.
+This specification defines comprehensive integration testing for all PDF Tools with cross-tool workflows, user journey validation, hub coordination, and performance regression testing. This suite validates the complete PDF tools ecosystem as an integrated solution within the Core-inator framework.
 
 ## Test Classes Architecture
 
@@ -282,7 +282,7 @@ Target: Enterprise document compliance and governance workflow
 
 ### TestPDFToolsHubIntegration
 
-**Purpose:** Test RFU Hub coordination, resource management, and system integration
+**Purpose:** Test Core-inator Hub coordination, resource management, and system integration
 
 #### Test Methods
 
@@ -530,7 +530,7 @@ Target: Optimal memory usage across all PDF operations
 
 #### System Integration
 
-- **Hub Coordination**: Seamless integration with RFU Hub
+- **Hub Coordination**: Seamless integration with Core-inator Hub
 - **Resource Management**: Efficient system resource utilization
 - **Error Resilience**: Robust error handling and recovery
 - **Performance Optimization**: Optimal processing efficiency
@@ -589,7 +589,7 @@ Target: Optimal memory usage across all PDF operations
 - **Performance Benchmarking**: Comprehensive performance validation
 - **Error Handling**: Robust error scenario coverage
 - **User Experience**: Complete user journey validation
-- **System Integration**: Full RFU Hub coordination testing
+- **System Integration**: Full Core-inator Hub coordination testing
 
 ### Documentation and Reporting
 
@@ -599,4 +599,4 @@ Target: Optimal memory usage across all PDF operations
 - **Quality Assessment**: Complete quality assurance validation
 - **Regression Testing**: Automated performance regression detection
 
-This comprehensive integration test specification ensures complete validation of the PDF Tools ecosystem as an integrated solution within the Richard's File Utilities framework, maintaining the sophisticated quality standards established by existing test implementations while providing thorough coverage of all integration scenarios and user workflows.
+This comprehensive integration test specification ensures complete validation of the PDF Tools ecosystem as an integrated solution within the Core-inator framework, maintaining the sophisticated quality standards established by existing test implementations while providing thorough coverage of all integration scenarios and user workflows.

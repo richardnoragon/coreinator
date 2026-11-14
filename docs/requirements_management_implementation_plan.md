@@ -47,7 +47,7 @@ graph TB
         subgraph "Interface Layer"
             X[CLI Interface]
             Y[GUI Interface]
-            Z[RFU Integration]
+            Z[Core-inator Integration]
         end
     end
     

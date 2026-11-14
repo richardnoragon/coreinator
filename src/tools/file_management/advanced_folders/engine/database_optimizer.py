@@ -12,25 +12,22 @@ Features:
 - Database maintenance automation
 """
 
+import importlib.util
 import logging
 import queue
 import sqlite3
 import threading
 import time
 from collections import defaultdict
+from collections.abc import Generator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from threading import Lock, RLock
-from typing import Any, Dict, Generator, List, Optional, Tuple, Union
+from typing import Any
 
-try:
-    import psutil
-
-    PSUTIL_AVAILABLE = True
-except ImportError:
-    PSUTIL_AVAILABLE = False
+PSUTIL_AVAILABLE = importlib.util.find_spec("psutil") is not None
 
 
 class QueryType(Enum):
@@ -99,8 +96,8 @@ class QueryMetrics:
     max_execution_time: float = 0.0
     rows_affected_total: int = 0
     error_count: int = 0
-    last_execution: Optional[float] = None
-    query_plan: Optional[str] = None
+    last_execution: float | None = None
+    query_plan: str | None = None
 
     def update_execution(
         self,
@@ -177,8 +174,8 @@ class DatabaseConnection:
         self._optimize_connection()
 
         # Query cache
-        self.query_cache: Dict[str, Any] = {}
-        self.query_plan_cache: Dict[str, str] = {}
+        self.query_cache: dict[str, Any] = {}
+        self.query_plan_cache: dict[str, str] = {}
 
     def _optimize_connection(self):
         """Apply optimization settings to connection."""
@@ -216,10 +213,10 @@ class DatabaseConnection:
             cursor.close()
             self.logger.debug("Connection optimizations applied")
 
-        except Exception as e:
-            self.logger.error(f"Failed to optimize connection: {e}")
+        except Exception:
+            self.logger.exception('Failed to optimize connection')
 
-    def execute_query(self, query: str, params: Tuple = ()) -> sqlite3.Cursor:
+    def execute_query(self, query: str, params: tuple = ()) -> sqlite3.Cursor:
         """Execute a query with optimization.
 
         Args:
@@ -245,7 +242,7 @@ class DatabaseConnection:
             self.logger.error(f"Query failed after {execution_time:.4f}s: {e}")
             raise
 
-    def execute_many(self, query: str, params_list: List[Tuple]) -> int:
+    def execute_many(self, query: str, params_list: list[tuple]) -> int:
         """Execute query with multiple parameter sets.
 
         Args:
@@ -279,7 +276,7 @@ class DatabaseConnection:
             )
             raise
 
-    def get_query_plan(self, query: str, params: Tuple = ()) -> str:
+    def get_query_plan(self, query: str, params: tuple = ()) -> str:
         """Get query execution plan.
 
         Args:
@@ -308,8 +305,8 @@ class DatabaseConnection:
             cursor.close()
             return plan
 
-        except Exception as e:
-            self.logger.error(f"Failed to get query plan: {e}")
+        except Exception:
+            self.logger.exception('Failed to get query plan')
             return ""
 
     def commit(self):
@@ -324,8 +321,8 @@ class DatabaseConnection:
         """Close connection."""
         try:
             self.connection.close()
-        except Exception as e:
-            self.logger.error(f"Error closing connection: {e}")
+        except Exception:
+            self.logger.exception('Error closing connection')
 
 
 class ConnectionPool:
@@ -343,13 +340,13 @@ class ConnectionPool:
         self.logger = logging.getLogger("DatabaseConnectionPool")
 
         # Connection management
-        self.connections: Dict[str, ConnectionInfo] = {}
-        self.available_connections: queue.Queue = queue.Queue()
+        self.connections: dict[str, ConnectionInfo] = {}
+        self.available_connections: queue.Queue[str] = queue.Queue()
         self.pool_lock = RLock()
 
         # Monitoring
         self.is_running = False
-        self.health_monitor_thread: Optional[threading.Thread] = None
+        self.health_monitor_thread: threading.Thread | None = None
 
         # Metrics
         self.total_connections_created = 0
@@ -388,7 +385,7 @@ class ConnectionPool:
             self.logger.error(f"Failed to initialize connection pool: {e}")
             raise
 
-    def _create_connection(self) -> Optional[ConnectionInfo]:
+    def _create_connection(self) -> ConnectionInfo | None:
         """Create a new database connection.
 
         Returns:
@@ -408,10 +405,8 @@ class ConnectionPool:
                 check_same_thread=False,
             )
 
-            # Create wrapper
-            db_connection = DatabaseConnection(
-                sqlite_conn, connection_id, self.config
-            )
+            # Create wrapper (applies connection optimisations as a side effect)
+            DatabaseConnection(sqlite_conn, connection_id, self.config)
 
             # Create connection info
             conn_info = ConnectionInfo(
@@ -429,8 +424,8 @@ class ConnectionPool:
             self.logger.debug(f"Created connection {connection_id}")
             return conn_info
 
-        except Exception as e:
-            self.logger.error(f"Failed to create connection: {e}")
+        except Exception:
+            self.logger.exception('Failed to create connection')
             return None
 
     @contextmanager
@@ -479,7 +474,7 @@ class ConnectionPool:
             if connection_id:
                 self._checkin_connection(connection_id)
 
-    def _checkout_connection(self) -> Optional[str]:
+    def _checkout_connection(self) -> str | None:
         """Check out a connection from the pool.
 
         Returns:
@@ -503,9 +498,9 @@ class ConnectionPool:
         except queue.Empty:
             # No available connections, try to create one
             if len(self.connections) < self.config.max_connections:
-                conn_info = self._create_connection()
-                if conn_info:
-                    return conn_info.connection_id
+                new_conn = self._create_connection()
+                if new_conn:
+                    return new_conn.connection_id
 
         return None
 
@@ -556,7 +551,7 @@ class ConnectionPool:
         except Exception as e:
             self.logger.warning(
                 f"Connection {conn_info.connection_id} "
-                f"health check failed: {e}"
+                f"health check failed: {e}", exc_info=True
             )
             return False
 
@@ -575,10 +570,8 @@ class ConnectionPool:
 
                 self.logger.debug(f"Removed connection {connection_id}")
 
-        except Exception as e:
-            self.logger.error(
-                f"Error removing connection {connection_id}: {e}"
-            )
+        except Exception:
+            self.logger.exception(f'Error removing connection {connection_id}')
 
     def _health_monitor_loop(self):
         """Health monitoring loop for connections."""
@@ -594,10 +587,9 @@ class ConnectionPool:
                         if (
                             conn_info.state == ConnectionState.AVAILABLE
                             and conn_info.idle_time > self.config.idle_timeout
+                            and not self._is_connection_healthy(conn_info)
                         ):
-
-                            if not self._is_connection_healthy(conn_info):
-                                unhealthy_connections.append(conn_id)
+                            unhealthy_connections.append(conn_id)
 
                     # Remove unhealthy connections
                     for conn_id in unhealthy_connections:
@@ -609,18 +601,18 @@ class ConnectionPool:
                         and len(self.connections) < self.config.max_connections
                     ):
 
-                        conn_info = self._create_connection()
-                        if conn_info:
+                        new_conn = self._create_connection()
+                        if new_conn:
                             self.available_connections.put(
-                                conn_info.connection_id
+                                new_conn.connection_id
                             )
                         else:
                             break
 
-            except Exception as e:
-                self.logger.error(f"Health monitor error: {e}")
+            except Exception:
+                self.logger.exception('Health monitor error')
 
-    def get_pool_stats(self) -> Dict[str, Any]:
+    def get_pool_stats(self) -> dict[str, Any]:
         """Get connection pool statistics.
 
         Returns:
@@ -687,15 +679,15 @@ class QueryOptimizer:
         self.logger = logging.getLogger("QueryOptimizer")
 
         # Query metrics
-        self.query_metrics: Dict[str, QueryMetrics] = {}
+        self.query_metrics: dict[str, QueryMetrics] = {}
         self.metrics_lock = Lock()
 
         # Query cache
-        self.query_cache: Dict[str, Any] = {}
+        self.query_cache: dict[str, Any] = {}
         self.cache_lock = Lock()
 
     def execute_optimized_query(
-        self, query: str, params: Tuple = (), cache_key: Optional[str] = None
+        self, query: str, params: tuple = (), cache_key: str | None = None
     ) -> Any:
         """Execute query with optimization and caching.
 
@@ -726,6 +718,7 @@ class QueryOptimizer:
                 cursor = db_conn.execute_query(query, params)
 
                 # Fetch results based on query type
+                results: list[Any] | int
                 if query.strip().upper().startswith("SELECT"):
                     results = cursor.fetchall()
                 else:
@@ -750,7 +743,7 @@ class QueryOptimizer:
                 cursor.close()
                 return results
 
-        except Exception as e:
+        except Exception:
             execution_time = time.time() - start_time
             self._update_query_metrics(
                 query_hash, query, execution_time, 0, None, had_error=True
@@ -758,7 +751,7 @@ class QueryOptimizer:
             raise
 
     def execute_batch_optimized(
-        self, query: str, params_list: List[Tuple]
+        self, query: str, params_list: list[tuple]
     ) -> int:
         """Execute batch query with optimization.
 
@@ -770,7 +763,7 @@ class QueryOptimizer:
             Number of affected rows
         """
         start_time = time.time()
-        query_hash = self._get_query_hash(query, tuple())
+        query_hash = self._get_query_hash(query, ())
 
         try:
             with self.connection_pool.get_connection() as db_conn:
@@ -786,7 +779,7 @@ class QueryOptimizer:
 
                 return affected_rows
 
-        except Exception as e:
+        except Exception:
             execution_time = time.time() - start_time
             self._update_query_metrics(
                 query_hash, query, execution_time, 0, None, had_error=True
@@ -795,7 +788,7 @@ class QueryOptimizer:
 
     def analyze_slow_queries(
         self, threshold_seconds: float = 1.0
-    ) -> List[QueryMetrics]:
+    ) -> list[QueryMetrics]:
         """Analyze slow-performing queries.
 
         Args:
@@ -816,7 +809,7 @@ class QueryOptimizer:
 
         return slow_queries
 
-    def get_query_recommendations(self, query: str) -> List[str]:
+    def get_query_recommendations(self, query: str) -> list[str]:
         """Get optimization recommendations for a query.
 
         Args:
@@ -870,7 +863,7 @@ class QueryOptimizer:
 
     def create_indexes_for_query(
         self, query: str, table_name: str
-    ) -> List[str]:
+    ) -> list[str]:
         """Generate index creation statements for query optimization.
 
         Args:
@@ -926,7 +919,7 @@ class QueryOptimizer:
 
         return indexes
 
-    def _get_query_hash(self, query: str, params: Tuple) -> str:
+    def _get_query_hash(self, query: str, params: tuple) -> str:
         """Generate hash for query and parameters.
 
         Args:
@@ -947,7 +940,7 @@ class QueryOptimizer:
         query: str,
         execution_time: float,
         rows_affected: int = 0,
-        query_plan: Optional[str] = None,
+        query_plan: str | None = None,
         had_error: bool = False,
     ):
         """Update query performance metrics.
@@ -1007,7 +1000,7 @@ class QueryOptimizer:
 
             self.query_cache[cache_key] = result
 
-    def get_performance_report(self) -> Dict[str, Any]:
+    def get_performance_report(self) -> dict[str, Any]:
         """Generate performance analysis report.
 
         Returns:
@@ -1029,7 +1022,9 @@ class QueryOptimizer:
             )
 
             # Query type breakdown
-            type_stats = defaultdict(lambda: {"count": 0, "time": 0.0})
+            type_stats: defaultdict[str, dict[str, float]] = defaultdict(
+                lambda: {"count": 0, "time": 0.0}
+            )
             for metrics in self.query_metrics.values():
                 type_stats[metrics.query_type.value][
                     "count"
@@ -1072,7 +1067,7 @@ class DatabaseOptimizationManager:
     """Main manager for database optimization features."""
 
     def __init__(
-        self, database_path: str, config: Optional[ConnectionPoolConfig] = None
+        self, database_path: str, config: ConnectionPoolConfig | None = None
     ):
         """Initialize database optimization manager.
 
@@ -1091,7 +1086,7 @@ class DatabaseOptimizationManager:
         self.logger.info("Database optimization manager initialized")
 
     def execute_query(
-        self, query: str, params: Tuple = (), cache_key: Optional[str] = None
+        self, query: str, params: tuple = (), cache_key: str | None = None
     ) -> Any:
         """Execute optimized query.
 
@@ -1107,7 +1102,7 @@ class DatabaseOptimizationManager:
             query, params, cache_key
         )
 
-    def execute_batch(self, query: str, params_list: List[Tuple]) -> int:
+    def execute_batch(self, query: str, params_list: list[tuple]) -> int:
         """Execute batch query.
 
         Args:
@@ -1119,7 +1114,7 @@ class DatabaseOptimizationManager:
         """
         return self.query_optimizer.execute_batch_optimized(query, params_list)
 
-    def get_performance_report(self) -> Dict[str, Any]:
+    def get_performance_report(self) -> dict[str, Any]:
         """Get comprehensive performance report.
 
         Returns:
@@ -1127,7 +1122,7 @@ class DatabaseOptimizationManager:
         """
         return self.query_optimizer.get_performance_report()
 
-    def optimize_database(self) -> List[str]:
+    def optimize_database(self) -> list[str]:
         """Run database optimization procedures.
 
         Returns:
@@ -1161,7 +1156,7 @@ class DatabaseOptimizationManager:
                 db_conn.commit()
 
         except Exception as e:
-            self.logger.error(f"Database optimization failed: {e}")
+            self.logger.exception('Database optimization failed')
             actions.append(f"Optimization failed: {e}")
 
         return actions

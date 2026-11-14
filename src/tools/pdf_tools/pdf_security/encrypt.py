@@ -1,19 +1,34 @@
 # Import Libraries
-from PyQt5 import QtWidgets
-
-from PyPDF2 import PdfReader, PdfWriter
-import os
 import argparse
 import getpass
-from io import BytesIO
-import pyAesCrypt
-from PyQt5.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBox
-from PyQt5 import uic
+import os
 import sys
-from log_config import setup_logger
+from functools import partial
+from io import BytesIO
+from typing import Any
+
+import pyAesCrypt
+from PyPDF2 import PdfReader, PdfWriter
+from PyQt5 import QtWidgets, uic
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
+
+from src.core.runtime_env import interactive_dialogs_allowed
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
+
+def _show_message(kind: str, parent: Any, title: str, message: str) -> None:
+    if interactive_dialogs_allowed():
+        getattr(QMessageBox, kind)(parent, title, message)
+    else:
+        logger.warning("%s: %s", title, message)
+
+
+_critical = partial(_show_message, "critical")
+_warning = partial(_show_message, "warning")
+_information = partial(_show_message, "information")
+
 
 # Size of chunck
 BUFFER_SIZE = 64 * 1024
@@ -28,21 +43,19 @@ def is_encrypted(input_file: str) -> bool:
             logger.debug(
                 "Checked encryption status of %s: %s", input_file, is_enc
             )
-            return is_enc
+            return bool(is_enc)
     except FileNotFoundError:
         logger.error("File not found: %s", input_file)
-        QMessageBox.critical(None, "Error", f"File not found: {input_file}")
+        _critical(None, "Error", f"File not found: {input_file}")
     except PermissionError:
         logger.error("Permission denied when accessing the file")
-        QMessageBox.critical(
+        _critical(
             None, "Error", "Permission denied when accessing the file"
         )
     except Exception as e:
-        logger.error(
-            "Error checking encryption status: %s", str(e), exc_info=True
-        )
-        QMessageBox.critical(
-            None, "Error", f"Error checking encryption status: {str(e)}"
+        logger.exception('Error checking encryption status')
+        _critical(
+            None, "Error", f"Error checking encryption status: {e!s}"
         )
     return False
 
@@ -74,16 +87,16 @@ def encrypt_pdf(input_file: str, password: str):
 
     except FileNotFoundError:
         logger.error("File not found: %s", input_file)
-        QMessageBox.critical(None, "Error", f"File not found: %s", input_file)
+        _critical(None, "Error", f"File not found: {input_file}")
     except PermissionError:
         logger.error("Permission denied when accessing the file")
-        QMessageBox.critical(
+        _critical(
             None, "Error", "Permission denied when accessing the file"
         )
     except Exception as e:
-        logger.error("Error during PDF encryption: %s", str(e), exc_info=True)
-        QMessageBox.critical(
-            None, "Error", f"Error during PDF encryption: %s", str(e)
+        logger.exception('Error during PDF encryption')
+        _critical(
+            None, "Error", f"Error during PDF encryption: {e!s}"
         )
     return None
 
@@ -97,15 +110,15 @@ def decrypt_pdf(input_file: str, password: str):
 
         if not reader.is_encrypted:
             logger.warning("The PDF is not encrypted: %s", input_file)
-            QMessageBox.warning(None, "Warning", "The PDF is not encrypted")
+            _warning(None, "Warning", "The PDF is not encrypted")
             return None
 
         try:
             reader.decrypt(password)
             logger.debug("PDF decrypted successfully with provided password")
         except Exception:
-            logger.error("Incorrect password provided")
-            QMessageBox.critical(None, "Error", "Incorrect password")
+            logger.exception("Incorrect password provided")
+            _critical(None, "Error", "Incorrect password")
             return None
 
         # Add all pages to the writer
@@ -124,16 +137,16 @@ def decrypt_pdf(input_file: str, password: str):
 
     except FileNotFoundError:
         logger.error("File not found: %s", input_file)
-        QMessageBox.critical(None, "Error", f"File not found: %s", input_file)
+        _critical(None, "Error", f"File not found: {input_file}")
     except PermissionError:
         logger.error("Permission denied when accessing the file")
-        QMessageBox.critical(
+        _critical(
             None, "Error", "Permission denied when accessing the file"
         )
     except Exception as e:
-        logger.error("Error during PDF decryption: %s", str(e), exc_info=True)
-        QMessageBox.critical(
-            None, "Error", f"Error during PDF decryption: %s", str(e)
+        logger.exception('Error during PDF decryption')
+        _critical(
+            None, "Error", f"Error during PDF decryption: {e!s}"
         )
     return None
 
@@ -147,11 +160,9 @@ def cipher_stream(inp_buffer: BytesIO, password: str):
         logger.debug("Stream encryption completed successfully")
         return out_buffer
     except Exception as e:
-        logger.error(
-            "Error during stream encryption: %s", str(e), exc_info=True
-        )
-        QMessageBox.critical(
-            None, "Error", f"Error during stream encryption: %s", str(e)
+        logger.exception('Error during stream encryption')
+        _critical(
+            None, "Error", f"Error during stream encryption: {e!s}"
         )
         return None
 
@@ -165,15 +176,15 @@ def decipher_file(input_file: str, output_file: str, password: str):
         pyAesCrypt.decryptFile(input_file, output_file, password, BUFFER_SIZE)
         logger.info("File decryption completed successfully")
         return True
-    except ValueError as e:
+    except ValueError:
         logger.error("Incorrect password or corrupted file")
-        QMessageBox.critical(
+        _critical(
             None, "Error", "Incorrect password or corrupted file"
         )
     except Exception as e:
-        logger.error("Error during file decryption: %s", str(e), exc_info=True)
-        QMessageBox.critical(
-            None, "Error", f"Error during file decryption: %s", str(e)
+        logger.exception('Error during file decryption')
+        _critical(
+            None, "Error", f"Error during file decryption: {e!s}"
         )
     return False
 
@@ -188,14 +199,14 @@ def encrypt_decrypt_file(**kwargs):
 
         if not input_file or not os.path.exists(input_file):
             logger.error("Input file does not exist: %s", input_file)
-            QMessageBox.critical(
-                None, "Error", f"Input file does not exist: %s", input_file
+            _critical(
+                None, "Error", f"Input file does not exist: {input_file}"
             )
             return False
 
         if not password:
             logger.error("Password is required")
-            QMessageBox.critical(None, "Error", "Password is required")
+            _critical(None, "Error", "Password is required")
             return False
 
         logger.info(
@@ -230,16 +241,11 @@ def encrypt_decrypt_file(**kwargs):
                             )
                             return True
                     except Exception as e:
-                        logger.error(
-                            "Error during level 2 encryption: %s",
-                            str(e),
-                            exc_info=True,
-                        )
-                        QMessageBox.critical(
+                        logger.exception('Error during level 2 encryption')
+                        _critical(
                             None,
                             "Error",
-                            f"Error during level 2 encryption: %s",
-                            str(e),
+                            f"Error during level 2 encryption: {e!s}",
                         )
                 return False
         else:  # decrypt
@@ -260,24 +266,17 @@ def encrypt_decrypt_file(**kwargs):
                         return decrypted is not None
                     return False
                 except Exception as e:
-                    logger.error(
-                        "Error during level 2 decryption: %s",
-                        str(e),
-                        exc_info=True,
-                    )
-                    QMessageBox.critical(
+                    logger.exception('Error during level 2 decryption')
+                    _critical(
                         None,
                         "Error",
-                        f"Error during level 2 decryption: %s",
-                        str(e),
+                        f"Error during level 2 decryption: {e!s}",
                     )
                     return False
     except Exception as e:
-        logger.error(
-            "Unexpected error during operation: %s", str(e), exc_info=True
-        )
-        QMessageBox.critical(
-            None, "Error", f"Unexpected error during operation: %s", str(e)
+        logger.exception('Unexpected error during operation')
+        _critical(
+            None, "Error", f"Unexpected error during operation: {e!s}"
         )
         return False
 
@@ -287,7 +286,13 @@ class Password(argparse.Action):
     Hides the password entry
     """
 
-    def __call__(self, parser, namespace, values, option_string):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
         if values is None:
             values = getpass.getpass()
         setattr(namespace, self.dest, values)
@@ -296,13 +301,11 @@ class Password(argparse.Action):
 def is_valid_path(path):
     """Validates the path inputted and checks whether it is a file path or a folder path"""
     if not path:
-        raise ValueError(f"Invalid Path")
-    if os.path.isfile(path):
-        return path
-    elif os.path.isdir(path):
+        raise ValueError("Invalid Path")
+    if os.path.isfile(path) or os.path.isdir(path):
         return path
     else:
-        raise ValueError(f"Invalid Path %s", path)
+        raise ValueError(f"Invalid Path {path}")
 
 
 def parse_args():
@@ -355,7 +358,7 @@ def parse_args():
     )
     print(
         "\n".join(
-            "{}:{}".format(i, j) for i, j in args.items() if i != "password"
+            f"{i}:{j}" for i, j in args.items() if i != "password"
         )
     )
     print(
@@ -379,12 +382,20 @@ class EncryptUI(QMainWindow):
 
             logger.debug("UI signals connected successfully")
         except Exception as e:
-            logger.error("Failed to initialize UI: %s", str(e), exc_info=True)
-            QMessageBox.critical(
-                self, "Error", f"Failed to initialize UI: %s", str(e)
+            logger.exception('Failed to initialize UI')
+            _critical(
+                self, "Error", f"Failed to initialize UI: {e!s}"
             )
             self.close()
 
+
+    def _status_bar(self) -> QtWidgets.QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QtWidgets.QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def browse_file(self):
         try:
             filename, _ = QFileDialog.getOpenFileName(
@@ -398,16 +409,16 @@ class EncryptUI(QMainWindow):
                     logger.debug("File is encrypted")
                     self.encryptButton.setEnabled(False)
                     self.decryptButton.setEnabled(True)
-                    self.statusBar().showMessage("File is encrypted")
+                    self._status_bar().showMessage("File is encrypted")
                 else:
                     logger.debug("File is not encrypted")
                     self.encryptButton.setEnabled(True)
                     self.decryptButton.setEnabled(False)
-                    self.statusBar().showMessage("File is not encrypted")
+                    self._status_bar().showMessage("File is not encrypted")
         except Exception as e:
-            logger.error("Error browsing file: %s", str(e), exc_info=True)
-            QMessageBox.critical(
-                self, "Error", f"Error browsing file: %s", str(e)
+            logger.exception('Error browsing file')
+            _critical(
+                self, "Error", f"Error browsing file: {e!s}"
             )
 
     def handle_encrypt(self):
@@ -415,7 +426,7 @@ class EncryptUI(QMainWindow):
             input_file = self.inputFileEdit.text()
             if not input_file:
                 logger.warning("No input file selected")
-                QMessageBox.warning(
+                _warning(
                     self, "Error", "Please select a PDF file first!"
                 )
                 return
@@ -423,13 +434,13 @@ class EncryptUI(QMainWindow):
             password = self.passwordEdit.text()
             if not password:
                 logger.warning("No password entered")
-                QMessageBox.warning(self, "Error", "Please enter a password!")
+                _warning(self, "Error", "Please enter a password!")
                 return
 
             level = self.protectionLevel.currentIndex() + 1
             logger.info("Starting encryption with level %d", level)
 
-            self.statusBar().showMessage("Encrypting PDF...")
+            self._status_bar().showMessage("Encrypting PDF...")
             QtWidgets.QApplication.processEvents()
 
             if encrypt_decrypt_file(
@@ -439,26 +450,26 @@ class EncryptUI(QMainWindow):
                 level=level,
             ):
                 logger.info("File encrypted successfully")
-                QMessageBox.information(
+                _information(
                     self, "Success", "File encrypted successfully!"
                 )
-                self.statusBar().showMessage("Encryption complete", 3000)
+                self._status_bar().showMessage("Encryption complete", 3000)
             else:
                 logger.warning("Encryption failed")
-                self.statusBar().showMessage("Encryption failed", 3000)
+                self._status_bar().showMessage("Encryption failed", 3000)
         except Exception as e:
-            logger.error("Error during encryption: %s", str(e), exc_info=True)
-            QMessageBox.critical(
-                self, "Error", f"Error during encryption: %s", str(e)
+            logger.exception('Error during encryption')
+            _critical(
+                self, "Error", f"Error during encryption: {e!s}"
             )
-            self.statusBar().showMessage("Error during encryption", 3000)
+            self._status_bar().showMessage("Error during encryption", 3000)
 
     def handle_decrypt(self):
         try:
             input_file = self.inputFileEdit.text()
             if not input_file:
                 logger.warning("No input file selected")
-                QMessageBox.warning(
+                _warning(
                     self, "Error", "Please select a PDF file first!"
                 )
                 return
@@ -466,13 +477,13 @@ class EncryptUI(QMainWindow):
             password = self.passwordEdit.text()
             if not password:
                 logger.warning("No password entered")
-                QMessageBox.warning(self, "Error", "Please enter a password!")
+                _warning(self, "Error", "Please enter a password!")
                 return
 
             level = self.protectionLevel.currentIndex() + 1
             logger.info("Starting decryption with level %d", level)
 
-            self.statusBar().showMessage("Decrypting PDF...")
+            self._status_bar().showMessage("Decrypting PDF...")
             QtWidgets.QApplication.processEvents()
 
             if encrypt_decrypt_file(
@@ -482,19 +493,19 @@ class EncryptUI(QMainWindow):
                 level=level,
             ):
                 logger.info("File decrypted successfully")
-                QMessageBox.information(
+                _information(
                     self, "Success", "File decrypted successfully!"
                 )
-                self.statusBar().showMessage("Decryption complete", 3000)
+                self._status_bar().showMessage("Decryption complete", 3000)
             else:
                 logger.warning("Decryption failed")
-                self.statusBar().showMessage("Decryption failed", 3000)
+                self._status_bar().showMessage("Decryption failed", 3000)
         except Exception as e:
-            logger.error("Error during decryption: %s", str(e), exc_info=True)
-            QMessageBox.critical(
-                self, "Error", f"Error during decryption: %s", str(e)
+            logger.exception('Error during decryption')
+            _critical(
+                self, "Error", f"Error during decryption: {e!s}"
             )
-            self.statusBar().showMessage("Error during decryption", 3000)
+            self._status_bar().showMessage("Error during decryption", 3000)
 
 
 def main():
@@ -508,8 +519,8 @@ def main():
         logger.critical(
             "Application failed to start: %s", str(e), exc_info=True
         )
-        QMessageBox.critical(
-            None, "Fatal Error", f"Application failed to start: %s", str(e)
+        _critical(
+            None, "Fatal Error", f"Application failed to start: {e!s}"
         )
         sys.exit(1)
 

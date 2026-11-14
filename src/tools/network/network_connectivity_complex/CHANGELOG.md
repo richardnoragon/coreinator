@@ -80,7 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Custom metric definitions
 
 #### Integration Features
-- **RFU Integration**: Seamless integration with Richard's File Utilities
+- **coreinator Integration**: Seamless integration with coreinator
   - Shared configuration system
   - Unified logging framework
   - Common notification system
@@ -232,7 +232,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Basic network monitoring capabilities
 - Simple GUI interface
 - Core framework implementation
-- Integration with Richard's File Utilities
+- Integration with coreinator
 
 ### Features
 - Network interface detection

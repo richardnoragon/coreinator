@@ -22,7 +22,7 @@ except ImportError:
     PSUTIL_AVAILABLE = False
     psutil = None
 
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 @dataclass
@@ -143,7 +143,7 @@ class ProcessAnalyzer:
             processes = list(psutil.process_iter(["pid", "status"]))
 
             # Count processes by status
-            status_counts = defaultdict(int)
+            status_counts: Dict[str, int] = defaultdict(int)
             for proc in processes:
                 try:
                     status = proc.info["status"]

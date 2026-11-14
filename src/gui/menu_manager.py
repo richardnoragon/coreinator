@@ -1,26 +1,22 @@
 """
-Menu Manager for Richard's File Utilities
+Menu Manager for coreinator
 
 This module provides comprehensive menu bar functionality for all GUI windows,
 including standardized File, Edit, View, Tools, and Help menus with proper
 keyboard shortcuts and platform-specific design guidelines.
 """
 
-from src.rfu.localization import tr, bind_text
-
+import logging
 import os
-import sys
 import webbrowser
-from typing import Any, Callable, Dict, Optional
+from collections.abc import Callable
 
-from PyQt5.QtCore import QSettings, Qt, pyqtSignal
-from PyQt5.QtGui import QFont, QIcon, QKeySequence
+from PyQt5.QtCore import QSettings, Qt
+from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (
     QAction,
     QActionGroup,
-    QApplication,
     QDialog,
-    QFileDialog,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -32,16 +28,19 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
 )
 
-try:
-    from src.gui.themes import Colors, Fonts, ThemeManager, Typography, token
-except ImportError:  # pragma: no cover - fallback for direct execution
-    from gui.themes import (  # type: ignore
-        Colors,
-        Fonts,
-        ThemeManager,
-        Typography,
-        token,
-    )
+from src.gui.themes import Colors, ThemeManager, Typography, token
+from src.rfu.localization import bind_text, tr
+
+
+class _MenuCallback:
+    """Carry command metadata without mutating a function object."""
+
+    def __init__(self, command_name: str, invoke: Callable):
+        self.command_name = command_name
+        self.invoke = invoke
+
+    def __call__(self) -> None:
+        self.invoke()
 
 
 class MenuManager:
@@ -50,18 +49,20 @@ class MenuManager:
     def __init__(self, parent_window: QMainWindow):
         """Initialize the menu manager for a specific window."""
         self.parent_window = parent_window
-        self.menubar = None
+        menubar = parent_window.menuBar()
+        assert menubar is not None
+        self.menubar: QMenuBar = menubar
         self.settings = QSettings("RFU", "Menu_Preferences")
 
         # Menu references for easy access
-        self.file_menu = None
-        self.edit_menu = None
-        self.view_menu = None
-        self.tools_menu = None
-        self.help_menu = None
+        self.file_menu: QMenu
+        self.edit_menu: QMenu
+        self.view_menu: QMenu
+        self.tools_menu: QMenu
+        self.help_menu: QMenu
 
         # Window-specific callbacks
-        self.callbacks = {}
+        self.callbacks: dict[str, Callable] = {}
 
     def create_standard_menubar(self, window_type: str = "utility") -> QMenuBar:
         """
@@ -73,7 +74,9 @@ class MenuManager:
         Returns:
             Configured QMenuBar instance
         """
-        self.menubar = self.parent_window.menuBar()
+        menubar = self.parent_window.menuBar()
+        assert menubar is not None
+        self.menubar = menubar
         self.menubar.clear()
 
         # Apply menu bar styling
@@ -93,6 +96,12 @@ class MenuManager:
         self.parent_window.menu_registry = MenuRegistry(self.parent_window)
 
         return self.menubar
+
+    @staticmethod
+    def _add_menu(parent: QMenuBar | QMenu, title: str) -> QMenu:
+        menu = QMenu(title, parent)
+        parent.addMenu(menu)
+        return menu
 
     def _apply_menubar_styling(self):
         """Apply consistent styling to the menu bar."""
@@ -166,7 +175,7 @@ class MenuManager:
 
     def _create_file_menu(self, window_type: str):
         """Create the File menu with standard actions."""
-        self.file_menu = self.menubar.addMenu(tr("Menu.FILE"))
+        self.file_menu = self._add_menu(self.menubar, tr("Menu.FILE"))
 
         if window_type == "main":
             # New actions for main window
@@ -179,7 +188,7 @@ class MenuManager:
             self.file_menu.addAction(new_action)
 
             # Recent files submenu
-            recent_menu = self.file_menu.addMenu(tr("MenuLabels.RECENT_FILES"))
+            recent_menu = self._add_menu(self.file_menu, tr("MenuLabels.RECENT_FILES"))
             self._populate_recent_files_menu(recent_menu)
 
             self.file_menu.addSeparator()
@@ -261,7 +270,7 @@ class MenuManager:
 
     def _create_edit_menu(self):
         """Create the Edit menu with standard actions."""
-        self.edit_menu = self.menubar.addMenu(tr("Menu.EDIT"))
+        self.edit_menu = self._add_menu(self.menubar, tr("Menu.EDIT"))
 
         # Standard edit actions
         undo_action = self._create_action(
@@ -339,7 +348,7 @@ class MenuManager:
 
     def _create_view_menu(self):
         """Create the View menu with standard actions."""
-        self.view_menu = self.menubar.addMenu(tr("Menu.VIEW"))
+        self.view_menu = self._add_menu(self.menubar, tr("Menu.VIEW"))
 
         # Zoom actions
         zoom_in_action = self._create_action(
@@ -369,7 +378,7 @@ class MenuManager:
         self.view_menu.addSeparator()
 
         # Theme submenu
-        theme_menu = self.view_menu.addMenu(tr("MenuLabels.THEME"))
+        theme_menu = self._add_menu(self.view_menu, tr("MenuLabels.THEME"))
 
         # Theme actions with radio button behavior
         theme_group = QActionGroup(self.parent_window)
@@ -458,7 +467,7 @@ class MenuManager:
 
     def _create_tools_menu(self):
         """Create the Tools menu with standard actions."""
-        self.tools_menu = self.menubar.addMenu(tr("Menu.TOOLS"))
+        self.tools_menu = self._add_menu(self.menubar, tr("Menu.TOOLS"))
 
         # Tool-specific actions (to be customized by individual tools)
         options_action = self._create_action(
@@ -501,7 +510,7 @@ class MenuManager:
 
     def _create_help_menu(self):
         """Create the Help menu with standard actions."""
-        self.help_menu = self.menubar.addMenu(tr("Menu.HELP"))
+        self.help_menu = self._add_menu(self.menubar, tr("Menu.HELP"))
 
         # Documentation actions
         user_guide_action = self._create_action(
@@ -577,9 +586,9 @@ class MenuManager:
         text: str,
         shortcut: str,
         tooltip: str,
-        callback: Optional[Callable] = None,
+        callback: Callable | None = None,
         checkable: bool = False,
-        action_id: Optional[str] = None,
+        action_id: str | None = None,
     ) -> QAction:
         """Create a standardized menu action."""
         action = QAction(text, self.parent_window)
@@ -616,8 +625,7 @@ class MenuManager:
                 return callback()
             return self._default_action(action_name)
 
-        invoke.command_name = action_name
-        return invoke
+        return _MenuCallback(action_name, invoke)
 
     def _default_action(self, action_name: str):
         """Default action handler for unimplemented features."""
@@ -700,14 +708,7 @@ class MenuManager:
         """Change the application theme."""
         self.settings.setValue("theme", theme_name)
 
-        if theme_name == "dark":
-            from gui.themes import ThemeType
-
-            ThemeManager.set_theme(ThemeType.DARK)
-        else:
-            from gui.themes import ThemeType
-
-            ThemeManager.set_theme(ThemeType.LIGHT)
+        ThemeManager.set_theme(theme_name)
 
         # Reapply menu styling
         self._apply_menubar_styling()
@@ -721,11 +722,8 @@ class MenuManager:
 
     def _toggle_always_on_top(self):
         """Toggle always on top mode."""
-        flags = self.parent_window.windowFlags()
-        if flags & Qt.WindowStaysOnTopHint:
-            self.parent_window.setWindowFlags(flags & ~Qt.WindowStaysOnTopHint)
-        else:
-            self.parent_window.setWindowFlags(flags | Qt.WindowStaysOnTopHint)
+        enabled = bool(self.parent_window.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+        self.parent_window.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, not enabled)
         self.parent_window.show()
 
     def _show_font_picker(self):
@@ -736,6 +734,7 @@ class MenuManager:
             dialog = FontPickerDialog(self.parent_window)
             dialog.exec_()
         except Exception as exc:
+            logging.getLogger(__name__).exception("Show font picker failed")
             QMessageBox.warning(self.parent_window, "Font Picker", str(exc))
 
     def _show_directory_picker(self):
@@ -749,10 +748,11 @@ class MenuManager:
             if hasattr(self.parent_window, "_uap_browse_root"):
                 current = str(self.parent_window._uap_browse_root)
             dialog = DirectoryPickerDialog(
-                self.parent_window, current_directory=current
+                parent=self.parent_window, current_directory=current
             )
             dialog.exec_()
         except Exception as exc:
+            logging.getLogger(__name__).exception("Show directory picker failed")
             QMessageBox.warning(self.parent_window, "Directory Picker", str(exc))
 
     def _show_log_viewer(self):
@@ -804,7 +804,7 @@ class MenuManager:
     def _show_about_dialog(self):
         """Show the about dialog."""
         about_dialog = AboutDialog(self.parent_window)
-        about_dialog.setAttribute(Qt.WA_DeleteOnClose)
+        about_dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         about_dialog.show()
 
     def _save_window_state(self):
@@ -876,6 +876,7 @@ class LogViewerDialog(QDialog):
                 # Scroll to bottom
                 self.log_text.moveCursor(self.log_text.textCursor().End)
             except Exception as e:
+                logging.getLogger(__name__).exception("Load logs failed")
                 self.log_text.setPlainText(f"Error loading log file: {e}")
         else:
             self.log_text.setPlainText("No log file found.")
@@ -898,7 +899,7 @@ class HelpDialog(QDialog):
         help_text.setHtml(
             """
         <h3>Getting Started</h3>
-        <p>Welcome to Richard's File Utilities! This comprehensive toolkit provides
+        <p>Welcome to coreinator! This comprehensive toolkit provides
         various file management, analysis, and security tools.</p>
 
         <h3>Menu Overview</h3>
@@ -1030,7 +1031,7 @@ class SystemInfoDialog(QDialog):
 
         <h3>Application</h3>
         <table border="1" cellpadding="5">
-        <tr><td><b>Name:</b></td><td>Richard's File Utilities</td></tr>
+        <tr><td><b>Name:</b></td><td>coreinator</td></tr>
         <tr><td><b>Version:</b></td><td>2.0.0</td></tr>
         <tr><td><b>Qt Version:</b></td><td>{PyQt5.QtCore.QT_VERSION_STR}</td></tr>
         <tr><td><b>PyQt Version:</b></td><td>{PyQt5.QtCore.PYQT_VERSION_STR}</td></tr>
@@ -1080,7 +1081,7 @@ class AboutDialog(QDialog):
         except ImportError:
             APP_VERSION = "unknown"
 
-        tool_name = "Richard's File Utilities"
+        tool_name = "coreinator"
         if parent is not None and hasattr(parent, "windowTitle"):
             t = parent.windowTitle()
             if t:
@@ -1090,6 +1091,7 @@ class AboutDialog(QDialog):
         <h2>{tool_name}</h2>
         <table cellpadding="4">
         <tr><td><b>Version:</b></td><td>{APP_VERSION}</td></tr>
+        <tr><td><b>License:</b></td><td>GPL-3.0-only</td></tr>
         <tr><td><b>Python:</b></td><td>{_sys.version}</td></tr>
         <tr><td><b>Qt:</b></td><td>{_qtcore.QT_VERSION_STR}</td></tr>
         <tr><td><b>PyQt5:</b></td><td>{_qtcore.PYQT_VERSION_STR}</td></tr>
@@ -1098,7 +1100,7 @@ class AboutDialog(QDialog):
 
         about_text = QLabel()
         about_text.setWordWrap(True)
-        about_text.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        about_text.setAlignment(Qt.Alignment(Qt.AlignmentFlag.AlignLeft) | Qt.AlignmentFlag.AlignTop)
         about_text.setText(about_html)
         layout.addWidget(about_text)
 

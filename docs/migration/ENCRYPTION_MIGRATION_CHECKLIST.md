@@ -111,7 +111,7 @@
 
 ### Optional Manual Testing
 
-1. Launch RFU application
+1. Launch Core-inator application
 2. Navigate to Security tools
 3. Open Encrypt/Decrypt tool
 4. Test file selection

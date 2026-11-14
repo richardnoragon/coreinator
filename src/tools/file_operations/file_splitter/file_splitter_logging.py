@@ -9,7 +9,6 @@ and performance monitoring.
 import logging
 import logging.handlers
 import os
-from typing import Optional
 
 
 class FileSplitterLogger:
@@ -24,7 +23,7 @@ class FileSplitterLogger:
         self,
         name: str = "file_splitter",
         level: str = "INFO",
-        log_dir: Optional[str] = None,
+        log_dir: str | None = None,
     ):
         """
         Initialize file splitter logger.
@@ -97,7 +96,7 @@ class FileSplitterLogger:
 def get_file_splitter_logger(
     name: str = "file_splitter",
     level: str = "INFO",
-    log_dir: Optional[str] = None,
+    log_dir: str | None = None,
 ) -> logging.Logger:
     """
     Get configured logger for file splitter operations.

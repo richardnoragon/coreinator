@@ -56,7 +56,7 @@ from src.tools.security.encryption.en_and_decrypt import (
 #### src/tools/security/**init**.py
 
 ```python
-"""Richard's File Utilities - Security Tools"""
+"""Core-inator - Security Tools"""
 
 # Available modules:
 # - encryption.en_and_decrypt: File encryption and decryption

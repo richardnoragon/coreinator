@@ -6,7 +6,7 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 
 from ....core.monitor_base import MonitorBase
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class LinuxBatteryMonitor(MonitorBase):
@@ -165,7 +165,7 @@ class LinuxBatteryMonitor(MonitorBase):
             Dict containing battery data or None if error
         """
         try:
-            battery_data = {
+            battery_data: Dict[str, Any] = {
                 "device_id": device,
                 "name": device,
                 "source": "sysfs",
@@ -326,7 +326,7 @@ class LinuxBatteryMonitor(MonitorBase):
             Dict containing power supply data or None if error
         """
         try:
-            supply_data = {
+            supply_data: Dict[str, Any] = {
                 "device_id": device,
                 "name": device,
                 "source": "sysfs",
@@ -417,7 +417,7 @@ class LinuxBatteryMonitor(MonitorBase):
             if result.returncode != 0:
                 return None
 
-            battery_data = {"device_path": device_path, "source": "upower"}
+            battery_data: Dict[str, Any] = {"device_path": device_path, "source": "upower"}
 
             # Parse upower output
             for line in result.stdout.split("\n"):
@@ -518,7 +518,7 @@ class LinuxBatteryMonitor(MonitorBase):
             Dict containing battery data or None if error
         """
         try:
-            battery_data = {
+            battery_data: Dict[str, Any] = {
                 "device_id": battery_name,
                 "name": battery_name,
                 "source": "acpi",
@@ -762,7 +762,7 @@ class LinuxBatteryMonitor(MonitorBase):
             Dict containing system power data
         """
         try:
-            power_info = {}
+            power_info: Dict[str, Any] = {}
 
             # Check for AC adapter status
             ac_online = False
@@ -844,7 +844,7 @@ class LinuxBatteryMonitor(MonitorBase):
             Dict containing comprehensive battery monitoring data
         """
         try:
-            data = {
+            data: Dict[str, Any] = {
                 "timestamp": datetime.now().isoformat(),
                 "platform": "linux",
                 "batteries": [],

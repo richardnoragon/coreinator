@@ -21,8 +21,9 @@ Edge cases handled
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Optional
+from typing import Any
 
 from src.database.database_manager import DatabaseManager, get_database_manager
 
@@ -60,7 +61,7 @@ def _deserialize(raw: str, value_type: str) -> Any:
         if value_type == "float":
             return float(raw)
         return raw
-    except Exception:
+    except (ValueError, TypeError, AttributeError):
         # Fallback to raw on type conversion error
         return raw
 
@@ -75,7 +76,7 @@ class PreferenceKey:
 class PreferencesStore:
     """Database-backed preference CRUD with batch helpers."""
 
-    def __init__(self, db: Optional[DatabaseManager] = None) -> None:
+    def __init__(self, db: DatabaseManager | None = None) -> None:
         self.db = db or get_database_manager()
 
     # ------------------------- Read APIs -------------------------
@@ -96,7 +97,7 @@ class PreferencesStore:
             return default
         return _deserialize(rows[0]["value"], rows[0]["value_type"])
 
-    def get_category(self, user_id: str, category: str) -> Dict[str, Any]:
+    def get_category(self, user_id: str, category: str) -> dict[str, Any]:
         # Use a placeholder key to reuse namespace validation
         self._validate_ns(user_id, category, "k")
         rows = self.db.execute_query(
@@ -133,7 +134,7 @@ class PreferencesStore:
         key: str,
         value: Any,
         *,
-        value_type: Optional[str] = None,
+        value_type: str | None = None,
         is_encrypted: bool = False,
     ) -> None:
         self._validate_ns(user_id, category, key)
@@ -161,7 +162,7 @@ class PreferencesStore:
         self,
         user_id: str,
         category: str,
-        values: Dict[str, Any],
+        values: dict[str, Any],
     ) -> int:
         self._validate_ns(user_id, category, "k")
         params = []
@@ -223,4 +224,4 @@ class PreferencesStore:
             raise ValueError("key must be a non-empty string")
 
 
-__all__ = ["PreferencesStore", "PreferenceKey"]
+__all__ = ["PreferenceKey", "PreferencesStore"]

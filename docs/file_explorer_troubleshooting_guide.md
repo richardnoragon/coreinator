@@ -1,8 +1,8 @@
-# RFU Multi-Pane File Explorer - Troubleshooting Guide
+# Core-inator Multi-Pane File Explorer - Troubleshooting Guide
 
 ## Overview
 
-This comprehensive troubleshooting guide helps users and developers diagnose and resolve issues with the RFU Multi-Pane File Explorer. The guide covers common problems, diagnostic procedures, and step-by-step solutions.
+This comprehensive troubleshooting guide helps users and developers diagnose and resolve issues with the Core-inator Multi-Pane File Explorer. The guide covers common problems, diagnostic procedures, and step-by-step solutions.
 
 ## Table of Contents
 
@@ -773,7 +773,7 @@ tar -xzf rfu_backup.tar.gz
 #!/bin/bash
 python scripts/health_check.py
 if [ $? -ne 0 ]; then
-    echo "Health check failed" | mail -s "RFU Explorer Alert" admin@example.com
+    echo "Health check failed" | mail -s "Core-inator Explorer Alert" admin@example.com
 fi
 ```
 
@@ -820,4 +820,4 @@ When reporting issues, include:
 
 ---
 
-*This troubleshooting guide is part of the RFU Multi-Pane File Explorer documentation suite. For additional support, consult the User Guide and API Documentation.*
+*This troubleshooting guide is part of the Core-inator Multi-Pane File Explorer documentation suite. For additional support, consult the User Guide and API Documentation.*

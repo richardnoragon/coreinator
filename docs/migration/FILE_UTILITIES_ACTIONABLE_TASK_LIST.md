@@ -46,13 +46,13 @@ The [`file_utilities_1`](file_utilities_1/) module has achieved significant succ
 ### 1.1 Critical Integration Updates
 **Priority: Critical | Estimated Time: 2-4 hours | Dependencies: None**
 
-#### Task 1.1.1: Update RFU Hub Integration for Empty Folders
+#### Task 1.1.1: Update Core-inator Hub Integration for Empty Folders
 **Priority: Critical | Time: 30 minutes**
 - **Action**: Update [`rfuhub.py`](rfuhub.py:479) import statement for empty folders utility
 - **Current State**: `from empty_folders import EmptyFoldersGUI`
 - **Required Change**: `from file_utilities_1.empty_folders import EmptyFoldersWindow`
 - **Impact**: Fixes broken integration in main application
-- **Success Criteria**: Empty folders utility launches successfully from RFU Hub
+- **Success Criteria**: Empty folders utility launches successfully from Core-inator Hub
 
 #### Task 1.1.2: Update Test Suite Import Paths
 **Priority: High | Time: 45 minutes**
@@ -139,13 +139,13 @@ The [`file_utilities_1`](file_utilities_1/) module has achieved significant succ
 ### 2.2 Main Application Integration
 **Priority: Medium | Estimated Time: 4-6 hours | Dependencies: 2.1 Complete**
 
-#### Task 2.2.1: Enhanced RFU Hub Integration
+#### Task 2.2.1: Enhanced Core-inator Hub Integration
 **Priority: Medium | Time: 2 hours**
-- **Action**: Improve integration with main RFU Hub application
+- **Action**: Improve integration with main Core-inator Hub application
 - **Scope**: Better menu organization, status reporting, progress indicators
 - **Implementation**: Update [`rfuhub.py`](rfuhub.py) integration methods
 - **Impact**: More professional and integrated user experience
-- **Success Criteria**: File utilities feel like native part of RFU Hub
+- **Success Criteria**: File utilities feel like native part of Core-inator Hub
 
 #### Task 2.2.2: Context Menu Integration
 **Priority: Medium | Time: 2 hours**

@@ -3,27 +3,30 @@ PDF Text Extraction Module - Migrated Version
 Integrated with main project architecture using BaseWindow.
 Phase 3.1 of PDF utilities integration.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
-import sys
+import logging
 import os
+import sys
 from pathlib import Path
-from typing import Optional
+
+import pdfplumber
 from PyQt5.QtWidgets import (
+    QApplication,
     QFileDialog,
     QMessageBox,
-    QApplication,
+    QStatusBar,
 )
-import pdfplumber
 
 from src.gui.components.loading_indicator import LoadingIndicator
+from src.rfu.localization import bind_literal as _ui_bind
 
 # Add parent directory to path for main project imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from gui.common.base_window import BaseWindow
-from core.logging_manager import LogManager
-from config_manager import ConfigManager
+from src.config.config_manager import ConfigManager
+from src.gui.common.base_window import BaseWindow
+from src.log_manager import LogManager
+
+logger = logging.getLogger(__name__)
 
 
 class ExtractTextWindow(BaseWindow):
@@ -34,6 +37,14 @@ class ExtractTextWindow(BaseWindow):
     page selection, format selection, and text processing.
     """
 
+
+    def _status_bar(self) -> QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def __init__(self):
         """Initialize the Extract Text window."""
         # Initialize with UI file
@@ -51,7 +62,7 @@ class ExtractTextWindow(BaseWindow):
         self.config = ConfigManager()
 
         # Initialize state
-        self.current_file: Optional[str] = None
+        self.current_file: str | None = None
         self.extracted_text: str = ""
 
         # Setup UI components
@@ -65,7 +76,7 @@ class ExtractTextWindow(BaseWindow):
         try:
             # Add progress bar to status bar (BaseWindow provides statusBar)
             self.progress_bar = LoadingIndicator(parent=self, message="Working...")
-            self.statusBar().addPermanentWidget(self.progress_bar)
+            self._status_bar().addPermanentWidget(self.progress_bar)
             self.progress_bar.hide()
 
             # Connect signals
@@ -83,9 +94,7 @@ class ExtractTextWindow(BaseWindow):
             self.logger.debug("UI components setup completed")
 
         except Exception as e:
-            self.logger.error(
-                f"Error setting up UI components: {e}", exc_info=True
-            )
+            self.logger.exception('Error setting up UI components')
             QMessageBox.critical(
                 self, "Setup Error", f"Failed to setup UI components: {e}"
             )
@@ -94,7 +103,7 @@ class ExtractTextWindow(BaseWindow):
         """Load saved settings from configuration."""
         try:
             # Load extract_text specific settings
-            extract_config = self.config.get_module_config("extract_text")
+            extract_config = self.config.get_section("extract_text")
 
             # Set default format if available
             default_format = extract_config.get("default_format", "txt")
@@ -121,7 +130,7 @@ class ExtractTextWindow(BaseWindow):
             self.logger.debug("Settings loaded successfully")
 
         except Exception as e:
-            self.logger.warning(f"Error loading settings: {e}")
+            self.logger.warning(f"Error loading settings: {e}", exc_info=True)
             # Use defaults
             self.last_directory = str(Path.home())
 
@@ -149,7 +158,7 @@ class ExtractTextWindow(BaseWindow):
                 )
 
             # Save settings
-            self.config.set_module_config("extract_text", settings)
+            self.config.set_section("extract_text", settings)
 
             # Save last directory
             if hasattr(self, "last_directory"):
@@ -160,7 +169,7 @@ class ExtractTextWindow(BaseWindow):
             self.logger.debug("Settings saved successfully")
 
         except Exception as e:
-            self.logger.warning(f"Error saving settings: {e}")
+            self.logger.warning(f"Error saving settings: {e}", exc_info=True)
 
     def browse_file(self):
         """Browse for PDF file to extract text from."""
@@ -193,7 +202,7 @@ class ExtractTextWindow(BaseWindow):
                 self._save_settings()
 
         except Exception as e:
-            self.logger.error(f"Error browsing file: {e}", exc_info=True)
+            self.logger.exception('Error browsing file')
             QMessageBox.critical(
                 self, "File Selection Error", f"Error selecting file: {e}"
             )
@@ -252,9 +261,7 @@ class ExtractTextWindow(BaseWindow):
                 self.logger.warning("Text extraction failed")
 
         except Exception as e:
-            self.logger.error(
-                f"Error in extract operation: {e}", exc_info=True
-            )
+            self.logger.exception('Error in extract operation')
             QMessageBox.critical(
                 self, "Extraction Error", f"Error during text extraction: {e}"
             )
@@ -268,7 +275,7 @@ class ExtractTextWindow(BaseWindow):
         pages_text: str = "",
         include_page_numbers: bool = True,
         preserve_layout: bool = False,
-    ) -> Optional[str]:
+    ) -> str | None:
         """
         Extract text from PDF file.
 
@@ -352,9 +359,7 @@ class ExtractTextWindow(BaseWindow):
                         QApplication.processEvents()
 
                     except Exception as e:
-                        self.logger.error(
-                            f"Error extracting text from page {page_num + 1}: {e}"
-                        )
+                        self.logger.exception(f'Error extracting text from page {page_num + 1}')
                         QMessageBox.warning(
                             self,
                             "Page Extraction Warning",
@@ -377,13 +382,13 @@ class ExtractTextWindow(BaseWindow):
                 return extracted_text
 
         except Exception as e:
-            self.logger.error(f"Error opening PDF: {e}", exc_info=True)
+            self.logger.exception('Error opening PDF')
             QMessageBox.critical(self, "PDF Error", f"Error opening PDF: {e}")
             return None
 
     def _parse_page_range(
         self, pages_text: str, total_pages: int
-    ) -> Optional[list]:
+    ) -> list | None:
         """
         Parse page range specification.
 
@@ -398,7 +403,7 @@ class ExtractTextWindow(BaseWindow):
             return list(range(total_pages))
 
         try:
-            page_list = []
+            page_list: list[int] = []
             for part in pages_text.split(","):
                 part = part.strip()
                 if "-" in part:
@@ -427,7 +432,7 @@ class ExtractTextWindow(BaseWindow):
             )
             return page_list
 
-        except ValueError as e:
+        except ValueError:
             self.logger.error(f"Invalid page range format: {pages_text}")
             QMessageBox.critical(
                 self,
@@ -492,10 +497,14 @@ class ExtractTextWindow(BaseWindow):
                     )
 
                     # Add to recent files
-                    self.config.add_recent_file(filename)
+                    # ConfigManager has no recent-files API; only record when
+                    # a manager providing one is configured.
+                    add_recent_file = getattr(self.config, "add_recent_file", None)
+                    if callable(add_recent_file):
+                        add_recent_file(filename)
 
                 except Exception as e:
-                    self.logger.error(f"Error saving text: {e}", exc_info=True)
+                    self.logger.exception('Error saving text')
                     QMessageBox.critical(
                         self, "Save Error", f"Error saving text: {e}"
                     )
@@ -504,7 +513,7 @@ class ExtractTextWindow(BaseWindow):
                     self.progress_bar.stop()
 
         except Exception as e:
-            self.logger.error(f"Error in save operation: {e}", exc_info=True)
+            self.logger.exception('Error in save operation')
             QMessageBox.critical(
                 self, "Save Operation Error", f"Error in save operation: {e}"
             )
@@ -516,8 +525,8 @@ class ExtractTextWindow(BaseWindow):
             self._save_settings()
             self.logger.info("Extract Text window closing")
             event.accept()
-        except Exception as e:
-            self.logger.error(f"Error during window close: {e}")
+        except Exception:
+            self.logger.exception('Error during window close')
             event.accept()
 
 
@@ -529,6 +538,7 @@ def main():
         window.show()
         sys.exit(app.exec_())
     except Exception as e:
+        logger.exception("Application failed to start")
         print(f"Application failed to start: {e}")
         sys.exit(1)
 

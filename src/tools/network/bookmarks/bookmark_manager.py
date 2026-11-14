@@ -9,43 +9,35 @@ A comprehensive bookmark management tool that supports:
 - Tag-based organization
 - Cross-platform storage with SQLite
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
 import csv
 import html
 import json
 import logging
-import os
 import re
 import sqlite3
 import sys
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 from urllib.parse import urlparse
+
+from src.core.clock import local_now
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 # Import centralized logging manager
 try:
-    from src.core.log_manager import LogManager
+    from src.log_manager import LogManager
 
     LOGGING_AVAILABLE = True
 except ImportError:
     LOGGING_AVAILABLE = False
 
 try:
-    from PyQt5.QtCore import QDate, Qt, QThread, QTimer, pyqtSignal
-    from PyQt5.QtGui import (
-        QFont,
-        QIcon,
-        QPixmap,
-        QStandardItem,
-        QStandardItemModel,
-    )
+    from PyQt5.QtCore import Qt
     from PyQt5.QtWidgets import (
         QApplication,
-        QCheckBox,
         QComboBox,
-        QDateEdit,
         QDialog,
         QDialogButtonBox,
         QFileDialog,
@@ -54,27 +46,17 @@ try:
         QGroupBox,
         QHBoxLayout,
         QHeaderView,
-        QInputDialog,
         QLabel,
         QLineEdit,
         QListWidget,
-        QListWidgetItem,
         QMainWindow,
-        QMenu,
         QMessageBox,
-        QProgressBar,
         QPushButton,
-        QScrollArea,
-        QSpinBox,
         QSplitter,
         QStatusBar,
         QTableWidget,
         QTableWidgetItem,
-        QTabWidget,
         QTextEdit,
-        QToolBar,
-        QTreeWidget,
-        QTreeWidgetItem,
         QVBoxLayout,
         QWidget,
     )
@@ -82,21 +64,22 @@ except ImportError as e:
     print(f"PyQt5 import error: {e}")
     sys.exit(1)
 
-# Import StandardWindow for menu integration
+logger = logging.getLogger(__name__)
+
+# Shared GUI components (fall back to plain Qt widgets for standalone execution)
 try:
     from src.gui.components.buttons import PrimaryButton, SecondaryButton
     from src.gui.components.inputs import TextInput
-    from src.gui.standard_window import StandardWindow
+
+    COMPONENTS_AVAILABLE = True
 except ImportError:
-    # Fallback for standalone execution
-    PrimaryButton = SecondaryButton = TextInput = None
-    StandardWindow = QMainWindow
+    COMPONENTS_AVAILABLE = False
 
 
 class BookmarkModel:
     """Data model for bookmark storage and management"""
 
-    def __init__(self, db_path: str = None):
+    def __init__(self, db_path: str | None = None):
         """Initialize bookmark model with SQLite database"""
         # Initialize logging
         if LOGGING_AVAILABLE:
@@ -118,7 +101,7 @@ class BookmarkModel:
             # Use application data directory
             app_data = Path.home() / ".rfu_bookmarks"
             app_data.mkdir(exist_ok=True)
-            db_path = app_data / "bookmarks.db"
+            db_path = str(app_data / "bookmarks.db")
 
         self.db_path = str(db_path)
         self.logger.info(f"Initializing bookmark database at: {self.db_path}")
@@ -243,7 +226,7 @@ class BookmarkModel:
 
         except Exception as e:
             error_msg = f"URL validation error for '{original_url}': {e}"
-            self.logger.error(error_msg)
+            self.logger.exception(error_msg)
             return False, error_msg
 
     def add_bookmark(
@@ -280,7 +263,7 @@ class BookmarkModel:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
 
-            current_time = datetime.now().isoformat()
+            current_time = local_now().isoformat()
             cursor.execute(
                 """
                 INSERT INTO bookmarks (title, url, description, tags,
@@ -314,7 +297,7 @@ class BookmarkModel:
             return False, error_msg
         except Exception as e:
             error_msg = f"Unexpected error adding bookmark: {e}"
-            self.logger.critical(error_msg)
+            self.logger.critical(error_msg, exc_info=True)
             self.logger.critical(f"Bookmark details: title='{title}', url='{url}'")
             return False, error_msg
 
@@ -332,7 +315,7 @@ class BookmarkModel:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
 
-            current_time = datetime.now().isoformat()
+            current_time = local_now().isoformat()
             cursor.execute(
                 """
                 UPDATE bookmarks
@@ -360,7 +343,7 @@ class BookmarkModel:
             return False
         except Exception as e:
             error_msg = f"Unexpected error updating bookmark ID {bookmark_id}: {e}"
-            self.logger.critical(error_msg)
+            self.logger.critical(error_msg, exc_info=True)
             return False
 
     def delete_bookmark(self, bookmark_id: int) -> bool:
@@ -381,10 +364,10 @@ class BookmarkModel:
             return False
         except Exception as e:
             error_msg = f"Unexpected error deleting bookmark ID {bookmark_id}: {e}"
-            self.logger.critical(error_msg)
+            self.logger.critical(error_msg, exc_info=True)
             return False
 
-    def get_all_bookmarks(self) -> List[Dict]:
+    def get_all_bookmarks(self) -> list[dict]:
         """Get all bookmarks"""
         try:
             conn = sqlite3.connect(self.db_path)
@@ -423,10 +406,10 @@ class BookmarkModel:
             return []
         except Exception as e:
             error_msg = f"Unexpected error getting bookmarks: {e}"
-            self.logger.critical(error_msg)
+            self.logger.critical(error_msg, exc_info=True)
             return []
 
-    def search_bookmarks(self, query: str, field: str = "all") -> List[Dict]:
+    def search_bookmarks(self, query: str, field: str = "all") -> list[dict]:
         """Search bookmarks by various criteria"""
         try:
             conn = sqlite3.connect(self.db_path)
@@ -482,10 +465,10 @@ class BookmarkModel:
             return []
         except Exception as e:
             error_msg = f"Unexpected error searching bookmarks for '{query}': {e}"
-            self.logger.critical(error_msg)
+            self.logger.critical(error_msg, exc_info=True)
             return []
 
-    def get_all_tags(self) -> List[str]:
+    def get_all_tags(self) -> list[str]:
         """Get all unique tags"""
         try:
             bookmarks = self.get_all_bookmarks()
@@ -494,14 +477,14 @@ class BookmarkModel:
                 if bookmark["tags"]:
                     tags = [tag.strip() for tag in bookmark["tags"].split(",")]
                     all_tags.update(tags)
-            return sorted(list(all_tags))
-        except Exception as e:
+            return sorted(all_tags)
+        except Exception:
             # Get logger from static context - using module-level logger
             logger = logging.getLogger("BookmarkModel")
-            logger.error(f"Error getting tags: {e}")
+            logger.exception('Error getting tags')
             return []
 
-    def get_all_folders(self) -> List[str]:
+    def get_all_folders(self) -> list[str]:
         """Get all unique folders"""
         try:
             bookmarks = self.get_all_bookmarks()
@@ -509,12 +492,12 @@ class BookmarkModel:
             for bookmark in bookmarks:
                 if bookmark["folder"]:
                     folders.add(bookmark["folder"])
-            return sorted(list(folders))
-        except Exception as e:
-            self.logger.error(f"Error getting folders: {e}")
+            return sorted(folders)
+        except Exception:
+            self.logger.exception('Error getting folders')
             return []
 
-    def get_tags_and_folders(self) -> Tuple[List[str], List[str]]:
+    def get_tags_and_folders(self) -> tuple[list[str], list[str]]:
         """Get all unique tags and folders in a single database call"""
         try:
             bookmarks = self.get_all_bookmarks()
@@ -529,8 +512,8 @@ class BookmarkModel:
                     folders.add(bookmark["folder"])
 
             return sorted(all_tags), sorted(folders)
-        except Exception as e:
-            self.logger.error(f"Error getting tags and folders: {e}")
+        except Exception:
+            self.logger.exception('Error getting tags and folders')
             return [], []
 
 
@@ -538,7 +521,7 @@ class BookmarkImporter:
     """Handle bookmark import from various formats"""
 
     @staticmethod
-    def import_from_html(file_path: str) -> List[Dict]:
+    def import_from_html(file_path: str) -> list[dict]:
         """Import bookmarks from HTML file (browser export)"""
         bookmarks = []
         try:
@@ -575,15 +558,15 @@ class BookmarkImporter:
                         }
                     )
 
-        except Exception as e:
+        except (OSError, UnicodeError) as e:
             print(f"Error importing HTML bookmarks: {e}")
 
         return bookmarks
 
     @staticmethod
-    def import_from_json(file_path: str) -> List[Dict]:
+    def import_from_json(file_path: str) -> list[dict]:
         """Import bookmarks from JSON file"""
-        bookmarks = []
+        bookmarks: list[dict] = []
         try:
             with open(file_path, "r", encoding="utf-8") as file:
                 data = json.load(file)
@@ -591,12 +574,14 @@ class BookmarkImporter:
             BookmarkImporter._process_json_data(data, bookmarks)
 
         except Exception as e:
+            # Arbitrary JSON structures can fail in many ways; report and keep partial results
+            logger.debug("JSON bookmark import failed", exc_info=True)
             print(f"Error importing JSON bookmarks: {e}")
 
         return bookmarks
 
     @staticmethod
-    def _process_json_data(data: Any, bookmarks: List[Dict]) -> None:
+    def _process_json_data(data: Any, bookmarks: list[dict]) -> None:
         """Process JSON data and extract bookmarks"""
         if isinstance(data, list):
             BookmarkImporter._process_json_list(data, bookmarks)
@@ -604,7 +589,7 @@ class BookmarkImporter:
             BookmarkImporter._extract_bookmarks_recursive(data, bookmarks)
 
     @staticmethod
-    def _process_json_list(data: List[Dict], bookmarks: List[Dict]) -> None:
+    def _process_json_list(data: list[dict], bookmarks: list[dict]) -> None:
         """Process JSON list format bookmarks"""
         for item in data:
             if BookmarkImporter._is_valid_bookmark_item(item):
@@ -613,7 +598,7 @@ class BookmarkImporter:
 
     @staticmethod
     def _extract_bookmarks_recursive(
-        obj: Any, bookmarks: List[Dict], folder: str = "Imported"
+        obj: Any, bookmarks: list[dict], folder: str = "Imported"
     ) -> None:
         """Recursively extract bookmarks from nested JSON structure"""
         if isinstance(obj, dict):
@@ -631,12 +616,12 @@ class BookmarkImporter:
                 BookmarkImporter._extract_bookmarks_recursive(item, bookmarks, folder)
 
     @staticmethod
-    def _is_valid_bookmark_item(item: Dict) -> bool:
+    def _is_valid_bookmark_item(item: dict) -> bool:
         """Check if item contains required bookmark fields"""
         return "url" in item and "title" in item
 
     @staticmethod
-    def _create_bookmark_from_item(item: Dict, default_folder: str) -> Dict:
+    def _create_bookmark_from_item(item: dict, default_folder: str) -> dict:
         """Create standardized bookmark dictionary from item"""
         return {
             "title": item.get("title", ""),
@@ -647,7 +632,7 @@ class BookmarkImporter:
         }
 
     @staticmethod
-    def import_from_csv(file_path: str) -> List[Dict]:
+    def import_from_csv(file_path: str) -> list[dict]:
         """Import bookmarks from CSV file"""
         bookmarks = []
         try:
@@ -665,7 +650,7 @@ class BookmarkImporter:
                             "folder": row.get("folder", row.get("Folder", "Imported")),
                         }
                     )
-        except Exception as e:
+        except (OSError, UnicodeError, csv.Error) as e:
             print(f"Error importing CSV bookmarks: {e}")
 
         return bookmarks
@@ -675,7 +660,7 @@ class BookmarkExporter:
     """Handle bookmark export to various formats"""
 
     @staticmethod
-    def export_to_html(bookmarks: List[Dict], file_path: str) -> bool:
+    def export_to_html(bookmarks: list[dict], file_path: str) -> bool:
         """Export bookmarks to HTML format"""
         try:
             with open(file_path, "w", encoding="utf-8") as file:
@@ -688,7 +673,7 @@ class BookmarkExporter:
                 file.write("<DL><p>\n")
 
                 # Group by folder
-                folders = {}
+                folders: dict[str, list[dict]] = {}
                 for bookmark in bookmarks:
                     folder = bookmark.get("folder", "Default")
                     if folder not in folders:
@@ -711,35 +696,35 @@ class BookmarkExporter:
                 file.write("</DL><p>\n")
 
             return True
-        except (IOError, OSError) as e:
+        except OSError as e:
             print(f"File operation error exporting to HTML: {e}")
             return False
         except UnicodeError as e:
             print(f"Encoding error exporting to HTML: {e}")
             return False
-        except Exception as e:
+        except (KeyError, TypeError, AttributeError) as e:
             print(f"Unexpected error exporting to HTML: {e}")
             return False
 
     @staticmethod
-    def export_to_json(bookmarks: List[Dict], file_path: str) -> bool:
+    def export_to_json(bookmarks: list[dict], file_path: str) -> bool:
         """Export bookmarks to JSON format"""
         try:
             with open(file_path, "w", encoding="utf-8") as file:
                 json.dump(bookmarks, file, indent=2, ensure_ascii=False)
             return True
-        except (IOError, OSError) as e:
+        except OSError as e:
             print(f"File operation error exporting to JSON: {e}")
             return False
         except (TypeError, ValueError) as e:
             print(f"JSON serialization error: {e}")
             return False
-        except Exception as e:
+        except RecursionError as e:
             print(f"Unexpected error exporting to JSON: {e}")
             return False
 
     @staticmethod
-    def export_to_csv(bookmarks: List[Dict], file_path: str) -> bool:
+    def export_to_csv(bookmarks: list[dict], file_path: str) -> bool:
         """Export bookmarks to CSV format"""
         try:
             with open(file_path, "w", newline="", encoding="utf-8") as file:
@@ -756,7 +741,7 @@ class BookmarkExporter:
                 for bookmark in bookmarks:
                     writer.writerow(bookmark)
             return True
-        except Exception as e:
+        except (OSError, UnicodeError, ValueError, csv.Error) as e:
             print(f"Error exporting to CSV: {e}")
             return False
 
@@ -781,13 +766,13 @@ class BookmarkDialog(QDialog):
 
         # Title
         form_layout.addWidget(_ui_widget(QLabel, 'Legacy.secd11fd9f6ba3ceb', 'setText'), 0, 0)
-        self.title_edit = TextInput("Title") if TextInput else QLineEdit()
+        self.title_edit = TextInput("Title") if COMPONENTS_AVAILABLE else QLineEdit()
         _ui_bind(self.title_edit, 'setAccessibleName', 'Legacy.s717ab8ff450d4135')
         form_layout.addWidget(self.title_edit, 0, 1)
 
         # URL
         form_layout.addWidget(_ui_widget(QLabel, 'Legacy.s734fd77b36107c77', 'setText'), 1, 0)
-        self.url_edit = TextInput("URL") if TextInput else QLineEdit()
+        self.url_edit = TextInput("URL") if COMPONENTS_AVAILABLE else QLineEdit()
         _ui_bind(self.url_edit, 'setAccessibleName', 'Legacy.s28bff7410f8cb75c')
         form_layout.addWidget(self.url_edit, 1, 1)
 
@@ -800,13 +785,13 @@ class BookmarkDialog(QDialog):
 
         # Tags
         form_layout.addWidget(_ui_widget(QLabel, 'Legacy.s865658f888f2c502', 'setText'), 3, 0)
-        self.tags_edit = TextInput("Tags", "Enter tags separated by commas") if TextInput else QLineEdit()
+        self.tags_edit = TextInput("Tags", "Enter tags separated by commas") if COMPONENTS_AVAILABLE else QLineEdit()
         _ui_bind(self.tags_edit, 'setAccessibleName', 'Legacy.s38f36620e7357493')
         form_layout.addWidget(self.tags_edit, 3, 1)
 
         # Folder
         form_layout.addWidget(_ui_widget(QLabel, 'Legacy.sa6b3283eb666a921', 'setText'), 4, 0)
-        self.folder_edit = TextInput("Folder") if TextInput else QLineEdit()
+        self.folder_edit = TextInput("Folder") if COMPONENTS_AVAILABLE else QLineEdit()
         _ui_bind(self.folder_edit, 'setAccessibleName', 'Legacy.s582666f3e774b171')
         self.folder_edit.setText("Default")
         form_layout.addWidget(self.folder_edit, 4, 1)
@@ -871,6 +856,7 @@ class BookmarkManagerGUI(QMainWindow):
         self.current_bookmarks = []
         self.logger.info("BookmarkManagerGUI initialized successfully")
         self.init_ui()
+        make_central_widget_scrollable(self)
         self.load_bookmarks()
         self._setup_menu_callbacks()
 
@@ -917,7 +903,7 @@ class BookmarkManagerGUI(QMainWindow):
         layout.addWidget(toolbar)
 
         # Create main content area
-        content_splitter = QSplitter(Qt.Horizontal)
+        content_splitter = QSplitter(Qt.Orientation.Horizontal)
         layout.addWidget(content_splitter)
 
         # Left panel - Filters and Categories
@@ -933,28 +919,39 @@ class BookmarkManagerGUI(QMainWindow):
 
         # Create status bar
         if not hasattr(self, "status_bar"):
-            self.status_bar = self.statusBar()
+            status_bar = self.statusBar()
+            if status_bar is None:
+                status_bar = QStatusBar(self)
+                self.setStatusBar(status_bar)
+            self.status_bar: QStatusBar = status_bar
         self.status_bar.showMessage("Ready")
 
     def create_toolbar(self):
         """Create toolbar with main actions"""
         toolbar_widget = QWidget()
-        toolbar_layout = QHBoxLayout(toolbar_widget)
+        # Actions on one row, search on the next: together they do not fit
+        # the 800px default window width.
+        toolbar_rows = QVBoxLayout(toolbar_widget)
+        toolbar_rows.setContentsMargins(0, 0, 0, 0)
+        toolbar_layout = QHBoxLayout()
+        search_layout = QHBoxLayout()
+        toolbar_rows.addLayout(toolbar_layout)
+        toolbar_rows.addLayout(search_layout)
 
         # Add bookmark button
-        add_btn = _ui_widget(PrimaryButton, 'Legacy.s7d02d990babdf216', 'setText') if PrimaryButton else _ui_widget(QPushButton, 'Legacy.s7d02d990babdf216', 'setText')
+        add_btn = _ui_widget(PrimaryButton, 'Legacy.s7d02d990babdf216', 'setText') if COMPONENTS_AVAILABLE else _ui_widget(QPushButton, 'Legacy.s7d02d990babdf216', 'setText')
         _ui_bind(add_btn, 'setAccessibleName', 'Legacy.sb5255f4dadf0e816')
         add_btn.clicked.connect(self.add_bookmark)
         toolbar_layout.addWidget(add_btn)
 
         # Edit bookmark button
-        edit_btn = _ui_widget(SecondaryButton, 'Legacy.s464c4ffd019e1e96', 'setText') if SecondaryButton else _ui_widget(QPushButton, 'Legacy.s464c4ffd019e1e96', 'setText')
+        edit_btn = _ui_widget(SecondaryButton, 'Legacy.s464c4ffd019e1e96', 'setText') if COMPONENTS_AVAILABLE else _ui_widget(QPushButton, 'Legacy.s464c4ffd019e1e96', 'setText')
         _ui_bind(edit_btn, 'setAccessibleName', 'Legacy.s0fbc7a7f4685d957')
         edit_btn.clicked.connect(self.edit_bookmark)
         toolbar_layout.addWidget(edit_btn)
 
         # Delete bookmark button
-        delete_btn = _ui_widget(SecondaryButton, 'Legacy.se2d0a54968ead24e', 'setText') if SecondaryButton else _ui_widget(QPushButton, 'Legacy.se2d0a54968ead24e', 'setText')
+        delete_btn = _ui_widget(SecondaryButton, 'Legacy.se2d0a54968ead24e', 'setText') if COMPONENTS_AVAILABLE else _ui_widget(QPushButton, 'Legacy.se2d0a54968ead24e', 'setText')
         _ui_bind(delete_btn, 'setAccessibleName', 'Legacy.sc49d1ca1d9a41b0d')
         delete_btn.clicked.connect(self.delete_bookmark)
         toolbar_layout.addWidget(delete_btn)
@@ -962,13 +959,13 @@ class BookmarkManagerGUI(QMainWindow):
         toolbar_layout.addWidget(QFrame())  # Separator
 
         # Import button
-        import_btn = _ui_widget(SecondaryButton, 'Legacy.s2cff9baabf56ca00', 'setText') if SecondaryButton else _ui_widget(QPushButton, 'Legacy.s2cff9baabf56ca00', 'setText')
+        import_btn = _ui_widget(SecondaryButton, 'Legacy.s2cff9baabf56ca00', 'setText') if COMPONENTS_AVAILABLE else _ui_widget(QPushButton, 'Legacy.s2cff9baabf56ca00', 'setText')
         _ui_bind(import_btn, 'setAccessibleName', 'Legacy.se39ba79b8f3f9001')
         import_btn.clicked.connect(self.import_bookmarks)
         toolbar_layout.addWidget(import_btn)
 
         # Export button
-        export_btn = _ui_widget(SecondaryButton, 'Legacy.s3664895579f0a7e6', 'setText') if SecondaryButton else _ui_widget(QPushButton, 'Legacy.s3664895579f0a7e6', 'setText')
+        export_btn = _ui_widget(SecondaryButton, 'Legacy.s3664895579f0a7e6', 'setText') if COMPONENTS_AVAILABLE else _ui_widget(QPushButton, 'Legacy.s3664895579f0a7e6', 'setText')
         _ui_bind(export_btn, 'setAccessibleName', 'Legacy.sc4e230961250a02f')
         export_btn.clicked.connect(self.export_bookmarks)
         toolbar_layout.addWidget(export_btn)
@@ -977,12 +974,12 @@ class BookmarkManagerGUI(QMainWindow):
 
         # Search box
         search_label = _ui_widget(QLabel, 'Legacy.sbd689c15b2ca8b8c', 'setText')
-        toolbar_layout.addWidget(search_label)
+        search_layout.addWidget(search_label)
 
-        self.search_box = TextInput("Search", "Search bookmarks...") if TextInput else QLineEdit()
+        self.search_box = TextInput("Search", "Search bookmarks...") if COMPONENTS_AVAILABLE else QLineEdit()
         _ui_bind(self.search_box, 'setAccessibleName', 'Legacy.sf7e62e8448fcc316')
         self.search_box.textChanged.connect(self.search_bookmarks)
-        toolbar_layout.addWidget(self.search_box)
+        search_layout.addWidget(self.search_box, 1)
 
         return toolbar_widget
 
@@ -1046,9 +1043,10 @@ class BookmarkManagerGUI(QMainWindow):
 
         # Configure table
         header = self.bookmark_table.horizontalHeader()
-        header.setStretchLastSection(True)
-        header.setSectionResizeMode(0, QHeaderView.Stretch)  # Title column
-        header.setSectionResizeMode(1, QHeaderView.Stretch)  # URL column
+        if header is not None:
+            header.setStretchLastSection(True)
+            header.setSectionResizeMode(0, QHeaderView.Stretch)  # Title column
+            header.setSectionResizeMode(1, QHeaderView.Stretch)  # URL column
 
         self.bookmark_table.itemDoubleClicked.connect(self.edit_bookmark)
         layout.addWidget(self.bookmark_table)
@@ -1069,7 +1067,7 @@ class BookmarkManagerGUI(QMainWindow):
         for row, bookmark in enumerate(bookmarks):
             # Title
             title_item = QTableWidgetItem(bookmark["title"])
-            title_item.setData(Qt.UserRole, bookmark["id"])
+            title_item.setData(Qt.ItemDataRole.UserRole, bookmark["id"])
             self.bookmark_table.setItem(row, 0, title_item)
 
             # URL
@@ -1112,7 +1110,8 @@ class BookmarkManagerGUI(QMainWindow):
         if dialog.exec_() == QDialog.Accepted:
             data = dialog.get_bookmark_data()
             if data["title"] and data["url"]:
-                if self.model.add_bookmark(**data):
+                added, _message = self.model.add_bookmark(**data)
+                if added:
                     self.load_bookmarks()
                     self.status_bar.showMessage("Bookmark added successfully")
                 else:
@@ -1126,24 +1125,27 @@ class BookmarkManagerGUI(QMainWindow):
         if current_row < 0:
             return
 
-        bookmark_id = self.bookmark_table.item(current_row, 0).data(Qt.UserRole)
+        id_item = self.bookmark_table.item(current_row, 0)
+        if id_item is None:
+            return
+        bookmark_id = id_item.data(Qt.ItemDataRole.UserRole)
         bookmark = self._find_bookmark_by_id(bookmark_id)
 
         if bookmark:
             self._show_edit_dialog(bookmark, bookmark_id)
 
-    def _find_bookmark_by_id(self, bookmark_id: int) -> Optional[Dict]:
+    def _find_bookmark_by_id(self, bookmark_id: int) -> dict | None:
         """Find bookmark in current list by ID"""
         return next((b for b in self.current_bookmarks if b["id"] == bookmark_id), None)
 
-    def _show_edit_dialog(self, bookmark: Dict, bookmark_id: int) -> None:
+    def _show_edit_dialog(self, bookmark: dict, bookmark_id: int) -> None:
         """Show edit dialog and handle bookmark update"""
         dialog = BookmarkDialog(self, bookmark)
         if dialog.exec_() == QDialog.Accepted:
             data = dialog.get_bookmark_data()
             self._process_bookmark_update(bookmark_id, data)
 
-    def _process_bookmark_update(self, bookmark_id: int, data: Dict) -> None:
+    def _process_bookmark_update(self, bookmark_id: int, data: dict) -> None:
         """Process bookmark update with validation"""
         if not self._validate_bookmark_data(data):
             QMessageBox.warning(self, "Error", "Title and URL are required")
@@ -1155,16 +1157,17 @@ class BookmarkManagerGUI(QMainWindow):
         else:
             QMessageBox.warning(self, "Error", "Failed to update bookmark")
 
-    def _validate_bookmark_data(self, data: Dict) -> bool:
+    def _validate_bookmark_data(self, data: dict) -> bool:
         """Validate bookmark data has required fields"""
         return bool(data.get("title") and data.get("url"))
 
     def delete_bookmark(self):
         """Delete selected bookmark"""
         current_row = self.bookmark_table.currentRow()
-        if current_row >= 0:
-            bookmark_id = self.bookmark_table.item(current_row, 0).data(Qt.UserRole)
-            bookmark_title = self.bookmark_table.item(current_row, 0).text()
+        id_item = self.bookmark_table.item(current_row, 0) if current_row >= 0 else None
+        if id_item is not None:
+            bookmark_id = id_item.data(Qt.ItemDataRole.UserRole)
+            bookmark_title = id_item.text()
 
             reply = QMessageBox.question(
                 self,
@@ -1239,9 +1242,10 @@ class BookmarkManagerGUI(QMainWindow):
             self._show_import_success(imported_count)
 
         except Exception as e:
+            logger.exception("Bookmark import failed")
             self._show_import_error(e)
 
-    def _get_import_file_path(self) -> Optional[str]:
+    def _get_import_file_path(self) -> str | None:
         """Get file path for bookmark import"""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
@@ -1251,7 +1255,7 @@ class BookmarkManagerGUI(QMainWindow):
         )
         return file_path if file_path else None
 
-    def _load_bookmarks_from_file(self, file_path: str) -> Optional[List[Dict]]:
+    def _load_bookmarks_from_file(self, file_path: str) -> list[dict] | None:
         """Load bookmarks from file based on extension"""
         if file_path.endswith(".html"):
             return BookmarkImporter.import_from_html(file_path)
@@ -1263,12 +1267,13 @@ class BookmarkManagerGUI(QMainWindow):
             QMessageBox.warning(self, "Error", "Unsupported file format")
             return None
 
-    def _add_imported_bookmarks(self, bookmarks: List[Dict]) -> int:
+    def _add_imported_bookmarks(self, bookmarks: list[dict]) -> int:
         """Add imported bookmarks to database and return count"""
         imported_count = 0
         for bookmark in bookmarks:
             if bookmark["title"] and bookmark["url"]:
-                if self.model.add_bookmark(**bookmark):
+                added, _message = self.model.add_bookmark(**bookmark)
+                if added:
                     imported_count += 1
         return imported_count
 
@@ -1285,7 +1290,7 @@ class BookmarkManagerGUI(QMainWindow):
     def _show_import_error(self, error: Exception) -> None:
         """Show import error message"""
         QMessageBox.critical(
-            self, "Import Error", f"Failed to import bookmarks: {str(error)}"
+            self, "Import Error", f"Failed to import bookmarks: {error!s}"
         )
 
     def export_bookmarks(self):
@@ -1322,10 +1327,11 @@ class BookmarkManagerGUI(QMainWindow):
                     )
 
             except Exception as e:
+                logger.exception("Bookmark export failed")
                 QMessageBox.critical(
                     self,
                     "Export Error",
-                    f"Failed to export bookmarks: {str(e)}",
+                    f"Failed to export bookmarks: {e!s}",
                 )
 
 

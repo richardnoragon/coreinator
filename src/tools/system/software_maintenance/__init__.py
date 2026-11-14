@@ -1,5 +1,5 @@
 """
-Software Maintenance Toolkit for Richard's File Utilities
+Software Maintenance Toolkit for coreinator
 
 This module provides comprehensive software management capabilities including
 an intelligent Software Updater and powerful De-Installer with advanced
@@ -11,7 +11,7 @@ Features:
 - Comprehensive backup and restore capabilities
 - Administrative privilege management
 - Real-time progress tracking and status reporting
-- Seamless integration with RFU Hub
+- Seamless integration with coreinator Hub
 """
 from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
 

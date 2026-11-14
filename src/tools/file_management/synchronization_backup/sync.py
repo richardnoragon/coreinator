@@ -3,143 +3,46 @@
 This module provides functionality to synchronize files between two directories
 with support for mirror, update, and two-way synchronization modes.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
 import os
 import shutil
 import sys
+from collections.abc import Collection
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from PyQt5 import uic
 from PyQt5.QtCore import QThread, pyqtSignal
 from PyQt5.QtGui import QColor, QStandardItem, QStandardItemModel
-from PyQt5.QtWidgets import QApplication, QMessageBox
-
-# Import StandardWindow for menu integration
-try:
-    from src.gui.standard_window import StandardWindow
-
-    # For dialog functions, try both import paths
-    try:
-        from gui.common.dialogs import (
-            get_existing_directory,
-            show_error_dialog,
-        )
-    except ImportError:
-        # Fallback functions if imports fail
-        def show_error_dialog(parent, title, message):
-            if Modal:
-                Modal(title, message, ["OK"], parent).exec_()
-            else:
-                QMessageBox.critical(parent, title, message)
-
-        def get_existing_directory(parent, caption):
-            from PyQt5.QtWidgets import QFileDialog
-
-            return QFileDialog.getExistingDirectory(parent, caption)
-
-except ImportError:
-    # Fallback to QMainWindow if StandardWindow not available
-    from PyQt5.QtWidgets import QMainWindow
-
-    StandardWindow = QMainWindow
-
-    # Fallback functions for dialogs
-    def show_error_dialog(parent, title, message):
-        if Modal:
-            Modal(title, message, ["OK"], parent).exec_()
-        else:
-            QMessageBox.critical(parent, title, message)
-
-    def get_existing_directory(parent, caption):
-        from PyQt5.QtWidgets import QFileDialog
-
-        return QFileDialog.getExistingDirectory(parent, caption)
-
-
-try:
-    from src.gui.themes import ThemeManager, token
-except ImportError:
-    ThemeManager = None
-    token = None
-
-try:
-    from PyQt5.QtWidgets import QDialog
-
-    from src.gui.components.modal import ConfirmationModal, Modal
-except ImportError:
-    Modal = None
-    ConfirmationModal = None
-    QDialog = None
-
-try:
-    from src.gui.components.toast import ToastNotification
-except ImportError:
-    ToastNotification = None
-
-try:
-    from src.gui.components.loading_indicator import LoadingIndicator
-except ImportError:
-    LoadingIndicator = None
+from PyQt5.QtWidgets import QApplication, QBoxLayout, QDialog
 
 # GRD-1a: ComponentGuardian registration (graceful fallback)
-try:
-    from src.core.guardian import register_gui_component
+from src.core.guardian import register_gui_component
 
-    _COMPONENT_GUARDIAN_AVAILABLE = True
-except ImportError:
-    _COMPONENT_GUARDIAN_AVAILABLE = False
+# Import StandardWindow for menu integration
+from src.gui.common.dialogs import (
+    get_existing_directory,
+    show_error_dialog,
+)
+from src.gui.components.loading_indicator import LoadingIndicator
+from src.gui.components.modal import ConfirmationModal, Modal
+from src.gui.components.toast import ToastNotification
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow
+from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
 
-    def register_gui_component(widget, component_type=None, recovery_callback=None):
-        """No-op stub used when ComponentGuardian is unavailable."""
-        return ""
+_COMPONENT_GUARDIAN_AVAILABLE = True
 
 
 # TEL-1/2/3/4: UI telemetry (spec §9.3)
-try:
-    from src.gui.telemetry import emit_telemetry as _emit_telemetry
+from src.gui.telemetry import emit_telemetry as _emit_telemetry
 
-    _TELEMETRY_AVAILABLE = True
-except ImportError:
-    _TELEMETRY_AVAILABLE = False
-
-    def _emit_telemetry(event_type: str, *, tool_id: str, **kwargs) -> None:
-        """No-op stub used when ui_telemetry module is unavailable."""
+_TELEMETRY_AVAILABLE = True
 
 
-try:
-    from src.rfu.ui_strings import SynchronizationBackup as _SyncStrings
-except ImportError:
-
-    class _SyncStrings:
-        TITLE = "Synchronization & Backup"
-        LOADING = "Loading Synchronization & Backup\u2026"
-        DRY_RUN_LABEL = "Dry Run (Preview Only)"
-        WINDOW_TITLE = "Synchronize - Richard's File Utilities"
-        LABEL_NO_DIR_SELECTED = "No directory selected"
-        STATUS_COMPARISON_COMPLETE = "Comparison complete \u2014 ready to sync"
-        STATUS_SYNC_COMPLETE = "Synchronization complete!"
-        STATUS_DRY_RUN_COMPLETE = "Dry run complete \u2014 no files were modified"
-        EMPTY_STATE_NO_FILES = "No files to display \u2014 select a directory first."
-        ERR_CANNOT_READ_DIR = (
-            "Could not read the selected directory. "
-            "Check that the folder exists and you have permission to access it."
-        )
-        ERR_CANNOT_COMPARE = (
-            "Could not compare the directories. "
-            "Check that both folders are accessible and try again."
-        )
-        ERR_CANNOT_START_SYNC = (
-            "Could not start the sync operation. "
-            "Check that both directories are accessible and try again."
-        )
-        ERR_SYNC_FAILED = (
-            "Synchronization encountered an error. "
-            "Some files may not have been copied. Check the log for details."
-        )
+from src.rfu.ui_strings import SynchronizationBackup as _SyncStrings
 
 
 class SyncWorker(QThread):
@@ -153,11 +56,11 @@ class SyncWorker(QThread):
 
     def __init__(
         self,
-        source_files: Dict[str, Any],
-        target_files: Dict[str, Any],
+        source_files: Collection[str],
+        target_files: Collection[str],
         source_dir: str,
         target_dir: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
     ) -> None:
         """Initialize the SyncWorker.
 
@@ -169,11 +72,11 @@ class SyncWorker(QThread):
             options: Sync options
         """
         super().__init__()
-        self.source_files: Dict[str, Any] = source_files
-        self.target_files: Dict[str, Any] = target_files
+        self.source_files: Collection[str] = source_files
+        self.target_files: Collection[str] = target_files
         self.source_dir: str = source_dir
         self.target_dir: str = target_dir
-        self.options: Dict[str, Any] = options
+        self.options: dict[str, Any] = options
         self.running: bool = True
 
     def backup_file(self, file_path: str) -> None:
@@ -190,7 +93,7 @@ class SyncWorker(QThread):
             base_name: str = os.path.basename(backup_path)
             self.status.emit(f"Backup created: {base_name}")
 
-    def should_copy_file(self, src_path: str, tgt_path: str) -> Tuple[bool, str]:
+    def should_copy_file(self, src_path: str, tgt_path: str) -> tuple[bool, str]:
         """Determine if a file should be copied based on sync rules.
 
         Args:
@@ -239,6 +142,7 @@ class SyncWorker(QThread):
                 self.status.emit("Dry run complete - no files were modified")
             self.finished.emit()
         except Exception as e:
+            logging.getLogger(__name__).exception("Run failed")
             self.error.emit(str(e))
 
     def mirror_sync(self) -> None:
@@ -274,6 +178,8 @@ class SyncWorker(QThread):
     def _remove_extra_target_files(self) -> None:
         """Remove files in target that don't exist in source."""
         for file in self.target_files:
+            if not self.running:
+                return
             if file not in self.source_files:
                 target_path = os.path.join(self.target_dir, file)
                 self.preview.emit("DELETE", "", target_path)
@@ -421,10 +327,11 @@ class SyncWindow(StandardWindow):
 
         # ERR-5a: centralised logger for technical detail
         try:
-            from src.core.log_manager import get_log_manager as _get_lm
+            from src.log_manager import get_log_manager as _get_lm
 
             self._logger = _get_lm().get_logger("SynchronizationBackup")
         except Exception:
+            logging.getLogger(__name__).exception("Init failed")
             self._logger = logging.getLogger("SynchronizationBackup")
 
         ui_file: str = os.path.join(os.path.dirname(__file__), "sync.ui")
@@ -460,7 +367,7 @@ class SyncWindow(StandardWindow):
         # Initialize variables
         self.left_dir: str = ""
         self.right_dir: str = ""
-        self.sync_worker: Optional[SyncWorker] = None
+        self.sync_worker: SyncWorker | None = None
 
         # Initial state
         self.sync_pushButton.setEnabled(False)
@@ -468,24 +375,24 @@ class SyncWindow(StandardWindow):
         self.progress_bar.setValue(0)
 
         # Register theme-change callback
-        if ThemeManager:
-            ThemeManager.add_theme_changed_callback(self._on_theme_changed)
+        ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
         # Apply initial token-based stylesheet
         self._on_theme_changed("light")
         self._toast = (
-            ToastNotification(self, role="info") if ToastNotification else None
+            ToastNotification(self, role="info")
         )
         # Loading indicator (spec §8.1, CP-6b / CP-7b/c)
         self._loading_indicator = None
-        if LoadingIndicator and self.centralWidget():
+        central = self.centralWidget()
+        if central is not None:
             self._loading_indicator = LoadingIndicator(
-                self.centralWidget(),
+                central,
                 cancellable=True,
                 message="Syncing files...",
             )
-            _central_layout = self.centralWidget().layout()
-            if _central_layout:
+            _central_layout = central.layout()
+            if isinstance(_central_layout, QBoxLayout):
                 _central_layout.insertWidget(0, self._loading_indicator)
 
         # GRD-1b/c: register with ComponentGuardian
@@ -500,6 +407,7 @@ class SyncWindow(StandardWindow):
             "ui_view_load",
             tool_id="synchronization_backup",
         )
+        make_central_widget_scrollable(self)
 
         # Only auto-show when running standalone (not embedded in hub)
         if hub_instance is None:
@@ -514,8 +422,6 @@ class SyncWindow(StandardWindow):
 
     def _on_theme_changed(self, variant: str) -> None:
         """Handle theme change — re-apply token-based stylesheet."""
-        if not token:
-            return
         self.setStyleSheet(
             f"""
             QMainWindow {{
@@ -626,8 +532,9 @@ class SyncWindow(StandardWindow):
             tool_id="synchronization_backup",
             action=f"select_{side}_directory",
         )
-        directory: str = get_existing_directory(self, "Select Directory")
-        if directory:
+        selected = get_existing_directory(self, "Select Directory")
+        if selected:
+            directory = str(selected)
             if side == "left":
                 self.left_dir = directory
                 self.left_directory_label.setText(directory)
@@ -650,18 +557,16 @@ class SyncWindow(StandardWindow):
         """
         model.clear()
         try:
-            files: List[str] = sorted(os.listdir(directory))
+            files: list[str] = sorted(os.listdir(directory))
             for file in files:
                 file_path: str = os.path.join(directory, file)
                 if os.path.isfile(file_path):
                     item: QStandardItem = QStandardItem(file)
                     item.setToolTip(self.get_file_info(file_path))
                     model.appendRow(item)
-        except OSError as e:
+        except OSError:
             # ERR-5a: log technical detail; ERR-4b: show user-friendly message
-            self._logger.error(
-                "Could not read directory %s: %s", directory, e, exc_info=True
-            )
+            self._logger.exception('Could not read directory %s', directory)
             _emit_telemetry(
                 "ui_error_event",
                 tool_id="synchronization_backup",
@@ -684,7 +589,7 @@ class SyncWindow(StandardWindow):
         """
         try:
             stats: os.stat_result = os.stat(file_path)
-            modified: str = datetime.fromtimestamp(stats.st_mtime).strftime(
+            modified: str = datetime.fromtimestamp(stats.st_mtime).astimezone().strftime(
                 "%Y-%m-%d %H:%M:%S"
             )
             size: str = self.format_size(stats.st_size)
@@ -701,11 +606,12 @@ class SyncWindow(StandardWindow):
         Returns:
             Formatted size string (e.g., "1.5 MB")
         """
+        value = float(size)
         for unit in ["B", "KB", "MB", "GB"]:
-            if size < 1024:
-                return f"{size:.1f} {unit}"
-            size /= 1024
-        return f"{size:.1f} TB"
+            if value < 1024:
+                return f"{value:.1f} {unit}"
+            value /= 1024
+        return f"{value:.1f} TB"
 
     def compare_directories(self) -> None:
         """Compare the contents of both selected directories."""
@@ -727,7 +633,7 @@ class SyncWindow(StandardWindow):
             self.right_model.clear()
 
             # Process all files
-            all_files: List[str] = sorted(left_files.union(right_files))
+            all_files: list[str] = sorted(left_files.union(right_files))
             for file in all_files:
                 left_path: str = os.path.join(self.left_dir, file)
                 right_path: str = os.path.join(self.right_dir, file)
@@ -761,9 +667,9 @@ class SyncWindow(StandardWindow):
                 )
             else:
                 self.status_label.setText(_SyncStrings.STATUS_COMPARISON_COMPLETE)
-        except OSError as e:
+        except OSError:
             # ERR-5a: log technical detail; ERR-4b: show user-friendly message
-            self._logger.error("Could not compare directories: %s", e, exc_info=True)
+            self._logger.exception('Could not compare directories')
             _emit_telemetry(
                 "ui_error_event",
                 tool_id="synchronization_backup",
@@ -817,7 +723,7 @@ class SyncWindow(StandardWindow):
                 _ui_bind(item, 'setToolTip', 'Legacy.s9231a3fc992ebf63')
         model.appendRow(item)
 
-    def get_sync_options(self) -> Dict[str, Any]:
+    def get_sync_options(self) -> dict[str, Any]:
         """Get the current sync options from the UI.
 
         Returns:
@@ -866,7 +772,7 @@ class SyncWindow(StandardWindow):
             action="sync_directories",
         )
 
-        options: Dict[str, Any] = self.get_sync_options()
+        options: dict[str, Any] = self.get_sync_options()
 
         if not self._confirm_sync_operation(options):
             return
@@ -876,11 +782,11 @@ class SyncWindow(StandardWindow):
         except OSError as e:
             self._handle_sync_start_error(e)
 
-    def _confirm_sync_operation(self, options: Dict[str, Any]) -> bool:
+    def _confirm_sync_operation(self, options: dict[str, Any]) -> bool:
         """Show confirmation dialog for sync operation."""
         message = self._build_confirmation_message(options)
 
-        return (
+        return bool(
             ConfirmationModal(
                 "Confirm Sync",
                 "\n".join(message),
@@ -891,9 +797,9 @@ class SyncWindow(StandardWindow):
             == QDialog.Accepted
         )
 
-    def _build_confirmation_message(self, options: Dict[str, Any]) -> List[str]:
+    def _build_confirmation_message(self, options: dict[str, Any]) -> list[str]:
         """Build confirmation message based on sync options."""
-        message: List[str] = ["Please confirm the following sync operation:\n"]
+        message: list[str] = ["Please confirm the following sync operation:\n"]
 
         # Add sync mode description
         if options["sync_mode"] == "mirror":
@@ -918,7 +824,7 @@ class SyncWindow(StandardWindow):
         message.append("\nContinue with these settings?")
         return message
 
-    def _prepare_and_start_sync(self, options: Dict[str, Any]) -> None:
+    def _prepare_and_start_sync(self, options: dict[str, Any]) -> None:
         """Prepare file lists and start sync worker."""
         # TEL-4a: performance metric — sync start
         _emit_telemetry(
@@ -937,14 +843,14 @@ class SyncWindow(StandardWindow):
         self._disable_ui_during_sync()
         self.sync_worker.start()
 
-    def _get_file_lists(self) -> Tuple[List[str], List[str]]:
+    def _get_file_lists(self) -> tuple[list[str], list[str]]:
         """Get file lists from both directories."""
-        left_files: List[str] = [
+        left_files: list[str] = [
             f
             for f in os.listdir(self.left_dir)
             if os.path.isfile(os.path.join(self.left_dir, f))
         ]
-        right_files: List[str] = [
+        right_files: list[str] = [
             f
             for f in os.listdir(self.right_dir)
             if os.path.isfile(os.path.join(self.right_dir, f))
@@ -953,6 +859,7 @@ class SyncWindow(StandardWindow):
 
     def _connect_worker_signals(self) -> None:
         """Connect sync worker signals to UI handlers."""
+        assert self.sync_worker is not None
         self.sync_worker.progress.connect(self.progress_bar.setValue)
         self.sync_worker.status.connect(self.status_label.setText)
         self.sync_worker.error.connect(self.handle_error)
@@ -984,7 +891,7 @@ class SyncWindow(StandardWindow):
     def _handle_sync_start_error(self, error: OSError) -> None:
         """Handle errors when starting sync operation."""
         # ERR-5a: log technical detail; ERR-4b: show user-friendly message
-        self._logger.error("Could not start sync operation: %s", error, exc_info=True)
+        self._logger.error("Could not start sync operation: %s", error)
         _emit_telemetry(
             "ui_error_event",
             tool_id="synchronization_backup",
@@ -1077,10 +984,10 @@ class SyncWindow(StandardWindow):
             )
             return ok
         except Exception as e:
-            self._logger.warning("health_check failed: %s", e)
+            self._logger.warning("health_check failed: %s", e, exc_info=True)
             return False
 
-    def degraded_fallback(self) -> None:
+    def degraded_fallback(self) -> bool:
         """GRD-3: Enter degraded mode — disable operations, show status."""
         try:
             for btn_name in (
@@ -1099,8 +1006,10 @@ class SyncWindow(StandardWindow):
             self._logger.warning(
                 "Synchronization & Backup entered degraded fallback mode."
             )
-        except Exception as e:
-            self._logger.error("degraded_fallback error: %s", e)
+            return True
+        except Exception:
+            self._logger.exception('degraded_fallback error')
+            return False
 
 
 def main() -> None:

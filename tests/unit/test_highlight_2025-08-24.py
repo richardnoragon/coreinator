@@ -15,32 +15,106 @@ from io import BytesIO
 from typing import Tuple
 from unittest.mock import MagicMock, Mock, call, patch
 
+import fitz
 import pytest
 
-# Add the source directory to the path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'utilities', 'pdf_tools', 'pdf_enhancements'))
+import importlib
+import logging
+import types
 
-# Import the module under test
-try:
-    import highlight
-    from highlight import (HighlightUI, extract_info, frame_matching_data,
-                           highlight_matching_data, is_valid_path, parse_args,
-                           process_data, process_file, process_folder,
-                           redact_matching_data, remove_highlght,
-                           search_for_text)
-except ImportError as e:
-    pytest.skip(f"Could not import highlight module: {e}", allow_module_level=True)
+
+def _import_legacy_pdf_module(dotted):
+    """Import a legacy PDF script module as a package module.
+
+    These scripts do a bare ``from log_config import setup_logger`` (they were
+    written to run from their own directory); give them a plain logging shim
+    for the duration of the import only.
+    """
+    shim = types.ModuleType("log_config")
+    shim.setup_logger = logging.getLogger
+    saved = sys.modules.get("log_config")
+    sys.modules["log_config"] = shim
+    try:
+        return importlib.import_module(dotted)
+    finally:
+        if saved is None:
+            sys.modules.pop("log_config", None)
+        else:
+            sys.modules["log_config"] = saved
+
+
+MODULE_PATH = "src.tools.pdf_tools.pdf_enhancements.highlight"
+highlight = _import_legacy_pdf_module(MODULE_PATH)
+HighlightUI = highlight.HighlightUI
+extract_info = highlight.extract_info
+frame_matching_data = highlight.frame_matching_data
+highlight_matching_data = highlight.highlight_matching_data
+is_valid_path = highlight.is_valid_path
+parse_args = highlight.parse_args
+process_data = highlight.process_data
+process_file = highlight.process_file
+process_folder = highlight.process_folder
+redact_matching_data = highlight.redact_matching_data
+remove_highlght = highlight.remove_highlght
+search_for_text = highlight.search_for_text
+
+
+@pytest.fixture(autouse=True)
+def _sandbox(qapp, tmp_path, monkeypatch):
+    """Run in a throw-away cwd (the module writes relative output paths) with a QApplication."""
+    monkeypatch.chdir(tmp_path)
+    yield
+
+
+@pytest.fixture
+def temp_dir(tmp_path):
+    """A temporary directory."""
+    path = tmp_path / "work"
+    path.mkdir()
+    return str(path)
+
+
+@pytest.fixture
+def temp_file(tmp_path):
+    """A temporary (empty) text file."""
+    path = tmp_path / "temp.txt"
+    path.write_text("")
+    return str(path)
+
+
+@pytest.fixture
+def temp_pdf_path(tmp_path):
+    """A temporary PDF file path."""
+    path = tmp_path / "temp.pdf"
+    path.write_bytes(b"")
+    return str(path)
+
+
+@pytest.fixture
+def sample_pdf_path():
+    """A sample PDF path (fitz.open is mocked where it is used)."""
+    return "/path/to/sample.pdf"
+
+
+@pytest.fixture
+def mock_pdf_page():
+    """A mock PyMuPDF page exposing the snake_case API used by highlight.py."""
+    page = Mock()
+    page.get_text = Mock(return_value="Test content with searchable text")
+    page.search_for = Mock(return_value=[Mock()])
+    page.annots = Mock(return_value=iter([]))
+    return page
 
 
 class TestExtractInfo:
     """Test cases for extract_info function"""
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     def test_extract_info_success(self, mock_fitz_open, sample_pdf_path):
         """Test successful PDF info extraction"""
         # Mock PDF document
-        mock_doc = Mock()
-        mock_doc.isEncrypted = False
+        mock_doc = MagicMock()
+        mock_doc.is_encrypted = False
         mock_doc.metadata = {
             'title': 'Test Document',
             'author': 'Test Author',
@@ -57,11 +131,11 @@ class TestExtractInfo:
         assert info['author'] == 'Test Author'
         mock_fitz_open.assert_called_once_with(sample_pdf_path)
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     def test_extract_info_encrypted_pdf(self, mock_fitz_open, sample_pdf_path):
         """Test info extraction from encrypted PDF"""
-        mock_doc = Mock()
-        mock_doc.isEncrypted = True
+        mock_doc = MagicMock()
+        mock_doc.is_encrypted = True
         mock_fitz_open.return_value = mock_doc
         
         result, info = extract_info(sample_pdf_path)
@@ -70,7 +144,7 @@ class TestExtractInfo:
         assert info['Encrypted'] == 'True'
         assert 'title' not in info  # Metadata not extracted for encrypted PDFs
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     def test_extract_info_exception(self, mock_fitz_open, sample_pdf_path):
         """Test exception handling in extract_info"""
         mock_fitz_open.side_effect = Exception("PDF open error")
@@ -167,7 +241,7 @@ class TestRedactMatchingData:
     def test_redact_matching_data_success(self, mock_pdf_page):
         """Test successful redaction of matching data"""
         matched_values = ["test1", "test2"]
-        mock_pdf_page.searchFor.side_effect = [
+        mock_pdf_page.search_for.side_effect = [
             [Mock()],  # Area for test1
             [Mock()]   # Area for test2
         ]
@@ -175,20 +249,20 @@ class TestRedactMatchingData:
         matches_found = redact_matching_data(mock_pdf_page, matched_values)
         
         assert matches_found == 2
-        assert mock_pdf_page.searchFor.call_count == 2
-        assert mock_pdf_page.addRedactAnnot.call_count == 2
+        assert mock_pdf_page.search_for.call_count == 2
+        assert mock_pdf_page.add_redact_annot.call_count == 2
         mock_pdf_page.apply_redactions.assert_called_once()
     
     def test_redact_matching_data_multiple_areas(self, mock_pdf_page):
         """Test redaction with multiple areas per match"""
         matched_values = ["test"]
         mock_area1, mock_area2 = Mock(), Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area1, mock_area2]
+        mock_pdf_page.search_for.return_value = [mock_area1, mock_area2]
         
         matches_found = redact_matching_data(mock_pdf_page, matched_values)
         
         assert matches_found == 1
-        assert mock_pdf_page.addRedactAnnot.call_count == 2
+        assert mock_pdf_page.add_redact_annot.call_count == 2
     
     def test_redact_matching_data_no_matches(self, mock_pdf_page):
         """Test redaction with no matching values"""
@@ -202,7 +276,7 @@ class TestRedactMatchingData:
     def test_redact_matching_data_exception(self, mock_pdf_page):
         """Test exception handling in redact_matching_data"""
         matched_values = ["test"]
-        mock_pdf_page.searchFor.side_effect = Exception("Search error")
+        mock_pdf_page.search_for.side_effect = Exception("Search error")
         
         matches_found = redact_matching_data(mock_pdf_page, matched_values)
         
@@ -212,37 +286,35 @@ class TestRedactMatchingData:
 class TestFrameMatchingData:
     """Test cases for frame_matching_data function"""
     
-    @patch('highlight.fitz.fitz.Rect')
-    def test_frame_matching_data_success(self, mock_rect, mock_pdf_page):
+    def test_frame_matching_data_success(self, mock_pdf_page):
         """Test successful framing of matching data"""
         matched_values = ["test1", "test2"]
-        mock_area = Mock()
-        mock_area.__class__ = mock_rect
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_area = fitz.Rect(0, 0, 10, 10)
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_annot = Mock()
-        mock_pdf_page.addRectAnnot.return_value = mock_annot
+        mock_pdf_page.add_rect_annot.return_value = mock_annot
         
         matches_found = frame_matching_data(mock_pdf_page, matched_values)
         
         assert matches_found == 2
-        assert mock_pdf_page.addRectAnnot.call_count == 2
-        assert mock_annot.setColors.call_count == 2
+        assert mock_pdf_page.add_rect_annot.call_count == 2
+        assert mock_annot.set_colors.call_count == 2
         assert mock_annot.update.call_count == 2
     
     def test_frame_matching_data_no_areas(self, mock_pdf_page):
         """Test framing with no matching areas"""
         matched_values = ["test"]
-        mock_pdf_page.searchFor.return_value = []
+        mock_pdf_page.search_for.return_value = []
         
         matches_found = frame_matching_data(mock_pdf_page, matched_values)
         
         assert matches_found == 1
-        mock_pdf_page.addRectAnnot.assert_not_called()
+        mock_pdf_page.add_rect_annot.assert_not_called()
     
     def test_frame_matching_data_exception(self, mock_pdf_page):
         """Test exception handling in frame_matching_data"""
         matched_values = ["test"]
-        mock_pdf_page.searchFor.side_effect = Exception("Frame error")
+        mock_pdf_page.search_for.side_effect = Exception("Frame error")
         
         matches_found = frame_matching_data(mock_pdf_page, matched_values)
         
@@ -256,27 +328,27 @@ class TestHighlightMatchingData:
         """Test highlighting with default settings"""
         matched_values = ["test"]
         mock_area = Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_highlight = Mock()
-        mock_pdf_page.addHighlightAnnot.return_value = mock_highlight
+        mock_pdf_page.add_highlight_annot.return_value = mock_highlight
         
         matches_found = highlight_matching_data(
             mock_pdf_page, matched_values, 'Highlight'
         )
         
         assert matches_found == 1
-        mock_pdf_page.addHighlightAnnot.assert_called_once_with([mock_area])
+        mock_pdf_page.add_highlight_annot.assert_called_once_with([mock_area])
         mock_highlight.set_opacity.assert_called_once_with(1.0)
-        mock_highlight.setColors.assert_called_once()
+        mock_highlight.set_colors.assert_called_once()
         mock_highlight.update.assert_called_once()
     
     def test_highlight_matching_data_custom_color_opacity(self, mock_pdf_page):
         """Test highlighting with custom color and opacity"""
         matched_values = ["test"]
         mock_area = Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_highlight = Mock()
-        mock_pdf_page.addHighlightAnnot.return_value = mock_highlight
+        mock_pdf_page.add_highlight_annot.return_value = mock_highlight
         
         matches_found = highlight_matching_data(
             mock_pdf_page, matched_values, 'Highlight', 'red', 0.5
@@ -285,76 +357,76 @@ class TestHighlightMatchingData:
         assert matches_found == 1
         mock_highlight.set_opacity.assert_called_once_with(0.5)
         # Check that red color was used
-        call_args = mock_highlight.setColors.call_args
-        assert call_args[1]['fill'] == (1, 0, 0)  # Red RGB
+        call_args = mock_highlight.set_colors.call_args
+        assert call_args[1]['stroke'] == (1, 0, 0)  # Red RGB (markup colour is the stroke)
     
     def test_highlight_matching_data_squiggly(self, mock_pdf_page):
         """Test squiggly annotation type"""
         matched_values = ["test"]
         mock_area = Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_squiggly = Mock()
-        mock_pdf_page.addSquigglyAnnot.return_value = mock_squiggly
+        mock_pdf_page.add_squiggly_annot.return_value = mock_squiggly
         
         matches_found = highlight_matching_data(
             mock_pdf_page, matched_values, 'Squiggly'
         )
         
         assert matches_found == 1
-        mock_pdf_page.addSquigglyAnnot.assert_called_once()
+        mock_pdf_page.add_squiggly_annot.assert_called_once()
     
     def test_highlight_matching_data_underline(self, mock_pdf_page):
         """Test underline annotation type"""
         matched_values = ["test"]
         mock_area = Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_underline = Mock()
-        mock_pdf_page.addUnderlineAnnot.return_value = mock_underline
+        mock_pdf_page.add_underline_annot.return_value = mock_underline
         
         matches_found = highlight_matching_data(
             mock_pdf_page, matched_values, 'Underline'
         )
         
         assert matches_found == 1
-        mock_pdf_page.addUnderlineAnnot.assert_called_once()
+        mock_pdf_page.add_underline_annot.assert_called_once()
     
     def test_highlight_matching_data_strikeout(self, mock_pdf_page):
         """Test strikeout annotation type"""
         matched_values = ["test"]
         mock_area = Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_strikeout = Mock()
-        mock_pdf_page.addStrikeoutAnnot.return_value = mock_strikeout
+        mock_pdf_page.add_strikeout_annot.return_value = mock_strikeout
         
         matches_found = highlight_matching_data(
             mock_pdf_page, matched_values, 'Strikeout'
         )
         
         assert matches_found == 1
-        mock_pdf_page.addStrikeoutAnnot.assert_called_once()
+        mock_pdf_page.add_strikeout_annot.assert_called_once()
     
     def test_highlight_matching_data_unknown_type(self, mock_pdf_page):
         """Test unknown annotation type defaults to highlight"""
         matched_values = ["test"]
         mock_area = Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_highlight = Mock()
-        mock_pdf_page.addHighlightAnnot.return_value = mock_highlight
+        mock_pdf_page.add_highlight_annot.return_value = mock_highlight
         
         matches_found = highlight_matching_data(
             mock_pdf_page, matched_values, 'Unknown'
         )
         
         assert matches_found == 1
-        mock_pdf_page.addHighlightAnnot.assert_called_once()
+        mock_pdf_page.add_highlight_annot.assert_called_once()
     
     def test_highlight_matching_data_all_colors(self, mock_pdf_page):
         """Test all available colors"""
         matched_values = ["test"]
         mock_area = Mock()
-        mock_pdf_page.searchFor.return_value = [mock_area]
+        mock_pdf_page.search_for.return_value = [mock_area]
         mock_highlight = Mock()
-        mock_pdf_page.addHighlightAnnot.return_value = mock_highlight
+        mock_pdf_page.add_highlight_annot.return_value = mock_highlight
         
         colors = {
             'yellow': (1, 1, 0),
@@ -368,18 +440,18 @@ class TestHighlightMatchingData:
         for color, expected_rgb in colors.items():
             mock_pdf_page.reset_mock()
             mock_highlight.reset_mock()
-            mock_pdf_page.searchFor.return_value = [mock_area]
-            mock_pdf_page.addHighlightAnnot.return_value = mock_highlight
+            mock_pdf_page.search_for.return_value = [mock_area]
+            mock_pdf_page.add_highlight_annot.return_value = mock_highlight
             
             highlight_matching_data(mock_pdf_page, matched_values, 'Highlight', color)
             
-            call_args = mock_highlight.setColors.call_args
-            assert call_args[1]['fill'] == expected_rgb
+            call_args = mock_highlight.set_colors.call_args
+            assert call_args[1]['stroke'] == expected_rgb
     
     def test_highlight_matching_data_exception(self, mock_pdf_page):
         """Test exception handling in highlight_matching_data"""
         matched_values = ["test"]
-        mock_pdf_page.searchFor.side_effect = Exception("Highlight error")
+        mock_pdf_page.search_for.side_effect = Exception("Highlight error")
         
         matches_found = highlight_matching_data(
             mock_pdf_page, matched_values, 'Highlight'
@@ -391,22 +463,22 @@ class TestHighlightMatchingData:
 class TestProcessData:
     """Test cases for process_data function"""
     
-    @patch('highlight.fitz.open')
-    @patch('highlight.search_for_text')
-    @patch('highlight.highlight_matching_data')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.search_for_text')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.highlight_matching_data')
     @patch('builtins.open', create=True)
     def test_process_data_highlight_success(self, mock_open, mock_highlight_func, 
                                           mock_search, mock_fitz_open, temp_pdf_path):
         """Test successful PDF processing with highlighting"""
         # Setup mocks
-        mock_doc = Mock()
-        mock_doc.pageCount = 2
+        mock_doc = MagicMock()
+        mock_doc.page_count = 2
         mock_page1, mock_page2 = Mock(), Mock()
         mock_doc.__getitem__.side_effect = [mock_page1, mock_page2]
         mock_fitz_open.return_value = mock_doc
         
-        mock_page1.getText.return_value = "test content\nmore text"
-        mock_page2.getText.return_value = "another test\nfinal line"
+        mock_page1.get_text.return_value = "test content\nmore text"
+        mock_page2.get_text.return_value = "another test\nfinal line"
         
         mock_search.side_effect = [["test"], ["test"]]
         mock_highlight_func.side_effect = [1, 1]
@@ -424,20 +496,20 @@ class TestProcessData:
         assert mock_search.call_count == 2
         assert mock_highlight_func.call_count == 2
     
-    @patch('highlight.fitz.open')
-    @patch('highlight.search_for_text')
-    @patch('highlight.redact_matching_data')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.search_for_text')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.redact_matching_data')
     def test_process_data_redact_action(self, mock_redact_func, mock_search, 
                                        mock_fitz_open, temp_pdf_path):
         """Test PDF processing with redact action"""
         # Setup mocks
-        mock_doc = Mock()
-        mock_doc.pageCount = 1
+        mock_doc = MagicMock()
+        mock_doc.page_count = 1
         mock_page = Mock()
         mock_doc.__getitem__.return_value = mock_page
         mock_fitz_open.return_value = mock_doc
         
-        mock_page.getText.return_value = "test content"
+        mock_page.get_text.return_value = "test content"
         mock_search.return_value = ["test"]
         mock_redact_func.return_value = 1
         
@@ -450,20 +522,20 @@ class TestProcessData:
         assert result is True
         mock_redact_func.assert_called_once()
     
-    @patch('highlight.fitz.open')
-    @patch('highlight.search_for_text')
-    @patch('highlight.frame_matching_data')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.search_for_text')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.frame_matching_data')
     def test_process_data_frame_action(self, mock_frame_func, mock_search, 
                                       mock_fitz_open, temp_pdf_path):
         """Test PDF processing with frame action"""
         # Setup mocks
-        mock_doc = Mock()
-        mock_doc.pageCount = 1
+        mock_doc = MagicMock()
+        mock_doc.page_count = 1
         mock_page = Mock()
         mock_doc.__getitem__.return_value = mock_page
         mock_fitz_open.return_value = mock_doc
         
-        mock_page.getText.return_value = "test content"
+        mock_page.get_text.return_value = "test content"
         mock_search.return_value = ["test"]
         mock_frame_func.return_value = 1
         
@@ -476,19 +548,19 @@ class TestProcessData:
         assert result is True
         mock_frame_func.assert_called_once()
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     def test_process_data_specific_pages(self, mock_fitz_open, temp_pdf_path):
         """Test PDF processing with specific pages"""
         # Setup mocks
-        mock_doc = Mock()
-        mock_doc.pageCount = 3
+        mock_doc = MagicMock()
+        mock_doc.page_count = 3
         mock_page = Mock()
         mock_doc.__getitem__.return_value = mock_page
         mock_fitz_open.return_value = mock_doc
         
-        mock_page.getText.return_value = "no matches"
+        mock_page.get_text.return_value = "no matches"
         
-        with patch('highlight.search_for_text', return_value=[]):
+        with patch('src.tools.pdf_tools.pdf_enhancements.highlight.search_for_text', return_value=[]):
             with patch('builtins.open', create=True):
                 result = process_data(
                     temp_pdf_path, f"{temp_pdf_path}_output.pdf", 
@@ -499,7 +571,7 @@ class TestProcessData:
         # Should only process pages 1 and 2 (0-indexed doesn't match our tuple)
         assert mock_doc.__getitem__.call_count == 2
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     def test_process_data_exception(self, mock_fitz_open, temp_pdf_path):
         """Test exception handling in process_data"""
         mock_fitz_open.side_effect = Exception("PDF open error")
@@ -511,34 +583,33 @@ class TestProcessData:
 class TestRemoveHighlight:
     """Test cases for remove_highlght function"""
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     @patch('builtins.open', create=True)
     def test_remove_highlight_success(self, mock_open, mock_fitz_open, temp_pdf_path):
         """Test successful highlight removal"""
         # Setup mocks
-        mock_doc = Mock()
-        mock_doc.pageCount = 1
+        mock_doc = MagicMock()
+        mock_doc.page_count = 1
         mock_page = Mock()
         mock_doc.__getitem__.return_value = mock_page
         mock_fitz_open.return_value = mock_doc
         
         # Mock annotations
         mock_annot1 = Mock()
-        mock_annot1.next = None
-        mock_page.firstAnnot = mock_annot1
+        mock_page.annots.return_value = iter([mock_annot1])
         
         result = remove_highlght(temp_pdf_path, f"{temp_pdf_path}_output.pdf")
         
         assert result is True
-        mock_page.deleteAnnot.assert_called_once_with(mock_annot1)
+        mock_page.delete_annot.assert_called_once_with(mock_annot1)
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     @patch('builtins.open', create=True)
     def test_remove_highlight_multiple_annotations(self, mock_open, mock_fitz_open, temp_pdf_path):
         """Test removal of multiple annotations"""
         # Setup mocks
-        mock_doc = Mock()
-        mock_doc.pageCount = 1
+        mock_doc = MagicMock()
+        mock_doc.page_count = 1
         mock_page = Mock()
         mock_doc.__getitem__.return_value = mock_page
         mock_fitz_open.return_value = mock_doc
@@ -546,16 +617,14 @@ class TestRemoveHighlight:
         # Mock multiple annotations
         mock_annot1 = Mock()
         mock_annot2 = Mock()
-        mock_annot1.next = mock_annot2
-        mock_annot2.next = None
-        mock_page.firstAnnot = mock_annot1
+        mock_page.annots.return_value = iter([mock_annot1, mock_annot2])
         
         result = remove_highlght(temp_pdf_path, f"{temp_pdf_path}_output.pdf")
         
         assert result is True
-        assert mock_page.deleteAnnot.call_count == 2
+        assert mock_page.delete_annot.call_count == 2
     
-    @patch('highlight.fitz.open')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.fitz.open')
     def test_remove_highlight_exception(self, mock_fitz_open, temp_pdf_path):
         """Test exception handling in remove_highlght"""
         mock_fitz_open.side_effect = Exception("PDF open error")
@@ -568,7 +637,7 @@ class TestRemoveHighlight:
 class TestProcessFile:
     """Test cases for process_file function"""
     
-    @patch('highlight.process_data')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.process_data')
     def test_process_file_success(self, mock_process_data, temp_pdf_path):
         """Test successful file processing"""
         mock_process_data.return_value = True
@@ -583,7 +652,7 @@ class TestProcessFile:
         assert result is True
         mock_process_data.assert_called_once()
     
-    @patch('highlight.remove_highlght')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.remove_highlght')
     def test_process_file_remove_action(self, mock_remove, temp_pdf_path):
         """Test file processing with remove action"""
         mock_remove.return_value = True
@@ -598,7 +667,7 @@ class TestProcessFile:
     
     def test_process_file_default_output(self, temp_pdf_path):
         """Test file processing with default output file"""
-        with patch('highlight.process_data', return_value=True) as mock_process_data:
+        with patch('src.tools.pdf_tools.pdf_enhancements.highlight.process_data', return_value=True) as mock_process_data:
             result = process_file(
                 input_file=temp_pdf_path,
                 search_str="test",
@@ -610,7 +679,7 @@ class TestProcessFile:
         call_args = mock_process_data.call_args
         assert call_args[1]['output_file'] == temp_pdf_path
     
-    @patch('highlight.process_data')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.process_data')
     def test_process_file_exception(self, mock_process_data, temp_pdf_path):
         """Test exception handling in process_file"""
         mock_process_data.side_effect = Exception("Processing error")
@@ -628,7 +697,7 @@ class TestProcessFolder:
     """Test cases for process_folder function"""
     
     @patch('os.walk')
-    @patch('highlight.process_file')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.process_file')
     def test_process_folder_success(self, mock_process_file, mock_walk, temp_dir):
         """Test successful folder processing"""
         mock_walk.return_value = [
@@ -646,7 +715,7 @@ class TestProcessFolder:
         assert mock_process_file.call_count == 2  # Only PDF files
     
     @patch('os.walk')
-    @patch('highlight.process_file')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.process_file')
     def test_process_folder_recursive(self, mock_process_file, mock_walk, temp_dir):
         """Test recursive folder processing"""
         mock_walk.return_value = [
@@ -666,7 +735,7 @@ class TestProcessFolder:
         assert mock_process_file.call_count == 2
     
     @patch('os.walk')
-    @patch('highlight.process_file')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.process_file')
     def test_process_folder_non_recursive(self, mock_process_file, mock_walk, temp_dir):
         """Test non-recursive folder processing"""
         mock_walk.return_value = [
@@ -731,13 +800,13 @@ class TestIsValidPath:
 class TestParseArgs:
     """Test cases for parse_args function"""
     
-    @patch('sys.argv')
-    @patch('highlight.is_valid_path')
+    @patch('sys.argv', new_callable=list)
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.is_valid_path')
     def test_parse_args_file_input(self, mock_is_valid_path, mock_argv, temp_file):
         """Test argument parsing for file input"""
         mock_is_valid_path.return_value = temp_file
-        mock_argv.__getitem__.side_effect = [
-            'highlight.py', '-i', temp_file, '-s', 'test', '-a', 'Highlight'
+        mock_argv[:] = [
+            'src.tools.pdf_tools.pdf_enhancements.highlight.py', '-i', temp_file, '-s', 'test', '-a', 'Highlight'
         ]
         
         with patch('os.path.isfile', return_value=True):
@@ -748,13 +817,13 @@ class TestParseArgs:
         assert args['search_str'] == 'test'
         assert args['action'] == 'Highlight'
     
-    @patch('sys.argv')
-    @patch('highlight.is_valid_path')
+    @patch('sys.argv', new_callable=list)
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.is_valid_path')
     def test_parse_args_directory_input(self, mock_is_valid_path, mock_argv, temp_dir):
         """Test argument parsing for directory input"""
         mock_is_valid_path.return_value = temp_dir
-        mock_argv.__getitem__.side_effect = [
-            'highlight.py', '-i', temp_dir, '-s', 'test', '-r', 'true'
+        mock_argv[:] = [
+            'src.tools.pdf_tools.pdf_enhancements.highlight.py', '-i', temp_dir, '-s', 'test', '-r', 'true'
         ]
         
         with patch('os.path.isfile', return_value=False):
@@ -764,13 +833,13 @@ class TestParseArgs:
         assert args['input_path'] == temp_dir
         assert args['recursive'] is True
     
-    @patch('sys.argv')
-    @patch('highlight.is_valid_path')
+    @patch('sys.argv', new_callable=list)
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.is_valid_path')
     def test_parse_args_remove_action(self, mock_is_valid_path, mock_argv, temp_file):
         """Test argument parsing for remove action"""
         mock_is_valid_path.return_value = temp_file
-        mock_argv.__getitem__.side_effect = [
-            'highlight.py', '-i', temp_file, '-a', 'Remove'
+        mock_argv[:] = [
+            'src.tools.pdf_tools.pdf_enhancements.highlight.py', '-i', temp_file, '-a', 'Remove'
         ]
         
         with patch('os.path.isfile', return_value=True):
@@ -787,30 +856,26 @@ class TestHighlightUI:
     @pytest.fixture
     def mock_qt_app(self):
         """Mock QApplication for testing"""
-        with patch('highlight.QApplication') as mock_app:
+        with patch('src.tools.pdf_tools.pdf_enhancements.highlight.QApplication') as mock_app:
             yield mock_app
     
-    @patch('highlight.uic.loadUi')
-    @patch('highlight.QMainWindow.__init__')
-    def test_highlight_ui_init_success(self, mock_super_init, mock_load_ui):
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.uic.loadUi')
+    def test_highlight_ui_init_success(self, mock_load_ui):
         """Test successful HighlightUI initialization"""
-        mock_ui = Mock()
-        mock_ui.browseButton = Mock()
-        mock_ui.processButton = Mock()
-        mock_ui.actionExit = Mock()
-        mock_ui.actionCombo = Mock()
-        mock_ui.colorCombo = Mock()
-        mock_ui.opacitySlider = Mock()
-        mock_ui.show = Mock()
-        
-        with patch.object(HighlightUI, '__dict__', mock_ui.__dict__):
+        widgets = {name: Mock() for name in (
+            'browseButton', 'processButton', 'actionExit', 'actionCombo',
+            'colorCombo', 'opacitySlider')}
+
+        with patch.multiple(HighlightUI, create=True, show=Mock(), **widgets):
             ui = HighlightUI()
-        
+
         mock_load_ui.assert_called_once_with('highlight.ui', ui)
-        mock_ui.browseButton.clicked.connect.assert_called_once()
-        mock_ui.processButton.clicked.connect.assert_called_once()
-    
-    @patch('highlight.uic.loadUi')
+        widgets['browseButton'].clicked.connect.assert_called_once()
+        widgets['processButton'].clicked.connect.assert_called_once()
+        widgets['colorCombo'].setEnabled.assert_called_once_with(True)
+        ui.deleteLater()
+
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.uic.loadUi')
     def test_highlight_ui_init_exception(self, mock_load_ui):
         """Test HighlightUI initialization exception"""
         mock_load_ui.side_effect = Exception("UI load error")
@@ -851,8 +916,8 @@ class TestHighlightUI:
         ui.colorCombo.setEnabled.assert_called_once_with(True)
         ui.opacitySlider.setEnabled.assert_called_once_with(True)
     
-    @patch('highlight.QFileDialog.getOpenFileName')
-    @patch('highlight.extract_info')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.QFileDialog.getOpenFileName')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.extract_info')
     def test_browse_file_success(self, mock_extract_info, mock_file_dialog):
         """Test successful file browsing"""
         mock_file_dialog.return_value = ('/path/to/file.pdf', 'PDF Files (*.pdf)')
@@ -868,7 +933,7 @@ class TestHighlightUI:
         ui.inputPathEdit.setText.assert_called_once_with('/path/to/file.pdf')
         assert ui.input_file == '/path/to/file.pdf'
     
-    @patch('highlight.QFileDialog.getOpenFileName')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.QFileDialog.getOpenFileName')
     def test_browse_file_cancelled(self, mock_file_dialog):
         """Test file browsing when cancelled"""
         mock_file_dialog.return_value = ('', '')
@@ -880,8 +945,8 @@ class TestHighlightUI:
         
         ui.inputPathEdit.setText.assert_not_called()
     
-    @patch('highlight.QFileDialog.getOpenFileName')
-    @patch('highlight.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.QFileDialog.getOpenFileName')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.QMessageBox.critical')
     def test_browse_file_exception(self, mock_message_box, mock_file_dialog):
         """Test file browsing exception handling"""
         mock_file_dialog.side_effect = Exception("File dialog error")
@@ -892,8 +957,8 @@ class TestHighlightUI:
         
         mock_message_box.assert_called_once()
     
-    @patch('highlight.process_data')
-    @patch('highlight.QMessageBox')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.process_data')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.QMessageBox')
     def test_process_success(self, mock_message_box, mock_process_data):
         """Test successful processing"""
         ui = Mock()
@@ -916,7 +981,7 @@ class TestHighlightUI:
         mock_process_data.assert_called_once()
         mock_message_box.information.assert_called_once()
     
-    @patch('highlight.QMessageBox.warning')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.QMessageBox.warning')
     def test_process_no_input_file(self, mock_message_box):
         """Test processing with no input file"""
         ui = Mock()
@@ -926,7 +991,7 @@ class TestHighlightUI:
         
         mock_message_box.assert_called_once()
     
-    @patch('highlight.QMessageBox.warning')
+    @patch('src.tools.pdf_tools.pdf_enhancements.highlight.QMessageBox.warning')
     def test_process_no_search_text(self, mock_message_box):
         """Test processing with no search text"""
         ui = Mock()

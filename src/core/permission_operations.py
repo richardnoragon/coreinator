@@ -1,8 +1,8 @@
 """Preview and compare-before-apply permission changes without following links."""
-from dataclasses import dataclass, replace
-from pathlib import Path
 import os
 import stat
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 
 @dataclass(frozen=True)

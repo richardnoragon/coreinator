@@ -33,19 +33,19 @@
 
 ## Summary
 
-Consolidate all file-type verification logic into a centralized validator that provides consistent detection results, confidence scores, and policy-driven actions for every RFU module. The validator becomes the single integration point, enabling safer handling of mismatched or malicious files while offering extensible signature management and telemetry.
+Consolidate all file-type verification logic into a centralized validator that provides consistent detection results, confidence scores, and policy-driven actions for every Core-inator module. The validator becomes the single integration point, enabling safer handling of mismatched or malicious files while offering extensible signature management and telemetry.
 
 ## Technical Context
 
 **Language/Version**: Python 3.11 (project venv)
-**Primary Dependencies**: PyQt5 application stack, standard library (`pathlib`, `zipfile`, `mimetypes`), existing RFU config/log managers
+**Primary Dependencies**: PyQt5 application stack, standard library (`pathlib`, `zipfile`, `mimetypes`), existing Core-inator config/log managers
 **Storage**: None (metadata persisted via existing config manager if needed)
 **Testing**: pytest with existing unit/integration harness
 **Target Platform**: Cross-platform desktop (Windows primary, macOS/Linux supported)
 **Project Type**: Single-application toolbox (PyQt5 desktop suite)
 **Performance Goals**: Validate ≥10k files/minute by reading ≤2KB headers; avoid blocking GUI thread >100ms
 **Constraints**: Must honor Constitution principle II (safety) & IV (performance); adhere to centralized logging/metrics; ensure configurability per workflow
-**Scale/Scope**: Applies to entire RFU suite (dozens of tools) scanning large enterprise datasets (hundreds of thousands of files per session)
+**Scale/Scope**: Applies to entire Core-inator suite (dozens of tools) scanning large enterprise datasets (hundreds of thousands of files per session)
 
 ## Constitution Check
 
@@ -117,7 +117,7 @@ tests/
    ```
    Task: "Research authoritative magic-number sources for RFU-supported file types"
    Task: "Determine efficient container heuristics for ZIP-based formats in Python"
-   Task: "Document how RFU config manager can expose per-workflow validator policies"
+   Task: "Document how Core-inator config manager can expose per-workflow validator policies"
    ```
 
 3. **Consolidate findings** in `research.md`:

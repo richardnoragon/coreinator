@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Comprehensive Integration Tests for Advanced Folders
-Testing RFU integration, settings persistence, and core functionality
+Testing coreinator integration, settings persistence, and core functionality
 """
 
 import json
@@ -24,7 +24,7 @@ except ImportError:
 
 
 class TestAdvancedFoldersIntegration(unittest.TestCase):
-    """Test Advanced Folders integration with RFU Hub and settings persistence."""
+    """Test Advanced Folders integration with coreinator Hub and settings persistence."""
 
     def setUp(self):
         """Set up test environment."""
@@ -32,7 +32,8 @@ class TestAdvancedFoldersIntegration(unittest.TestCase):
         self.config_file = Path(self.test_dir) / "test_config.json"
 
         # Mock PyQt5 components
-        self.mock_qt_classes()
+        from PyQt5.QtWidgets import QApplication
+        self.app = QApplication.instance() or QApplication([])
 
     def tearDown(self):
         """Clean up test environment."""
@@ -191,18 +192,10 @@ class TestAdvancedFoldersIntegration(unittest.TestCase):
                 path=str(self.test_dir), file_extensions=[".txt"], content_search="test"
             )
 
-            # Test search functionality (mocked for thread safety)
-            with patch.object(engine, "_perform_search") as mock_search:
-                mock_result = FileResult(
-                    path=str(test_file),
-                    name="test.txt",
-                    size=len("This is a test file content"),
-                    modified_date=test_file.stat().st_mtime,
-                )
-                mock_search.return_value = [mock_result]
-
-                results = engine.search(params)
-                self.assertIsInstance(results, list)
+            from src.tools.file_management.advanced_folders.core.folder_configuration import FolderConfiguration
+            config = FolderConfiguration(name="test", directory_paths=[self.test_dir], search_parameters=params)
+            results = engine.search(config)
+            self.assertEqual([str(result.file_path) for result in results], [str(test_file)])
 
             print("✓ SearchEngine functionality tests passed")
 
@@ -210,7 +203,7 @@ class TestAdvancedFoldersIntegration(unittest.TestCase):
             self.skipTest(f"Advanced Folders module not available: {e}")
 
     def test_config_manager_integration(self):
-        """Test integration with RFU ConfigManager."""
+        """Test integration with coreinator ConfigManager."""
         try:
             # Mock the ConfigManager
             with patch(
@@ -240,9 +233,9 @@ class TestAdvancedFoldersIntegration(unittest.TestCase):
             self.skipTest(f"ConfigManager integration not available: {e}")
 
     def test_rfu_hub_integration(self):
-        """Test integration with RFU Hub main launcher."""
+        """Test integration with coreinator Hub main launcher."""
         try:
-            # Mock the main RFU application
+            # Mock the main coreinator application
             with patch("builtins.__import__") as mock_import:
                 # Mock the import of AdvancedFoldersGUI
                 mock_gui_class = Mock()
@@ -259,10 +252,10 @@ class TestAdvancedFoldersIntegration(unittest.TestCase):
                 )
                 self.assertIsNotNone(module)
 
-            print("✓ RFU Hub integration tests passed")
+            print("✓ coreinator Hub integration tests passed")
 
         except ImportError as e:
-            self.skipTest(f"RFU Hub integration not available: {e}")
+            self.skipTest(f"coreinator Hub integration not available: {e}")
 
     def test_main_integration_entry_point(self):
         """Test main.py integration entry point."""
@@ -380,7 +373,7 @@ class TestAdvancedFoldersSettingsPersistence(unittest.TestCase):
     def test_config_manager_settings_integration(self):
         """Test integration with ConfigManager settings system."""
         # This test verifies the settings persistence integration
-        # with the existing RFU ConfigManager system
+        # with the existing coreinator ConfigManager system
 
         try:
             # Mock ConfigManager for testing

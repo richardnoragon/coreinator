@@ -1,5 +1,5 @@
 """
-Advanced Folders Feature for Richard's File Utilities.
+Advanced Folders Feature for coreinator.
 
 This module provides enterprise-grade folder management capabilities with
 intelligent search, filtering, and organization features.
@@ -15,6 +15,7 @@ Architecture:
 from .exceptions.advanced_folders_exceptions import (
     AdvancedFoldersException,
     ConfigurationException,
+    MetadataException,
     RepositoryException,
     ValidationException,
 )
@@ -27,12 +28,13 @@ __version__ = "1.0.0"
 __author__ = "Richard's File Utilities Team"
 
 __all__ = [
-    "FolderConfiguration",
-    "SearchParameters",
-    "ValidationFramework",
-    "FolderRepository",
     "AdvancedFoldersException",
-    "ValidationException",
-    "RepositoryException",
     "ConfigurationException",
+    "FolderConfiguration",
+    "FolderRepository",
+    "MetadataException",
+    "RepositoryException",
+    "SearchParameters",
+    "ValidationException",
+    "ValidationFramework",
 ]

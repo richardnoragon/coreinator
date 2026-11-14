@@ -2,9 +2,9 @@
 
 > **Navigation**: [Main Hub](README.md) → [Getting Started](GETTING_STARTED.md) → [Hub Overview](HUB_OVERVIEW.md) → **Quick Wins**
 > **Persona Fit**: All Users | **Complexity**: Beginner | **Time**: 2-5 minutes each
-> **Prerequisites**: RFU installed and launched
+> **Prerequisites**: Core-inator installed and launched
 
-Seven lightning-fast scenarios that demonstrate RFU's power. Each one takes 2-5 minutes and solves a real problem you face daily. Pick any scenario that matches your immediate need.
+Seven lightning-fast scenarios that demonstrate Core-inator's power. Each one takes 2-5 minutes and solves a real problem you face daily. Pick any scenario that matches your immediate need.
 
 ## Scenario 1: Find Files by Content 🔍
 
@@ -334,7 +334,7 @@ After completing these scenarios, you should be able to:
 
 ### ✅ **Confidence Indicators**
 
-- Navigate between RFU tools without hesitation
+- Navigate between Core-inator tools without hesitation
 - Choose the right tool for specific file management tasks
 - Use preview functions to verify operations before applying
 - Understand the relationship between different tool categories
@@ -348,7 +348,7 @@ After completing these scenarios, you should be able to:
 
 ### ✅ **Time Savings**
 
-- **Before RFU**: 2-3 hours for major file organization
+- **Before Core-inator**: 2-3 hours for major file organization
 - **After Quick Wins**: 15-30 minutes for same tasks
 - **Efficiency Gain**: 80-90% time reduction for common operations
 
@@ -377,7 +377,7 @@ After completing these scenarios, you should be able to:
 **If tools don't open properly:**
 
 1. **Check status**: Look for error indicators in tool cards
-2. **Restart RFU**: Close and relaunch the application
+2. **Restart Core-inator**: Close and relaunch the application
 3. **Check logs**: Help → Show Logs for error details
 4. **Reset settings**: File → Preferences → Reset to Defaults
 
@@ -423,4 +423,4 @@ Explore powerful capabilities:
 
 ---
 
-*Congratulations! You've mastered RFU's core capabilities. These quick wins form the foundation for professional-grade file management workflows.*
+*Congratulations! You've mastered Core-inator's core capabilities. These quick wins form the foundation for professional-grade file management workflows.*

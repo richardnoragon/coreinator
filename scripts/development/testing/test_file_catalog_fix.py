@@ -101,7 +101,7 @@ def main():
     if imports_ok and integration_ok:
         print("\n✓ All tests passed! File Catalog button should work correctly.")
         print("\nInstructions:")
-        print("1. Run the RFU Hub: python -m src.rfu.simple_hub")
+        print("1. Run the Core-inator Hub: python -m src.rfu.simple_hub")
         print("2. Go to the Analysis tab")
         print("3. Click the '🗂️ File Catalog' button")
         print("4. The File Catalog Generator window should open")

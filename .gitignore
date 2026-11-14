@@ -172,10 +172,12 @@ logs/
 *.ui.backup
 *.ui.bak
 
-# Test files (temporary development files)
+# Ad-hoc test scripts (temporary development files) outside the maintained
+# test tree. Every test under tests/ (and the script tests under scripts/) is
+# maintained and runs in the release gate's "Full test suite" check.
 test_*.py
-!tests/harmonization/test_*.py
-!tests/integration/test_generate_test_report_script.py
+!tests/**/test_*.py
+!scripts/**/test_*.py
 
 # Backup and old files
 *.old
@@ -209,5 +211,15 @@ Thumbs.db
 backups/archive_cleanup_backups/*.zip
 backups/archive_cleanup_backups/venv_*.zip
 
-# Shared tool lifecycle regression coverage
-!tests/unit/core/test_tool_lifecycle.py
+# Downloaded Chromium runtime; reproducible via Playwright installation.
+/.playwright/
+
+# Local reconciliation safety copies
+/backups/coreinator-reconciliation-2026-11-13/
+
+# Managed local Python runtime and preserved environments
+/.python-runtime/
+/.venv312/
+/.venv-1/
+/.venv-preserved-*/
+/.venv312-preserved-*/

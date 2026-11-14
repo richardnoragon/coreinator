@@ -4,13 +4,14 @@ This module defines the data structures used throughout the catalog system,
 including file entries, catalog containers, and configuration enums.
 """
 
-import os
 import mimetypes
-from datetime import datetime
-from pathlib import Path
-from typing import List, Dict, Any, Optional
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
+from pathlib import Path
+from typing import Any
+
+from src.core.clock import local_fromtimestamp, local_now
 
 
 class SortCriteria(Enum):
@@ -98,9 +99,9 @@ class FileEntry:
     accessed_date: datetime
     file_type: FileType
     extension: str
-    color_category: Optional[ColorInfo] = None
-    sort_key: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    color_category: ColorInfo | None = None
+    sort_key: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         """Initialize computed properties after object creation."""
@@ -121,7 +122,11 @@ class FileEntry:
         ext = self.extension.lower()
 
         # Document types
-        if ext in [".pdf", ".doc", ".docx", ".txt", ".rtf", ".odt", ".pages"]:
+        if ext in [
+            ".pdf", ".doc", ".docx", ".txt", ".rtf", ".odt", ".pages", ".md",
+            # spreadsheets and presentations are office documents too
+            ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp", ".key", ".numbers",
+        ]:
             return FileType.DOCUMENT
 
         # Image types
@@ -225,7 +230,7 @@ class FileEntry:
         else:
             target_date = self.modified_date
 
-        days_old = (datetime.now() - target_date).days
+        days_old = (local_now() - target_date).days
 
         if days_old < 30:
             return DateCategory.RECENT
@@ -270,9 +275,9 @@ class FileEntry:
                 path=file_path,
                 name=file_path.name,
                 size=stat.st_size,
-                created_date=datetime.fromtimestamp(stat.st_ctime),
-                modified_date=datetime.fromtimestamp(stat.st_mtime),
-                accessed_date=datetime.fromtimestamp(stat.st_atime),
+                created_date=local_fromtimestamp(stat.st_ctime),
+                modified_date=local_fromtimestamp(stat.st_mtime),
+                accessed_date=local_fromtimestamp(stat.st_atime),
                 file_type=FileType.OTHER,  # Will be detected in __post_init__
                 extension=file_path.suffix.lower(),
             )
@@ -282,9 +287,9 @@ class FileEntry:
                 path=file_path,
                 name=file_path.name,
                 size=0,
-                created_date=datetime.now(),
-                modified_date=datetime.now(),
-                accessed_date=datetime.now(),
+                created_date=local_now(),
+                modified_date=local_now(),
+                accessed_date=local_now(),
                 file_type=FileType.OTHER,
                 extension=file_path.suffix.lower(),
                 metadata={"error": str(e)},
@@ -297,26 +302,26 @@ class CatalogStatistics:
 
     total_files: int = 0
     total_size: int = 0
-    file_type_counts: Dict[FileType, int] = field(default_factory=dict)
-    size_distribution: Dict[SizeCategory, int] = field(default_factory=dict)
-    date_distribution: Dict[DateCategory, int] = field(default_factory=dict)
-    largest_file: Optional[FileEntry] = None
-    smallest_file: Optional[FileEntry] = None
-    newest_file: Optional[FileEntry] = None
-    oldest_file: Optional[FileEntry] = None
+    file_type_counts: dict[FileType, int] = field(default_factory=dict)
+    size_distribution: dict[SizeCategory, int] = field(default_factory=dict)
+    date_distribution: dict[DateCategory, int] = field(default_factory=dict)
+    largest_file: FileEntry | None = None
+    smallest_file: FileEntry | None = None
+    newest_file: FileEntry | None = None
+    oldest_file: FileEntry | None = None
 
 
 class CatalogData:
     """Main container for catalog data and operations."""
 
-    def __init__(self, source_directory: Optional[Path] = None):
+    def __init__(self, source_directory: Path | None = None):
         self.source_directory = source_directory
-        self.entries: List[FileEntry] = []
+        self.entries: list[FileEntry] = []
         self.sort_criteria = SortCriteria.ALPHABETICAL
         self.color_scheme = ColorScheme.DEFAULT
         self.statistics = CatalogStatistics()
-        self.color_legend: Dict[str, List[ColorInfo]] = {}
-        self.generation_time = datetime.now()
+        self.color_legend: dict[str, list[ColorInfo]] = {}
+        self.generation_time = local_now()
 
     def add_entry(self, entry: FileEntry) -> None:
         """Add a file entry to the catalog."""
@@ -340,10 +345,10 @@ class CatalogData:
 
     def get_filtered_entries(
         self,
-        file_types: Optional[List[FileType]] = None,
-        size_range: Optional[tuple] = None,
-        date_range: Optional[tuple] = None,
-    ) -> List[FileEntry]:
+        file_types: list[FileType] | None = None,
+        size_range: tuple | None = None,
+        date_range: tuple | None = None,
+    ) -> list[FileEntry]:
         """Get filtered list of entries based on criteria."""
         filtered = self.entries
 
@@ -431,7 +436,7 @@ class CatalogData:
         except (OSError, PermissionError) as e:
             print(f"Error scanning directory {directory}: {e}")
 
-    def get_summary(self) -> Dict[str, Any]:
+    def get_summary(self) -> dict[str, Any]:
         """Get a summary of the catalog contents."""
         return {
             "source_directory": (

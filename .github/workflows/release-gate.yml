@@ -1,0 +1,51 @@
+name: coreinator Release Gate
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      COREINATOR_HEADLESS: '1'
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements/release-ci.txt
+            requirements/validation-py312.txt
+            requirements.txt
+      - name: Install Qt system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 tesseract-ocr
+      - name: Install validated release environment
+        run: python -m pip install -r requirements/release-ci.txt
+      - name: Install Chromium HTML renderer
+        run: python scripts/install_html_renderer.py --with-system-deps
+      - name: Run all release checks
+        run: python -m coreinator.release_check --report reports/release/ci.json
+      - name: Save release report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-gate-report
+          path: reports/release/ci.json
+          if-no-files-found: warn

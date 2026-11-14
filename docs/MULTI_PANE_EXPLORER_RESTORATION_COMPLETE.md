@@ -115,7 +115,7 @@ The Multi-Pane Explorer interface was launching in a degraded simplified mode la
 
 - **File Menu**: New Tab, Exit with keyboard shortcuts
 - **View Menu**: Pane configuration submenu (1-4 panes)
-- **Tools Menu**: Complete RFU tool integration
+- **Tools Menu**: Complete Core-inator tool integration
   - File Management (File Finder, Catalog Files, Organize Files)
   - Analysis (Size Analyzer, Duplicate Finder, File Checksum)
   - Security (Encrypt/Decrypt, Secure Delete, Permissions Editor)
@@ -200,7 +200,7 @@ MultiPaneFileExplorer (main window)
 ├── Menu Bar (QMenuBar)
 │   ├── File Menu - File operations and project management
 │   ├── View Menu - Pane configuration and layout options
-│   ├── Tools Menu - Complete RFU tool integration
+│   ├── Tools Menu - Complete Core-inator tool integration
 │   └── Help Menu - Documentation and about information
 ├── Toolbar (Enhanced/Simple) - Navigation and view controls
 └── Status Bar (Enhanced/Simple) - File counts and operation status
@@ -262,7 +262,7 @@ MultiPaneFileExplorer (main window)
 
 **Interface Selection Flow:**
 
-1. Launch RFU → Startup dialog appears
+1. Launch Core-inator → Startup dialog appears
 2. Select "Multi Pane Explorer" → Complete interface loads
 3. **Expected Result:** Full multi-pane layout with all components
 4. **Actual Result:** ✅ **WORKS PERFECTLY** - All components present and functional

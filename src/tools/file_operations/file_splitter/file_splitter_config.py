@@ -9,7 +9,7 @@ settings, and configuration persistence.
 import json
 import logging
 import os
-from typing import Any, Dict, Optional
+from typing import Any, ClassVar
 
 
 class FileSplitterConfig:
@@ -21,7 +21,7 @@ class FileSplitterConfig:
     """
 
     # Default configuration values
-    DEFAULT_CONFIG = {
+    DEFAULT_CONFIG: ClassVar[dict[str, Any]] = {
         # Core operation settings
         "default_chunk_size": 1024 * 1024,  # 1MB
         "default_output_dir": "",
@@ -51,7 +51,7 @@ class FileSplitterConfig:
         "backup_original": False,
     }
 
-    def __init__(self, config_path: Optional[str] = None):
+    def __init__(self, config_path: str | None = None):
         """
         Initialize configuration manager.
 
@@ -60,7 +60,7 @@ class FileSplitterConfig:
         """
         self.config_path = config_path or self._get_default_config_path()
         self._config = self.DEFAULT_CONFIG.copy()
-        self._user_config = {}
+        self._user_config: dict[str, Any] = {}
         self.logger = self._setup_logger()
 
         # Load existing configuration
@@ -129,7 +129,7 @@ class FileSplitterConfig:
 
         self.logger.debug(f"Configuration updated: {key} = {value} (was {old_value})")
 
-    def update(self, config_dict: Dict[str, Any], save: bool = True):
+    def update(self, config_dict: dict[str, Any], save: bool = True):
         """
         Update multiple configuration values.
 
@@ -165,51 +165,63 @@ class FileSplitterConfig:
 
     def get_chunk_size_bytes(self) -> int:
         """Get default chunk size in bytes."""
-        return self.get("default_chunk_size", 1024 * 1024)
+        value: int = self.get("default_chunk_size", 1024 * 1024)
+        return value
 
     def get_buffer_size_bytes(self) -> int:
         """Get buffer size for read/write operations."""
-        return self.get("buffer_size", 1024 * 1024)
+        value: int = self.get("buffer_size", 1024 * 1024)
+        return value
 
     def get_max_chunks(self) -> int:
         """Get maximum number of chunks allowed."""
-        return self.get("max_chunks", 9999)
+        value: int = self.get("max_chunks", 9999)
+        return value
 
     def is_hub_reporting_enabled(self) -> bool:
         """Check if hub reporting is enabled."""
-        return self.get("enable_hub_reporting", True)
+        value: bool = self.get("enable_hub_reporting", True)
+        return value
 
     def is_integrity_verification_enabled(self) -> bool:
         """Check if integrity verification is enabled."""
-        return self.get("verify_integrity", True)
+        value: bool = self.get("verify_integrity", True)
+        return value
 
     def should_preserve_timestamps(self) -> bool:
         """Check if file timestamps should be preserved."""
-        return self.get("preserve_timestamps", True)
+        value: bool = self.get("preserve_timestamps", True)
+        return value
 
     def should_auto_cleanup_on_error(self) -> bool:
         """Check if auto cleanup on error is enabled."""
-        return self.get("auto_cleanup_on_error", True)
+        value: bool = self.get("auto_cleanup_on_error", True)
+        return value
 
     def should_create_metadata_file(self) -> bool:
         """Check if metadata file should be created."""
-        return self.get("create_metadata_file", True)
+        value: bool = self.get("create_metadata_file", True)
+        return value
 
     def get_log_level(self) -> str:
         """Get logging level."""
-        return self.get("log_level", "INFO")
+        value: str = self.get("log_level", "INFO")
+        return value
 
     def get_memory_limit_mb(self) -> int:
         """Get memory limit in MB."""
-        return self.get("memory_limit_mb", 512)
+        value: int = self.get("memory_limit_mb", 512)
+        return value
 
     def is_threading_enabled(self) -> bool:
         """Check if threading is enabled."""
-        return self.get("use_threading", True)
+        value: bool = self.get("use_threading", True)
+        return value
 
     def get_default_output_directory(self) -> str:
         """Get default output directory."""
-        return self.get("default_output_dir", "")
+        value: str = self.get("default_output_dir", "")
+        return value
 
     def set_default_output_directory(self, directory: str):
         """Set default output directory."""
@@ -217,21 +229,25 @@ class FileSplitterConfig:
 
     def should_remember_directories(self) -> bool:
         """Check if last used directories should be remembered."""
-        return self.get("remember_last_directories", True)
+        value: bool = self.get("remember_last_directories", True)
+        return value
 
     def should_show_progress_details(self) -> bool:
         """Check if detailed progress should be shown."""
-        return self.get("show_progress_details", True)
+        value: bool = self.get("show_progress_details", True)
+        return value
 
     def should_confirm_large_operations(self) -> bool:
         """Check if large operations should be confirmed."""
-        return self.get("confirm_large_operations", True)
+        value: bool = self.get("confirm_large_operations", True)
+        return value
 
     def should_auto_open_output_directory(self) -> bool:
         """Check if output directory should be opened automatically."""
-        return self.get("auto_open_output_directory", False)
+        value: bool = self.get("auto_open_output_directory", False)
+        return value
 
-    def validate_config(self) -> Dict[str, str]:
+    def validate_config(self) -> dict[str, str]:
         """
         Validate current configuration.
 
@@ -281,7 +297,7 @@ class FileSplitterConfig:
 
         return errors
 
-    def get_config_summary(self) -> Dict[str, Any]:
+    def get_config_summary(self) -> dict[str, Any]:
         """
         Get configuration summary for display.
 
@@ -312,7 +328,7 @@ class FileSplitterConfig:
             with open(export_path, "w", encoding="utf-8") as f:
                 json.dump(self._config, f, indent=2, ensure_ascii=False)
             self.logger.info(f"Configuration exported to: {export_path}")
-        except (IOError, OSError) as e:
+        except OSError as e:
             self.logger.error(f"Failed to export configuration: {e}")
             raise
 
@@ -336,7 +352,7 @@ class FileSplitterConfig:
             self.save_config()
             self.logger.info(f"Configuration imported from: {import_path}")
 
-        except (json.JSONDecodeError, IOError, OSError) as e:
+        except (json.JSONDecodeError, OSError) as e:
             self.logger.error(f"Failed to import configuration: {e}")
             raise
 

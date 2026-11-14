@@ -3,7 +3,7 @@
 ## Moving src\core_rfu to src\core
 
 **Date**: September 17, 2025  
-**Project**: Richard's File Utilities (RFU)  
+**Project**: Core-inator  
 **Migration Type**: Core Module Consolidation  
 **Target**: Migrate all contents from `src\core_rfu` to `src\core`
 
@@ -11,7 +11,7 @@
 
 ## Executive Summary
 
-This migration plan consolidates the core functionality of RFU by moving all contents from `src\core_rfu` to `src\core`, eliminating module duplication and creating a single, comprehensive core module structure. The plan ensures zero functionality loss while improving code organization and maintainability.
+This migration plan consolidates the core functionality of Core-inator by moving all contents from `src\core_rfu` to `src\core`, eliminating module duplication and creating a single, comprehensive core module structure. The plan ensures zero functionality loss while improving code organization and maintainability.
 
 ---
 
@@ -96,7 +96,7 @@ Copy-Item "src\core_rfu" "$backup_dir\core_rfu_original" -Recurse
 
 ### 3.2 Environment Preparation
 
-1. **Stop all running instances** of RFU
+1. **Stop all running instances** of Core-inator
 2. **Clear Python cache** (`__pycache__` directories)
 3. **Document current imports** (already verified as minimal)
 4. **Prepare rollback scripts**
@@ -194,7 +194,7 @@ error_handler.log_info("Migration test successful")
 
 # Test constants access
 from src.core.constants import APP_NAME, SECURITY_HIGH
-assert APP_NAME == "Richard's File Utilities"
+assert APP_NAME == "Core-inator"
 
 # Test configuration manager
 from src.core.config_manager import ConfigManager
@@ -371,7 +371,7 @@ pytest tests/integration/test_security_integration.py -v
 
 ## 12. Conclusion
 
-This migration plan provides a comprehensive, low-risk approach to consolidating the core modules of RFU. By following the phased approach with extensive backup and rollback strategies, we ensure minimal risk while achieving the goal of a unified, well-organized core module structure.
+This migration plan provides a comprehensive, low-risk approach to consolidating the core modules of Core-inator. By following the phased approach with extensive backup and rollback strategies, we ensure minimal risk while achieving the goal of a unified, well-organized core module structure.
 
 The migration will result in:
 

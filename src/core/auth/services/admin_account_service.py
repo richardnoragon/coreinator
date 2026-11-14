@@ -7,7 +7,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from src.core.auth.models import AccountStatus, UserAccount, UserRole
 from src.core.auth.models.admin_action_audit import AdminActionType
@@ -45,7 +45,7 @@ class ResetResult:
     reset_request_id: str
     temporary_password: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "username": self.username,
             "delivery": self.delivery,
@@ -62,7 +62,7 @@ class UnblockResult:
     justification: str
     login_attempts: int
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "username": self.username,
             "account_status": self.account_status,
@@ -119,7 +119,7 @@ class AdminAccountService:
         delivery: str,
         justification: str,
         actor_username: str | None = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         justification_value = self._require_justification(justification)
         normalized_delivery = self._normalize_delivery(delivery)
         sanitized_username = self._validator.validate_username(username)
@@ -181,7 +181,7 @@ class AdminAccountService:
         username: str,
         justification: str,
         actor_username: str | None = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         justification_value = self._require_justification(justification)
         sanitized_username = self._validator.validate_username(username)
         actor = self._resolve_actor(actor_username)
@@ -332,7 +332,7 @@ class AdminAccountService:
         action_type: AdminActionType,
         actor_username: str,
         target_username: str,
-        details: Dict[str, Any],
+        details: dict[str, Any],
         correlation_id: str,
     ) -> None:
         self._audit_logger.record_action(
@@ -346,8 +346,8 @@ class AdminAccountService:
 
 
 __all__ = [
-    "AdminAccountService",
     "DEFAULT_RESET_DELIVERY_CHANNELS",
+    "AdminAccountService",
     "ResetResult",
     "UnblockResult",
 ]

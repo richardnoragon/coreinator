@@ -19,7 +19,7 @@ class ComparisonResult:
     """Result of schema comparison operation."""
 
     def __init__(
-        self, schemas_match: bool, differences: List[Dict[str, Any]] = None
+        self, schemas_match: bool, differences: list[dict[str, Any]] | None = None
     ):
         self.schemas_match = schemas_match
         self.differences = differences or []

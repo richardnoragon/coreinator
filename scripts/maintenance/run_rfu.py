@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-RFU Application Launcher
+Core-inator Application Launcher
 
-This script properly configures the Python path and launches the RFU application.
+This script properly configures the Python path and launches the Core-inator application.
 It also creates missing core structure if needed.
 """
 
@@ -21,7 +21,7 @@ def create_core_structure():
         # Create __init__.py
         init_file = core_dir / "__init__.py"
         init_content = '''"""
-Core constants and configuration for Richard's File Utilities.
+Core constants and configuration for Core-inator.
 """
 
 from .constants import (
@@ -39,11 +39,11 @@ __all__ = [
         # Create constants.py
         constants_file = core_dir / "constants.py"
         constants_content = '''"""
-Constants for Richard's File Utilities Main Application.
+Constants for Core-inator Main Application.
 """
 
 # Application Identity
-APP_NAME = "Richard's File Utilities"
+APP_NAME = "Core-inator"
 
 # File Dialog Filters
 JSON_FILES_FILTER = "JSON Files (*.json);;All Files (*)"
@@ -92,7 +92,7 @@ if __name__ == "__main__":
         print(f"Python path: {sys.path}")
         print(f"Current directory: {os.getcwd()}")
         print(f"Src directory exists: {src_dir.exists()}")
-        print(f"RFU module exists: {(src_dir / 'rfu').exists()}")
+        print(f"Core-inator module exists: {(src_dir / 'rfu').exists()}")
         sys.exit(1)
     except Exception as e:
         print(f"Error running application: {e}")

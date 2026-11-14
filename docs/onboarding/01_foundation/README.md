@@ -1,16 +1,16 @@
-# Richard's File Utilities (RFU) - Welcome
+# Core-inator - Welcome
 
 > **Navigation**: **You Are Here** → Main Hub Overview
 > **Persona Fit**: All Users | **Complexity**: Beginner | **Time**: 2 minutes
 > **Prerequisites**: None
 
-## What is RFU?
+## What is Core-inator?
 
-Richard's File Utilities (RFU) is a comprehensive, enterprise-grade desktop application for advanced file management, analysis, and operations. Built with Python and PyQt5, RFU provides a unified hub for accessing nine specialized tool categories, serving both individual users and enterprise environments.
+Core-inator is a comprehensive, enterprise-grade desktop application for advanced file management, analysis, and operations. Built with Python and PyQt5, Core-inator provides a unified hub for accessing nine specialized tool categories, serving both individual users and enterprise environments.
 
-[SCREENSHOT: hub_main_welcome - RFU Hub main window showing clean interface with nine tool category tabs, welcome message in center, and status bar indicating "Ready" state]
+[SCREENSHOT: hub_main_welcome - Core-inator Hub main window showing clean interface with nine tool category tabs, welcome message in center, and status bar indicating "Ready" state]
 
-## Why Choose RFU?
+## Why Choose Core-inator?
 
 ### 🚀 **Unified Tool Ecosystem**
 
@@ -39,7 +39,7 @@ Richard's File Utilities (RFU) is a comprehensive, enterprise-grade desktop appl
 - **Cross-Platform**: Windows, macOS, Linux support
 - **No Telemetry**: Complete privacy, offline operation
 
-## Who is RFU For?
+## Who is Core-inator For?
 
 ### 👤 **Individual Content Creators**
 
@@ -70,7 +70,7 @@ Perfect for first-time users who want immediate results.
 
 **Goal**: Find and organize files in under 5 minutes
 
-1. **[Install & Launch](GETTING_STARTED.md#installation)** - Get RFU running (2 minutes)
+1. **[Install & Launch](GETTING_STARTED.md#installation)** - Get Core-inator running (2 minutes)
 2. **[Navigate the Hub](HUB_OVERVIEW.md#hub-interface-architecture)** - Understand the main interface (1 minute)
 3. **[First Success](QUICK_WINS.md#scenario-1-find-files-by-content)** - Complete your first file operation (2 minutes)
 
@@ -78,7 +78,7 @@ Perfect for first-time users who want immediate results.
 
 ### 🛡️ **Enterprise Setup** (System Administrators)
 
-For administrators deploying RFU in organizational environments.
+For administrators deploying Core-inator in organizational environments.
 
 **Goal**: Configure enterprise security and compliance features
 
@@ -88,7 +88,7 @@ For administrators deploying RFU in organizational environments.
 
 ### 🔧 **Developer Integration** (Technical Professionals)
 
-For developers integrating RFU into technical workflows.
+For developers integrating Core-inator into technical workflows.
 
 **Goal**: Understand architecture and integration points
 
@@ -157,7 +157,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-[SCREENSHOT: installation_success - Installation completion dialog showing "RFU installed successfully" with options to "Launch Now" or "View Documentation"]
+[SCREENSHOT: installation_success - Installation completion dialog showing "Core-inator installed successfully" with options to "Launch Now" or "View Documentation"]
 
 ## System Requirements
 
@@ -177,7 +177,7 @@ python main.py
 
 ## Performance Expectations
 
-RFU is designed for enterprise-scale performance with the following benchmarks:
+Core-inator is designed for enterprise-scale performance with the following benchmarks:
 
 | Operation | Dataset Size | Target Performance | Memory Usage |
 |-----------|-------------|-------------------|--------------|
@@ -211,21 +211,21 @@ RFU is designed for enterprise-scale performance with the following benchmarks:
 
 Choose your path based on your primary use case:
 
-### 🎯 **I want to start using RFU immediately**
+### 🎯 **I want to start using Core-inator immediately**
 
 → **[Getting Started Guide](GETTING_STARTED.md)** - Installation and first success
 
-### 🏢 **I'm evaluating RFU for enterprise use**
+### 🏢 **I'm evaluating Core-inator for enterprise use**
 
 → **[Enterprise Admin Guide](../04_personas/ENTERPRISE_ADMIN.md)** - Security and deployment
 
-### 💻 **I want to integrate RFU into development workflows**
+### 💻 **I want to integrate Core-inator into development workflows**
 
 → **[Developer Guide](../04_personas/DEVELOPER.md)** - Technical integration
 
-### 🤔 **I want to understand what RFU can do**
+### 🤔 **I want to understand what Core-inator can do**
 
-→ **[Quick Wins](QUICK_WINS.md)** - See RFU in action with 7 practical scenarios
+→ **[Quick Wins](QUICK_WINS.md)** - See Core-inator in action with 7 practical scenarios
 
 ---
 
@@ -243,4 +243,4 @@ Choose your path based on your primary use case:
 
 ---
 
-*Welcome to Richard's File Utilities. Let's get you started with professional-grade file management.*
+*Welcome to Core-inator. Let's get you started with professional-grade file management.*

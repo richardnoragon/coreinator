@@ -296,7 +296,7 @@ class TestMetadataToolsUserJourney:
     def test_digital_forensics_workflow()
 
 class TestMetadataToolsHubIntegration:
-    # RFU Hub coordination
+    # Core-inator Hub coordination
     def test_hub_registration_and_coordination_workflow()
     def test_resource_allocation_and_management_workflow()
     def test_hub_status_monitoring_workflow()
@@ -469,7 +469,7 @@ class TestMetadataToolsPerformanceRegression:
 
 1. **test_metadata_tools_comprehensive_e2e.py** - Cross-tool integration
 2. **User Journey Validation** - Content Creator and Developer workflows
-3. **Hub Integration Tests** - RFU Hub coordination and resource management
+3. **Hub Integration Tests** - Core-inator Hub coordination and resource management
 4. **Performance Regression Tests** - Automated benchmark validation
 5. **Documentation Updates** - Comprehensive status and execution guides
 
@@ -530,7 +530,7 @@ class TestMetadataToolsPerformanceRegression:
 
 ### 3. Hub Coordination
 
-**RFU Hub Integration:**
+**Core-inator Hub Integration:**
 
 - Tool registration and status monitoring
 - Resource allocation and coordination

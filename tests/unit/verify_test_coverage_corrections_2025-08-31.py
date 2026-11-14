@@ -31,9 +31,9 @@ class TestCoverageVerifier:
             "network_base.py",
             "performance_analyzer.py",
             "security_validator.py",
-            "metrics_service.py",
-            "extract_text.py",
-            "enhanced_editor.py",
+            "src.tools.network.network_connectivity_complex.core.metrics_service.py",
+            "src.tools.pdf_tools.pdf_content_extraction.extract_text.py",
+            "src.tools.file_operations.enhanced_editor.enhanced_editor.py",
             "gui_components.py",
         ]
 

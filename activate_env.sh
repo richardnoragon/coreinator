@@ -1,8 +1,8 @@
 #!/bin/bash
-# Richard's File Utilities - Virtual Environment Setup
+# coreinator - Virtual Environment Setup
 # Activate the virtual environment for this project (Unix/Linux/macOS)
 
-echo "Activating Richard's File Utilities Python Environment..."
+echo "Activating coreinator Python Environment..."
 
 # Get the script directory
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"

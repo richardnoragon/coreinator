@@ -1,13 +1,14 @@
-"""Self-registration service for RFU identity flows."""
+"""Self-registration service for coreinator identity flows."""
 
 from __future__ import annotations
 
 import json
 import sqlite3
 import uuid
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, Mapping
+from typing import Any
 
 from src.core.auth.models.admin_action_audit import AdminActionType
 from src.core.auth.policies import InputValidator
@@ -24,7 +25,7 @@ _RESPONSE_MESSAGE = (
 )
 
 
-NotificationHook = Callable[[Dict[str, Any]], None]
+NotificationHook = Callable[[dict[str, Any]], None]
 
 
 class RegistrationService:
@@ -61,7 +62,7 @@ class RegistrationService:
         password: str,
         channel: str = "gui",
         metadata: Mapping[str, Any] | None = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         sanitized_username = self.validator.validate_username(username)
         normalized_password = self.validator.validate_password(password)
         normalized_channel = self._normalize_channel(channel)
@@ -147,9 +148,9 @@ class RegistrationService:
     def _prepare_metadata(
         metadata: Mapping[str, Any] | None,
         channel: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         if metadata is None:
-            payload: Dict[str, Any] = {}
+            payload: dict[str, Any] = {}
         elif isinstance(metadata, Mapping):
             payload = dict(metadata)
         else:
@@ -221,7 +222,7 @@ class RegistrationService:
         metadata: Mapping[str, Any],
         submitted_at: str,
     ) -> None:
-        audit_details: Dict[str, Any] = {
+        audit_details: dict[str, Any] = {
             "event": "self_registration",
             "status": "pending",
             "channel": channel,
@@ -254,6 +255,7 @@ class RegistrationService:
                 LOGGER.warning(
                     "Registration notification hook failed: %s",
                     exc,
+                    exc_info=True,
                 )
 
     @staticmethod

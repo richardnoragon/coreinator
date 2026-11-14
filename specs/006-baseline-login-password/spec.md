@@ -30,8 +30,8 @@
 
 ### Session 2025-11-15
 
-- Q: How many roles must RFU support at launch and what are their capabilities? → A: Four roles: `dev` (full debugging/diagnostics), `admin` (full control), `user` (regular users, replaces `standard`), and `readonly` (view-only access).
-- Q: How are new RFU user accounts created and approved? → A: Users self-register but require admin approval before activation.
+- Q: How many roles must Core-inator support at launch and what are their capabilities? → A: Four roles: `dev` (full debugging/diagnostics), `admin` (full control), `user` (regular users, replaces `standard`), and `readonly` (view-only access).
+- Q: How are new Core-inator user accounts created and approved? → A: Users self-register but require admin approval before activation.
 - Q: Should admin-triggered password resets immediately terminate existing sessions for that user? → A: Yes — reset immediately terminates all live sessions for that user.
 - Q: What is the default idle timeout for authenticated sessions? → A: 10 minutes of inactivity.
 - Q: How does the system prevent complete administrator lockout? → A: Two always-available accounts (one dev, one admin) and two break-glass accounts (one dev, one admin) ensure operators are never completely locked out. See 007-upgrade-to-login spec for complete requirements.
@@ -40,7 +40,7 @@
 
 ### Primary User Story
 
-An RFU operator launches the hub, authenticates with their username and password, and immediately receives a personalized workspace powered by their stored preference profile. If they mistype credentials, their attempts are counted and the system blocks misuse automatically; an administrator can later reset or unblock them without ever seeing the password.
+An Core-inator operator launches the hub, authenticates with their username and password, and immediately receives a personalized workspace powered by their stored preference profile. If they mistype credentials, their attempts are counted and the system blocks misuse automatically; an administrator can later reset or unblock them without ever seeing the password.
 
 ### Acceptance Scenarios
 
@@ -94,7 +94,7 @@ An RFU operator launches the hub, authenticates with their username and password
 
 ## Security & Identity Considerations _(mandatory when feature touches authentication or permissions)_
 
-- Passwords must be hashed with Argon2id (memory-hard parameters tuned to RFU's desktop constraints) and salted per account; plaintext passwords may never be stored or logged.
+- Passwords must be hashed with Argon2id (memory-hard parameters tuned to Core-inator's desktop constraints) and salted per account; plaintext passwords may never be stored or logged.
 - Lockout policy: automatically block after five consecutive failures, optionally escalating alerts to security operators after three failures within five minutes. Always-available accounts use a 15-minute cooldown auto-unblock mechanism instead of permanent blocking.
 - Admin-triggered resets must issue temporary secrets out-of-band (e.g., console print or secure note), enforce a mandatory password change on next login, and immediately invalidate all active sessions for the affected user.
 - Break-glass accounts: Two break-glass accounts (one dev, one admin) exist for emergency recovery. Usage triggers enhanced audit logging, immediate password rotation on session end, and administrator notifications. See 007-upgrade-to-login spec for complete requirements.

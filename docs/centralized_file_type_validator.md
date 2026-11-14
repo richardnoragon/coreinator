@@ -13,7 +13,7 @@ validation.py: This module provides file operation validation utilities, includi
 metadata_pipeline.py: The DocumentMetadataExtractor checks if a file is a supported document format based on its extension.
 content_search_engine.py: The TextContentExtractor checks if it can extract text from a file based on its MIME type.
 file_finder.py: The FileFinderWindow class has a search_file_content method that searches for text within a file based on its extension.
-These mechanisms collectively contribute to a robust file validation system within the RFU suite, ensuring that file types are accurately identified and that potential security risks associated with mismatched file types are mitigated.
+These mechanisms collectively contribute to a robust file validation system within the Core-inator suite, ensuring that file types are accurately identified and that potential security risks associated with mismatched file types are mitigated.
 
 Suggestion: ### Centralized File Validator overview
 You should create a single, well-documented module (or package) that becomes the canonical place for all file-type validation and detection logic. The validator will combine three techniques in a clear priority order: header/magic-number signatures, lightweight binary heuristics, and MIME/extension fallbacks. Expose a small, stable API used everywhere else in the project so existing modules call one function instead of duplicating logic.

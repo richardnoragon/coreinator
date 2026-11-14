@@ -1,8 +1,8 @@
-# Richard's File Utilities (RFU) - AI Coding Agent Instructions
+# Core-inator - AI Coding Agent Instructions
 
 ## Architecture Overview
 
-RFU is a comprehensive PyQt5-based file management suite organized around **tool categorization** and **modular integration**. The architecture uses a hub-and-spoke model where `main.py` serves as the central entry point launching tool-specific GUI classes.
+Core-inator is a comprehensive PyQt5-based file management suite organized around **tool categorization** and **modular integration**. The architecture uses a hub-and-spoke model where `main.py` serves as the central entry point launching tool-specific GUI classes.
 
 ### Key Architectural Patterns
 

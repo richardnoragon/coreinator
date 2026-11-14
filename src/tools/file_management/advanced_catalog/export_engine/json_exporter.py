@@ -4,16 +4,22 @@ This module exports catalog data as JSON with structured data and color informat
 """
 
 import json
-from pathlib import Path
-from typing import Dict, Any, Optional
+import logging
 from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from src.core.clock import local_now
+
 from .base_exporter import BaseExporter
+
+logger = logging.getLogger(__name__)
 
 
 class JSONExporter(BaseExporter):
     """Export catalog as JSON with structured data and color information."""
 
-    def __init__(self, options: Optional[Dict[str, Any]] = None):
+    def __init__(self, options: dict[str, Any] | None = None):
         super().__init__(options or {})
         self.pretty_print = self.options.get("pretty_print", True)
         self.include_schema = self.options.get("include_schema", True)
@@ -57,6 +63,7 @@ class JSONExporter(BaseExporter):
             return True
 
         except Exception as e:
+            logger.exception("JSON export failed")
             print(f"JSON export failed: {e}")
             return False
 
@@ -69,12 +76,12 @@ class JSONExporter(BaseExporter):
         else:
             return str(obj)
 
-    def _create_catalog_json(self, catalog_data) -> Dict:
+    def _create_catalog_json(self, catalog_data) -> dict:
         """Create complete JSON structure."""
         catalog_json = {
             "catalog_info": {
                 "version": "1.0",
-                "generated_at": datetime.now().isoformat(),
+                "generated_at": local_now().isoformat(),
                 "source_directory": (
                     str(catalog_data.source_directory)
                     if catalog_data.source_directory
@@ -102,7 +109,7 @@ class JSONExporter(BaseExporter):
 
         return catalog_json
 
-    def _create_statistics_json(self, statistics) -> Dict:
+    def _create_statistics_json(self, statistics) -> dict:
         """Create JSON representation of catalog statistics."""
         return {
             "total_files": statistics.total_files,
@@ -158,7 +165,7 @@ class JSONExporter(BaseExporter):
             ),
         }
 
-    def _create_legend_json(self, color_legend) -> Dict:
+    def _create_legend_json(self, color_legend) -> dict:
         """Create JSON representation of color legend."""
         if not color_legend:
             return {}
@@ -179,7 +186,7 @@ class JSONExporter(BaseExporter):
 
         return legend_json
 
-    def _create_file_json(self, entry) -> Dict:
+    def _create_file_json(self, entry) -> dict:
         """Create JSON representation of a file entry."""
         file_json = {
             "name": entry.name,
@@ -212,7 +219,7 @@ class JSONExporter(BaseExporter):
 
         return file_json
 
-    def _create_color_json(self, color_category) -> Dict:
+    def _create_color_json(self, color_category) -> dict:
         """Create JSON representation of color information."""
         return {
             "color_hex": color_category.color_hex,

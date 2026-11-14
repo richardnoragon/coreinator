@@ -1,5 +1,5 @@
 """
-PII Detector for RFU Hub
+PII Detector for coreinator Hub
 
 Detects Personally Identifiable Information in directory paths
 and assigns appropriate sensitivity levels.
@@ -9,9 +9,8 @@ Date: 2024
 Version: 1.0.0
 """
 
-import re
 import logging
-from typing import Dict, List
+import re
 from dataclasses import dataclass
 
 
@@ -21,7 +20,7 @@ class PIIAnalysisResult:
 
     contains_pii: bool
     sensitivity_level: int
-    pii_indicators: List[str]
+    pii_indicators: list[str]
     anonymized_path: str
     requires_encryption: bool
 
@@ -98,8 +97,8 @@ class PIIDetector:
                 requires_encryption=requires_encryption,
             )
 
-        except Exception as e:
-            self.logger.error(f"PII analysis failed: {e}")
+        except Exception:
+            self.logger.exception('PII analysis failed')
             # Err on the side of caution
             return PIIAnalysisResult(
                 contains_pii=True,
@@ -109,7 +108,7 @@ class PIIDetector:
                 requires_encryption=True,
             )
 
-    def get_pii_warnings(self, directory_path: str) -> List[str]:
+    def get_pii_warnings(self, directory_path: str) -> list[str]:
         """
         Get human-readable PII warnings for a directory path
 
@@ -121,7 +120,7 @@ class PIIDetector:
         """
         try:
             analysis = self.analyze_directory_path(directory_path)
-            warnings = []
+            warnings: list[str] = []
 
             if not analysis.contains_pii:
                 return warnings
@@ -160,11 +159,11 @@ class PIIDetector:
 
             return warnings
 
-        except Exception as e:
-            self.logger.error(f"Warning generation failed: {e}")
+        except Exception:
+            self.logger.exception('Warning generation failed')
             return ["ERROR: Unable to analyze path for PII content"]
 
-    def _load_pii_patterns(self) -> Dict[str, str]:
+    def _load_pii_patterns(self) -> dict[str, str]:
         """Load PII detection patterns"""
         return {
             "username_directory": r"/(?:users?|home)/([^/]+)/",
@@ -189,7 +188,7 @@ class PIIDetector:
             "password_files": r"/(?:password|passwd|keychain)/",
         }
 
-    def _load_sensitivity_rules(self) -> Dict[str, int]:
+    def _load_sensitivity_rules(self) -> dict[str, int]:
         """Load sensitivity level rules (1-5 scale)"""
         return {
             "username_directory": 2,
@@ -215,7 +214,7 @@ class PIIDetector:
         }
 
     def _calculate_sensitivity_level(
-        self, pii_indicators: List[str], path: str
+        self, pii_indicators: list[str], path: str
     ) -> int:
         """Calculate overall sensitivity level"""
 
@@ -289,7 +288,7 @@ class PIIDetector:
         return sensitivity
 
     def _create_anonymized_path(
-        self, directory_path: str, pii_indicators: List[str]
+        self, directory_path: str, pii_indicators: list[str]
     ) -> str:
         """Create anonymized version of path for logging"""
 
@@ -301,7 +300,7 @@ class PIIDetector:
         # Replace usernames
         anonymized = re.sub(r"/(?:users?|home)/[^/]+/", "/[USER]/", anonymized)
         anonymized = re.sub(
-            r"\\users\\[^\\]+\\", "\\[USER]\\", anonymized, flags=re.IGNORECASE
+            r"\\users\\[^\\]+\\", r"\\[USER]\\", anonymized, flags=re.IGNORECASE
         )
 
         # Replace other PII patterns based on indicators
@@ -347,7 +346,7 @@ class PIIDetector:
 
         # Replace any remaining potentially sensitive directory names
         components = anonymized.split("/")
-        anonymized_components = []
+        anonymized_components: list[str] = []
 
         for component in components:
             if not component:
@@ -388,6 +387,7 @@ class PIIDetector:
 
         except Exception:
             # Err on the side of caution
+            self.logger.warning("PII sensitivity check failed", exc_info=True)
             return True
 
     def get_sensitivity_level(self, directory_path: str) -> int:
@@ -406,4 +406,5 @@ class PIIDetector:
 
         except Exception:
             # Err on the side of caution
+            self.logger.warning("Sensitivity level check failed", exc_info=True)
             return 5

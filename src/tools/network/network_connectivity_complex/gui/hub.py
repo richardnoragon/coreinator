@@ -19,8 +19,8 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from gui.common.standard_window import StandardWindow
-from gui.themes import Colors, Spacing, ThemeManager
+from src.gui.common.standard_window import StandardWindow
+from src.gui.themes import Colors, Spacing, ThemeManager
 
 from .components.data_visualization import StatusIndicator
 

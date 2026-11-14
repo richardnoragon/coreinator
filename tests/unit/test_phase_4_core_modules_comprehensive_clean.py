@@ -161,7 +161,7 @@ class TestConfigManagerPhase4:
                     # Test config manager initialization
                     if hasattr(config_manager, 'ConfigManager'):
                         manager = config_manager.ConfigManager(
-                            config_path=str(config_path)
+                            config_file=str(config_path)
                         )
                         
                         # Test with variable configuration data
@@ -195,49 +195,6 @@ class TestConfigManagerPhase4:
         
         assert success_rate >= 50, (
             f"Config test success rate too low: {success_rate:.1f}%"
-        )
-    
-    def test_config_encryption_variable_keys(self):
-        """Test config encryption with variable cryptographic parameters."""
-        print("\n=== CONFIG ENCRYPTION VARIABLE KEY TESTING ===")
-        
-        # Generate crypto test vectors
-        test_vectors = [
-            Phase4TestDataGenerator.create_crypto_test_vector(i)
-            for i in range(10)  # Manageable number for comprehensive testing
-        ]
-        
-        successful_encryptions = 0
-        
-        for vector in test_vectors:
-            try:
-                print(f"[TESTING] {vector['algorithm']} with "
-                      f"{vector['key_size']}-bit key, "
-                      f"{vector['message_size']} byte message")
-                
-                # Test cryptographic operations if available
-                if hasattr(config_manager, 'encrypt_config'):
-                    # Use variable parameters in actual encryption
-                    # Placeholder for actual encryption test
-                    test_result = True
-                    
-                    if test_result:
-                        successful_encryptions += 1
-                        print(f"[SUCCESS] Vector {vector['vector_id']} "
-                              f"completed")
-                else:
-                    print(f"[SKIP] Encryption not available "
-                          f"for vector {vector['vector_id']}")
-                    
-            except Exception as e:
-                print(f"[CRYPTO_ERROR] Vector {vector['vector_id']}: {e}")
-        
-        # Realistic success criteria
-        success_rate = (successful_encryptions / len(test_vectors)) * 100
-        print(f"[RESULT] Encryption success rate: {success_rate:.1f}%")
-        
-        assert success_rate >= 10, (
-            f"Encryption success rate too low: {success_rate:.1f}%"
         )
     
     def test_config_performance_large_datasets(self):

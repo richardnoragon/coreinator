@@ -16,28 +16,24 @@ Features:
 - Comprehensive metrics collection and reporting
 """
 
+import contextlib
 import gc
 import logging
 import pickle
 import sqlite3
 import threading
 import time
-from abc import ABC, abstractmethod
 from collections import defaultdict, deque
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple, Union
-from weakref import WeakValueDictionary
+from typing import Any
 
 import psutil
 
-from ..exceptions.advanced_folders_exceptions import (
-    ConfigurationException,
-    PerformanceException,
-    SearchException,
-)
+from ..exceptions.advanced_folders_exceptions import PerformanceException
 
 
 class CacheStrategy(Enum):
@@ -87,7 +83,7 @@ class PerformanceMetrics:
     items_processed: int
     items_per_second: float
     error_count: int = 0
-    additional_metrics: Dict[str, Any] = field(default_factory=dict)
+    additional_metrics: dict[str, Any] = field(default_factory=dict)
 
     @property
     def memory_delta_mb(self) -> float:
@@ -103,7 +99,7 @@ class PerformanceMetrics:
             )
         return 0.0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             "operation_type": self.operation_type,
@@ -128,12 +124,12 @@ class SearchTask:
 
     task_id: str
     search_type: str
-    parameters: Dict[str, Any]
-    file_paths: List[str]
+    parameters: dict[str, Any]
+    file_paths: list[str]
     priority: int = 0
-    timeout_seconds: Optional[float] = None
+    timeout_seconds: float | None = None
     created_at: float = field(default_factory=time.time)
-    estimated_duration_ms: Optional[float] = None
+    estimated_duration_ms: float | None = None
 
     def __lt__(self, other: "SearchTask") -> bool:
         """Compare tasks by priority for queue ordering."""
@@ -152,8 +148,8 @@ class PerformanceProfiler:
         """
         self.sampling_interval = sampling_interval
         self.profiling_active = False
-        self.profile_data = []
-        self._profile_thread = None
+        self.profile_data: list[dict[str, float]] = []
+        self._profile_thread: threading.Thread | None = None
         self._stop_event = threading.Event()
 
         self.logger = logging.getLogger("RFU.PerformanceProfiler")
@@ -174,7 +170,7 @@ class PerformanceProfiler:
 
         self.logger.debug("Performance profiling started")
 
-    def stop_profiling(self) -> List[Dict[str, Any]]:
+    def stop_profiling(self) -> list[dict[str, Any]]:
         """
         Stop performance profiling and return collected data.
 
@@ -232,7 +228,7 @@ class PerformanceProfiler:
                     self.profile_data = self.profile_data[-5000:]
 
             except Exception as e:
-                self.logger.warning(f"Profile sampling error: {str(e)}")
+                self.logger.warning(f"Profile sampling error: {e!s}", exc_info=True)
 
 
 class AdaptiveCache:
@@ -262,9 +258,9 @@ class AdaptiveCache:
         self.ttl_seconds = ttl_seconds
 
         # Cache storage
-        self._cache: Dict[str, Any] = {}
-        self._access_times: Dict[str, float] = {}
-        self._access_counts: Dict[str, int] = defaultdict(int)
+        self._cache: dict[str, Any] = {}
+        self._access_times: dict[str, float] = {}
+        self._access_counts: dict[str, int] = defaultdict(int)
         self._insertion_order: deque = deque()
         self._memory_usage = 0.0
 
@@ -282,7 +278,7 @@ class AdaptiveCache:
 
         self.logger = logging.getLogger("RFU.AdaptiveCache")
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Get value from cache."""
         with self._lock:
             if key in self._cache:
@@ -291,14 +287,13 @@ class AdaptiveCache:
                 self._access_counts[key] += 1
 
                 # Check TTL
-                if self.strategy == CacheStrategy.TTL:
-                    if (
-                        time.time() - self._access_times[key]
-                        > self.ttl_seconds
-                    ):
-                        self._remove_key(key)
-                        self.stats["misses"] += 1
-                        return None
+                if (
+                    self.strategy == CacheStrategy.TTL
+                    and time.time() - self._access_times[key] > self.ttl_seconds
+                ):
+                    self._remove_key(key)
+                    self.stats["misses"] += 1
+                    return None
 
                 self.stats["hits"] += 1
                 return self._cache[key]
@@ -387,7 +382,7 @@ class AdaptiveCache:
 
         # Score each entry
         scores = {}
-        for key in self._cache.keys():
+        for key in self._cache:
             age = now - self._access_times[key]
             frequency = self._access_counts[key]
             recency = 1.0 / (age + 1.0)
@@ -419,7 +414,7 @@ class AdaptiveCache:
         try:
             # Use pickle to estimate size
             return len(pickle.dumps(value, protocol=pickle.HIGHEST_PROTOCOL))
-        except Exception:
+        except (pickle.PicklingError, TypeError, AttributeError, RecursionError):
             # Fallback estimation
             if isinstance(value, str):
                 return len(value.encode("utf-8"))
@@ -442,7 +437,7 @@ class AdaptiveCache:
             self._insertion_order.clear()
             self._memory_usage = 0.0
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """Get cache statistics."""
         with self._lock:
             total_requests = self.stats["hits"] + self.stats["misses"]
@@ -485,10 +480,10 @@ class SearchResultRanker:
 
     def rank_results(
         self,
-        results: List[Dict[str, Any]],
+        results: list[dict[str, Any]],
         query: str,
-        preferences: Optional[Dict[str, Any]] = None,
-    ) -> List[Dict[str, Any]]:
+        preferences: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
         """
         Rank search results by relevance.
 
@@ -524,7 +519,7 @@ class SearchResultRanker:
         return ranked_results
 
     def _calculate_relevance_score(
-        self, result: Dict[str, Any], query: str, preferences: Dict[str, Any]
+        self, result: dict[str, Any], query: str, preferences: dict[str, Any]
     ) -> float:
         """Calculate relevance score for a search result."""
         score = 0.0
@@ -592,7 +587,7 @@ class PerformanceOptimizer:
     def __init__(
         self,
         cache_size: int = 10000,
-        max_workers: int = None,
+        max_workers: int | None = None,
         performance_level: PerformanceLevel = PerformanceLevel.STANDARD,
     ):
         """
@@ -619,8 +614,10 @@ class PerformanceOptimizer:
         self.ranker = SearchResultRanker()
 
         # Performance tracking
-        self.metrics_history: List[PerformanceMetrics] = []
-        self.operation_stats = defaultdict(list)
+        self.metrics_history: list[PerformanceMetrics] = []
+        self.operation_stats: defaultdict[str, list[PerformanceMetrics]] = (
+            defaultdict(list)
+        )
 
         # Thread pool for parallel operations
         self.executor = ThreadPoolExecutor(
@@ -628,7 +625,7 @@ class PerformanceOptimizer:
         )
 
         # Search task queue
-        self.task_queue = []
+        self.task_queue: list[Any] = []
         self.queue_lock = threading.Lock()
 
         # Performance database for persistent metrics
@@ -651,29 +648,29 @@ class PerformanceOptimizer:
             total_memory_gb = psutil.virtual_memory().total / (1024**3)
 
             if self.performance_level == PerformanceLevel.BASIC:
-                return min(50.0, total_memory_gb * 0.02)  # 2% of RAM, max 50MB
+                return float(min(50.0, total_memory_gb * 0.02))  # 2% of RAM, max 50MB
             elif self.performance_level == PerformanceLevel.STANDARD:
-                return min(
+                return float(min(
                     200.0, total_memory_gb * 0.05
-                )  # 5% of RAM, max 200MB
+                ))  # 5% of RAM, max 200MB
             elif self.performance_level == PerformanceLevel.AGGRESSIVE:
-                return min(
+                return float(min(
                     500.0, total_memory_gb * 0.1
-                )  # 10% of RAM, max 500MB
+                ))  # 10% of RAM, max 500MB
             else:  # MAXIMUM
-                return min(
+                return float(min(
                     1000.0, total_memory_gb * 0.15
-                )  # 15% of RAM, max 1GB
+                ))  # 15% of RAM, max 1GB
 
-        except Exception:
+        except (psutil.Error, OSError):
             return 100.0  # Fallback to 100MB
 
     def _get_memory_threshold(self) -> float:
         """Calculate memory usage threshold for warnings."""
         try:
             total_memory_gb = psutil.virtual_memory().total / (1024**3)
-            return total_memory_gb * 0.8 * 1024  # 80% of RAM in MB
-        except Exception:
+            return float(total_memory_gb * 0.8 * 1024)  # 80% of RAM in MB
+        except (psutil.Error, OSError):
             return 4096.0  # Fallback to 4GB
 
     def _init_performance_db(self) -> None:
@@ -710,18 +707,18 @@ class PerformanceOptimizer:
 
         except Exception as e:
             self.logger.warning(
-                f"Failed to initialize performance database: {str(e)}"
+                f"Failed to initialize performance database: {e!s}", exc_info=True
             )
 
     def optimize_search(
         self,
-        search_function: callable,
+        search_function: Callable[..., Any],
         *args,
         operation_type: str = "search",
-        cache_key: Optional[str] = None,
+        cache_key: str | None = None,
         enable_profiling: bool = True,
         **kwargs,
-    ) -> Tuple[Any, PerformanceMetrics]:
+    ) -> tuple[Any, PerformanceMetrics]:
         """
         Execute search with comprehensive performance optimization.
 
@@ -790,13 +787,11 @@ class PerformanceOptimizer:
             if cache_key and result is not None:
                 self.cache.put(cache_key, result)
 
-            success = True
             error_count = 0
 
         except Exception as e:
-            self.logger.error(f"Search optimization error: {str(e)}")
+            self.logger.error(f"Search optimization error: {e!s}")
             result = None
-            success = False
             error_count = 1
             raise
 
@@ -872,9 +867,9 @@ class PerformanceOptimizer:
 
     def optimize_parallel_search(
         self,
-        search_tasks: List[SearchTask],
-        timeout_seconds: Optional[float] = None,
-    ) -> List[Tuple[str, Any, PerformanceMetrics]]:
+        search_tasks: list[SearchTask],
+        timeout_seconds: float | None = None,
+    ) -> list[tuple[str, Any, PerformanceMetrics]]:
         """
         Execute multiple search tasks in parallel with optimization.
 
@@ -909,8 +904,8 @@ class PerformanceOptimizer:
                 try:
                     result, metrics = future.result()
                     results.append((task.task_id, result, metrics))
-                except Exception as e:
-                    self.logger.error(f"Task {task.task_id} failed: {str(e)}")
+                except Exception:
+                    self.logger.exception(f'Task {task.task_id} failed')
                     # Create error metrics
                     error_metrics = PerformanceMetrics(
                         operation_type=task.search_type,
@@ -931,19 +926,19 @@ class PerformanceOptimizer:
                     results.append((task.task_id, None, error_metrics))
 
         except Exception as e:
-            self.logger.error(f"Parallel search execution failed: {str(e)}")
+            self.logger.exception('Parallel search execution failed')
             raise PerformanceException(
-                f"Parallel search optimization failed: {str(e)}",
+                f"Parallel search optimization failed: {e!s}",
                 performance_metric="parallel_execution",
                 threshold_value=0,
                 actual_value=-1,
-            )
+            ) from e
 
         return results
 
     def _execute_search_task(
         self, task: SearchTask
-    ) -> Tuple[Any, PerformanceMetrics]:
+    ) -> tuple[Any, PerformanceMetrics]:
         """Execute a single search task."""
         # This would be implemented with actual search logic
         # For now, return placeholder implementation
@@ -990,8 +985,8 @@ class PerformanceOptimizer:
         """Get current memory usage in MB."""
         try:
             process = psutil.Process()
-            return process.memory_info().rss / (1024 * 1024)
-        except Exception:
+            return float(process.memory_info().rss / (1024 * 1024))
+        except (psutil.Error, OSError):
             return 0.0
 
     def _check_memory_pressure(self) -> None:
@@ -1022,7 +1017,7 @@ class PerformanceOptimizer:
                     )
 
         except Exception as e:
-            self.logger.warning(f"Memory pressure check failed: {str(e)}")
+            self.logger.warning(f"Memory pressure check failed: {e!s}", exc_info=True)
 
     def _store_metrics(self, metrics: PerformanceMetrics) -> None:
         """Store performance metrics."""
@@ -1065,14 +1060,14 @@ class PerformanceOptimizer:
 
         except Exception as e:
             self.logger.warning(
-                f"Failed to store metrics to database: {str(e)}"
+                f"Failed to store metrics to database: {e!s}", exc_info=True
             )
 
     def get_performance_report(
         self,
-        operation_type: Optional[str] = None,
+        operation_type: str | None = None,
         time_range_hours: float = 24.0,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Generate comprehensive performance report.
 
@@ -1171,10 +1166,10 @@ class PerformanceOptimizer:
         return report
 
     def _generate_recommendations(
-        self, metrics: List[PerformanceMetrics]
-    ) -> List[str]:
+        self, metrics: list[PerformanceMetrics]
+    ) -> list[str]:
         """Generate performance optimization recommendations."""
-        recommendations = []
+        recommendations: list[str] = []
 
         if not metrics:
             return recommendations
@@ -1223,11 +1218,11 @@ class PerformanceOptimizer:
             self.executor.shutdown(wait=True)
             self.cache.clear()
         except Exception as e:
-            self.logger.warning(f"Cleanup error: {str(e)}")
+            self.logger.warning(f"Cleanup error: {e!s}", exc_info=True)
 
     def __del__(self):
         """Destructor to ensure cleanup."""
-        try:
+        # cleanup() handles its own errors; a partially initialised object
+        # may lack attributes, which is safe to ignore during destruction.
+        with contextlib.suppress(AttributeError):
             self.cleanup()
-        except Exception:
-            pass  # Ignore cleanup errors during destruction

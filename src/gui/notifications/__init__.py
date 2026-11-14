@@ -1,1 +1,1 @@
-"""Notification utilities for RFU GUI."""
+"""Notification utilities for coreinator GUI."""

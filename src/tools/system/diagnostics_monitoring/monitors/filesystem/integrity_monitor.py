@@ -8,7 +8,7 @@ from enum import Enum
 from ...core.monitor_base import MonitorBase, AlertLevel
 from ...core.data_collector import get_data_collector, DataType
 from ...core.platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 from .scanner_engine import ScannerEngine
 from .corruption_detector import CorruptionDetector
@@ -651,7 +651,7 @@ class IntegrityMonitor(MonitorBase):
             # Get platform-specific filesystem info
             platform_detector = get_platform_detector()
 
-            filesystem_info = {
+            filesystem_info: Dict[str, Any] = {
                 "platform": platform_detector.platform.value,
                 "filesystems": [],
             }

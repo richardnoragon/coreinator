@@ -534,7 +534,7 @@ class DataExporter:
             )
 
             # Convert measurements to serializable format
-            data = {
+            data: Dict[str, Any] = {
                 "export_timestamp": datetime.now().isoformat(),
                 "filters": {
                     "start_time": (

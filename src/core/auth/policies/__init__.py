@@ -1,4 +1,4 @@
-"""Policy helpers for RFU authentication flows."""
+"""Policy helpers for coreinator authentication flows."""
 
 from .input_validator import (
     CredentialValidationError,
@@ -10,9 +10,9 @@ from .lockout_policy import LockoutDecision, LockoutPolicy
 
 __all__ = [
     "CredentialValidationError",
+    "InputValidator",
     "LockoutDecision",
     "LockoutPolicy",
-    "InputValidator",
     "PasswordValidationError",
     "UsernameValidationError",
 ]

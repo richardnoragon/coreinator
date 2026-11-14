@@ -1,4 +1,4 @@
-"""Central repository for RFU constants.
+"""Central repository for coreinator constants.
 
 This module intentionally avoids importing GUI-only packages at import time so the
 startup path stays lightweight and can be used by non-GUI tooling.
@@ -23,11 +23,14 @@ def token(key: str, default: str = "#000000") -> str:
 
 
 # Application Identity
-_APP_DISPLAY_NAME = "Richard's File Utilities"
+_APP_DISPLAY_NAME = "coreinator"
 APP_NAME = _APP_DISPLAY_NAME
 APP_TITLE = _APP_DISPLAY_NAME
 APP_VERSION = "3.0.0"
-APP_ORGANIZATION = _APP_DISPLAY_NAME
+APP_LICENSE = "GPL-3.0-only"
+# Stable Qt settings identity: keep existing preferences accessible.
+APP_SETTINGS_NAME = "Richard's File Utilities"
+APP_ORGANIZATION = APP_SETTINGS_NAME
 
 # File Types and Filters
 JSON_FILES_FILTER = "JSON Files (*.json);;All Files (*)"

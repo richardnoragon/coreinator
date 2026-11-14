@@ -398,7 +398,7 @@ class ExcelExporter(BaseExporter):
 
 ## Integration Points
 
-### RFU Hub Integration
+### Core-inator Hub Integration
 ```python
 # In advanced_catalog_window.py
 class AdvancedCatalogWindow(StandardWindow):
@@ -430,4 +430,4 @@ def open_advanced_catalog(self) -> None:
         self._update_status_bar(f"Failed to load Advanced Catalog Generator: {e}")
 ```
 
-This implementation plan provides a comprehensive blueprint for creating the advanced file catalog generator with all requested features while maintaining compatibility with the existing RFU ecosystem.
+This implementation plan provides a comprehensive blueprint for creating the advanced file catalog generator with all requested features while maintaining compatibility with the existing Core-inator ecosystem.

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-RFU Multi-Pane File Explorer - Entry Point
+coreinator Multi-Pane File Explorer - Entry Point
 
-This is the standalone entry point for the RFU Multi-Pane File Explorer interface.
+This is the standalone entry point for the coreinator Multi-Pane File Explorer interface.
 It provides a comprehensive Total Commander-style file management interface
-with full integration to Richard's File Utilities tool ecosystem.
+with full integration to coreinator tool ecosystem.
 
 Features:
 - 1-4 configurable file explorer panes
 - Tool Bookmark navigation pane (left sidebar)
 - Preview/properties information pane (right sidebar)
-- Complete application menu bar with RFU tool integration
+- Complete application menu bar with coreinator tool integration
 - Cross-platform file operations with drag-and-drop
 - Customizable layouts and responsive design
 - Advanced file operations and tool launching
@@ -38,7 +38,7 @@ def setup_logging():
             ],
         )
         logger = logging.getLogger("RFU.Explorer")
-        logger.info("RFU Multi-Pane File Explorer logging initialized")
+        logger.info("coreinator Multi-Pane File Explorer logging initialized")
         return logger
     except Exception as e:
         print(f"Warning: Could not setup logging: {e}")
@@ -46,7 +46,7 @@ def setup_logging():
 
 
 def main():
-    """Main entry point for RFU Multi-Pane File Explorer."""
+    """Main entry point for coreinator Multi-Pane File Explorer."""
     logger = setup_logging()
 
     try:
@@ -54,7 +54,7 @@ def main():
         from PyQt5.QtCore import Qt
         from PyQt5.QtWidgets import QApplication, QMessageBox
 
-        logger.info("Starting RFU Multi-Pane File Explorer...")
+        logger.info("Starting coreinator Multi-Pane File Explorer...")
 
         # Enable HiDPI scaling (A11Y-5) — must be set before QApplication.
         if hasattr(Qt, "AA_EnableHighDpiScaling"):
@@ -65,6 +65,7 @@ def main():
         # Create QApplication
         app = QApplication(sys.argv)
         app.setApplicationName("RFU Multi-Pane File Explorer")
+        app.setApplicationDisplayName("coreinator Multi-Pane File Explorer")
         app.setApplicationVersion("1.0.0")
         app.setOrganizationName("Richard's File Utilities")
 
@@ -78,7 +79,7 @@ def main():
             explorer = ExplorerMainWindow()
 
             # Set window properties
-            explorer.setWindowTitle("RFU Multi-Pane File Explorer - Enterprise Edition")
+            explorer.setWindowTitle("coreinator Multi-Pane File Explorer - Enterprise Edition")
 
             # Show the window
             explorer.show()
@@ -105,7 +106,7 @@ def main():
                 )
 
                 explorer = MultiPaneFileExplorer()
-                explorer.setWindowTitle("RFU Multi-Pane File Explorer - Legacy Mode")
+                explorer.setWindowTitle("coreinator Multi-Pane File Explorer - Legacy Mode")
                 explorer.show()
 
                 logger.warning("Using legacy explorer due to import failure")
@@ -145,15 +146,15 @@ def main():
 if __name__ == "__main__":
     """Direct execution entry point."""
     print("=" * 60)
-    print("RFU Multi-Pane File Explorer")
+    print("coreinator Multi-Pane File Explorer")
     print("Complete interface with all components")
     print("=" * 60)
 
     exit_code = main()
 
     if exit_code == 0:
-        print("RFU Multi-Pane File Explorer closed successfully.")
+        print("coreinator Multi-Pane File Explorer closed successfully.")
     else:
-        print(f"RFU Multi-Pane File Explorer exited with code: {exit_code}")
+        print(f"coreinator Multi-Pane File Explorer exited with code: {exit_code}")
 
     sys.exit(exit_code)

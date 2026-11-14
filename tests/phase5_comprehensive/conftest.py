@@ -1,7 +1,7 @@
 """
 Phase 5 Comprehensive Testing Configuration
 
-Enterprise-grade test configuration for RFU Multi-Pane File Explorer Phase 5
+Enterprise-grade test configuration for coreinator Multi-Pane File Explorer Phase 5
 testing and polish implementation.
 
 Features:
@@ -160,7 +160,7 @@ class MockFilesystemAdvanced:
             # Standard documents
             (
                 "Documents/readme.txt",
-                "# RFU File Explorer\n\nComprehensive file management solution.",
+                "# coreinator File Explorer\n\nComprehensive file management solution.",
             ),
             (
                 "Documents/manual.md",
@@ -182,7 +182,7 @@ class MockFilesystemAdvanced:
                 "import sys\n"
                 "from pathlib import Path\n\n"
                 "def main():\n"
-                '    print("RFU File Explorer")\n'
+                '    print("coreinator File Explorer")\n'
                 "    return 0\n\n"
                 "if __name__ == '__main__':\n"
                 "    sys.exit(main())\n",
@@ -208,11 +208,11 @@ class MockFilesystemAdvanced:
                 "<html lang='en'>\n"
                 "<head>\n"
                 "    <meta charset='UTF-8'>\n"
-                "    <title>RFU Explorer</title>\n"
+                "    <title>coreinator Explorer</title>\n"
                 "    <link rel='stylesheet' href='style.css'>\n"
                 "</head>\n"
                 "<body>\n"
-                "    <h1>RFU File Explorer</h1>\n"
+                "    <h1>coreinator File Explorer</h1>\n"
                 "    <div id='content'></div>\n"
                 "    <script src='script.js'></script>\n"
                 "</body>\n"
@@ -234,7 +234,7 @@ class MockFilesystemAdvanced:
             (
                 "Documents/Projects/Web/script.js",
                 "document.addEventListener('DOMContentLoaded', function() {\n"
-                "    console.log('RFU Explorer web interface loaded');\n"
+                "    console.log('coreinator Explorer web interface loaded');\n"
                 "    \n"
                 "    const content = document.getElementById('content');\n"
                 "    content.innerHTML = '<p>File explorer interface</p>';\n"
@@ -244,7 +244,7 @@ class MockFilesystemAdvanced:
             (
                 "System/Config/app.conf",
                 "[Application]\n"
-                "name=RFU Explorer\n"
+                "name=coreinator Explorer\n"
                 "version=1.0.0\n"
                 "debug=false\n\n"
                 "[Database]\n"
@@ -356,7 +356,7 @@ class MockFilesystemAdvanced:
             (
                 "System/Config/config.yaml",
                 "application:\n"
-                "  name: RFU Explorer\n"
+                "  name: coreinator Explorer\n"
                 "  version: 1.0.0\n"
                 "database:\n"
                 "  type: sqlite\n"
@@ -791,7 +791,7 @@ def qt_application():
 
         app = QApplication.instance()
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         yield app
     except ImportError:
         pytest.skip("PyQt5 not available for GUI testing")

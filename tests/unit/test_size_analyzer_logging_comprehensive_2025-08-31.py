@@ -13,6 +13,8 @@ Priority: HIGH (identified as missing critical test in utilities-overview.md)
 
 import json
 import logging
+import threading
+import time
 import os
 import shutil
 import sys
@@ -23,26 +25,47 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
-# Add project root to path for imports
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
-
-try:
-    from src.tools.analysis.size_analyzer.size_analyzer_config import (
-        SizeAnalyzerConfig,
-    )
-    from src.tools.analysis.size_analyzer.size_analyzer_logging import (
-        SizeAnalyzerLogger,
-    )
-
-    IMPORTS_SUCCESSFUL = True
-except ImportError as e:
-    print(f"Import error: {e}")
-    IMPORTS_SUCCESSFUL = False
-
-# Skip all tests if imports fail
-pytestmark = pytest.mark.skipif(
-    not IMPORTS_SUCCESSFUL, reason="Required modules not available"
+import src.tools.analysis.size_analyzer.size_analyzer_config as sac_module
+from src.tools.analysis.size_analyzer.size_analyzer_config import (
+    SizeAnalyzerConfig,
 )
+from src.tools.analysis.size_analyzer.size_analyzer_logging import (
+    SizeAnalyzerLogger,
+)
+
+
+class _MemoryPreferences:
+    def __init__(self):
+        self.recent = []
+
+    def get_directory_prefs(self):
+        return {"recent": list(self.recent)}
+
+    def set_directory_prefs(self, recent=None, **_):
+        if recent is not None:
+            self.recent = list(recent)
+
+
+@pytest.fixture(autouse=True)
+def sandboxed_size_analyzer_logs(tmp_path, monkeypatch):
+    """Keep the tool's log files and preferences out of the repository/user dirs."""
+    log_dir = tmp_path / "size_analyzer_logs"
+    original = SizeAnalyzerConfig.get_resource_path
+
+    def resource_path(self, name):
+        if name == "log_directory":
+            return str(log_dir)
+        return original(self, name)
+
+    monkeypatch.setattr(SizeAnalyzerConfig, "get_resource_path", resource_path)
+    monkeypatch.setattr(sac_module, "PreferenceManager", _MemoryPreferences)
+    yield log_dir
+    for name in list(logging.root.manager.loggerDict):
+        if "SizeAnalyzer" in name:
+            for handler in list(logging.getLogger(name).handlers):
+                if isinstance(handler, logging.FileHandler):
+                    handler.close()
+                    logging.getLogger(name).removeHandler(handler)
 
 
 class TestSizeAnalyzerLoggerInitialization:
@@ -84,16 +107,18 @@ class TestSizeAnalyzerLoggerInitialization:
                 # Method might not exist yet, skip
                 pass
 
-    @patch("src.tools.analysis.size_analyzer.size_analyzer_logging.LogManager")
-    def test_logger_integration_with_main_logging(self, mock_log_manager):
+    @patch("src.tools.analysis.size_analyzer.size_analyzer_logging.get_log_manager")
+    def test_logger_integration_with_main_logging(self, mock_get_log_manager):
         """Test integration with main logging system."""
         mock_main_logger = Mock()
+        mock_log_manager = mock_get_log_manager.return_value
         mock_log_manager.get_logger.return_value = mock_main_logger
 
         logger = SizeAnalyzerLogger()
 
         assert logger.main_logger == mock_main_logger
-        mock_log_manager.get_logger.assert_called_with("SizeAnalyzer")
+        # the main logger is requested first; category loggers follow
+        assert mock_log_manager.get_logger.call_args_list[0] == (("SizeAnalyzer",),)
 
 
 class TestLogConfigurationManagement:
@@ -196,15 +221,16 @@ class TestLoggingOperations:
         assert logger is not None
         assert hasattr(logger, "main_logger")
 
-        # Test logging methods if they exist
-        if hasattr(logger, "log_analysis_start"):
-            logger.log_analysis_start("/test/path")
+        core = Mock()
+        logger.loggers["core_logic"] = core
 
-        if hasattr(logger, "log_analysis_progress"):
-            logger.log_analysis_progress(50, 100)
+        logger.log_analysis_start("/test/path", {"depth": 2})
+        logger.log_analysis_progress(50, "halfway")
+        logger.log_analysis_complete("/test/path", {"file_count": 10, "total_size": 1000})
 
-        if hasattr(logger, "log_analysis_complete"):
-            logger.log_analysis_complete({"files": 10, "size": 1000})
+        core.info.assert_any_call("Starting analysis of directory: /test/path")
+        core.debug.assert_any_call("Analysis progress: 50% - halfway")
+        core.info.assert_any_call("Analysis complete for /test/path: 10 files, 1000 bytes")
 
     def test_error_logging(self, logger_with_mock_config):
         """Test error logging functionality."""
@@ -464,16 +490,17 @@ class TestLoggingIntegration:
     def test_main_logger_integration(self):
         """Test integration with main logging system."""
 
-    with patch(
-        "src.tools.analysis.size_analyzer.size_analyzer_logging.LogManager"
-    ) as mock_log_manager:
-        mock_main_logger = Mock()
-        mock_log_manager.get_logger.return_value = mock_main_logger
+        with patch(
+            "src.tools.analysis.size_analyzer.size_analyzer_logging.get_log_manager"
+        ) as mock_get_log_manager:
+            mock_log_manager = mock_get_log_manager.return_value
+            mock_main_logger = Mock()
+            mock_log_manager.get_logger.return_value = mock_main_logger
 
-        logger = SizeAnalyzerLogger()
+            logger = SizeAnalyzerLogger()
 
-        assert logger.main_logger == mock_main_logger
-        mock_log_manager.get_logger.assert_called_once_with("SizeAnalyzer")
+            assert logger.main_logger == mock_main_logger
+            assert mock_log_manager.get_logger.call_args_list[0] == (("SizeAnalyzer",),)
 
     def test_analysis_engine_integration(self):
         """Test integration with analysis engine components."""

@@ -1,8 +1,8 @@
 """Curated magic numbers used by the centralized file validator."""
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Dict, Iterable, Sequence
 
 
 @dataclass(frozen=True)
@@ -16,7 +16,7 @@ def _b(hex_string: str) -> bytes:
     return bytes.fromhex(hex_string)
 
 
-SIGNATURES: Dict[str, SignatureRule] = {
+SIGNATURES: dict[str, SignatureRule] = {
     "pdf": SignatureRule(
         name="pdf",
         magic=[b"%PDF-"],

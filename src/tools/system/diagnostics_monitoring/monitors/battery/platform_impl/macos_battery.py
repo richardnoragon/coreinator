@@ -7,7 +7,7 @@ from typing import Dict, Any, Optional
 from datetime import datetime
 
 from ....core.monitor_base import MonitorBase
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class MacOSBatteryMonitor(MonitorBase):
@@ -134,7 +134,7 @@ class MacOSBatteryMonitor(MonitorBase):
             pmset_output: Output from pmset command
         """
         try:
-            settings = {}
+            settings: Dict[str, Any] = {}
             current_profile = None
 
             for line in pmset_output.split("\n"):
@@ -304,7 +304,7 @@ class MacOSBatteryMonitor(MonitorBase):
                     try:
                         key_part, value_part = line.split("=", 1)
                         key = key_part.strip().strip('"')
-                        value = value_part.strip()
+                        value: Any = value_part.strip()
 
                         # Clean up value
                         if value.startswith('"') and value.endswith('"'):
@@ -429,7 +429,7 @@ class MacOSBatteryMonitor(MonitorBase):
                             id_part = parts[0].split("(id=")[1].split(")")[0]
                             battery_id = f"pmset_battery_{id_part}"
 
-                        battery_data = {
+                        battery_data: Dict[str, Any] = {
                             "device_id": battery_id,
                             "name": battery_name,
                             "source": "pmset",
@@ -765,7 +765,7 @@ class MacOSBatteryMonitor(MonitorBase):
             Dict containing comprehensive battery monitoring data
         """
         try:
-            data = {
+            data: Dict[str, Any] = {
                 "timestamp": datetime.now().isoformat(),
                 "platform": "macos",
                 "batteries": [],

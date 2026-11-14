@@ -7,7 +7,7 @@ Test Coverage:
 - Core Components: performance_analyzer, security_validator, metrics_service
 - Tools: bandwidth_monitor, port_scanner, wifi_analyzer, lan_file_transfer  
 - GUI Components: hub, widgets, dialogs
-- Integration Points: RFU integration, config management
+- Integration Points: coreinator integration, config management
 - Error Handling: Edge cases, failure modes, recovery
 - Performance: Benchmarks, stress testing, resource monitoring
 - Security: Validation, compliance, threat detection
@@ -36,14 +36,8 @@ from PyQt5.QtWidgets import QApplication, QWidget
 current_dir = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.join(current_dir, '..', '..')
 src_dir = os.path.join(project_root, 'src')
-sys.path.insert(0, src_dir)
 
 # Mock dependencies to prevent import errors
-sys.modules['core.config_manager'] = Mock()
-sys.modules['core.error_handler'] = Mock()
-sys.modules['psutil'] = Mock()
-sys.modules['scapy'] = Mock()
-sys.modules['scapy.all'] = Mock()
 
 # Create mock implementations
 class MockConfigManager:
@@ -63,8 +57,6 @@ class MockErrorHandler:
 mock_config_manager = MockConfigManager()
 mock_error_handler = MockErrorHandler()
 
-sys.modules['core.config_manager'].ConfigManager = MockConfigManager
-sys.modules['core.error_handler'].error_handler = mock_error_handler
 
 # Import the modules under test
 try:
@@ -884,7 +876,9 @@ class TestMetricsService:
         assert sample_metric.unit == MetricUnit.PERCENT
         assert sample_metric.description == "Test metric"
         assert isinstance(sample_metric.values, deque)
-        assert sample_metric.max_values == 100
+        # the value buffer is always bounded by max_values
+        assert sample_metric.max_values == 1000
+        assert sample_metric.values.maxlen == sample_metric.max_values
     
     def test_metric_aggregator(self):
         """Test MetricAggregator functionality."""
@@ -1323,7 +1317,7 @@ def test_setup_teardown():
         "target_modules": [
             "performance_analyzer.py",
             "security_validator.py", 
-            "metrics_service.py",
+            "src.tools.network.network_connectivity_complex.core.metrics_service.py",
             "network_complex_integration"
         ],
         "test_coverage": "comprehensive",

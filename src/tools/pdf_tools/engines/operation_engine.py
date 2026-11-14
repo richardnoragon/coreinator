@@ -4,16 +4,17 @@ PDF Operation Engine - Core functionality for PDF operations
 Implements merge, split, and sign operations with comprehensive error handling
 """
 
-import os
-import sys
+import importlib.util
 import logging
-import tempfile
+import os
 import shutil
-from pathlib import Path
-from typing import List, Dict, Any, Optional, Callable, Tuple
-from datetime import datetime
+import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
+
+from src.core.clock import local_now, local_timestamp
 
 try:
     import fitz  # PyMuPDF
@@ -21,19 +22,8 @@ try:
     PYMUPDF_AVAILABLE = True
 except ImportError:
     PYMUPDF_AVAILABLE = False
-try:
-    import PyPDF2
-
-    PYPDF2_AVAILABLE = True
-except ImportError:
-    PYPDF2_AVAILABLE = False
-
-try:
-    import pikepdf
-
-    PIKEPDF_AVAILABLE = True
-except ImportError:
-    PIKEPDF_AVAILABLE = False
+PYPDF2_AVAILABLE = importlib.util.find_spec("PyPDF2") is not None
+PIKEPDF_AVAILABLE = importlib.util.find_spec("pikepdf") is not None
 
 # Set up logger
 logger = logging.getLogger(__name__)
@@ -63,20 +53,20 @@ class OperationResult:
 
     success: bool
     operation_type: OperationType
-    input_files: List[str]
-    output_files: List[str]
-    error_message: Optional[str] = None
-    processing_time: Optional[float] = None
-    details: Optional[Dict[str, Any]] = None
+    input_files: list[str]
+    output_files: list[str]
+    error_message: str | None = None
+    processing_time: float | None = None
+    details: dict[str, Any] | None = None
 
 
 class PDFValidator:
     """PDF file validation utilities"""
 
     @staticmethod
-    def validate_pdf_file(file_path: str) -> Dict[str, Any]:
+    def validate_pdf_file(file_path: str) -> dict[str, Any]:
         """Comprehensive PDF file validation"""
-        checks = {
+        checks: dict[str, Any] = {
             "exists": False,
             "readable": False,
             "valid_pdf": False,
@@ -120,19 +110,19 @@ class PDFValidator:
 
             except Exception as e:
                 checks["corrupted"] = True
-                checks["error"] = f"PDF validation failed: {str(e)}"
-                logger.error(f"PDF validation failed for {file_path}: {e}")
+                checks["error"] = f"PDF validation failed: {e!s}"
+                logger.exception(f'PDF validation failed for {file_path}')
 
         except Exception as e:
-            checks["error"] = f"Validation error: {str(e)}"
-            logger.error(f"File validation error for {file_path}: {e}")
+            checks["error"] = f"Validation error: {e!s}"
+            logger.exception(f'File validation error for {file_path}')
 
         return checks
 
     @staticmethod
     def validate_multiple_files(
-        file_paths: List[str],
-    ) -> Dict[str, Dict[str, Any]]:
+        file_paths: list[str],
+    ) -> dict[str, dict[str, Any]]:
         """Validate multiple PDF files"""
         results = {}
         for file_path in file_paths:
@@ -144,7 +134,7 @@ class PDFFileManager:
     """Handles file operations and output management"""
 
     def __init__(self):
-        self.temp_dir = None
+        self.temp_dir: str | None = None
         self.created_files = []
 
     def create_temp_directory(self) -> str:
@@ -164,7 +154,7 @@ class PDFFileManager:
                 )
                 self.temp_dir = None
             except Exception as e:
-                logger.warning(f"Failed to clean up temp directory: {e}")
+                logger.warning(f"Failed to clean up temp directory: {e}", exc_info=True)
 
     def generate_output_filename(
         self,
@@ -175,7 +165,7 @@ class PDFFileManager:
     ) -> str:
         """Generate unique output filename"""
         base_name = os.path.splitext(os.path.basename(base_path))[0]
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = local_timestamp()
 
         if suffix:
             filename = (
@@ -201,15 +191,15 @@ class PDFFileManager:
 
         return output_path
 
-    def backup_file(self, file_path: str) -> Optional[str]:
+    def backup_file(self, file_path: str) -> str | None:
         """Create backup of original file"""
         try:
-            backup_path = f"{file_path}.backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            backup_path = f"{file_path}.backup_{local_timestamp()}"
             shutil.copy2(file_path, backup_path)
             logger.info(f"Created backup: {backup_path}")
             return backup_path
-        except Exception as e:
-            logger.error(f"Failed to create backup for {file_path}: {e}")
+        except Exception:
+            logger.exception(f'Failed to create backup for {file_path}')
             return None
 
 
@@ -220,8 +210,8 @@ class ProgressTracker:
         self.operation_name = operation_name
         self.total_steps = total_steps
         self.current_step = 0
-        self.callbacks = []
-        self.start_time = datetime.now()
+        self.callbacks: list[Callable[[float, str], None]] = []
+        self.start_time = local_now()
         self.cancelled = False
 
     def add_callback(self, callback: Callable[[float, str], None]):
@@ -240,7 +230,7 @@ class ProgressTracker:
             try:
                 callback(percentage, message)
             except Exception as e:
-                logger.warning(f"Progress callback error: {e}")
+                logger.warning(f"Progress callback error: {e}", exc_info=True)
 
     def cancel(self):
         """Cancel the operation"""
@@ -253,7 +243,7 @@ class ProgressTracker:
 
     def get_elapsed_time(self) -> float:
         """Get elapsed time in seconds"""
-        return (datetime.now() - self.start_time).total_seconds()
+        return (local_now() - self.start_time).total_seconds()
 
 
 class PDFMergeOperation:
@@ -265,13 +255,13 @@ class PDFMergeOperation:
 
     def execute(
         self,
-        input_files: List[str],
+        input_files: list[str],
         output_file: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
         progress_tracker: ProgressTracker,
     ) -> OperationResult:
         """Execute PDF merge operation"""
-        start_time = datetime.now()
+        start_time = local_now()
 
         try:
             if not PYMUPDF_AVAILABLE:
@@ -350,8 +340,8 @@ class PDFMergeOperation:
 
                 except Exception as e:
                     source_doc.close() if "source_doc" in locals() else None
-                    error_msg = f"Failed to merge file {file_path}: {str(e)}"
-                    self.logger.error(error_msg)
+                    error_msg = f"Failed to merge file {file_path}: {e!s}"
+                    self.logger.exception(error_msg)
                     result_doc.close()
                     return OperationResult(
                         success=False,
@@ -374,7 +364,7 @@ class PDFMergeOperation:
             result_doc.save(output_file, **save_options)
             result_doc.close()
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             self.logger.info(
                 f"Merge completed successfully: {output_file} ({processing_time:.2f}s)"
@@ -395,8 +385,8 @@ class PDFMergeOperation:
             )
 
         except Exception as e:
-            error_msg = f"Merge operation failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Merge operation failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return OperationResult(
                 success=False,
@@ -404,7 +394,7 @@ class PDFMergeOperation:
                 input_files=input_files,
                 output_files=[],
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
 
@@ -419,12 +409,12 @@ class PDFSplitOperation:
         self,
         input_file: str,
         output_dir: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
         progress_tracker: ProgressTracker,
     ) -> OperationResult:
         """Execute PDF split operation"""
-        start_time = datetime.now()
-        output_files = []
+        start_time = local_now()
+        output_files: list[str] = []
 
         try:
             self.logger.info(
@@ -484,7 +474,7 @@ class PDFSplitOperation:
                 raise ValueError(f"Unknown split method: {split_method}")
 
             source_doc.close()
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             self.logger.info(
                 f"Split completed: {len(output_files)} files created ({processing_time:.2f}s)"
@@ -507,8 +497,8 @@ class PDFSplitOperation:
             if "source_doc" in locals():
                 source_doc.close()
 
-            error_msg = f"Split operation failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Split operation failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return OperationResult(
                 success=False,
@@ -516,7 +506,7 @@ class PDFSplitOperation:
                 input_files=[input_file],
                 output_files=output_files,
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
     def _split_by_pages(
@@ -524,13 +514,13 @@ class PDFSplitOperation:
         source_doc,
         input_file: str,
         output_dir: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
         progress_tracker: ProgressTracker,
-    ) -> List[str]:
+    ) -> list[str]:
         """Split PDF by page count"""
         pages_per_file = options.get("pages_per_file", 1)
         naming_pattern = options.get("naming_pattern", "split_{index}.pdf")
-        output_files = []
+        output_files: list[str] = []
         total_pages = len(source_doc)
 
         for i in range(0, total_pages, pages_per_file):
@@ -563,12 +553,12 @@ class PDFSplitOperation:
         source_doc,
         input_file: str,
         output_dir: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
         progress_tracker: ProgressTracker,
-    ) -> List[str]:
+    ) -> list[str]:
         """Split PDF by custom page ranges"""
         custom_ranges = options.get("custom_ranges", [])
-        output_files = []
+        output_files: list[str] = []
 
         for i, page_range in enumerate(custom_ranges):
             if progress_tracker.is_cancelled():
@@ -600,9 +590,9 @@ class PDFSplitOperation:
         source_doc,
         input_file: str,
         output_dir: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
         progress_tracker: ProgressTracker,
-    ) -> List[str]:
+    ) -> list[str]:
         """Split PDF by bookmarks/table of contents"""
         # This is a placeholder for bookmark-based splitting
         # Would require parsing the document's table of contents
@@ -614,9 +604,9 @@ class PDFSplitOperation:
         source_doc,
         input_file: str,
         output_dir: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
         progress_tracker: ProgressTracker,
-    ) -> List[str]:
+    ) -> list[str]:
         """Split PDF by approximate file size"""
         # This is a placeholder for size-based splitting
         # Would require estimating page sizes and splitting accordingly
@@ -636,11 +626,11 @@ class PDFSignOperation:
         input_file: str,
         signature_file: str,
         output_file: str,
-        options: Dict[str, Any],
+        options: dict[str, Any],
         progress_tracker: ProgressTracker,
     ) -> OperationResult:
         """Execute PDF sign operation"""
-        start_time = datetime.now()
+        start_time = local_now()
 
         try:
             self.logger.info(
@@ -738,7 +728,7 @@ class PDFSignOperation:
                     output_file, options["certificate_file"]
                 )
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             self.logger.info(
                 f"Sign completed successfully: {output_file} ({processing_time:.2f}s)"
@@ -763,8 +753,8 @@ class PDFSignOperation:
             if "pdf_doc" in locals():
                 pdf_doc.close()
 
-            error_msg = f"Sign operation failed: {str(e)}"
-            self.logger.error(error_msg, exc_info=True)
+            error_msg = f"Sign operation failed: {e!s}"
+            self.logger.exception(error_msg)
 
             return OperationResult(
                 success=False,
@@ -772,7 +762,7 @@ class PDFSignOperation:
                 input_files=[input_file],
                 output_files=[],
                 error_message=error_msg,
-                processing_time=(datetime.now() - start_time).total_seconds(),
+                processing_time=(local_now() - start_time).total_seconds(),
             )
 
     def _calculate_signature_position(
@@ -824,10 +814,10 @@ class PDFOperationEngine:
 
     def merge_pdfs(
         self,
-        input_files: List[str],
+        input_files: list[str],
         output_file: str,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> OperationResult:
         """Execute PDF merge operation"""
         options = options or {}
@@ -847,8 +837,8 @@ class PDFOperationEngine:
         self,
         input_file: str,
         output_dir: str,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> OperationResult:
         """Execute PDF split operation"""
         options = options or {}
@@ -879,8 +869,8 @@ class PDFOperationEngine:
         input_file: str,
         signature_file: str,
         output_file: str,
-        options: Dict[str, Any] = None,
-        progress_callback: Callable[[float, str], None] = None,
+        options: dict[str, Any] | None = None,
+        progress_callback: Callable[[float, str], None] | None = None,
     ) -> OperationResult:
         """Execute PDF sign operation"""
         options = options or {}

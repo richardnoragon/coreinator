@@ -12,7 +12,7 @@ Motto: **"Better many smaller, detailed tasks than fewer large complex ones."** 
 
 ## Decision 2: Admin Workflow Surfaces
 
-- **Decision**: Provide both GUI modal (within RFU Hub) and CLI commands (`rfu-admin reset-password`, `rfu-admin unblock-user`, `rfu-admin approve-user`).
+- **Decision**: Provide both GUI modal (within Core-inator Hub) and CLI commands (`rfu-admin reset-password`, `rfu-admin unblock-user`, `rfu-admin approve-user`).
 - **Rationale**: GUI covers day-to-day operations; CLI offers headless recovery when the hub cannot launch, satisfying constitution Principle VII tooling requirements.
 - **Alternatives Considered**:
   - _GUI-only_: Blocks recovery on headless servers or break-glass automation.

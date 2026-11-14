@@ -32,7 +32,7 @@ This specification translates Section 1.1 directives into measurable inventory b
 | `assets/`                                           | Images and UI assets.                                                 | Verified 2025-10-07 | Ensure proper licensing tags.                      |
 | `logs/`                                             | Runtime logs and diagnostics.                                         | Verified 2025-10-07 | Rotation policy pending.                           |
 | `results/`                                          | Immutable execution results and baselines.                            | Verified 2025-10-07 | Houses cleanup summaries.                          |
-| `rfu_reports/`                                      | Legacy RFU reporting artifacts.                                       | Verified 2025-10-07 | Candidate for consolidation.                       |
+| `rfu_reports/`                                      | Legacy Core-inator reporting artifacts.                                       | Verified 2025-10-07 | Candidate for consolidation.                       |
 | `RFU_Hub_Preferences_Security_Implementation_Plan/` | Historical security implementation plan artifacts.                    | Verified 2025-10-07 | Archive review scheduled.                          |
 | `archive/`                                          | Historical migration artifacts.                                       | Verified 2025-10-07 | Maintain manifest per migration governance.        |
 | `backups/`                                          | Backup snapshots and recovery assets.                                 | Verified 2025-10-07 | Validate currency each quarter.                    |

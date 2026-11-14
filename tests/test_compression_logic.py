@@ -133,7 +133,6 @@ class TestCompressionLogic(unittest.TestCase):
         
         # Create output directory
         output_dir = os.path.join(self.test_dir, "extracted")
-        os.makedirs(output_dir)
         
         # Test ZIP decompression
         self.compressor._decompress_zip(zip_file, output_dir, password="")
@@ -169,7 +168,6 @@ class TestCompressionLogic(unittest.TestCase):
         
         # Create output directory
         output_dir = os.path.join(self.test_dir, "extracted")
-        os.makedirs(output_dir)
         
         # Test TAR.GZ decompression
         self.compressor._decompress_targz(targz_file, output_dir)
@@ -191,7 +189,6 @@ class TestCompressionLogic(unittest.TestCase):
         
         # Create output directory
         output_dir = os.path.join(self.test_dir, "extracted")
-        os.makedirs(output_dir)
         
         # Test TAR.BZ2 decompression
         self.compressor._decompress_tarbz2(tarbz2_file, output_dir)
@@ -202,34 +199,12 @@ class TestCompressionLogic(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(output_dir, "subdir", "sub_test.txt")))
     
     def test_password_protected_zip(self):
-        """Test password-protected ZIP compression and decompression."""
-        password = "test_password_123"
-        zip_file = os.path.join(self.test_dir, "password_test.zip")
-        
-        # Compress with password
-        self.compressor._compress_zip(
-            self.source_dir,
-            zip_file,
-            password=password,
-            compression_level=6
-        )
-        
-        # Verify archive was created
-        self.assertTrue(os.path.exists(zip_file))
-        
-        # Create output directory
-        output_dir = os.path.join(self.test_dir, "extracted_password")
-        os.makedirs(output_dir)
-        
-        # Test decompression with correct password
-        self.compressor._decompress_zip(
-            zip_file, output_dir, password=password
-        )
-        
-        # Verify files were extracted
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.txt")))
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.bin")))
-    
+        """Unsupported encrypted ZIP creation must not silently create plaintext."""
+        output = os.path.join(self.test_dir, "protected.zip")
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            self.compressor._compress_zip(self.source_dir, output, "password", 6)
+        self.assertFalse(os.path.exists(output))
+
     def test_compression_levels(self):
         """Test different compression levels."""
         levels = [1, 6, 9]  # Fast, default, maximum
@@ -269,21 +244,12 @@ class TestCompressionLogic(unittest.TestCase):
         self.assertTrue(os.path.exists(output_file))
     
     def test_single_file_compression(self):
-        """Test compression of a single file."""
-        output_file = os.path.join(self.test_dir, "single_file.zip")
-        
-        # Test compression of single file
-        self.compressor._compress_zip(
-            self.text_file,  # Single file instead of directory
-            output_file,
-            password="",
-            compression_level=6
-        )
-        
-        # Verify archive was created
-        self.assertTrue(os.path.exists(output_file))
-        self.assertGreater(os.path.getsize(output_file), 0)
-    
+        """The directory-based compressor rejects a file input without output."""
+        output = os.path.join(self.test_dir, "single_file.zip")
+        with self.assertRaises(NotADirectoryError):
+            self.compressor._compress_zip(self.text_file, output, "", 6)
+        self.assertFalse(os.path.exists(output))
+
     def test_error_handling_nonexistent_source(self):
         """Test error handling for non-existent source."""
         nonexistent = os.path.join(self.test_dir, "nonexistent")
@@ -389,7 +355,6 @@ class TestCompressionIntegration(unittest.TestCase):
                 extract_dir = os.path.join(
                     self.test_dir, f"extracted_{format_name.lower()}"
                 )
-                os.makedirs(extract_dir)
                 
                 if format_name == "ZIP":
                     decompress_func(archive_file, extract_dir, "")

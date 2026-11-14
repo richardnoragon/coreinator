@@ -6,4 +6,4 @@ structures that power the rule-based organizer workflow.
 
 from .organize import OrganizeRule, OrganizeWindow
 
-__all__ = ["OrganizeWindow", "OrganizeRule"]
+__all__ = ["OrganizeRule", "OrganizeWindow"]

@@ -4,7 +4,7 @@ Core Consolidation Migration Rollback Script
 Provides rollback functionality for the core consolidation migration
 
 Date: September 17, 2025
-Project: Richard's File Utilities (RFU)
+Project: Core-inator
 Purpose: Rollback core consolidation migration if issues arise
 """
 
@@ -212,7 +212,7 @@ class CoreConsolidationRollback:
                 return False
             
             if not self.core_rfu_path.exists():
-                self.log_message("ERROR: Core RFU directory not restored", "ERROR")
+                self.log_message("ERROR: Core Core-inator directory not restored", "ERROR")
                 return False
             
             # Test basic imports
@@ -230,9 +230,9 @@ class CoreConsolidationRollback:
             # Test core_rfu availability (should exist as directory)
             core_rfu_files = list(self.core_rfu_path.glob("*.py"))
             if core_rfu_files:
-                self.log_message(f"✅ Core RFU directory contains {len(core_rfu_files)} Python files")
+                self.log_message(f"✅ Core Core-inator directory contains {len(core_rfu_files)} Python files")
             else:
-                self.log_message("WARNING: Core RFU directory is empty", "WARNING")
+                self.log_message("WARNING: Core Core-inator directory is empty", "WARNING")
             
             self.log_message("✅ Rollback validation completed successfully")
             return True

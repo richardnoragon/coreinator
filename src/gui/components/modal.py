@@ -4,9 +4,7 @@ src/gui/components/modal.py — Shared modal dialog components (P1-C10).
 Spec §5.2: Modal (general), ConfirmationModal (destructive-action confirmation).
 """
 
-from typing import List, Optional
 
-from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -15,8 +13,8 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
 )
 
+from src.gui.themes import token
 from src.rfu import font_tokens
-from src.gui.themes import Typography, token
 
 
 class Modal(QDialog):
@@ -35,7 +33,7 @@ class Modal(QDialog):
         self,
         title: str,
         message: str,
-        buttons: Optional[List[str]] = None,
+        buttons: list[str] | None = None,
         parent=None,
     ):
         super().__init__(parent)
@@ -60,13 +58,15 @@ class Modal(QDialog):
         layout.addWidget(msg_label)
 
         btn_labels = buttons or ["OK"]
-        self._clicked_label: Optional[str] = None
+        self._clicked_label: str | None = None
         box = QDialogButtonBox(self)
         for i, label in enumerate(btn_labels):
             role = (
                 QDialogButtonBox.AcceptRole if i == 0 else QDialogButtonBox.RejectRole
             )
             btn = box.addButton(label, role)
+            if btn is None:
+                raise RuntimeError(f"Could not create dialog button: {label}")
             font_tokens.bind(btn, "font.body")
             btn.setMinimumHeight(44)
             btn.clicked.connect(
@@ -80,6 +80,29 @@ class Modal(QDialog):
         self.setStyleSheet(
             f"QDialog {{ background-color: {token('dialog_background')}; }}"
         )
+
+    def exec_(self):
+        """Run modally, or return *Rejected* at once in headless/automated runs.
+
+        Nobody can answer a modal dialog in a headless run, so blocking would
+        hang (or crash the offscreen platform).  Rejected is the safe answer:
+        confirmations of destructive actions are declined.
+        """
+        from src.core.runtime_env import interactive_dialogs_allowed
+
+        if not interactive_dialogs_allowed():
+            import logging
+
+            logging.getLogger("RFU.Modal").info(
+                "Headless mode: auto-rejected modal %r", self.windowTitle()
+            )
+            self._clicked_label = None
+            self.setResult(QDialog.Rejected)
+            return QDialog.Rejected
+        return super().exec_()
+
+    def exec(self):
+        return self.exec_()
 
 
 class ConfirmationModal(Modal):

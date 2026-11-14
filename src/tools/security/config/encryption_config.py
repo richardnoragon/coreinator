@@ -5,11 +5,13 @@ This module handles persistent storage of user preferences, validation of
 settings, and coordination with hub configuration system.
 """
 
-import os
 import json
 import logging
-from typing import Dict, Any, List
+import os
 from pathlib import Path
+from typing import Any, ClassVar
+
+logger = logging.getLogger(__name__)
 
 
 class EncryptionConfig:
@@ -20,7 +22,7 @@ class EncryptionConfig:
     and coordination with hub configuration system.
     """
 
-    DEFAULT_CONFIG_SCHEMA = {
+    DEFAULT_CONFIG_SCHEMA: ClassVar[dict[str, dict[str, Any]]] = {
         "user_preferences": {
             "default_key_directory": "",
             "auto_generate_key_names": True,
@@ -54,7 +56,7 @@ class EncryptionConfig:
         },
     }
 
-    def __init__(self, config_path: str = None, hub_instance=None):
+    def __init__(self, config_path: str | None = None, hub_instance=None):
         """
         Initialize configuration management.
 
@@ -64,7 +66,7 @@ class EncryptionConfig:
         """
         self.hub_instance = hub_instance
         self.config_path = config_path or self._get_default_config_path()
-        self._config = {}
+        self._config: dict[str, Any] = {}
         self._load_config()
 
     def _get_default_config_path(self) -> str:
@@ -97,7 +99,7 @@ class EncryptionConfig:
         """
         try:
             keys = key.split(".")
-            value = self._config
+            value: Any = self._config
 
             for k in keys:
                 if isinstance(value, dict) and k in value:
@@ -106,7 +108,7 @@ class EncryptionConfig:
                     return default
 
             return value
-        except Exception:
+        except (AttributeError, TypeError):  # non-string / unhashable key
             return default
 
     def set_setting(self, key: str, value: Any) -> bool:
@@ -153,8 +155,8 @@ class EncryptionConfig:
 
             return True
 
-        except Exception as e:
-            logging.error(f"Failed to set setting {key}: {e}")
+        except Exception:
+            logger.exception('Failed to set setting %s', key)
             return False
 
     def _validate_setting(self, key: str, value: Any) -> bool:
@@ -165,8 +167,12 @@ class EncryptionConfig:
             if default_value is None:
                 return True  # Allow new settings
 
-            # Type validation
-            if not isinstance(value, type(default_value)):
+            # Type validation.  Sequences round-trip through JSON storage as
+            # lists, so a tuple default (e.g. window_size) also accepts a list.
+            expected_type: type | tuple[type, ...] = type(default_value)
+            if isinstance(default_value, (list, tuple)):
+                expected_type = (list, tuple)
+            if not isinstance(value, expected_type):
                 return False
 
             # Specific validations
@@ -187,14 +193,14 @@ class EncryptionConfig:
 
             return True
 
-        except Exception:
+        except (AttributeError, TypeError, ValueError):
             return False
 
     def _get_default_value(self, key: str):
         """Get default value for a setting key."""
         try:
             keys = key.split(".")
-            value = self.DEFAULT_CONFIG_SCHEMA
+            value: Any = self.DEFAULT_CONFIG_SCHEMA
 
             for k in keys:
                 if isinstance(value, dict) and k in value:
@@ -203,10 +209,10 @@ class EncryptionConfig:
                     return None
 
             return value
-        except Exception:
+        except (AttributeError, TypeError):  # non-string / unhashable key
             return None
 
-    def validate_settings(self) -> List[Dict[str, str]]:
+    def validate_settings(self) -> list[dict[str, str]]:
         """
         Validate all configuration settings.
 
@@ -217,7 +223,7 @@ class EncryptionConfig:
                 - 'severity': 'error', 'warning', or 'info'
                 - 'suggestion': Suggested fix
         """
-        issues = []
+        issues: list[dict[str, str]] = []
 
         try:
             # Check all settings in current config
@@ -264,7 +270,8 @@ class EncryptionConfig:
                                 }
                             )
 
-        except Exception as e:
+        except Exception as e:  # validation must report, never raise
+            logger.debug("Configuration validation error", exc_info=True)
             issues.append(
                 {
                     "key": "general",
@@ -276,7 +283,7 @@ class EncryptionConfig:
 
         return issues
 
-    def reset_to_defaults(self, section: str = None) -> bool:
+    def reset_to_defaults(self, section: str | None = None) -> bool:
         """
         Reset configuration to default values.
 
@@ -300,8 +307,8 @@ class EncryptionConfig:
             self._save_config()
             return True
 
-        except Exception as e:
-            logging.error(f"Failed to reset configuration: {e}")
+        except Exception:
+            logger.exception('Failed to reset configuration')
             return False
 
     def export_config(
@@ -353,8 +360,8 @@ class EncryptionConfig:
 
             return True
 
-        except Exception as e:
-            logging.error(f"Failed to export configuration: {e}")
+        except Exception:
+            logger.exception('Failed to export configuration')
             return False
 
     def import_config(self, file_path: str, merge: bool = True) -> bool:
@@ -395,16 +402,16 @@ class EncryptionConfig:
             # Validate imported configuration
             issues = self.validate_settings()
             if any(issue["severity"] == "error" for issue in issues):
-                logging.warning("Imported configuration has validation errors")
+                logger.warning("Imported configuration has validation errors")
 
             self._save_config()
             return True
 
-        except Exception as e:
-            logging.error(f"Failed to import configuration: {e}")
+        except Exception:
+            logger.exception("Failed to import configuration")
             raise
 
-    def _merge_config(self, new_config: Dict[str, Any]):
+    def _merge_config(self, new_config: dict[str, Any]):
         """Merge new configuration with existing."""
         for section, settings in new_config.items():
             if section not in self._config:
@@ -423,25 +430,30 @@ class EncryptionConfig:
                 self.hub_instance, "sync_tool_config"
             ):
                 self.hub_instance.sync_tool_config("encryption", self._config)
-        except Exception as e:
-            logging.warning(f"Failed to sync config with hub: {e}")
+        except Exception as e:  # best-effort hub sync
+            logger.warning("Failed to sync config with hub: %s", e, exc_info=True)
 
-    def get_user_preferences(self) -> Dict[str, Any]:
+    def _get_section(self, name: str) -> dict[str, Any]:
+        """Return a configuration section, or ``{}`` when absent or malformed."""
+        value = self.get_setting(name, {})
+        return value if isinstance(value, dict) else {}
+
+    def get_user_preferences(self) -> dict[str, Any]:
         """Get user preferences section."""
-        return self.get_setting("user_preferences", {})
+        return self._get_section("user_preferences")
 
-    def get_security_settings(self) -> Dict[str, Any]:
+    def get_security_settings(self) -> dict[str, Any]:
         """Get security settings section."""
-        return self.get_setting("security_settings", {})
+        return self._get_section("security_settings")
 
-    def get_performance_settings(self) -> Dict[str, Any]:
+    def get_performance_settings(self) -> dict[str, Any]:
         """Get performance settings section."""
-        return self.get_setting("performance_settings", {})
+        return self._get_section("performance_settings")
 
-    def get_ui_settings(self) -> Dict[str, Any]:
+    def get_ui_settings(self) -> dict[str, Any]:
         """Get UI settings section."""
-        return self.get_setting("ui_settings", {})
+        return self._get_section("ui_settings")
 
-    def get_hub_settings(self) -> Dict[str, Any]:
+    def get_hub_settings(self) -> dict[str, Any]:
         """Get hub integration settings section."""
-        return self.get_setting("hub_integration", {})
+        return self._get_section("hub_integration")

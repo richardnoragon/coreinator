@@ -27,9 +27,9 @@ def make_pdf(path, labels):
         document.save(path)
 
 
-def test_inventory_governs_36_real_entrypoints():
+def test_inventory_governs_40_real_entrypoints():
     entries = ToolManifestRegistry.builtins()
-    assert len(entries) == 36
+    assert len(entries) == 40
     assert {e.tool_id for e in entries} == {r['id'] for r in load_inventory()['tools']}
     for entry in entries:
         path = Path(*entry.module_path.split('.')).with_suffix('.py')
@@ -184,7 +184,7 @@ def test_catalogue_launches_both_new_tools_and_reopens(qapp):
     hub.menu_manager = SimpleMenuManager(hub)
     hub.menu_manager.create_menubar()
     catalogue = ToolCatalogue(hub)
-    assert catalogue.tree.topLevelItemCount() == 36
+    assert catalogue.tree.topLevelItemCount() == 40
     for tool_id in ['data-anonymizer', 'pdf-page-administration']:
         assert launch_registered_tool(hub, tool_id)
         window = hub._catalogue_windows[tool_id]
@@ -281,6 +281,6 @@ def test_root_main_ui_uses_governed_catalogue(qapp):
     window.logger = logging.getLogger('test.main')
     window.config_manager = None
     window.init_ui()
-    assert window.tool_catalogue.tree.topLevelItemCount() == 36
+    assert window.tool_catalogue.tree.topLevelItemCount() == 40
     assert window.tab_widget.count() == 1
     window.close()

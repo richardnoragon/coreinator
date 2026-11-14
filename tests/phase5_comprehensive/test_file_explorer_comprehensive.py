@@ -1,7 +1,7 @@
 """
 Phase 5: Multi-Pane File Explorer Comprehensive Test Suite
 
-Enterprise-grade testing for RFU Multi-Pane File Explorer Phase 5 implementation.
+Enterprise-grade testing for coreinator Multi-Pane File Explorer Phase 5 implementation.
 This test suite provides comprehensive coverage of all core components, integration
 scenarios, performance benchmarks, and error handling.
 
@@ -58,7 +58,7 @@ class TestFileExplorerCore:
         explorer = MultiPaneFileExplorer()
 
         # Verify basic properties
-        assert explorer.windowTitle() == "RFU Multi-Pane File Explorer"
+        assert explorer.windowTitle() == "coreinator Multi-Pane File Explorer"
         assert explorer.pane_count == 2  # Default
         assert explorer.layout_mode == "horizontal"
         assert len(explorer.panes) >= 0  # May be 0 if not implemented
@@ -187,7 +187,7 @@ class TestFileExplorerCore:
 
 
 class TestToolIntegration:
-    """Test integration with RFU tools."""
+    """Test integration with coreinator tools."""
 
     def test_tool_launcher_basic(self, qt_application, phase5_environment):
         """Test basic tool launching functionality."""

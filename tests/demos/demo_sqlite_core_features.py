@@ -46,7 +46,7 @@ def demonstrate_core_features():
         # Store test settings
         query = "INSERT OR REPLACE INTO app_settings (section, key, value, value_type) VALUES (?, ?, ?, ?)"
         test_settings = [
-            ("demo", "app_name", "Richard's File Utilities", "string"),
+            ("demo", "app_name", "coreinator", "string"),
             ("demo", "version", "1.0.0", "string"),
             ("demo", "max_files", "1000", "integer"),
             ("demo", "enable_logging", "true", "boolean"),
@@ -256,7 +256,7 @@ def main():
     print("\n" + "=" * 55)
     if success:
         print("✅ SQLite Integration - Core Features VALIDATED!")
-        print("🚀 Ready for production use in Richard's File Utilities")
+        print("🚀 Ready for production use in coreinator")
         return True
     else:
         print("❌ Core features demonstration failed.")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Enhanced Richard's File Utilities Main Application
+Enhanced Core-inator Main Application
 Comprehensive menu integration across all tools and components
 """
 
@@ -39,8 +39,8 @@ except ImportError:
 
 # Import menu system components
 try:
-    from gui.menu_manager import MenuManager
-    from gui.themes import ThemeManager
+    from src.gui.menu_manager import MenuManager
+    from src.gui.themes import ThemeManager
     from src.gui.standard_window import StandardWindow
 except ImportError as e:
     print(f"Warning: Could not import menu system: {e}")
@@ -68,12 +68,12 @@ class EnhancedRFUMainWindow(QMainWindow):
 
         # Show welcome message
         self.statusBar().showMessage(
-            "Richard's File Utilities - Enhanced Menu System Ready", 3000
+            "Core-inator - Enhanced Menu System Ready", 3000
         )
 
     def _setup_window(self):
         """Setup basic window properties."""
-        self.setWindowTitle("Richard's File Utilities - Enhanced Edition")
+        self.setWindowTitle("Core-inator - Enhanced Edition")
         self.setGeometry(100, 100, 1200, 800)
         self.setMinimumSize(800, 600)
 
@@ -297,7 +297,7 @@ class EnhancedRFUMainWindow(QMainWindow):
         main_layout = QVBoxLayout(central_widget)
 
         # Header
-        header_label = QLabel("Richard's File Utilities - Enhanced Edition")
+        header_label = QLabel("Core-inator - Enhanced Edition")
         header_label.setAlignment(Qt.AlignCenter)
         header_label.setStyleSheet(
             """
@@ -782,7 +782,7 @@ class EnhancedRFUMainWindow(QMainWindow):
             QMessageBox.about(
                 self,
                 "About",
-                "Richard's File Utilities - Enhanced Edition\n"
+                "Core-inator - Enhanced Edition\n"
                 "Comprehensive file management and analysis tools\n"
                 "with integrated menu system",
             )
@@ -802,7 +802,7 @@ class EnhancedRFUMainWindow(QMainWindow):
 def main():
     """Main application entry point."""
     app = QApplication(sys.argv)
-    app.setApplicationName("Richard's File Utilities - Enhanced")
+    app.setApplicationName("Core-inator - Enhanced")
     app.setApplicationVersion("2.0.0")
 
     # Create and show splash screen if available

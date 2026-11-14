@@ -1,4 +1,4 @@
-"""Identity facade module for RFU authentication flows.
+"""Identity facade module for coreinator authentication flows.
 
 This module provides a simplified interface for identity-related operations,
 re-exporting key components from the core auth subsystem and providing
@@ -8,8 +8,9 @@ convenience functions for GUI login flows.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any
 
 from src.core.auth.auth_service import AuthService, BreakGlassJustificationRequired
 from src.core.auth.exceptions import AccountBlockedError, AuthenticationError
@@ -26,9 +27,9 @@ def login_with_preferences(
     database_path: str | Path,
     username: str,
     password: str,
-    justification: Optional[str] = None,
+    justification: str | None = None,
     surface: str = "gui",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Authenticate a user and return session with preferences.
 
     This is the primary entry point for GUI login flows. It handles
@@ -69,7 +70,7 @@ def login_with_preferences(
     )
 
     # Build the result with preferences
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "status": "authenticated",
         "session": session,
         "workspace_ready": True,
@@ -100,9 +101,9 @@ def submit_registration_request(
     database_path: str | Path,
     username: str,
     password: str,
-    metadata: Optional[Mapping[str, Any]] = None,
+    metadata: Mapping[str, Any] | None = None,
     channel: str = "gui",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Submit a self-registration request for a new user account.
 
     Args:
@@ -148,7 +149,7 @@ def submit_registration_request(
 def _load_user_preferences(
     database_path: Path,
     username: str,
-) -> Optional[Dict[str, Any]]:
+) -> dict[str, Any] | None:
     """Load user preferences from the database.
 
     Args:
@@ -196,19 +197,17 @@ def _load_user_preferences(
     except sqlite3.Error as exc:
         _LOGGER.debug("Could not load preferences for %s: %s", username, exc)
     except Exception as exc:
-        _LOGGER.debug("Preferences lookup failed for %s: %s", username, exc)
+        _LOGGER.debug("Preferences lookup failed for %s: %s", username, exc, exc_info=True)
 
     return None
 
 
 __all__ = [
-    # Re-exported from core auth
-    "AuthenticationError",
     "AccountBlockedError",
-    "BreakGlassJustificationRequired",
     "AuthSession",
+    "AuthenticationError",
+    "BreakGlassJustificationRequired",
     "UserAccount",
-    # Convenience functions
     "login_with_preferences",
     "submit_registration_request",
 ]

@@ -14,25 +14,14 @@ Features:
 """
 
 import logging
-import threading
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+import time
+from typing import Any
 
-from PyQt5.QtCore import QMutex, QObject, QThread, QTimer, pyqtSignal
+from PyQt5.QtCore import QMutex, QMutexLocker, QObject, QTimer, pyqtSignal
 
-from ..core.folder_models import ValidationResult
 from ..database import AdvancedFoldersDBManager
-from ..models.folder_models import (
-    ConfigurationManager,
-    FileMetadata,
-    FolderConfiguration,
-    SearchParameter,
-)
-from ..repositories import (
-    FileMetadataRepository,
-    FolderConfigurationRepository,
-    RepositoryManager,
-)
+from ..models.folder_models import ConfigurationManager, FolderConfiguration
+from ..repositories import RepositoryManager
 
 
 class BackendIntegrationManager(QObject):
@@ -60,7 +49,7 @@ class BackendIntegrationManager(QObject):
     )  # operation_type, operation_id, error
     performanceMetricsUpdated = pyqtSignal(dict)  # metrics
 
-    def __init__(self, parent: Optional[QObject] = None):
+    def __init__(self, parent: QObject | None = None):
         """Initialize backend integration manager.
 
         Args:
@@ -80,10 +69,10 @@ class BackendIntegrationManager(QObject):
         # Thread synchronization
         self.mutex = QMutex()
         self.operation_counter = 0
-        self.active_operations: Dict[str, Dict[str, Any]] = {}
+        self.active_operations: dict[str, dict[str, Any]] = {}
 
         # Performance monitoring
-        self.performance_metrics = {
+        self.performance_metrics: dict[str, Any] = {
             "total_operations": 0,
             "successful_operations": 0,
             "failed_operations": 0,
@@ -143,7 +132,7 @@ class BackendIntegrationManager(QObject):
         Returns:
             Unique operation identifier
         """
-        with QMutex():
+        with QMutexLocker(self.mutex):
             self.operation_counter += 1
             return f"op_{self.operation_counter:06d}"
 
@@ -160,7 +149,7 @@ class BackendIntegrationManager(QObject):
 
         self.active_operations[operation_id] = {
             "type": operation_type,
-            "start_time": QTimer().currentTime(),
+            "start_time": time.time(),
             "status": "active",
         }
 
@@ -169,7 +158,7 @@ class BackendIntegrationManager(QObject):
 
         return operation_id
 
-    def _complete_operation(self, operation_id: str, result: Dict[str, Any]):
+    def _complete_operation(self, operation_id: str, result: dict[str, Any]):
         """Complete an operation.
 
         Args:
@@ -207,7 +196,7 @@ class BackendIntegrationManager(QObject):
 
     # Folder Configuration Operations
 
-    def create_folder_configuration(self, config_data: Dict[str, Any]) -> str:
+    def create_folder_configuration(self, config_data: dict[str, Any]) -> str:
         """Create a new folder configuration.
 
         Args:
@@ -219,43 +208,36 @@ class BackendIntegrationManager(QObject):
         operation_id = self._start_operation("create_folder")
 
         try:
-            # Validate configuration data
-            validation_result = self.config_manager.validate_configuration(
-                config_data
-            )
-            if not validation_result.is_valid:
-                raise ValueError(
-                    f"Invalid configuration: {validation_result.errors}"
-                )
-
-            # Create folder configuration
-            folder_config = FolderConfiguration.from_dict(config_data)
+            # Create and validate folder configuration
+            folder_config = self._build_configuration(config_data)
 
             # Save to repository
-            saved_config = self.folder_repository.create(folder_config)
+            saved_id = self.folder_repository.create(folder_config)
+            if not saved_id:
+                raise RuntimeError("Failed to save folder configuration")
 
             # Complete operation
             result = {
-                "folder_id": saved_config.id,
-                "configuration": saved_config.to_dict(),
+                "folder_id": saved_id,
+                "configuration": folder_config.to_dict(),
             }
 
             self._complete_operation(operation_id, result)
 
             # Emit configuration change signal
             self.folderConfigurationChanged.emit(
-                saved_config.id, result["configuration"]
+                saved_id, result["configuration"]
             )
 
             return operation_id
 
         except Exception as e:
-            self.logger.error(f"Failed to create folder configuration: {e}")
+            self.logger.exception('Failed to create folder configuration')
             self._fail_operation(operation_id, str(e))
             return operation_id
 
     def update_folder_configuration(
-        self, folder_id: str, config_data: Dict[str, Any]
+        self, folder_id: str, config_data: dict[str, Any]
     ) -> str:
         """Update an existing folder configuration.
 
@@ -269,15 +251,6 @@ class BackendIntegrationManager(QObject):
         operation_id = self._start_operation("update_folder")
 
         try:
-            # Validate configuration data
-            validation_result = self.config_manager.validate_configuration(
-                config_data
-            )
-            if not validation_result.is_valid:
-                raise ValueError(
-                    f"Invalid configuration: {validation_result.errors}"
-                )
-
             # Load existing configuration
             existing_config = self.folder_repository.get_by_id(folder_id)
             if not existing_config:
@@ -285,31 +258,50 @@ class BackendIntegrationManager(QObject):
                     f"Folder configuration not found: {folder_id}"
                 )
 
-            # Update configuration
-            updated_config = existing_config.update_from_dict(config_data)
+            # Merge the changes into the existing configuration and validate
+            merged_data = existing_config.to_dict()
+            merged_data.update(config_data)
+            updated_config = self._build_configuration(merged_data)
 
             # Save changes
-            saved_config = self.folder_repository.update(updated_config)
+            if not self.folder_repository.update(folder_id, updated_config):
+                raise RuntimeError(
+                    f"Failed to update folder configuration: {folder_id}"
+                )
 
             # Complete operation
             result = {
-                "folder_id": saved_config.id,
-                "configuration": saved_config.to_dict(),
+                "folder_id": folder_id,
+                "configuration": updated_config.to_dict(),
             }
 
             self._complete_operation(operation_id, result)
 
             # Emit configuration change signal
             self.folderConfigurationChanged.emit(
-                saved_config.id, result["configuration"]
+                folder_id, result["configuration"]
             )
 
             return operation_id
 
         except Exception as e:
-            self.logger.error(f"Failed to update folder configuration: {e}")
+            self.logger.exception('Failed to update folder configuration')
             self._fail_operation(operation_id, str(e))
             return operation_id
+
+    @staticmethod
+    def _build_configuration(config_data: dict[str, Any]) -> FolderConfiguration:
+        """Build a folder configuration from raw data and validate it.
+
+        Raises:
+            ValueError: If the configuration data is invalid
+        """
+        try:
+            folder_config = FolderConfiguration.from_dict(config_data)
+            folder_config.validate_integrity()
+        except Exception as e:
+            raise ValueError(f"Invalid configuration: {e}") from e
+        return folder_config
 
     def delete_folder_configuration(self, folder_id: str) -> str:
         """Delete a folder configuration.
@@ -343,7 +335,7 @@ class BackendIntegrationManager(QObject):
             return operation_id
 
         except Exception as e:
-            self.logger.error(f"Failed to delete folder configuration: {e}")
+            self.logger.exception('Failed to delete folder configuration')
             self._fail_operation(operation_id, str(e))
             return operation_id
 
@@ -369,14 +361,14 @@ class BackendIntegrationManager(QObject):
             return operation_id
 
         except Exception as e:
-            self.logger.error(f"Failed to get folder configurations: {e}")
+            self.logger.exception('Failed to get folder configurations')
             self._fail_operation(operation_id, str(e))
             return operation_id
 
     # Search Operations
 
     def perform_search(
-        self, folder_id: str, query: str, parameters: Dict[str, Any]
+        self, folder_id: str, query: str, parameters: dict[str, Any]
     ) -> str:
         """Perform a search operation.
 
@@ -398,9 +390,12 @@ class BackendIntegrationManager(QObject):
                     f"Folder configuration not found: {folder_id}"
                 )
 
-            # Perform search using metadata repository
-            search_results = self.metadata_repository.search(
-                folder_config, query, parameters
+            # Perform search over the folder's indexed file metadata
+            search_criteria = dict(parameters)
+            if query:
+                search_criteria["name_pattern"] = query
+            search_results = self.db_manager.search_files(
+                folder_id, search_criteria
             )
 
             # Complete operation
@@ -421,7 +416,7 @@ class BackendIntegrationManager(QObject):
             return operation_id
 
         except Exception as e:
-            self.logger.error(f"Failed to perform search: {e}")
+            self.logger.exception('Failed to perform search')
             self._fail_operation(operation_id, str(e))
             return operation_id
 
@@ -440,8 +435,8 @@ class BackendIntegrationManager(QObject):
                 operation["type"] == "search"
                 and operation["status"] == "active"
             ):
-                # Cancel the search operation
-                self.metadata_repository.cancel_search(operation_id)
+                # Searches run synchronously, so cancelling only needs to
+                # mark the tracked operation as failed.
                 self._fail_operation(
                     operation_id, "Operation cancelled by user"
                 )
@@ -454,20 +449,8 @@ class BackendIntegrationManager(QObject):
     def _update_performance_metrics(self):
         """Update performance metrics."""
         try:
-            # Update database connection count
-            self.performance_metrics["active_connections"] = (
-                self.db_manager.get_connection_count()
-            )
-
-            # Update cache hit ratio
-            self.performance_metrics["cache_hit_ratio"] = (
-                self.metadata_repository.get_cache_hit_ratio()
-            )
-
-            # Calculate average response time
-            if self.performance_metrics["successful_operations"] > 0:
-                # This would be calculated from actual operation timings
-                pass
+            # Connection count and cache hit ratio are not tracked by the
+            # repository layer; they keep their initial values.
 
             # Update memory usage
             try:
@@ -485,10 +468,10 @@ class BackendIntegrationManager(QObject):
                 self.performance_metrics.copy()
             )
 
-        except Exception as e:
-            self.logger.error(f"Failed to update performance metrics: {e}")
+        except Exception:
+            self.logger.exception('Failed to update performance metrics')
 
-    def get_performance_metrics(self) -> Dict[str, Any]:
+    def get_performance_metrics(self) -> dict[str, Any]:
         """Get current performance metrics.
 
         Returns:
@@ -496,7 +479,7 @@ class BackendIntegrationManager(QObject):
         """
         return self.performance_metrics.copy()
 
-    def get_active_operations(self) -> Dict[str, Dict[str, Any]]:
+    def get_active_operations(self) -> dict[str, dict[str, Any]]:
         """Get information about active operations.
 
         Returns:
@@ -518,12 +501,9 @@ class BackendIntegrationManager(QObject):
         for operation_id in list(self.active_operations.keys()):
             self._fail_operation(operation_id, "System shutdown")
 
-        # Close repository connections
+        # Release repository caches (connections are owned and closed by the
+        # coreinator database manager per operation)
         if hasattr(self, "repository_manager"):
-            self.repository_manager.close_all_connections()
-
-        # Close database connections
-        if hasattr(self, "db_manager"):
-            self.db_manager.close_connection()
+            self.repository_manager.clear_all_caches()
 
         self.logger.info("Backend Integration Manager shutdown complete")

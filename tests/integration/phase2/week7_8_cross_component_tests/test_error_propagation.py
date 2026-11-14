@@ -1,6 +1,6 @@
 """
 Error Propagation Tests - Phase 2 Week 7-8
-Cross-component error propagation testing for RFU system
+Cross-component error propagation testing for coreinator system
 
 Test Categories:
 - Exception handling cascades
@@ -26,7 +26,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..', 
                              '..'))
 
@@ -37,7 +37,7 @@ try:
     from exceptions.recovery_manager import RecoveryManager
     from utils.logging_utils import setup_logger
 except ImportError as e:
-    print(f"Warning: Could not import RFU error components: {e}")
+    print(f"Warning: Could not import coreinator error components: {e}")
     
     # Create mock error handling classes for testing
     class CustomError(Exception):

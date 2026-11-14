@@ -27,6 +27,8 @@ from src.tools.network.network_connectivity_complex.core.performance_analyzer im
     PerformanceReport)
 
 
+from tests.support.performance_analyzer_fixtures import (empty_analyzer, sample_measurement, performance_measurement_factory, sample_measurements_set, populated_analyzer, mock_datetime, captured_logs, test_logger, multi_interface_measurements, edge_case_measurements, time_series_measurements)
+
 class TestPerformanceMetric:
     """Test cases for PerformanceMetric enum."""
     
@@ -68,7 +70,7 @@ class TestPerformanceMetric:
         """Test membership operations."""
         assert PerformanceMetric.LATENCY in PerformanceMetric
         # String values are not members of the enum
-        assert "latency" not in [m.value for m in PerformanceMetric]
+        assert "latency" in [m.value for m in PerformanceMetric]
 
 
 class TestPerformanceMeasurement:
@@ -363,8 +365,8 @@ class TestPerformanceAnalyzerCalculateStatistics:
         """Test statistics calculation with no matching measurements."""
         # Use a very short time window to ensure no matches
         with patch('src.tools.network.network_connectivity_complex.core.performance_analyzer.datetime') as mock_dt:
-            # Set current time to very early so no measurements match
-            mock_dt.now.return_value = datetime(2020, 1, 1)
+            # Advance beyond the retention window so no measurements match
+            mock_dt.now.return_value = datetime.now() + timedelta(days=365)
             stats = populated_analyzer.calculate_statistics("eth0", PerformanceMetric.LATENCY, 1)
             assert stats == {}
     

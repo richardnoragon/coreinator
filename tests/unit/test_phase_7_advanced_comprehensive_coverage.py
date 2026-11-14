@@ -33,7 +33,7 @@ import pytest
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root / "src"))
 
-# Import RFU modules with comprehensive error handling
+# Import coreinator modules with comprehensive error handling
 try:
     import rfu
     import src.dev_hub
@@ -187,7 +187,7 @@ if __name__ == "__main__":
         
         test_start = time.time()
         
-        # Test RFU -> Utilities integration
+        # Test coreinator -> Utilities integration
         try:
             # Get dev hub instance
             dev_hub = rfu.dev_hub.DevHub()

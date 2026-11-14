@@ -20,7 +20,7 @@ class HubInterfaceMode(Enum):
 **Attributes**:
 
 - `MULTI_PANE`: Multi-pane explorer interface (4-pane layout with configurable center)
-- `TABBED`: Traditional tabbed interface (existing RFU hub)
+- `TABBED`: Traditional tabbed interface (existing Core-inator hub)
 
 **Validation Rules**:
 
@@ -104,7 +104,7 @@ class LeftPaneTab(Enum):
 
 - `BOOKMARKS`: Shows bookmarked tools (top) and locations (bottom)
 - `RECENT`: Shows recent tools (top) and recent locations (bottom)
-- `TOOLS`: Shows all executable RFU tools
+- `TOOLS`: Shows all executable Core-inator tools
 
 **Validation Rules**:
 
@@ -178,7 +178,7 @@ class Bookmark:
 - `type`: Category of bookmark (tool, drive, folder, network)
 - `name`: User-friendly display text
 - `target`:
-  - For tools: Tool name (matches RFU tool registry)
+  - For tools: Tool name (matches Core-inator tool registry)
   - For locations: Absolute file path or UNC path
 - `created_at`: Timestamp of bookmark creation
 - `metadata`: Additional data
@@ -190,7 +190,7 @@ class Bookmark:
 - `id` must be unique across all bookmarks
 - `name` required, max length 100 characters
 - `target` required:
-  - Tools: Must exist in RFU tool registry
+  - Tools: Must exist in Core-inator tool registry
   - Drives: Must be valid drive letter (Windows) or mount point (Unix)
   - Folders: Must be absolute path
   - Network: Must be valid UNC path (\\\\server\\share) or network URL
@@ -273,7 +273,7 @@ class RecentItem:
 
 ### 7. Tool
 
-**Purpose**: Represents an executable RFU utility program
+**Purpose**: Represents an executable Core-inator utility program
 
 ```python
 from dataclasses import dataclass
@@ -308,7 +308,7 @@ class Tool:
 
 **Relationships**:
 
-- Discovered from RFU tool registry (main.py)
+- Discovered from Core-inator tool registry (main.py)
 - Displayed in Tools tab (left pane)
 - Can be bookmarked (→ Bookmark entity)
 - Tracked in recent items (→ RecentItem entity)
@@ -451,7 +451,7 @@ UserPreferences (1)
 └── recent_locations: RecentItem (0..10)
     └── type: RecentItemType
 
-Tool (discovered from RFU registry)
+Tool (discovered from Core-inator registry)
 └── Can be referenced by Bookmark or RecentItem
 
 CenterPane (runtime instances, 1-4 active)

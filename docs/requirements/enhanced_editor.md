@@ -5,21 +5,21 @@
 **Document Title:** Enhanced Editor - Technical Requirements Specification  
 **Version:** 1.0.0  
 **Date:** August 23, 2025  
-**Project:** Richard's File Utilities (RFU) - Enhanced Editor Module  
+**Project:** Core-inator - Enhanced Editor Module  
 **Target File:** `enhanced_editor.py`  
 **Category:** File Operations Utility  
-**Integration Target:** File Operations Tab in RFU Main Application  
+**Integration Target:** File Operations Tab in Core-inator Main Application  
 
 ---
 
 ## 🎯 Project Overview and Objectives
 
 ### Purpose Statement
-The Enhanced Editor is a comprehensive file operations utility module designed to provide advanced text and file editing capabilities within the Richard's File Utilities ecosystem. This utility will serve as a powerful, feature-rich text editor with integrated file management, search and replace functionality, syntax highlighting, and advanced editing operations.
+The Enhanced Editor is a comprehensive file operations utility module designed to provide advanced text and file editing capabilities within the Core-inator ecosystem. This utility will serve as a powerful, feature-rich text editor with integrated file management, search and replace functionality, syntax highlighting, and advanced editing operations.
 
 ### Primary Objectives
 - **Comprehensive Text Editing**: Provide full-featured text editing with syntax highlighting and advanced formatting
-- **File Operations Integration**: Seamlessly integrate with existing RFU file operation tools
+- **File Operations Integration**: Seamlessly integrate with existing Core-inator file operation tools
 - **Multi-Format Support**: Handle various text formats including plain text, code files, configuration files, and structured data
 - **Advanced Search & Replace**: Implement powerful search, replace, and manipulation capabilities with regex support
 - **Performance Optimization**: Ensure responsive performance with large files and multiple document handling
@@ -192,7 +192,7 @@ The Enhanced Editor is a comprehensive file operations utility module designed t
 #### 3.2 Menu System and Integration
 
 **FR-015: StandardWindow Integration**
-- **Requirement**: Inherit from RFU StandardWindow for consistent menu integration
+- **Requirement**: Inherit from Core-inator StandardWindow for consistent menu integration
 - **Menu Structure**:
   - **File Menu**: New, Open, Save, Save As, Recent Files, Exit
   - **Edit Menu**: Undo, Redo, Cut, Copy, Paste, Select All, Find, Replace
@@ -212,16 +212,16 @@ The Enhanced Editor is a comprehensive file operations utility module designed t
 
 ### 4. Integration Requirements
 
-#### 4.1 RFU System Integration
+#### 4.1 Core-inator System Integration
 
 **FR-017: File Operations Integration**
-- **Requirement**: Seamless integration with existing RFU file operation tools
+- **Requirement**: Seamless integration with existing Core-inator file operation tools
 - **Features**:
-  - Launch from File Operations tab in main RFU application
+  - Launch from File Operations tab in main Core-inator application
   - File association handling for text file types
   - Integration with file finder and search tools
   - Coordinate with file security and encryption tools
-- **Data Exchange**: Support file paths from other RFU tools as command-line arguments
+- **Data Exchange**: Support file paths from other Core-inator tools as command-line arguments
 
 **FR-018: Plugin Architecture**
 - **Requirement**: Support for extensibility through plugin system
@@ -249,7 +249,7 @@ The Enhanced Editor is a comprehensive file operations utility module designed t
   - Export to various formats (HTML, PDF, RTF)
   - Import from clipboard with format preservation
   - Batch text processing with template system
-  - Integration with RFU backup and synchronization tools
+  - Integration with Core-inator backup and synchronization tools
 - **Format Support**: Maintain formatting and metadata where possible
 
 ### 5. Performance and Technical Requirements
@@ -369,7 +369,7 @@ The Enhanced Editor is a comprehensive file operations utility module designed t
   - Functional completeness with all specified features working
   - Performance benchmarks met for specified file sizes
   - User interface responsiveness and accessibility compliance
-  - Integration with RFU ecosystem functioning correctly
+  - Integration with Core-inator ecosystem functioning correctly
   - Error handling and recovery working as specified
 - **Documentation**: User acceptance test plans with step-by-step procedures
 
@@ -480,15 +480,15 @@ The Enhanced Editor is a comprehensive file operations utility module designed t
 
 #### 10.2 Integration Expansion
 
-**FR-040: RFU Ecosystem Integration**
-- **Requirement**: Plan for deeper integration with RFU tools
+**FR-040: Core-inator Ecosystem Integration**
+- **Requirement**: Plan for deeper integration with Core-inator tools
 - **Integration Opportunities**:
   - Direct editing from file analysis tools
   - Integration with compression and encryption tools
   - Batch text processing with file operation tools
-  - Configuration file editing for RFU preferences
+  - Configuration file editing for Core-inator preferences
   - Log file analysis integration with system monitoring tools
-- **Data Flow**: Design for seamless data exchange between RFU components
+- **Data Flow**: Design for seamless data exchange between Core-inator components
 
 ---
 
@@ -502,7 +502,7 @@ The Enhanced Editor is a comprehensive file operations utility module designed t
 class EnhancedEditor(StandardWindow):
     """
     Main Enhanced Editor application class
-    Inherits from StandardWindow for RFU integration
+    Inherits from StandardWindow for Core-inator integration
     """
     
     def __init__(self):
@@ -716,7 +716,7 @@ class TestEnhancedEditor(unittest.TestCase):
    - Response time validation for typing operations
 
 4. **Integration Tests**
-   - Launch from RFU main application
+   - Launch from Core-inator main application
    - File association handling
    - External tool integration
    - Plugin loading and functionality
@@ -908,7 +908,7 @@ class PluginManager:
 - Basic text editing with syntax highlighting
 - File operations and encoding support
 - Search and replace functionality
-- RFU integration with StandardWindow
+- Core-inator integration with StandardWindow
 
 #### Phase 2: Advanced Features
 - Plugin system implementation
@@ -937,14 +937,14 @@ class PluginManager:
 2. **File Operations**: Open, save, encoding detection and conversion
 3. **Search and Replace**: Basic and regex search with replace functionality
 4. **Syntax Highlighting**: Support for common programming languages
-5. **RFU Integration**: Proper integration with StandardWindow and main application
+5. **Core-inator Integration**: Proper integration with StandardWindow and main application
 
 ### Success Metrics
 1. **Functionality**: All specified features working correctly
 2. **Performance**: Meeting response time requirements for specified file sizes
 3. **Usability**: Intuitive interface with comprehensive keyboard shortcuts
 4. **Reliability**: Robust error handling and data protection
-5. **Integration**: Seamless operation within RFU ecosystem
+5. **Integration**: Seamless operation within Core-inator ecosystem
 
 ### Quality Assurance Checklist
 - [ ] All functional requirements implemented and tested
@@ -953,7 +953,7 @@ class PluginManager:
 - [ ] User documentation complete and accessible
 - [ ] Code coverage meets minimum 85% requirement
 - [ ] Cross-platform compatibility verified
-- [ ] Integration with RFU main application working
+- [ ] Integration with Core-inator main application working
 - [ ] Plugin architecture ready for future extensions
 
 ---
@@ -977,7 +977,7 @@ class PluginManager:
 
 **Document Status:** IMPLEMENTED - Integration Complete  
 **Implementation Date:** August 23, 2025  
-**Integration Status:** Successfully integrated into RFU main application  
+**Integration Status:** Successfully integrated into Core-inator main application  
 **Next Steps:** Performance optimization and feature enhancements  
 **Review Cycle:** This document should be reviewed and updated as implementation progresses and requirements evolve
 
@@ -986,10 +986,10 @@ class PluginManager:
 ## 🚀 Implementation Status Report
 
 ### Implementation Summary
-The Enhanced Editor has been successfully implemented and integrated into the Richard's File Utilities ecosystem. The implementation provides a comprehensive text editing solution with advanced features including syntax highlighting, multi-document support, search and replace functionality, and seamless integration with the RFU main application.
+The Enhanced Editor has been successfully implemented and integrated into the Core-inator ecosystem. The implementation provides a comprehensive text editing solution with advanced features including syntax highlighting, multi-document support, search and replace functionality, and seamless integration with the Core-inator main application.
 
 ### Implementation Architecture
-- **Base Class**: Inherits from `StandardWindow` for consistent RFU integration
+- **Base Class**: Inherits from `StandardWindow` for consistent Core-inator integration
 - **Module Location**: `src/utilities/file_operations/enhanced_editor/`
 - **Main Class**: `EnhancedEditor` - Primary application window
 - **Supporting Classes**:
@@ -1023,12 +1023,12 @@ The Enhanced Editor has been successfully implemented and integrated into the Ri
 - **Whole word matching** - Precise text matching
 - **Replace all functionality** - Batch text replacement operations
 
-#### ✅ RFU Integration
+#### ✅ Core-inator Integration
 - **StandardWindow inheritance** - Consistent UI and menu integration
 - **Tool launcher integration** - Added to File Operations tab
 - **Menu system compatibility** - Full menu callback registration
 - **Database integration** - Usage tracking and preferences storage
-- **Error handling** - Comprehensive error management following RFU patterns
+- **Error handling** - Comprehensive error management following Core-inator patterns
 
 ### Technical Implementation Details
 
@@ -1041,7 +1041,7 @@ src/utilities/file_operations/enhanced_editor/
 
 #### Key Components
 1. **EnhancedEditor Class** (Main Window)
-   - Inherits from StandardWindow for RFU consistency
+   - Inherits from StandardWindow for Core-inator consistency
    - Manages tabbed interface with multiple documents
    - Coordinates all editor functionality
 
@@ -1076,7 +1076,7 @@ src/utilities/file_operations/enhanced_editor/
 #### ✅ Integration Testing
 - **Module Import**: Successfully imports without dependency issues
 - **Class Instantiation**: Creates EnhancedEditor instance correctly
-- **Window Display**: Shows properly integrated window with RFU styling
+- **Window Display**: Shows properly integrated window with Core-inator styling
 - **Document Operations**: Creates, opens, and saves documents successfully
 - **Tab Management**: Handles multiple documents with proper tab switching
 
@@ -1087,7 +1087,7 @@ src/utilities/file_operations/enhanced_editor/
 - **Syntax Highlighting**: Verified for Python, JavaScript, and HTML files
 - **Settings Persistence**: User preferences save and restore correctly
 
-#### ✅ RFU Integration Testing
+#### ✅ Core-inator Integration Testing
 - **Tool Launch**: Successfully launches from File Operations tab
 - **Menu Integration**: All menu callbacks registered and functional
 - **Error Handling**: Graceful error handling with user feedback
@@ -1109,7 +1109,7 @@ src/utilities/file_operations/enhanced_editor/
 | Search & Replace | ✅ Complete | Advanced regex and batch operations |
 | Syntax Highlighting | ✅ Complete | 15+ languages with extensible architecture |
 | Multi-Document | ✅ Complete | Tabbed interface with state management |
-| RFU Integration | ✅ Complete | Full StandardWindow integration |
+| Core-inator Integration | ✅ Complete | Full StandardWindow integration |
 | Menu System | ✅ Complete | All menu callbacks registered |
 | Settings | ✅ Complete | Persistent user preferences |
 | Error Handling | ✅ Complete | Comprehensive error management |
@@ -1138,20 +1138,20 @@ src/utilities/file_operations/enhanced_editor/
 - **Documentation**: Comprehensive docstrings and comments
 - **Error Handling**: Robust exception handling throughout
 - **Type Hints**: Modern Python typing for better IDE support
-- **Standards Compliance**: Follows RFU coding standards and patterns
+- **Standards Compliance**: Follows Core-inator coding standards and patterns
 
 #### Testing Coverage
 - **Unit Tests**: Core functionality covered
-- **Integration Tests**: RFU integration verified
+- **Integration Tests**: Core-inator integration verified
 - **Manual Testing**: All user workflows validated
 - **Error Testing**: Exception paths and edge cases tested
 
 ### Deployment Information
 
 #### Installation Requirements
-- **PyQt5**: GUI framework (already required by RFU)
-- **Python 3.8+**: Compatible with RFU requirements
-- **No Additional Dependencies**: Uses only standard library and existing RFU dependencies
+- **PyQt5**: GUI framework (already required by Core-inator)
+- **Python 3.8+**: Compatible with Core-inator requirements
+- **No Additional Dependencies**: Uses only standard library and existing Core-inator dependencies
 
 #### Deployment Steps
 1. ✅ Module files placed in correct directory structure
@@ -1179,4 +1179,4 @@ src/utilities/file_operations/enhanced_editor/
 
 ---
 
-*This technical requirements specification provides the complete functional and technical foundation for developing the Enhanced Editor utility as an integral component of Richard's File Utilities. All requirements are designed to ensure seamless integration, optimal performance, and exceptional user experience while maintaining the high standards of reliability and security expected in the RFU ecosystem.*
+*This technical requirements specification provides the complete functional and technical foundation for developing the Enhanced Editor utility as an integral component of Core-inator. All requirements are designed to ensure seamless integration, optimal performance, and exceptional user experience while maintaining the high standards of reliability and security expected in the Core-inator ecosystem.*

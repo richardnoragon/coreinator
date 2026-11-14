@@ -240,13 +240,13 @@ This document defines the service interfaces (contracts) for the Multi-Pane Expl
 
 ## 4. ToolsDiscoveryService
 
-**Purpose**: Discover and retrieve RFU executable tools
+**Purpose**: Discover and retrieve Core-inator executable tools
 
 ### Methods
 
 #### `get_all_tools() -> List[Tool]`
 
-**Description**: Retrieve all executable RFU tools
+**Description**: Retrieve all executable Core-inator tools
 
 **Outputs**:
 
@@ -254,7 +254,7 @@ This document defines the service interfaces (contracts) for the Multi-Pane Expl
 
 **Behavior**:
 
-- Query RFU tool registry (main.py)
+- Query Core-inator tool registry (main.py)
 - Extract metadata (name, description, category, launcher)
 - Filter out non-executable items (folders, separators)
 - Cache result for performance
@@ -508,7 +508,7 @@ def test_get_recent_tools_returns_newest_first():
 
 ```python
 def test_get_all_tools_returns_registered_tools():
-    # Given: RFU application with registered tools
+    # Given: Core-inator application with registered tools
     # When: get_all_tools() called
     # Then: Returns list of Tool objects
     pass
@@ -572,7 +572,7 @@ def test_is_available_returns_false_for_missing_path():
 2. **BookmarkService** (simple CRUD, no external dependencies)
 3. **RecentItemsService** (similar to BookmarkService)
 4. **StorageDeviceService** (needed by center panes)
-5. **ToolsDiscoveryService** (integrates with existing RFU)
+5. **ToolsDiscoveryService** (integrates with existing Core-inator)
 6. **LayoutManager** (orchestrates UI, depends on above services)
 7. **NotificationService** (UI feedback, standalone)
 

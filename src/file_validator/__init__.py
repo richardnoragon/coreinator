@@ -5,8 +5,8 @@ from .detector import detect_file_type, validate_file_type
 from .models import DetectionResult, ValidationResult
 
 __all__ = [
-    "detect_file_type",
-    "validate_file_type",
     "DetectionResult",
     "ValidationResult",
+    "detect_file_type",
+    "validate_file_type",
 ]

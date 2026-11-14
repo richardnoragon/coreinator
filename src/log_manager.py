@@ -1,9 +1,11 @@
 """
-Centralized logging manager for Richard's File Utilities.
+Centralized logging manager for coreinator.
 
 This module provides consistent logging functionality across all components
 with configurable levels, file rotation, and structured logging.
 """
+
+from __future__ import annotations
 
 import logging
 import logging.handlers
@@ -12,21 +14,32 @@ import sys
 import time
 from pathlib import Path
 from threading import Lock
-from typing import Any, Dict, Optional, Set
+from typing import Any, ClassVar, cast
 
 
 class LogManager:
     """Compatibility logging manager used by the project tests and runtime code."""
 
-    _instance = None
-    _lock = Lock()
+    _instance: ClassVar[LogManager | None] = None
+    _lock: ClassVar[Lock] = Lock()
+    _initialized: bool
+    _module_filters: set[str]
+    _loggers: dict[str, logging.Logger]
+    context: dict[str, Any]
+    log_file: Path
+    log_dir: Path
+    root_logger: logging.Logger
+    detailed_formatter: logging.Formatter
+    simple_formatter: logging.Formatter
+    file_handler: logging.Handler | None
+    console_handler: logging.Handler | None
 
-    def __new__(cls, log_file: Optional[str | os.PathLike] = None):
+    def __new__(cls, log_file: str | os.PathLike | None = None):
         """Ensure singleton behavior unless tests pass an explicit log_file."""
         if log_file is not None:
             instance = super().__new__(cls)
             instance._initialized = False
-            instance._module_filters: Set[str] = set()
+            instance._module_filters = set()
             instance._init(log_file)
             return instance
 
@@ -39,14 +52,14 @@ class LogManager:
                     cls._instance._init()
         return cls._instance
 
-    def __init__(self, log_file: Optional[str | os.PathLike] = None):
+    def __init__(self, log_file: str | os.PathLike | None = None):
         """Allow explicit per-test file paths without disturbing the singleton."""
         if getattr(self, "_initialized", False):
             return
         self._module_filters = set()
         self._init(log_file)
 
-    def _init(self, log_file: Optional[str | os.PathLike] = None):
+    def _init(self, log_file: str | os.PathLike | None = None):
         """Initialize logging state for the given log file or default directory."""
         if log_file:
             self.log_file = Path(log_file)
@@ -60,7 +73,7 @@ class LogManager:
         self.log_file.parent.mkdir(exist_ok=True, parents=True)
         self.log_file.touch(exist_ok=True)
         self.context = {}
-        self._loggers: Dict[str, logging.Logger] = {}
+        self._loggers = {}
         self._module_filters = set(getattr(self, "_module_filters", set()))
 
         self.root_logger = logging.getLogger("RFU")
@@ -91,7 +104,7 @@ class LogManager:
             file_handler.setFormatter(self.detailed_formatter)
             self.root_logger.addHandler(file_handler)
             self.file_handler = file_handler
-        except Exception as exc:  # pragma: no cover - defensive fallback
+        except (OSError, ValueError) as exc:  # pragma: no cover - defensive fallback
             print(f"Failed to setup file logging: {exc}")
             self.file_handler = None
 
@@ -103,7 +116,7 @@ class LogManager:
             console_handler.setFormatter(self.simple_formatter)
             self.root_logger.addHandler(console_handler)
             self.console_handler = console_handler
-        except Exception as exc:  # pragma: no cover - defensive fallback
+        except (OSError, ValueError, AttributeError) as exc:  # pragma: no cover - defensive fallback
             print(f"Failed to setup console logging: {exc}")
             self.console_handler = None
 
@@ -140,9 +153,18 @@ class LogManager:
             context_pairs = [f"{key}:{value}" for key, value in self.context.items()]
             message = f"[{', '.join(context_pairs)}] {message}"
 
-        if exc_info is not None and not isinstance(exc_info, tuple) and exc_info is not True:
-            if isinstance(exc_info, BaseException):
-                exc_info = (type(exc_info), exc_info, exc_info.__traceback__)
+        if exc_info is True:
+            # LogRecord needs the (type, value, traceback) tuple; passing True
+            # through makes every formatter fail and the record is dropped.
+            exc_info = sys.exc_info()
+            if exc_info[0] is None:
+                exc_info = None
+        elif (
+            exc_info is not None
+            and not isinstance(exc_info, tuple)
+            and isinstance(exc_info, BaseException)
+        ):
+            exc_info = (type(exc_info), exc_info, exc_info.__traceback__)
 
         record = logging.LogRecord(
             self.root_logger.name,
@@ -179,7 +201,7 @@ class LogManager:
     def set_context(self, **kwargs):
         self.context.update(kwargs)
 
-    def configure(self, max_size: Optional[int] = None, backup_count: Optional[int] = None):
+    def configure(self, max_size: int | None = None, backup_count: int | None = None):
         """Reconfigure the rotating file handler."""
         if self.file_handler is not None:
             self.root_logger.removeHandler(self.file_handler)
@@ -220,24 +242,26 @@ class LogManager:
                 pass
 
     def cleanup(self) -> bool:
-        """Cleanup logging resources."""
-        try:
-            for handler in self.root_logger.handlers[:]:
+        """Cleanup logging resources.
+
+        Every handler is detached even if closing one of them fails, and the
+        logger cache is always cleared.  Returns False if any handler failed.
+        """
+        ok = True
+        for handler in self.root_logger.handlers[:]:
+            self.root_logger.removeHandler(handler)
+            try:
                 handler.close()
-                self.root_logger.removeHandler(handler)
-            self._loggers.clear()
-            self.root_logger.info("LogManager cleanup completed")
-            return True
-        except Exception as exc:  # pragma: no cover - defensive fallback
-            print(f"Error during LogManager cleanup: {exc}")
-            return False
+            except Exception:  # handlers are third-party code; never abort shutdown
+                ok = False
+                logging.getLogger(__name__).warning(
+                    "Error closing log handler %r during cleanup", handler, exc_info=True
+                )
+        self._loggers.clear()
+        self.root_logger.info("LogManager cleanup completed")
+        return ok
 
-    @staticmethod
-    def get_logger(name: str):
-        return logging.getLogger(f"RFU.{name}")
-
-
-_log_manager = None
+_log_manager: LogManager | None = None
 
 
 def get_log_manager() -> LogManager:
@@ -256,14 +280,18 @@ class CustomRotatingFileHandler(logging.handlers.RotatingFileHandler):
 
     def makeRecord(self, name, level, fn, lno, msg, args, exc_info, func=None, extra=None, sinfo=None):
         """Expose the legacy Handler.makeRecord API expected by older compatibility tests."""
+        record = logging.LogRecord(name, level, fn, lno, msg, args, exc_info, func)
         if extra is not None:
-            return logging.LogRecord(name, level, fn, lno, msg, args, exc_info, func, extra, sinfo)
-        return logging.LogRecord(name, level, fn, lno, msg, args, exc_info, func)
+            for key, value in extra.items():
+                setattr(record, key, value)
+        if sinfo is not None:
+            record.stack_info = sinfo
+        return record
 
     def doRollover(self):
         if self.stream:
             self.stream.close()
-            self.stream = None
+            self.stream = cast(Any, None)
 
         base_name = os.path.splitext(self.baseFilename)[0]
         for i in range(self.backupCount - 1, 0, -1):
@@ -281,4 +309,4 @@ class CustomRotatingFileHandler(logging.handlers.RotatingFileHandler):
         self.stream = self._open()
 
 
-__all__ = ["LogManager", "get_log_manager", "get_log_manager_instance", "CustomRotatingFileHandler"]
+__all__ = ["CustomRotatingFileHandler", "LogManager", "get_log_manager", "get_log_manager_instance"]

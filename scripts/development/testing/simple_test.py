@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Simple test for the consolidated RFU Hub.
+Simple test for the consolidated Core-inator Hub.
 """
 
 import sys

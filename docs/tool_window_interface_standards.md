@@ -1,6 +1,6 @@
 # Tool Window Interface Standards
 
-This document records the minimum interface that every RFU tool window must
+This document records the minimum interface that every Core-inator tool window must
 provide. The goal is to prevent regressions like missing exit actions and to
 make expectations explicit for future development.
 

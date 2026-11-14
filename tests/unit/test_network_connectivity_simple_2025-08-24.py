@@ -60,7 +60,7 @@ class TestNetworkConnectivityGUISimple:
         cls.test_results = []
         
         if not QApplication.instance():
-            cls.app = QApplication([])
+            cls.app = (QApplication.instance() or QApplication([]))
         else:
             cls.app = QApplication.instance()
             
@@ -153,7 +153,7 @@ class TestNetworkConnectivityGUISimple:
         # Create a mock class that represents NetworkConnectivityGUI
         class MockNetworkConnectivityGUI:
             def __init__(self):
-                self.title = "Network Connectivity - Richard's File Utilities"
+                self.title = "Network Connectivity - coreinator"
                 self.window_type = "utility"
                 self.bandwidth_status = Mock()
                 self.target_input = Mock()

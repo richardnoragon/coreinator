@@ -160,7 +160,7 @@ class MetricsServiceTestRunner:
                     else None
                 ),
                 "test_file": str(self.test_file),
-                "target_module": "metrics_service.py",
+                "target_module": "src.tools.network.network_connectivity_complex.core.metrics_service.py",
             },
             "results": {},
             "coverage": {},

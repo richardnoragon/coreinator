@@ -20,6 +20,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+import time
 from unittest.mock import patch
 
 import pytest
@@ -32,12 +33,36 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 try:
     from src.tools.analysis.duplicate_finder.find_duplicate_files import (
         DuplicateFinderApp,
+        DuplicateScanWorker,
         main,
     )
 except ImportError as e:
     pytest.skip(
         f"Cannot import find_duplicate_files module: {e}", allow_module_level=True
     )
+
+
+MODULE = "src.tools.analysis.duplicate_finder.find_duplicate_files"
+
+
+def _scan(finder_app):
+    """Run the scan worker synchronously on the app's directory; return the duplicates."""
+    worker = DuplicateScanWorker(finder_app.selected_directory)
+    results = []
+    worker.finished.connect(results.append)
+    worker.run()
+    assert len(results) == 1, "worker did not emit finished"
+    return results[0]
+
+
+def _wait_for_scan(finder_app, timeout=10.0):
+    """Pump events until the app's background scan thread has been joined."""
+    deadline = time.monotonic() + timeout
+    while finder_app._thread is not None and time.monotonic() < deadline:
+        QApplication.processEvents()
+        time.sleep(0.005)
+    QApplication.processEvents()
+    assert finder_app._thread is None, "duplicate scan did not finish"
 
 
 class TestDuplicateFinderApp:
@@ -47,7 +72,7 @@ class TestDuplicateFinderApp:
     def app(self):
         """Create QApplication instance for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -72,7 +97,7 @@ class TestDuplicateFinderApp:
 
     def test_window_title_setting(self, duplicate_finder_app):
         """Test window title is set correctly."""
-        expected_title = "Duplicate Finder - Richard's File Utilities"
+        expected_title = "Duplicate Finder — coreinator"
         assert duplicate_finder_app.windowTitle() == expected_title
 
     def test_ui_components_creation(self, duplicate_finder_app):
@@ -105,24 +130,28 @@ class TestDuplicateFinderApp:
         """Test find_duplicates behavior when no directory is selected."""
         duplicate_finder_app.selected_directory = None
 
-        with patch("PyQt5.QtWidgets.QMessageBox.warning") as mock_warning:
+        with patch(f"{MODULE}.Modal") as mock_modal:
             duplicate_finder_app.find_duplicates()
-            mock_warning.assert_called_once()
+            mock_modal.assert_called_once()
+            assert mock_modal.call_args[0][0] == "Warning"
+        assert duplicate_finder_app._thread is None
 
-    def test_prepare_scan(self, duplicate_finder_app):
-        """Test scan preparation functionality."""
-        # Add some items to results list
+    def test_find_duplicates_end_to_end(self, duplicate_finder_app, tmp_path):
+        """A real background scan reports the duplicate pair in the results list."""
+        (tmp_path / "a.txt").write_text("same content")
+        (tmp_path / "b.txt").write_text("same content")
+        (tmp_path / "c.txt").write_text("different")
         duplicate_finder_app.results_list.addItem("Previous result")
+        duplicate_finder_app.selected_directory = str(tmp_path)
 
-        with patch("PyQt5.QtWidgets.QApplication.processEvents"):
-            duplicate_finder_app._prepare_scan()
+        duplicate_finder_app.find_duplicates()
+        _wait_for_scan(duplicate_finder_app)
 
-        # Check results list was cleared and scanning message added
-        assert duplicate_finder_app.results_list.count() == 1
-        assert (
-            "Scanning for duplicates..."
-            in duplicate_finder_app.results_list.item(0).text()
-        )
+        items = [duplicate_finder_app.results_list.item(i).text()
+                 for i in range(duplicate_finder_app.results_list.count())]
+        assert items[0] == "Found 1 duplicate pairs:"
+        assert "Previous result" not in items
+        assert any(i.startswith("Duplicate: ") for i in items)
 
     def test_get_file_hash_success(self, duplicate_finder_app):
         """Test successful file hash calculation."""
@@ -137,7 +166,7 @@ class TestDuplicateFinderApp:
             expected_hash = hashlib.md5(test_content.encode()).hexdigest()
 
             # Test hash calculation
-            result_hash = duplicate_finder_app._get_file_hash(temp_file_path)
+            result_hash = DuplicateScanWorker._get_file_hash(temp_file_path)
             assert result_hash == expected_hash
 
         finally:
@@ -146,21 +175,21 @@ class TestDuplicateFinderApp:
     def test_get_file_hash_file_not_found(self, duplicate_finder_app):
         """Test file hash calculation with non-existent file."""
         non_existent_path = "/path/to/non/existent/file.txt"
-        result = duplicate_finder_app._get_file_hash(non_existent_path)
+        result = DuplicateScanWorker._get_file_hash(non_existent_path)
         assert result is None
 
     def test_get_file_hash_permission_error(self, duplicate_finder_app):
         """Test file hash calculation with permission denied."""
         side_effect = PermissionError("Access denied")
         with patch("builtins.open", side_effect=side_effect):
-            result = duplicate_finder_app._get_file_hash("/some/file.txt")
+            result = DuplicateScanWorker._get_file_hash("/some/file.txt")
             assert result is None
 
     def test_scan_for_duplicates_empty_directory(self, duplicate_finder_app):
         """Test scanning empty directory."""
         with tempfile.TemporaryDirectory() as temp_dir:
             duplicate_finder_app.selected_directory = temp_dir
-            duplicates = duplicate_finder_app._scan_for_duplicates()
+            duplicates = _scan(duplicate_finder_app)
             assert duplicates == []
 
     def test_scan_for_duplicates_no_duplicates(self, duplicate_finder_app):
@@ -176,7 +205,7 @@ class TestDuplicateFinderApp:
                 f.write("Unique content 2")
 
             duplicate_finder_app.selected_directory = temp_dir
-            duplicates = duplicate_finder_app._scan_for_duplicates()
+            duplicates = _scan(duplicate_finder_app)
             assert duplicates == []
 
     def test_scan_for_duplicates_with_duplicates(self, duplicate_finder_app):
@@ -194,7 +223,7 @@ class TestDuplicateFinderApp:
                 f.write(duplicate_content)
 
             duplicate_finder_app.selected_directory = temp_dir
-            duplicates = duplicate_finder_app._scan_for_duplicates()
+            duplicates = _scan(duplicate_finder_app)
 
             assert len(duplicates) == 1
             original, duplicate = duplicates[0]
@@ -220,7 +249,7 @@ class TestDuplicateFinderApp:
                 f.write(duplicate_content)
 
             duplicate_finder_app.selected_directory = temp_dir
-            duplicates = duplicate_finder_app._scan_for_duplicates()
+            duplicates = _scan(duplicate_finder_app)
 
             assert len(duplicates) == 1
 
@@ -263,23 +292,23 @@ class TestDuplicateFinderApp:
 
     def test_show_help(self, duplicate_finder_app):
         """Test showing help dialog."""
-        with patch("PyQt5.QtWidgets.QMessageBox.information") as mock_info:
+        with patch(f"{MODULE}.Modal") as mock_info:
             duplicate_finder_app.show_help()
             mock_info.assert_called_once()
 
             # Check that help content contains expected elements
             call_args = mock_info.call_args[0]
-            assert "Duplicate Finder Help" in call_args[1]
-            assert "How to Find Duplicates:" in call_args[2]
+            assert "Duplicate Finder Help" in call_args[0]
+            assert "How to Find Duplicates:" in call_args[1]
 
     def test_show_preferences(self, duplicate_finder_app):
         """Test showing preferences dialog."""
-        with patch("PyQt5.QtWidgets.QMessageBox.information") as mock_info:
+        with patch(f"{MODULE}.Modal") as mock_info:
             duplicate_finder_app.show_preferences()
             mock_info.assert_called_once()
 
             call_args = mock_info.call_args[0]
-            assert "Duplicate Finder Preferences" in call_args[1]
+            assert "Duplicate Finder Preferences" in call_args[0]
 
     def test_refresh_view(self, duplicate_finder_app):
         """Test refreshing view clears results."""
@@ -292,18 +321,21 @@ class TestDuplicateFinderApp:
         assert duplicate_finder_app.duplicates == {}
         assert duplicate_finder_app.results_list.count() == 0
 
-    def test_find_duplicates_exception_handling(self, duplicate_finder_app):
-        """Test exception handling during duplicate finding."""
-        duplicate_finder_app.selected_directory = "/valid/path"
+    def test_find_duplicates_exception_handling(self, duplicate_finder_app, tmp_path):
+        """A failing scan surfaces an error dialog instead of crashing."""
+        (tmp_path / "a.txt").write_text("x")
+        duplicate_finder_app.selected_directory = str(tmp_path)
 
         with patch.object(
-            duplicate_finder_app,
-            "_scan_for_duplicates",
-            side_effect=Exception("Test error"),
+            DuplicateScanWorker,
+            "_get_file_hash",
+            side_effect=RuntimeError("Test error"),
         ):
-            with patch("PyQt5.QtWidgets.QMessageBox.critical") as mock_crit:
+            with patch(f"{MODULE}.Modal") as mock_modal:
                 duplicate_finder_app.find_duplicates()
-                mock_crit.assert_called_once()
+                _wait_for_scan(duplicate_finder_app)
+                mock_modal.assert_called_once()
+                assert mock_modal.call_args[0][0] == "Error"
 
     def test_fallback_mode_initialization(self):
         """Test initialization in fallback mode."""
@@ -340,7 +372,7 @@ class TestEdgeCases:
     def app(self):
         """Create QApplication instance for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -367,7 +399,7 @@ class TestEdgeCases:
                 f.write(data)
 
             # Test hash calculation
-            result_hash = duplicate_finder_app._get_file_hash(large_file_path)
+            result_hash = DuplicateScanWorker._get_file_hash(large_file_path)
             assert result_hash is not None
             assert len(result_hash) == 32  # MD5 hash length
 
@@ -383,7 +415,7 @@ class TestEdgeCases:
                     f.write("Unicode content")
 
                 duplicate_finder_app.selected_directory = temp_dir
-                duplicates = duplicate_finder_app._scan_for_duplicates()
+                duplicates = _scan(duplicate_finder_app)
 
                 # Should handle Unicode filenames without errors
                 assert isinstance(duplicates, list)
@@ -407,7 +439,7 @@ class TestEdgeCases:
                 f.write("Deep nested content")
 
             duplicate_finder_app.selected_directory = temp_dir
-            duplicates = duplicate_finder_app._scan_for_duplicates()
+            duplicates = _scan(duplicate_finder_app)
 
             # Should handle deep nesting without errors
             assert isinstance(duplicates, list)
@@ -423,7 +455,7 @@ class TestEdgeCases:
                 f.write(binary_data)
 
             # Test hash calculation for binary file
-            result_hash = duplicate_finder_app._get_file_hash(binary_file_path)
+            result_hash = DuplicateScanWorker._get_file_hash(binary_file_path)
             assert result_hash is not None
 
             # Verify hash is correct
@@ -442,7 +474,7 @@ class TestEdgeCases:
             open(empty_file2, "w").close()
 
             duplicate_finder_app.selected_directory = temp_dir
-            duplicates = duplicate_finder_app._scan_for_duplicates()
+            duplicates = _scan(duplicate_finder_app)
 
             # Empty files should be detected as duplicates
             assert len(duplicates) == 1
@@ -464,7 +496,7 @@ class TestEdgeCases:
                     f.write(content)
 
             duplicate_finder_app.selected_directory = temp_dir
-            duplicates = duplicate_finder_app._scan_for_duplicates()
+            duplicates = _scan(duplicate_finder_app)
 
             # Should handle mixed file types without errors
             assert isinstance(duplicates, list)
@@ -483,7 +515,7 @@ class TestEdgeCases:
                 os.symlink(original_file, symlink_file)
 
                 duplicate_finder_app.selected_directory = temp_dir
-                duplicates = duplicate_finder_app._scan_for_duplicates()
+                duplicates = _scan(duplicate_finder_app)
 
                 # Should handle symlinks gracefully
                 assert isinstance(duplicates, list)
@@ -503,7 +535,7 @@ class TestEdgeCases:
             duplicate_finder_app.selected_directory = temp_dir
 
             # Mock _get_file_hash to simulate permission error for some files
-            original_get_hash = duplicate_finder_app._get_file_hash
+            original_get_hash = DuplicateScanWorker._get_file_hash
 
             def mock_get_hash(file_path):
                 if "inaccessible" in file_path:
@@ -511,9 +543,9 @@ class TestEdgeCases:
                 return original_get_hash(file_path)
 
             with patch.object(
-                duplicate_finder_app, "_get_file_hash", side_effect=mock_get_hash
+                DuplicateScanWorker, "_get_file_hash", side_effect=mock_get_hash
             ):
-                duplicates = duplicate_finder_app._scan_for_duplicates()
+                duplicates = _scan(duplicate_finder_app)
 
                 # Should handle permission errors gracefully
                 assert isinstance(duplicates, list)

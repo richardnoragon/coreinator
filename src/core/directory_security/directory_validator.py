@@ -1,5 +1,5 @@
 """
-Directory Path Validator for RFU Hub
+Directory Path Validator for coreinator Hub
 
 Validates directory paths for security vulnerabilities including
 path traversal attacks, symbolic link exploitation, and access violations.
@@ -9,10 +9,9 @@ Date: 2024
 Version: 1.0.0
 """
 
+import logging
 import os
 import re
-import logging
-from typing import List, Optional
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -22,8 +21,8 @@ class PathValidationResult:
     """Result of path validation operation"""
 
     valid: bool
-    reason: Optional[str] = None
-    normalized_path: Optional[str] = None
+    reason: str | None = None
+    normalized_path: str | None = None
     security_level: int = 0
 
 
@@ -105,7 +104,7 @@ class DirectoryPathValidator:
             )
 
         except Exception as e:
-            self.logger.error(f"Path validation error: {e}")
+            self.logger.exception('Path validation error')
             return PathValidationResult(
                 valid=False, reason=f"Validation system error: {e}"
             )
@@ -132,12 +131,9 @@ class DirectoryPathValidator:
                 return False
 
             # Check basic access
-            if not os.access(directory_path, os.R_OK):
-                return False
+            return os.access(directory_path, os.R_OK)
 
-            return True
-
-        except Exception as e:
+        except (OSError, ValueError, TypeError) as e:
             self.logger.debug(f"Path accessibility check failed: {e}")
             return False
 
@@ -181,7 +177,7 @@ class DirectoryPathValidator:
                         f"{self.max_depth} levels"
                     ),
                 )
-        except Exception:
+        except (TypeError, ValueError):
             return PathValidationResult(
                 valid=False, reason="Invalid path format"
             )
@@ -196,7 +192,7 @@ class DirectoryPathValidator:
         # Normalize path and check for traversal patterns
         try:
             normalized = os.path.normpath(directory_path)
-        except Exception:
+        except (TypeError, ValueError):
             return PathValidationResult(
                 valid=False, reason="Path normalization failed"
             )
@@ -236,14 +232,15 @@ class DirectoryPathValidator:
             if path_obj.exists():
                 resolved_path = path_obj.resolve()
 
-                # Check if resolved path is different (indicates symlink)
-                if str(resolved_path) != str(path_obj.absolute()):
-                    # Validate that symlink target is safe
-                    if not self._is_symlink_target_safe(resolved_path):
-                        return PathValidationResult(
-                            valid=False,
-                            reason="Symbolic link target is not safe",
-                        )
+                # A resolved path that differs indicates a symlink whose
+                # target must be validated as safe
+                if str(resolved_path) != str(
+                    path_obj.absolute()
+                ) and not self._is_symlink_target_safe(resolved_path):
+                    return PathValidationResult(
+                        valid=False,
+                        reason="Symbolic link target is not safe",
+                    )
 
             return PathValidationResult(valid=True)
 
@@ -296,7 +293,7 @@ class DirectoryPathValidator:
 
             return PathValidationResult(valid=True)
 
-        except Exception as e:
+        except (OSError, ValueError, TypeError) as e:
             return PathValidationResult(
                 valid=False, reason=f"Access rights validation failed: {e}"
             )
@@ -324,7 +321,7 @@ class DirectoryPathValidator:
         # (patterns are restrictive, not exclusive)
         return PathValidationResult(valid=True)
 
-    def _matches_any_pattern(self, path: str, patterns: List[str]) -> bool:
+    def _matches_any_pattern(self, path: str, patterns: list[str]) -> bool:
         """
         Centralized pattern matching logic.
 
@@ -474,10 +471,7 @@ class DirectoryPathValidator:
             return False
 
         # Check if target is a system directory using centralized logic
-        if self._is_system_directory(target_str):
-            return False
-
-        return True
+        return not self._is_system_directory(target_str)
 
     def _is_path_in_user_scope(
         self, directory_path: str, user_id: str
@@ -508,7 +502,7 @@ class DirectoryPathValidator:
 
         return True
 
-    def _load_allowed_patterns(self) -> List[str]:
+    def _load_allowed_patterns(self) -> list[str]:
         """Load allowed directory path patterns"""
         return [
             r"^[A-Za-z]:\\Users\\[^\\]+\\.*",  # Windows user directories
@@ -521,7 +515,7 @@ class DirectoryPathValidator:
             r"^/.*",  # Any Unix path
         ]
 
-    def _load_blocked_patterns(self) -> List[str]:
+    def _load_blocked_patterns(self) -> list[str]:
         """Load blocked directory path patterns"""
         return [
             # Windows system directories

@@ -1,11 +1,11 @@
-"""Logging integration for network connectivity tools with main RFU logging system."""
+"""Logging integration for network connectivity tools with main coreinator logging system."""
 
 import logging
 from typing import Any, Dict, Optional
 
 
 # Create a simplified logging manager for network complex modules
-# to avoid dependency on the main RFU core modules
+# to avoid dependency on the main coreinator core modules
 class SimpleLogManager:
     """Simplified log manager for network complex modules."""
 
@@ -23,6 +23,17 @@ class SimpleLogManager:
         """Get a logger instance."""
         return logging.getLogger(f"NetworkConnectivity.{name}")
 
+    def cleanup_old_logs(self, max_age_days: int = 30) -> int:
+        """Remove log files older than *max_age_days*.
+
+        The simplified manager only logs to the console, so there are no log
+        files to clean up; the method exists to satisfy the log-manager API.
+
+        Returns:
+            Number of files removed (always 0).
+        """
+        return 0
+
 
 # Use the simplified log manager
 _default_log_manager = SimpleLogManager()
@@ -39,6 +50,7 @@ class NetworkLoggingManager:
         """Initialize network logging manager."""
         self.log_manager = _default_log_manager
         self.network_loggers: Dict[str, logging.Logger] = {}
+        self.tool_log_configs: Dict[str, Dict[str, Any]] = {}
         self._setup_network_logging()
 
     def _setup_network_logging(self):
@@ -238,8 +250,8 @@ class NetworkLoggingManager:
             "security_logging": enable_security_logging,
         }
 
-        # Store in logger for later reference
-        logger.tool_config = config
+        # Store for later reference
+        self.tool_log_configs[tool_name] = config
 
         self.log_network_operation(
             tool_name,
@@ -257,10 +269,8 @@ class NetworkLoggingManager:
         Returns:
             Dictionary with tool logging configuration
         """
-        logger = self.get_tool_logger(tool_name)
-
-        if hasattr(logger, "tool_config"):
-            return logger.tool_config
+        if tool_name in self.tool_log_configs:
+            return self.tool_log_configs[tool_name]
 
         # Return default configuration
         return {

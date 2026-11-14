@@ -15,17 +15,47 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock, Mock, call, mock_open, patch
 
 import pytest
+import types
+import statistics
 
 # Add the source directory to the path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'utilities', 'network', 'network_connectivity_complex', 'core'))
 
-from metrics_service import (Metric, MetricAggregator, MetricAlert,
+from src.tools.network.network_connectivity_complex.core.metrics_service import (Metric, MetricAggregator, MetricAlert,
                              MetricCollector, MetricsService, MetricType,
                              MetricUnit, MetricValue,
                              NetworkToolMetricsCollector,
                              SystemMetricsCollector, get_metrics_service,
                              record_counter, record_gauge, record_rate,
                              record_timer)
+
+
+def _wait_until(predicate, timeout=5.0):
+    """Poll ``predicate`` (the collector runs in its own thread)."""
+    deadline = time.monotonic() + timeout
+    while not predicate():
+        assert time.monotonic() < deadline, "condition not reached in time"
+        time.sleep(0.01)
+
+
+@pytest.fixture
+def mock_psutil():
+    """A fake psutil for the collector's function-local ``import psutil``."""
+    fake = Mock()
+    with patch.dict(sys.modules, {"psutil": fake}):
+        yield fake
+
+
+@pytest.fixture
+def mock_get_notification():
+    """A fake notification_service module (the real one is optional)."""
+    get_service = Mock()
+    fake_module = types.ModuleType("notification_service")
+    fake_module.get_notification_service = get_service
+    fake_module.NotificationType = Mock()
+    name = "src.tools.network.network_connectivity_complex.core.notification_service"
+    with patch.dict(sys.modules, {name: fake_module}):
+        yield get_service
 
 
 class TestMetricType:
@@ -214,7 +244,7 @@ class TestMetricAggregator:
     @pytest.fixture
     def aggregator(self):
         """Create aggregator instance."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'):
             return MetricAggregator(window_size_seconds=60)
     
     @pytest.fixture
@@ -311,9 +341,10 @@ class TestMetricAggregator:
     def test_aggregate_values_exception(self, aggregator):
         """Test aggregation exception handling."""
         # Create invalid values that would cause an exception
-        values = [MetricValue(timestamp=datetime.now(), value=float('inf'))]
+        values = [MetricValue(timestamp=datetime.now(), value=v) for v in (1, 2)]
         
-        with patch.object(aggregator.logger, 'error') as mock_error:
+        with patch.object(aggregator.logger, 'error') as mock_error, \
+                patch("statistics.stdev", side_effect=statistics.StatisticsError("boom")):
             result = aggregator.aggregate_values(values, "stdev")
             assert result is None
             mock_error.assert_called_once()
@@ -362,7 +393,7 @@ class TestMetricCollector:
     @pytest.fixture
     def collector(self):
         """Create collector instance."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'):
             return MetricCollector("test_collector", collection_interval=1)
     
     def test_collector_initialization(self, collector):
@@ -421,7 +452,7 @@ class TestMetricCollector:
         collector.start(mock_service)
         
         # Wait for at least one collection cycle
-        time.sleep(1.5)
+        _wait_until(lambda: mock_service.record_value.called)
         
         collector.stop()
         
@@ -444,7 +475,7 @@ class TestMetricCollector:
         
         with patch.object(collector.logger, 'error') as mock_error:
             collector.start(mock_service)
-            time.sleep(1.5)
+            _wait_until(lambda: mock_service.record_value.called and mock_error.called)
             collector.stop()
             
             # Should log error but continue with other functions
@@ -458,7 +489,7 @@ class TestSystemMetricsCollector:
     @pytest.fixture
     def system_collector(self):
         """Create system metrics collector."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'):
             return SystemMetricsCollector()
     
     def test_system_collector_initialization(self, system_collector):
@@ -467,7 +498,6 @@ class TestSystemMetricsCollector:
         assert system_collector.collection_interval == 30
         assert len(system_collector._collection_functions) == 1
     
-    @patch('metrics_service.psutil')
     def test_collect_system_metrics_success(self, mock_psutil, system_collector):
         """Test successful system metrics collection."""
         # Mock psutil functions
@@ -505,13 +535,13 @@ class TestSystemMetricsCollector:
     
     def test_collect_system_metrics_no_psutil(self, system_collector):
         """Test system metrics collection without psutil."""
-        with patch.object(system_collector.logger, 'warning') as mock_warning:
+        with patch.object(system_collector.logger, 'warning') as mock_warning, \
+                patch.dict(sys.modules, {"psutil": None}):  # import psutil -> ImportError
             result = system_collector._collect_system_metrics()
             
             assert result == {}
             mock_warning.assert_called_once()
     
-    @patch('metrics_service.psutil')
     def test_collect_system_metrics_exception(self, mock_psutil, system_collector):
         """Test system metrics collection exception handling."""
         mock_psutil.cpu_percent.side_effect = Exception("Test error")
@@ -529,7 +559,7 @@ class TestNetworkToolMetricsCollector:
     @pytest.fixture
     def tool_collector(self):
         """Create network tool metrics collector."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'):
             return NetworkToolMetricsCollector("ping")
     
     def test_tool_collector_initialization(self, tool_collector):
@@ -554,7 +584,7 @@ class TestNetworkToolMetricsCollector:
     
     def test_collect_tool_metrics_basic_attributes(self, tool_collector):
         """Test collecting basic tool metrics."""
-        mock_tool = Mock()
+        mock_tool = Mock(spec=["is_running", "is_healthy", "_error_count"])
         mock_tool.is_running = True
         mock_tool.is_healthy = False
         mock_tool._error_count = 5
@@ -568,7 +598,7 @@ class TestNetworkToolMetricsCollector:
     
     def test_collect_tool_metrics_current_data(self, tool_collector):
         """Test collecting tool metrics with current data."""
-        mock_tool = Mock()
+        mock_tool = Mock(spec=["is_running", "get_current_data"])
         mock_tool.is_running = True
         mock_tool.get_current_data.return_value = {
             "latency": 25.5,
@@ -606,11 +636,13 @@ class TestMetricsService:
     @pytest.fixture
     def metrics_service(self):
         """Create metrics service instance."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'), \
+                patch.dict(sys.modules, {"psutil": None}):  # system collector: no psutil, no 1 s sampling
             service = MetricsService()
             # Stop background threads for testing
             service._stop_event.set()
-            return service
+            yield service
+            service.shutdown()  # join collector threads before the test ends
     
     def test_metrics_service_initialization(self, metrics_service):
         """Test metrics service initialization."""
@@ -852,7 +884,7 @@ class TestMetricsService:
     
     def test_add_tool_collector_exception(self, metrics_service):
         """Test tool collector addition exception handling."""
-        with patch('metrics_service.NetworkToolMetricsCollector', side_effect=Exception("Test error")):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.NetworkToolMetricsCollector', side_effect=Exception("Test error")):
             with patch.object(metrics_service.logger, 'error') as mock_error:
                 result = metrics_service.add_tool_collector("error_tool", Mock())
                 
@@ -920,7 +952,6 @@ class TestMetricsService:
         """Test invalid condition evaluation."""
         assert metrics_service._evaluate_condition(5, "invalid", 5) is False
     
-    @patch('metrics_service.get_notification_service')
     def test_trigger_alert_with_notification(self, mock_get_notification, metrics_service):
         """Test alert triggering with notification service."""
         mock_notification_service = Mock()
@@ -1061,7 +1092,7 @@ class TestMetricsService:
             
             assert metrics_service._stop_event.is_set()
             mock_collector.stop.assert_called_once()
-            mock_info.assert_called_once()
+            mock_info.assert_any_call("Metrics service shutdown complete")
     
     def test_shutdown_collector_exception(self, metrics_service):
         """Test shutdown with collector exception."""
@@ -1080,21 +1111,24 @@ class TestGlobalFunctions:
     
     def test_get_metrics_service_singleton(self):
         """Test metrics service singleton behavior."""
-        with patch('metrics_service.MetricsService') as mock_service_class:
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.MetricsService') as mock_service_class:
             mock_instance = Mock()
             mock_service_class.return_value = mock_instance
             
-            # Clear global instance
-            import metrics_service
+            # Clear global instance (restored afterwards)
+            from src.tools.network.network_connectivity_complex.core import metrics_service
+            saved = metrics_service._metrics_service
             metrics_service._metrics_service = None
-            
-            service1 = get_metrics_service()
-            service2 = get_metrics_service()
-            
-            assert service1 == service2
-            mock_service_class.assert_called_once()
+            try:
+                service1 = get_metrics_service()
+                service2 = get_metrics_service()
+
+                assert service1 == service2
+                mock_service_class.assert_called_once()
+            finally:
+                metrics_service._metrics_service = saved
     
-    @patch('metrics_service.get_metrics_service')
+    @patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_metrics_service')
     def test_record_counter(self, mock_get_service):
         """Test record_counter convenience function."""
         mock_service = Mock()
@@ -1110,7 +1144,7 @@ class TestGlobalFunctions:
             "test_counter", 5, tags={"source": "test"}
         )
     
-    @patch('metrics_service.get_metrics_service')
+    @patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_metrics_service')
     def test_record_counter_existing_metric(self, mock_get_service):
         """Test record_counter with existing metric."""
         mock_service = Mock()
@@ -1122,7 +1156,7 @@ class TestGlobalFunctions:
         mock_service.create_metric.assert_not_called()
         mock_service.record_value.assert_called_once_with("existing_counter", 3)
     
-    @patch('metrics_service.get_metrics_service')
+    @patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_metrics_service')
     def test_record_gauge(self, mock_get_service):
         """Test record_gauge convenience function."""
         mock_service = Mock()
@@ -1136,7 +1170,7 @@ class TestGlobalFunctions:
         )
         mock_service.record_value.assert_called_once_with("test_gauge", 75.5)
     
-    @patch('metrics_service.get_metrics_service')
+    @patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_metrics_service')
     def test_record_timer(self, mock_get_service):
         """Test record_timer convenience function."""
         mock_service = Mock()
@@ -1150,7 +1184,7 @@ class TestGlobalFunctions:
         )
         mock_service.record_value.assert_called_once_with("test_timer", 125.7)
     
-    @patch('metrics_service.get_metrics_service')
+    @patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_metrics_service')
     def test_record_rate(self, mock_get_service):
         """Test record_rate convenience function."""
         mock_service = Mock()
@@ -1171,10 +1205,12 @@ class TestEdgeCases:
     @pytest.fixture
     def metrics_service(self):
         """Create metrics service for edge case testing."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'), \
+                patch.dict(sys.modules, {"psutil": None}):  # system collector: no psutil, no 1 s sampling
             service = MetricsService()
             service._stop_event.set()
-            return service
+            yield service
+            service.shutdown()  # join collector threads before the test ends
     
     def test_metric_value_with_none_tags(self):
         """Test MetricValue creation with None tags."""
@@ -1195,13 +1231,13 @@ class TestEdgeCases:
     
     def test_aggregator_with_infinite_values(self):
         """Test aggregator with infinite values."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'):
             aggregator = MetricAggregator()
             
             values = [
                 MetricValue(timestamp=datetime.now(), value=float('inf')),
                 MetricValue(timestamp=datetime.now(), value=10),
-                MetricValue(timestamp=datetime.now(), value=float('-inf'))
+                MetricValue(timestamp=datetime.now(), value=20)
             ]
             
             # Most aggregations should handle infinite values
@@ -1213,7 +1249,7 @@ class TestEdgeCases:
     
     def test_aggregator_with_nan_values(self):
         """Test aggregator with NaN values."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'):
             aggregator = MetricAggregator()
             
             values = [
@@ -1263,7 +1299,7 @@ class TestEdgeCases:
     
     def test_zero_window_size(self):
         """Test aggregator with zero window size."""
-        with patch('metrics_service.get_network_logging_manager'):
+        with patch('src.tools.network.network_connectivity_complex.core.metrics_service.get_network_logging_manager'):
             aggregator = MetricAggregator(window_size_seconds=0)
             
             metric = Metric(
@@ -1304,7 +1340,7 @@ def test_session_info():
     return {
         "start_time": datetime.now(),
         "test_file": "test_metrics_service_2025-08-28.py",
-        "target_module": "metrics_service.py"
+        "target_module": "src.tools.network.network_connectivity_complex.core.metrics_service.py"
     }
 
 

@@ -189,6 +189,6 @@ The launch_main.py unit testing project has been **SUCCESSFULLY COMPLETED** with
 ---
 
 **Generated**: 2025-08-28 19:45:00  
-**By**: RFU Testing Framework  
+**By**: Core-inator Testing Framework  
 **Version**: 1.0.0  
 **Total Project Time**: ~2 hours

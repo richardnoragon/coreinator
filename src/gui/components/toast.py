@@ -6,13 +6,14 @@ reduced-motion by skipping slide animation when the setting is active.
 """
 
 import logging
+import sys
 from typing import Literal
 
-from PyQt5.QtCore import QPropertyAnimation, QRect, Qt, QTimer
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QWidget
 
+from src.gui.themes import token
 from src.rfu import font_tokens
-from src.gui.themes import Typography, token
 
 _log = logging.getLogger("RFU.components.toast")
 
@@ -23,6 +24,8 @@ _REDUCED_MOTION = False  # Overridden by _check_reduced_motion() at import
 
 def _check_reduced_motion() -> bool:
     """Return True when the OS reports a reduced-motion preference."""
+    if sys.platform != "win32":
+        return False
     try:
         import winreg  # Windows only
 
@@ -33,7 +36,7 @@ def _check_reduced_motion() -> bool:
         value, _ = winreg.QueryValueEx(key, "Configuration")
         # "MinimizeAnimations" bit in the accessibility flags
         return bool(value & 0x20)
-    except Exception:
+    except (ImportError, OSError, TypeError):
         return False
 
 
@@ -72,9 +75,13 @@ class ToastNotification(QWidget):
         self._role = role
         self._duration_ms = duration_ms
 
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setWindowFlags(
+            Qt.WindowFlags(Qt.WindowType.FramelessWindowHint)
+            | Qt.WindowType.Tool
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
@@ -98,7 +105,7 @@ class ToastNotification(QWidget):
     # Public API
     # ------------------------------------------------------------------
 
-    def show_message(self, message: str, role: ToastRole = None):
+    def show_message(self, message: str, role: ToastRole | None = None):
         """Update message (and optionally role) then show the toast."""
         if role is not None and role not in _ROLE_PREFIX:
             raise ValueError(f"Invalid toast role: {role!r}")
@@ -134,9 +141,10 @@ class ToastNotification(QWidget):
         )
 
     def _position_in_parent(self):
-        if self.parent() is None:
+        parent = self.parent()
+        if not isinstance(parent, QWidget):
             return
-        parent_rect = self.parent().rect()
+        parent_rect = parent.rect()
         self.adjustSize()
         x = parent_rect.width() - self.width() - 16
         y = parent_rect.height() - self.height() - 16

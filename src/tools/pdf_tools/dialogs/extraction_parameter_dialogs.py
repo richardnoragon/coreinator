@@ -3,48 +3,32 @@
 PDF Extraction Parameter Dialogs - Phase 2.2 Implementation
 User interface dialogs for PDF extraction operations following established patterns
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
-from PyQt5.QtCore import QSize, Qt, QThread, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QIcon, QPalette, QPixmap
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
-    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
-    QFrame,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
-    QProgressBar,
-    QRadioButton,
-    QScrollArea,
-    QSlider,
     QSpinBox,
-    QSplitter,
-    QTabWidget,
-    QTextEdit,
-    QTreeWidget,
-    QTreeWidgetItem,
     QVBoxLayout,
-    QWidget,
 )
 
 from src.gui.components.buttons import PrimaryButton, SecondaryButton
 from src.gui.components.inputs import TextInput
+from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 PDF_OPEN_FILE_FILTER = "PDF Files (*.pdf);;All Files (*)"
 
@@ -60,7 +44,7 @@ class PDFExtractionDialogBase(QDialog):
         self.extraction_type = extraction_type
         self.input_file = ""
         self.output_location = ""
-        self.extraction_options = {}
+        self.extraction_options: dict[str, Any] = {}
 
         self.setWindowTitle(f"PDF {extraction_type.title()} Extraction")
         self.setModal(True)
@@ -68,37 +52,37 @@ class PDFExtractionDialogBase(QDialog):
 
         # Apply consistent styling
         self.setStyleSheet(
-            """
-            QDialog {
+            f"""
+            QDialog {{
                 background-color: {token('window_background')};
 
-            }
-            QGroupBox {
+            }}
+            QGroupBox {{
                 font-weight: bold;
                 border: 2px solid {token('border_light')};
                 border-radius: 8px;
                 margin-top: 10px;
                 padding-top: 10px;
-            }
-            QGroupBox::title {
+            }}
+            QGroupBox::title {{
                 subcontrol-origin: margin;
                 left: 10px;
                 padding: 0 5px 0 5px;
-            }
-            QPushButton {
+            }}
+            QPushButton {{
                 background-color: {token('button_primary')};
                 color: white;
                 border: none;
                 padding: 8px 16px;
                 border-radius: 4px;
                 font-weight: bold;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('button_primary')};
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:disabled {{
                 background-color: {token('text_muted')};
-            }
+            }}
         """
         )
         font_tokens.bind(self, "font.body")
@@ -108,11 +92,9 @@ class PDFExtractionDialogBase(QDialog):
 
     def init_ui(self):
         """Initialize the UI - to be implemented by subclasses"""
-        pass
 
     def setup_connections(self):
         """Setup signal connections - to be implemented by subclasses"""
-        pass
 
     def get_input_file(self) -> str:
         """Get the selected input file"""
@@ -122,7 +104,7 @@ class PDFExtractionDialogBase(QDialog):
         """Get the selected output location"""
         return self.output_location
 
-    def get_extraction_options(self) -> Dict[str, Any]:
+    def get_extraction_options(self) -> dict[str, Any]:
         """Get the extraction options"""
         return self.extraction_options
 
@@ -333,10 +315,11 @@ class PDFTextExtractionDialog(PDFExtractionDialogBase):
                 preview_text = text[:500] + "..." if len(text) > 500 else text
                 self.preview_text.setPlainText(preview_text)
             doc.close()
-        except:
+        except Exception:
+            logger.debug("preview_text_extraction failed", exc_info=True)
             self.preview_text.setPlainText("Preview not available")
 
-    def get_extraction_options(self) -> Dict[str, Any]:
+    def get_extraction_options(self) -> dict[str, Any]:
         options = {
             "method": self.method_combo.currentText(),
             "include_formatting": self.formatting_check.isChecked(),
@@ -467,7 +450,7 @@ class PDFImageExtractionDialog(PDFExtractionDialogBase):
         preview_layout = QVBoxLayout(preview_group)
 
         self.image_count_label = _ui_widget(QLabel, 'Legacy.sd4947438507c15a8', 'setText')
-        self.image_count_label.setAlignment(Qt.AlignCenter)
+        self.image_count_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         preview_layout.addWidget(self.image_count_label)
 
         self.scan_btn = _ui_widget(SecondaryButton, 'Legacy.sa8dd28d4c0d58b26', 'setText')
@@ -561,10 +544,11 @@ class PDFImageExtractionDialog(PDFExtractionDialogBase):
                 f"Found {total_images} images in {len(doc)} pages"
             )
             doc.close()
-        except:
+        except Exception:
+            logger.debug("scan_for_images failed", exc_info=True)
             self.image_count_label.setText("Could not scan for images")
 
-    def get_extraction_options(self) -> Dict[str, Any]:
+    def get_extraction_options(self) -> dict[str, Any]:
         options = {
             "format": self.format_combo.currentText(),
             "min_width": self.min_width_spin.value(),
@@ -734,10 +718,11 @@ class PDFMetadataExtractionDialog(PDFExtractionDialogBase):
                 self.preview_text.setPlainText("No metadata found")
 
             doc.close()
-        except:
+        except Exception:
+            logger.debug("preview_metadata failed", exc_info=True)
             self.preview_text.setPlainText("Preview not available")
 
-    def get_extraction_options(self) -> Dict[str, Any]:
+    def get_extraction_options(self) -> dict[str, Any]:
         return {"include_extended": self.extended_check.isChecked()}
 
 
@@ -774,9 +759,9 @@ class PDFTableExtractionDialog(PDFExtractionDialogBase):
         output_layout = QHBoxLayout(output_group)
 
         self.output_edit = TextInput(
-            "Output directory for tables",
-            "Output directory...",
-            accessible_name="Output directory for tables",
+            "New output folder for tables",
+            "New output folder...",
+            accessible_name="New output folder for tables",
         )
         output_layout.addWidget(self.output_edit)
 
@@ -794,8 +779,16 @@ class PDFTableExtractionDialog(PDFExtractionDialogBase):
         self.method_combo = QComboBox()
         _ui_bind(self.method_combo, 'setAccessibleName', 'Legacy.s1c016908eacba70e')
         self.method_combo.setMinimumHeight(44)
-        self.method_combo.addItems(["camelot", "pdfplumber"])
-        self.method_combo.setCurrentText("camelot")
+        from src.tools.pdf_tools.engines.extraction_engine import (
+            CAMELOT_AVAILABLE,
+            PDFPLUMBER_AVAILABLE,
+        )
+        methods = []
+        if PDFPLUMBER_AVAILABLE:
+            methods.append("pdfplumber")
+        if CAMELOT_AVAILABLE:
+            methods.append("camelot")
+        self.method_combo.addItems(methods)
         options_layout.addRow("Extraction Method:", self.method_combo)
 
         # Camelot-specific options
@@ -846,7 +839,7 @@ class PDFTableExtractionDialog(PDFExtractionDialogBase):
         preview_layout = QVBoxLayout(preview_group)
 
         self.table_count_label = _ui_widget(QLabel, 'Legacy.sb0bc4469609d6597', 'setText')
-        self.table_count_label.setAlignment(Qt.AlignCenter)
+        self.table_count_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         preview_layout.addWidget(self.table_count_label)
 
         self.scan_btn = _ui_widget(SecondaryButton, 'Legacy.s5e41742d2bfa53d8', 'setText')
@@ -882,6 +875,14 @@ class PDFTableExtractionDialog(PDFExtractionDialogBase):
 
         # Auto-generate output directory when input changes
         self.input_edit.textChanged.connect(self.auto_generate_output)
+        self.output_edit.textChanged.connect(self._output_changed)
+        self.update_method_options(self.method_combo.currentText())
+        if self.method_combo.count() == 0:
+            self.table_count_label.setText("Table extraction is unavailable. Install pdfplumber or camelot-py.")
+
+    def _output_changed(self, text):
+        self.output_location = text
+        self.update_extract_button()
 
     def browse_input_file(self):
         file_path, _ = QFileDialog.getOpenFileName(
@@ -895,8 +896,9 @@ class PDFTableExtractionDialog(PDFExtractionDialogBase):
     def browse_output_dir(self):
         dir_path = QFileDialog.getExistingDirectory(self, "Select Output Directory")
         if dir_path:
-            self.output_location = dir_path
-            self.output_edit.setText(dir_path)
+            base_name = os.path.splitext(os.path.basename(self.input_file))[0] or "pdf"
+            self.output_location = os.path.join(dir_path, f"{base_name}_extracted_tables")
+            self.output_edit.setText(self.output_location)
             self.update_extract_button()
 
     def auto_generate_output(self):
@@ -923,7 +925,7 @@ class PDFTableExtractionDialog(PDFExtractionDialogBase):
     def update_extract_button(self):
         has_input = bool(self.input_file)
         has_output = bool(self.output_location)
-        self.extract_btn.setEnabled(has_input and has_output)
+        self.extract_btn.setEnabled(has_input and has_output and self.method_combo.count() > 0)
 
     def scan_for_tables(self):
         if not self.input_file:
@@ -943,11 +945,12 @@ class PDFTableExtractionDialog(PDFExtractionDialogBase):
                 self.table_count_label.setText(
                     f"Estimated {total_tables} tables in first 5 pages"
                 )
-        except:
+        except Exception:
+            logger.debug("scan_for_tables failed", exc_info=True)
             self.table_count_label.setText("Could not scan for tables")
 
-    def get_extraction_options(self) -> Dict[str, Any]:
-        options = {"method": self.method_combo.currentText()}
+    def get_extraction_options(self) -> dict[str, Any]:
+        options: dict[str, Any] = {"method": self.method_combo.currentText()}
 
         if self.method_combo.currentText() == "camelot":
             options["camelot_options"] = {"flavor": self.flavor_combo.currentText()}
@@ -1160,10 +1163,11 @@ class PDFLinkExtractionDialog(PDFExtractionDialogBase):
                 self.preview_text.setPlainText("No links found in first 3 pages")
 
             doc.close()
-        except:
+        except Exception:
+            logger.debug("preview_links failed", exc_info=True)
             self.preview_text.setPlainText("Preview not available")
 
-    def get_extraction_options(self) -> Dict[str, Any]:
+    def get_extraction_options(self) -> dict[str, Any]:
         options = {"include_internal_links": self.internal_links_check.isChecked()}
 
         if self.page_range_check.isChecked():

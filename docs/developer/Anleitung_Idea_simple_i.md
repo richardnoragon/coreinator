@@ -107,7 +107,7 @@ A.1) Wie verknüpfe ich Elemente von MS Outlook in IDEA!®? 44
 B) Aktionen in Outlook, die sich direkt aus IDEA!® heraus ausführen lassen 45 
 Programme als Anhänge mit Parameter starten (F) 45 
 Verzeichnis oder Ordner (F) 45 
-RFU mit Datenbank als Parameter starten (F) 46 
+Core-inator mit Datenbank als Parameter starten (F) 46 
 Datenimport aus MS Excel (Pro) 46 
 Backup und Datensicherheit 46 
 
@@ -1649,7 +1649,7 @@ bietet Ihnen die IDEA! Team Edition weiterführende Funktionen und Möglichkeite
 2. 
 3. 
 4. 
-Die RFU Datenbanken der Team Edition können von mehreren Personen gleichzeitig bearbeitet 
+Die Core-inator Datenbanken der Team Edition können von mehreren Personen gleichzeitig bearbeitet 
 werden (eine oder mehrere). 
 Jeder Datenbank können Rechte für Anwender mit einem Login und Passwort zugewiesen 
 werden. Ein Administrator kann je Datenbank für unterschiedliche Anwender Rechte vergeben: 

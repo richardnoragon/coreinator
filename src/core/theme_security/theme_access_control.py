@@ -1,5 +1,5 @@
 """
-Theme Access Controller for RFU Hub
+Theme Access Controller for coreinator Hub
 
 Provides comprehensive access control and audit logging for theme operations:
 - User permission validation and enforcement
@@ -8,12 +8,14 @@ Provides comprehensive access control and audit logging for theme operations:
 - Access attempt monitoring and rate limiting
 """
 
-import logging
-import sqlite3
 import datetime
+import logging
 import os
-from typing import Dict, Any, List
+import sqlite3
 from enum import Enum
+from typing import Any
+
+from src.core.clock import local_now
 
 
 class Permission(Enum):
@@ -46,17 +48,17 @@ class AccessResult:
     def __init__(
         self,
         allowed: bool,
-        reason: str = None,
-        user_id: str = None,
-        operation: str = None,
+        reason: str | None = None,
+        user_id: str | None = None,
+        operation: str | None = None,
     ):
         self.allowed = allowed
         self.reason = reason
         self.user_id = user_id
         self.operation = operation
-        self.timestamp = datetime.datetime.now().isoformat()
+        self.timestamp = local_now().isoformat()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert access result to dictionary."""
         return {
             "allowed": self.allowed,
@@ -200,7 +202,7 @@ class ThemeAccessController:
             raise
 
     def check_permission(
-        self, user_id: str, permission: Permission, resource: str = None
+        self, user_id: str, permission: Permission, resource: str | None = None
     ) -> AccessResult:
         """
         Check if a user has permission for an operation.
@@ -282,7 +284,7 @@ class ThemeAccessController:
                 )
 
         except Exception as e:
-            self.logger.error(f"Permission check failed: {e}")
+            self.logger.exception('Permission check failed')
             return AccessResult(
                 allowed=False,
                 reason=f"Permission check error: {e}",
@@ -293,10 +295,10 @@ class ThemeAccessController:
         self,
         user_id: str,
         operation: OperationType,
-        resource: str = None,
+        resource: str | None = None,
         success: bool = True,
-        reason: str = None,
-        session_id: str = None,
+        reason: str | None = None,
+        session_id: str | None = None,
     ) -> bool:
         """
         Log a theme access operation.
@@ -344,17 +346,17 @@ class ThemeAccessController:
                 )
                 return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to log access: {e}")
+        except Exception:
+            self.logger.exception('Failed to log access')
             return False
 
     def grant_permission(
         self,
         user_id: str,
         permission: Permission,
-        resource: str = None,
-        granted_by: str = None,
-        expires_at: datetime.datetime = None,
+        resource: str | None = None,
+        granted_by: str | None = None,
+        expires_at: datetime.datetime | None = None,
     ) -> bool:
         """
         Grant a permission to a user.
@@ -396,12 +398,12 @@ class ThemeAccessController:
                 )
                 return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to grant permission: {e}")
+        except Exception:
+            self.logger.exception('Failed to grant permission')
             return False
 
     def revoke_permission(
-        self, user_id: str, permission: Permission, resource: str = None
+        self, user_id: str, permission: Permission, resource: str | None = None
     ) -> bool:
         """
         Revoke a permission from a user.
@@ -437,12 +439,12 @@ class ThemeAccessController:
                 )
                 return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to revoke permission: {e}")
+        except Exception:
+            self.logger.exception('Failed to revoke permission')
             return False
 
     def create_user_role(
-        self, user_id: str, role: str, granted_by: str = None
+        self, user_id: str, role: str, granted_by: str | None = None
     ) -> bool:
         """
         Assign a predefined role to a user.
@@ -473,11 +475,11 @@ class ThemeAccessController:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Failed to create user role: {e}")
+        except Exception:
+            self.logger.exception('Failed to create user role')
             return False
 
-    def get_user_permissions(self, user_id: str) -> List[Dict[str, Any]]:
+    def get_user_permissions(self, user_id: str) -> list[dict[str, Any]]:
         """
         Get all active permissions for a user.
 
@@ -516,13 +518,13 @@ class ThemeAccessController:
 
                 return permissions
 
-        except Exception as e:
-            self.logger.error(f"Failed to get user permissions: {e}")
+        except Exception:
+            self.logger.exception('Failed to get user permissions')
             return []
 
     def get_access_log(
-        self, user_id: str = None, limit: int = 100
-    ) -> List[Dict[str, Any]]:
+        self, user_id: str | None = None, limit: int = 100
+    ) -> list[dict[str, Any]]:
         """
         Get access log entries.
 
@@ -578,8 +580,8 @@ class ThemeAccessController:
 
                 return logs
 
-        except Exception as e:
-            self.logger.error(f"Failed to get access log: {e}")
+        except Exception:
+            self.logger.exception('Failed to get access log')
             return []
 
     def _is_user_locked_out(self, user_id: str) -> bool:
@@ -589,7 +591,7 @@ class ThemeAccessController:
                 cursor = conn.cursor()
 
                 # Count failed attempts in the lockout window
-                lockout_start = datetime.datetime.now() - datetime.timedelta(
+                lockout_start = local_now() - datetime.timedelta(
                     seconds=self.config["lockout_duration"]
                 )
 
@@ -601,11 +603,11 @@ class ThemeAccessController:
                     [user_id, lockout_start.isoformat()],
                 )
 
-                failed_count = cursor.fetchone()[0]
+                failed_count = int(cursor.fetchone()[0])
                 return failed_count >= self.config["max_failed_attempts"]
 
-        except Exception as e:
-            self.logger.error(f"Failed to check lockout status: {e}")
+        except Exception:
+            self.logger.exception('Failed to check lockout status')
             return False
 
     def _is_rate_limited(self, user_id: str) -> bool:
@@ -615,7 +617,7 @@ class ThemeAccessController:
                 cursor = conn.cursor()
 
                 # Count requests in the rate limit window
-                window_start = datetime.datetime.now() - datetime.timedelta(
+                window_start = local_now() - datetime.timedelta(
                     seconds=self.config["rate_limit_window"]
                 )
 
@@ -627,11 +629,11 @@ class ThemeAccessController:
                     [user_id, window_start.isoformat()],
                 )
 
-                request_count = cursor.fetchone()[0]
+                request_count = int(cursor.fetchone()[0])
                 return request_count >= self.config["rate_limit_max_requests"]
 
-        except Exception as e:
-            self.logger.error(f"Failed to check rate limit: {e}")
+        except Exception:
+            self.logger.exception('Failed to check rate limit')
             return False
 
     def _record_failed_attempt(self, user_id: str, operation: str) -> None:
@@ -650,10 +652,10 @@ class ThemeAccessController:
 
                 conn.commit()
 
-        except Exception as e:
-            self.logger.error(f"Failed to record failed attempt: {e}")
+        except Exception:
+            self.logger.exception('Failed to record failed attempt')
 
-    def cleanup_old_logs(self, retention_days: int = None) -> int:
+    def cleanup_old_logs(self, retention_days: int | None = None) -> int:
         """
         Clean up old access logs.
 
@@ -667,7 +669,7 @@ class ThemeAccessController:
             if retention_days is None:
                 retention_days = self.config["audit_retention_days"]
 
-            cutoff_date = datetime.datetime.now() - datetime.timedelta(
+            cutoff_date = local_now() - datetime.timedelta(
                 days=retention_days
             )
 
@@ -699,6 +701,6 @@ class ThemeAccessController:
                 self.logger.info(f"Cleaned up {deleted_count} old log entries")
                 return deleted_count
 
-        except Exception as e:
-            self.logger.error(f"Failed to cleanup old logs: {e}")
+        except Exception:
+            self.logger.exception('Failed to cleanup old logs')
             return 0

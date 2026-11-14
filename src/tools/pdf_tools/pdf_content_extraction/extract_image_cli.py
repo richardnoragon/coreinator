@@ -1,24 +1,20 @@
-import os
-import fitz  # PyMuPDF
 import io
+import os
+import sys
+
+import fitz  # PyMuPDF
 from PIL import Image
+from PyQt5 import QtWidgets, uic
 from PyQt5.QtWidgets import (
-    QMainWindow,
     QApplication,
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QLabel,
-    QComboBox,
-    QSpinBox,
-    QTextEdit,
     QFileDialog,
+    QMainWindow,
     QMessageBox,
-    QFormLayout,
+    QStatusBar,
 )
-from log_config import setup_logger
 
 from src.gui.components.loading_indicator import LoadingIndicator
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
@@ -92,12 +88,11 @@ def extract_images(
                             image.height,
                         )
 
-                except Exception as e:
-                    logger.error(
-                        "Error processing image %d on page %d: %s",
+                except Exception:
+                    logger.exception(
+                        "Error processing image %d on page %d",
                         img_index,
-                        page_num + 1,
-                        str(e),
+                        page_num + 1
                     )
                     continue
 
@@ -120,7 +115,7 @@ class MainWindow(QMainWindow):
 
             # Add progress bar
             self.progressBar = LoadingIndicator(parent=self, message="Working...")
-            self.statusBar().addPermanentWidget(self.progressBar)
+            self._status_bar().addPermanentWidget(self.progressBar)
             self.progressBar.hide()
 
             # Connect signals
@@ -135,6 +130,14 @@ class MainWindow(QMainWindow):
             logger.error("Failed to initialize image extractor: %s", str(e))
             raise
 
+
+    def _status_bar(self) -> QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def browse_pdf(self):
         try:
             filename, _ = QFileDialog.getOpenFileName(
@@ -144,9 +147,9 @@ class MainWindow(QMainWindow):
                 logger.info("Selected input file: %s", filename)
                 self.pdfFileEdit.setText(filename)
         except Exception as e:
-            logger.error("Error browsing for PDF: %s", str(e))
+            logger.exception('Error browsing for PDF')
             QMessageBox.critical(
-                self, "Error", f"Error selecting PDF: {str(e)}"
+                self, "Error", f"Error selecting PDF: {e!s}"
             )
 
     def browse_output_dir(self):
@@ -158,9 +161,9 @@ class MainWindow(QMainWindow):
                 logger.info("Selected output directory: %s", dirname)
                 self.outputDirEdit.setText(dirname)
         except Exception as e:
-            logger.error("Error selecting output directory: %s", str(e))
+            logger.exception('Error selecting output directory')
             QMessageBox.critical(
-                self, "Error", f"Error selecting directory: {str(e)}"
+                self, "Error", f"Error selecting directory: {e!s}"
             )
 
     def extract_images(self):
@@ -185,7 +188,7 @@ class MainWindow(QMainWindow):
 
             self.progressBar.start()
             self.progressBar.set_progress(0)
-            self.statusBar().showMessage("Loading PDF...")
+            self._status_bar().showMessage("Loading PDF...")
             QtWidgets.QApplication.processEvents()
 
             try:
@@ -197,7 +200,7 @@ class MainWindow(QMainWindow):
                 total_pages = doc.page_count
 
                 self.progressBar.set_progress(20)
-                self.statusBar().showMessage("Scanning for images...")
+                self._status_bar().showMessage("Scanning for images...")
                 QtWidgets.QApplication.processEvents()
 
                 # Process each page
@@ -207,7 +210,7 @@ class MainWindow(QMainWindow):
                         (page_num / total_pages) * 70
                     )  # 20-90% for page processing
                     self.progressBar.set_progress(progress)
-                    self.statusBar().showMessage(
+                    self._status_bar().showMessage(
                         f"Processing page {page_num + 1} of {total_pages}..."
                     )
                     QtWidgets.QApplication.processEvents()
@@ -232,12 +235,11 @@ class MainWindow(QMainWindow):
                                     image_file.write(image_bytes)
                                 images_found += 1
 
-                        except Exception as e:
-                            logger.error(
-                                "Error extracting image %d from page %d: %s",
+                        except Exception:
+                            logger.exception(
+                                "Error extracting image %d from page %d",
                                 img_idx + 1,
-                                page_num + 1,
-                                str(e),
+                                page_num + 1
                             )
                             continue
 
@@ -251,29 +253,29 @@ class MainWindow(QMainWindow):
                         "Success",
                         f"Successfully extracted {images_found} images!\nSaved to: {output_dir}",
                     )
-                    self.statusBar().showMessage("Extraction complete", 3000)
+                    self._status_bar().showMessage("Extraction complete", 3000)
                 else:
                     logger.warning("No images found in document")
                     QMessageBox.warning(
                         self, "Warning", "No images found in document!"
                     )
-                    self.statusBar().showMessage("No images found", 3000)
+                    self._status_bar().showMessage("No images found", 3000)
 
                 doc.close()
 
             except Exception as e:
-                logger.error("Error processing PDF: %s", str(e))
+                logger.exception('Error processing PDF')
                 QMessageBox.critical(
-                    self, "Error", f"Error processing PDF: {str(e)}"
+                    self, "Error", f"Error processing PDF: {e!s}"
                 )
-                self.statusBar().showMessage("Error during extraction", 3000)
+                self._status_bar().showMessage("Error during extraction", 3000)
 
         except Exception as e:
-            logger.error("Error in extract operation: %s", str(e))
+            logger.exception('Error in extract operation')
             QMessageBox.critical(
-                self, "Error", f"Error in extract operation: {str(e)}"
+                self, "Error", f"Error in extract operation: {e!s}"
             )
-            self.statusBar().showMessage("Error occurred", 3000)
+            self._status_bar().showMessage("Error occurred", 3000)
 
         finally:
             self.progressBar.stop()
@@ -282,16 +284,13 @@ class MainWindow(QMainWindow):
 def main():
     try:
         app = QApplication(sys.argv)
-        window = MainWindow()
+        _window = MainWindow()  # keep a reference so the window is not garbage-collected
         logger.info("Application started")
         sys.exit(app.exec_())
     except Exception as e:
-        logger.critical("Application failed to start: %s", str(e))
+        logger.critical("Application failed to start: %s", str(e), exc_info=True)
         sys.exit(1)
 
 
 if __name__ == "__main__":
-    import sys
-    from PyQt5 import uic, QtWidgets
-
     main()

@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional
 
 
 class InfrastructureValidator:
-    """Validates RFU infrastructure without oversimplification."""
+    """Validates coreinator infrastructure without oversimplification."""
     
     def __init__(self):
         self.test_results: List[Dict[str, Any]] = []
@@ -36,7 +36,7 @@ class InfrastructureValidator:
         print("\n=== TESTING REAL MODULE IMPORTS ===")
         
         modules_to_test = [
-            ('rfu', 'RFU core package'),
+            ('rfu', 'coreinator core package'),
             ('utilities', 'Utilities package'),
             ('core', 'Core infrastructure'),
             ('rfu.dev_hub', 'Development hub module'),

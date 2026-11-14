@@ -50,7 +50,7 @@ if __name__ == "__main__":
     print("-" * 40)
     if watermark_ok and ocr_ok and highlight_ok:
         print("✓ All enhancement tools available!")
-        print("\nThe functional implementations should now work in the RFU hub.")
+        print("\nThe functional implementations should now work in the coreinator hub.")
     else:
         print("✗ Some enhancement tools are not available")
         print("Check the file paths and dependencies.")

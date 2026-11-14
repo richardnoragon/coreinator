@@ -12,7 +12,7 @@
 - **Comprehensive Network Tools**: Full suite of network analysis and monitoring tools
 - **Enterprise-Grade Architecture**: Scalable, maintainable, and extensible design
 - **Cross-Platform Support**: Native support for Windows, macOS, and Linux
-- **RFU Integration**: Seamless integration with Richard's File Utilities
+- **coreinator Integration**: Seamless integration with coreinator
 
 #### 🌐 Advanced Network Tools
 
@@ -113,10 +113,10 @@
 
 ### Integration Capabilities
 
-#### 🔗 RFU Integration
+#### 🔗 coreinator Integration
 - **Shared Services**: Common logging, configuration, and notification systems
 - **Unified UI/UX**: Consistent interface design and user experience
-- **Data Sharing**: Seamless data exchange between RFU modules
+- **Data Sharing**: Seamless data exchange between coreinator modules
 - **Event System**: Integrated event-driven architecture
 
 #### 🔌 External Integrations
@@ -234,7 +234,7 @@ network_connectivity:
 - **Profile Management**: Multiple configuration profiles for different environments
 - **Security Settings**: Comprehensive security configuration options
 - **Performance Tuning**: Advanced performance optimization settings
-- **Integration Options**: RFU integration and external system connections
+- **Integration Options**: coreinator integration and external system connections
 
 ## 🧪 Testing and Validation
 
@@ -354,7 +354,7 @@ python network_connectivity/deployment/upgrade.py --from-version 1.1.0
 - **Documentation**: Community documentation contributions
 
 ### Special Thanks
-- **Richard's File Utilities Team**: Integration support and collaboration
+- **coreinator Team**: Integration support and collaboration
 - **Open Source Community**: Libraries and frameworks used
 - **Security Researchers**: Security review and validation
 - **Enterprise Customers**: Feedback and requirements validation

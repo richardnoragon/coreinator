@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Richard's File Utilities - Main Entry Point with Dual Interface System
+coreinator - Main Entry Point with Dual Interface System
 
-This is the main entry point for the Richard's File Utilities application.
+This is the main entry point for the coreinator application.
 It provides a comprehensive GUI interface with dual interface modes:
 - Dialog-Based Hub Interface (tabbed)
 - Multi-Pane Explorer Layout
@@ -30,6 +30,8 @@ sys.path.insert(0, os.path.join(project_root, "scripts", "development", "demos")
 # Import constants for string literals
 from src.core.constants import (
     APP_NAME,
+    APP_ORGANIZATION,
+    APP_SETTINGS_NAME,
     IMPORT_ERROR,
     JSON_FILES_FILTER,
     SECURITY_TEST,
@@ -206,7 +208,7 @@ class InterfaceSelectionDialog:
             # Create modal dialog with enhanced properties
             self.dialog = QDialog(self.parent)
             self.dialog.setWindowTitle(
-                "Choose Your Workspace Interface - Richard's File Utilities"
+                "Choose Your Workspace Interface - coreinator"
             )
             self.dialog.setModal(True)
             self.dialog.setWindowFlags(
@@ -399,7 +401,7 @@ class InterfaceSelectionDialog:
         layout = QVBoxLayout(frame)
 
         # Main title
-        title = QLabel("Welcome to Richard's File Utilities")
+        title = QLabel("Welcome to coreinator")
         title.setObjectName("hero_title")
         title.setAlignment(Qt.AlignCenter)
         title_font = QFont()
@@ -905,7 +907,7 @@ try:
 
             # Initialize logging system first
             self.logger = logging.getLogger("RFU.MainWindow")
-            self.logger.info("Initializing RFU Main Window with dual interface system")
+            self.logger.info("Initializing coreinator Main Window with dual interface system")
 
             # Set basic window properties with proper sizing
             self.setWindowTitle(APP_NAME)
@@ -944,7 +946,7 @@ try:
 
             # Log successful initialization
             self.logger.info(
-                f"RFU Main Window initialized successfully with {self.current_interface_mode.value} interface"
+                f"coreinator Main Window initialized successfully with {self.current_interface_mode.value} interface"
             )
 
         def _configure_window_geometry(self):
@@ -1229,7 +1231,7 @@ try:
                 self._show_authentication_error(
                     "Authentication Unavailable",
                     "Unable to load the login dialog component.\n\n"
-                    "Please reinstall or repair the RFU login dependencies.",
+                    "Please reinstall or repair the coreinator login dependencies.",
                 )
                 return False
 
@@ -1950,19 +1952,23 @@ try:
 
         def launch_tool(self, tool_name, module_name=None, class_name=None):
             """Resolve every launcher through the canonical tool inventory."""
-            from src.gui.tool_catalogue import launch_registered_tool
-            from src.rfu.localization import tr
+            from src.gui.tool_catalogue import (
+                launch_registered_tool,
+                notify_tool_unavailable,
+            )
+
             try:
                 launched = launch_registered_tool(self, tool_name)
-                if launched:
-                    self._track_tool_launch(tool_name)
-                    self._track_tool_usage_in_db(tool_name)
-                    self.opened_windows.update(getattr(self, "_catalogue_windows", {}))
-                return launched
             except Exception:
                 self.logger.exception("Tool launch failed: %s", tool_name)
-                QMessageBox.warning(self, tool_name, tr("ToolCatalogue.UNAVAILABLE"))
-                return False
+                launched = False
+            if launched:
+                self._track_tool_launch(tool_name)
+                self._track_tool_usage_in_db(tool_name)
+                self.opened_windows.update(getattr(self, "_catalogue_windows", {}))
+            else:
+                notify_tool_unavailable(self, tool_name)
+            return launched
 
         def _track_tool_launch(self, tool_name):
             """Track tool launch statistics."""
@@ -2693,10 +2699,11 @@ try:
         def show_about_dialog(self):
             QMessageBox.about(
                 self,
-                "About RFU",
+                "About coreinator",
                 (
                     f"<h3>{APP_NAME}</h3>"
                     "<p>Version 3.0.0 with Dual Interface System</p>"
+                    "<p>Licensed under GNU GPL version 3 only (GPL-3.0-only).</p>"
                     "<p>A comprehensive file utility suite with intelligent "
                     "interface selection.</p>"
                 ),
@@ -2713,9 +2720,16 @@ try:
             QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
 
         app = QApplication(sys.argv)
-        app.setApplicationName(APP_NAME)
+        app.setApplicationName(APP_SETTINGS_NAME)
+        app.setApplicationDisplayName(APP_NAME)
         app.setApplicationVersion("3.0.0")
-        app.setOrganizationName(APP_NAME)
+        app.setOrganizationName(APP_ORGANIZATION)
+
+        # Uncaught exceptions are routed to the shared error handler only for
+        # real application runs; importing the handler has no global effect.
+        from src.core.error_handler import install_exception_hook
+
+        install_exception_hook()
 
         try:
             window = RFUMainWindow()
@@ -2739,7 +2753,7 @@ except ImportError as e:
         print("To install PyQt5, run: pip install PyQt5")
         sys.exit(1)
     else:
-        print(f"RFU import deferred because PyQt5 is unavailable: {e}")
+        print(f"coreinator import deferred because PyQt5 is unavailable: {e}")
 except (RuntimeError, OSError, AttributeError) as e:
     if __name__ == "__main__":
         print(f"Error starting application: {e}")

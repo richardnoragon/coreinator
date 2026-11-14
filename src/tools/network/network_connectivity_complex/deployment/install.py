@@ -678,7 +678,7 @@ Categories=Network;System;
                 "",
                 "Next Steps:",
                 "1. Review configuration files in config/ directory",
-                "2. Run validation tests: python -m network_connectivity.tests.test_runner",
+                "2. Run validation tests: python -m pytest tests/integration/network_complex",
                 "3. Launch GUI: python gui/hub.py",
                 "4. Consult documentation in docs/ directory",
                 "",

@@ -27,8 +27,7 @@ def test_configuration_manager_api():
     # Create temporary directory for testing
     with tempfile.TemporaryDirectory() as temp_dir:
         # Create manager
-        manager = FolderConfigurationManager()
-        manager._config_file = Path(temp_dir) / "test_config.json"
+        manager = FolderConfigurationManager(config_file=Path(temp_dir) / "test_config.json")
         
         # Test creating folder
         config = manager.create_folder(
@@ -50,8 +49,7 @@ def test_configuration_manager_api():
         # Test updating folder
         success = manager.update_folder(
             config.folder_id,
-            name="Updated API Test Folder",
-            description="Updated description"
+            updates={"name": "Updated API Test Folder", "description": "Updated description"}
         )
         assert success
         
@@ -87,8 +85,7 @@ def test_persistence_workflow():
         config_file = Path(temp_dir) / "workflow_test.json"
         
         # Create first manager and add configurations
-        manager1 = FolderConfigurationManager()
-        manager1._config_file = config_file
+        manager1 = FolderConfigurationManager(config_file=config_file)
         
         # Create multiple configurations
         config1 = manager1.create_folder(
@@ -113,8 +110,7 @@ def test_persistence_workflow():
         print("  ✓ Saved configurations to file")
         
         # Create second manager and load configurations
-        manager2 = FolderConfigurationManager()
-        manager2._config_file = config_file
+        manager2 = FolderConfigurationManager(config_file=config_file)
         
         loaded_folders = manager2.list_folders()
         assert len(loaded_folders) == 2
@@ -146,8 +142,7 @@ def test_search_parameters_integration():
     print("Testing search parameters integration...")
     
     with tempfile.TemporaryDirectory() as temp_dir:
-        manager = FolderConfigurationManager()
-        manager._config_file = Path(temp_dir) / "search_test.json"
+        manager = FolderConfigurationManager(config_file=Path(temp_dir) / "search_test.json")
         
         # Create configuration
         config = manager.create_folder(
@@ -167,7 +162,7 @@ def test_search_parameters_integration():
         # Update configuration with new search parameters
         manager.update_folder(
             config.folder_id,
-            search_parameters=config.search_parameters
+            updates={"search_parameters": config.search_parameters}
         )
         
         print("  ✓ Updated configuration with search parameters")
@@ -176,8 +171,7 @@ def test_search_parameters_integration():
         manager.save_configurations()
         
         # Create new manager to test persistence
-        manager2 = FolderConfigurationManager()
-        manager2._config_file = manager._config_file
+        manager2 = FolderConfigurationManager(config_file=manager._config_file)
         
         loaded_config = manager2.get_folder(config.folder_id)
         assert loaded_config is not None
@@ -201,8 +195,7 @@ def test_statistics_integration():
     print("Testing statistics integration...")
     
     with tempfile.TemporaryDirectory() as temp_dir:
-        manager = FolderConfigurationManager()
-        manager._config_file = Path(temp_dir) / "stats_test.json"
+        manager = FolderConfigurationManager(config_file=Path(temp_dir) / "stats_test.json")
         
         # Create configuration
         config = manager.create_folder(
@@ -229,8 +222,7 @@ def test_statistics_integration():
         print("  ✓ Saved configuration with statistics")
         
         # Load with new manager
-        manager2 = FolderConfigurationManager()
-        manager2._config_file = manager._config_file
+        manager2 = FolderConfigurationManager(config_file=manager._config_file)
         
         loaded_config = manager2.get_folder(config.folder_id)
         assert loaded_config is not None

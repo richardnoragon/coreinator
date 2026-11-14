@@ -1,14 +1,14 @@
 # ISO 27001:2022 Control Documentation and Implementation Framework
 
 **Date:** September 1, 2025  
-**Project:** Richard's File Utilities  
+**Project:** Core-inator  
 **Scope:** Comprehensive control documentation framework for ISO 27001:2022 compliance  
 **Classification:** Internal Use  
 **Status:** 🟢 **ACTIVE FRAMEWORK**
 
 ## Framework Overview
 
-This document establishes the systematic framework for documenting, implementing, and maintaining ISO 27001:2022 controls within Richard's File Utilities. The framework leverages existing world-class security implementations while providing the formal structure required for compliance certification.
+This document establishes the systematic framework for documenting, implementing, and maintaining ISO 27001:2022 controls within Core-inator. The framework leverages existing world-class security implementations while providing the formal structure required for compliance certification.
 
 ### Framework Objectives
 
@@ -47,7 +47,7 @@ Control Owner: [Responsible Person/Team]
 #### Control Description
 
 - **ISO Requirement:** [Official ISO 27001:2022 control text]
-- **RFU Implementation:** [How the control is implemented in our environment]
+- **Core-inator Implementation:** [How the control is implemented in our environment]
 - **Control Objective:** [What the control aims to achieve]
 - **Scope and Applicability:** [Where and when the control applies]
 
@@ -560,7 +560,7 @@ docs/security/evidence/
 
 ## Conclusion
 
-The ISO 27001:2022 Control Documentation and Implementation Framework provides a comprehensive foundation for achieving and maintaining compliance certification. By leveraging Richard's File Utilities' exceptional existing security implementations and providing formal structure for documentation and validation, this framework enables rapid progression to full compliance with minimal risk.
+The ISO 27001:2022 Control Documentation and Implementation Framework provides a comprehensive foundation for achieving and maintaining compliance certification. By leveraging Core-inator' exceptional existing security implementations and providing formal structure for documentation and validation, this framework enables rapid progression to full compliance with minimal risk.
 
 ### Framework Strengths
 

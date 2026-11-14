@@ -8,7 +8,7 @@ import logging
 from typing import Optional, Any
 
 from ....core.platform_detector import get_platform_detector, SupportedPlatform
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 def get_platform_performance_impl() -> Optional[Any]:

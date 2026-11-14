@@ -1,4 +1,4 @@
-"""Richard's File Utilities - Security Tools"""
+"""coreinator - Security Tools"""
 
 # Available modules:
 # - encryption.en_and_decrypt: File encryption and decryption

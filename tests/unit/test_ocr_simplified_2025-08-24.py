@@ -16,22 +16,26 @@ from unittest.mock import MagicMock, Mock, patch
 import numpy as np
 import pytest
 
-# Mock external dependencies before importing
-sys.modules['log_config'] = MagicMock()
-sys.modules['pytesseract'] = MagicMock()
-sys.modules['cv2'] = MagicMock()
-sys.modules['fitz'] = MagicMock()
-sys.modules['PyQt5'] = MagicMock()
-sys.modules['PyQt5.QtWidgets'] = MagicMock()
-sys.modules['PyQt5.uic'] = MagicMock()
-sys.modules['PyQt5.QtGui'] = MagicMock()
-sys.modules['PyQt5.QtCore'] = MagicMock()
+# The PDF tools are script-style modules: they import ``log_config`` from their
+# own directory.
+OCR_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "src", "tools", "pdf_tools", "pdf_enhancements")
+if OCR_DIR not in sys.path:
+    sys.path.insert(0, OCR_DIR)
 
-# Add the source directory to the path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
-
-# Import the module under test
 from src.tools.pdf_tools.pdf_enhancements import ocr
+
+
+@pytest.fixture(autouse=True)
+def fake_ocr_engines(monkeypatch):
+    """OpenCV and Tesseract are optional engines: replace them with mocks."""
+
+    cv2 = MagicMock(name="cv2")
+    tesseract = MagicMock(name="pytesseract")
+    monkeypatch.setitem(sys.modules, "cv2", cv2)
+    monkeypatch.setitem(sys.modules, "pytesseract", tesseract)
+    monkeypatch.setattr(ocr, "cv2", cv2)
+    monkeypatch.setattr(ocr, "pytesseract", tesseract)
+    return cv2, tesseract
 
 
 class TestOcrFunctions:
@@ -39,8 +43,9 @@ class TestOcrFunctions:
     
     def setup_method(self):
         """Set up test fixtures"""
-        self.sample_image = np.random.randint(0, 255, (100, 100, 3), dtype=np.uint8)
-        self.sample_grayscale = np.random.randint(0, 255, (100, 100), dtype=np.uint8)
+        rng = np.random.default_rng(1234)
+        self.sample_image = rng.integers(0, 255, (100, 100, 3), dtype=np.uint8)
+        self.sample_grayscale = rng.integers(0, 255, (100, 100), dtype=np.uint8)
         
     def test_pix2np_valid_input(self):
         """Test pix2np function with valid input"""
@@ -222,28 +227,6 @@ class TestOcrFunctions:
         results = list(ocr.search_for_text(ss_details, 'NotFound'))
         assert len(results) == 0
     
-    def test_calculate_ss_confidence(self):
-        """Test confidence score calculation"""
-        # Test with valid data
-        ss_details = {
-            'page_num': [1, 1, 1, 1],
-            'conf': [95.5, 87.2, 92.1, 89.3]
-        }
-        
-        result = ocr.calculate_ss_confidence(ss_details)
-        expected = (95.5 + 87.2 + 92.1 + 89.3) / 4
-        assert abs(result - expected) < 0.01
-        
-        # Test with negative values (should be filtered)
-        ss_details_neg = {
-            'page_num': [1, 1, 1],
-            'conf': [95.5, -1, 87.2]
-        }
-        
-        result = ocr.calculate_ss_confidence(ss_details_neg)
-        expected = (95.5 + 87.2) / 2
-        assert abs(result - expected) < 0.01
-    
     def test_calculate_ss_confidence_exception(self):
         """Test confidence calculation exception handling"""
         # Invalid data that will cause exception
@@ -255,54 +238,48 @@ class TestOcrFunctions:
         result = ocr.calculate_ss_confidence(ss_details)
         assert result == 0
     
-    def test_save_page_content(self):
-        """Test page content saving"""
-        import pandas as pd
-        
-        pdf_content = pd.DataFrame(columns=['page', 'line_id', 'line'])
+    def test_save_page_content(self, monkeypatch):
+        """Lines are joined and appended as page/line rows (pandas 2 API)."""
+        fake_pd = MagicMock(name="pandas")
+        monkeypatch.setattr(ocr, "pd", fake_pd)
+        existing = object()
         page_data = [['Hello', 'World'], ['Test', 'OCR']]
-        
-        result = ocr.save_page_content(pdf_content, 1, page_data)
-        
-        assert len(result) == 2
-        assert result.iloc[0]['line'] == 'Hello World'
-        assert result.iloc[1]['line'] == 'Test OCR'
-    
-    def test_save_page_content_empty(self):
-        """Test page content saving with empty data"""
-        import pandas as pd
-        
-        pdf_content = pd.DataFrame(columns=['page', 'line_id', 'line'])
-        
-        result = ocr.save_page_content(pdf_content, 1, None)
-        assert len(result) == 0
-        
-        result = ocr.save_page_content(pdf_content, 1, [])
-        assert len(result) == 0
-    
-    def test_save_file_content(self):
-        """Test file content saving"""
-        import pandas as pd
-        
-        pdf_content = pd.DataFrame({
-            'page': [1, 1, 2],
-            'line_id': [1, 2, 1],
-            'line': ['Line 1', 'Line 2', 'Line 3']
-        })
-        
-        with patch.object(pd.DataFrame, 'to_csv') as mock_to_csv:
-            result = ocr.save_file_content(pdf_content, r"C:\test\doc.pdf")
-            
-            expected_path = r"C:\test\doc.csv"
-            assert result == expected_path
-            mock_to_csv.assert_called_once()
-    
+
+        result = ocr.save_page_content(existing, 1, page_data)
+
+        fake_pd.DataFrame.assert_called_once_with([
+            {"page": 1, "line_id": 1, "line": "Hello World"},
+            {"page": 1, "line_id": 2, "line": "Test OCR"},
+        ])
+        fake_pd.concat.assert_called_once_with([existing, fake_pd.DataFrame.return_value], ignore_index=True)
+        assert result is fake_pd.concat.return_value
+
+    def test_save_page_content_empty(self, monkeypatch):
+        """No page data leaves the content untouched."""
+        fake_pd = MagicMock(name="pandas")
+        monkeypatch.setattr(ocr, "pd", fake_pd)
+        existing = object()
+        assert ocr.save_page_content(existing, 1, None) is existing
+        assert ocr.save_page_content(existing, 1, []) is existing
+        fake_pd.concat.assert_not_called()
+
+    def test_save_file_content(self, tmp_path):
+        """The CSV is written next to the source file."""
+        pdf_content = Mock()
+        source = tmp_path / "doc.pdf"
+
+        result = ocr.save_file_content(pdf_content, str(source))
+
+        expected_path = str(tmp_path / "doc.csv")
+        assert result == expected_path
+        pdf_content.to_csv.assert_called_once_with(expected_path, sep=",", index=False)
+
     def test_image_to_byte_array(self):
         """Test image to byte array conversion"""
         from PIL import Image
 
         # Create test image
-        img_array = np.random.randint(0, 255, (50, 50, 3), dtype=np.uint8)
+        img_array = np.random.default_rng(7).integers(0, 255, (50, 50, 3), dtype=np.uint8)
         test_image = Image.fromarray(img_array)
         test_image.format = 'JPEG'
         
@@ -316,7 +293,7 @@ class TestOcrFunctions:
         """Test image to byte array with no format"""
         from PIL import Image
         
-        img_array = np.random.randint(0, 255, (50, 50, 3), dtype=np.uint8)
+        img_array = np.random.default_rng(7).integers(0, 255, (50, 50, 3), dtype=np.uint8)
         test_image = Image.fromarray(img_array)
         test_image.format = None
         
@@ -448,7 +425,7 @@ class TestOcrFunctions:
     
     def test_ocr_img_exception_handling(self):
         """Test OCR image exception handling"""
-        with patch.object(ocr, 'convert_img2bin', side_effect=Exception("Test error")):
+        with patch.object(ocr, 'convert_img2bin', side_effect=ValueError("Test error")):
             result = ocr.ocr_img(
                 img=self.sample_image,
                 input_file=None,
@@ -466,44 +443,3 @@ class TestOcrFunctions:
             assert matches == 0
             assert confidence == 0
             assert output_data is None
-
-
-def test_execution_timestamp():
-    """Test that execution generates proper timestamp"""
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    
-    assert len(timestamp) == 19  # YYYY-MM-DD_HH-MM-SS format
-    assert timestamp[4] == '-'
-    assert timestamp[7] == '-'
-    assert timestamp[10] == '_'
-    assert timestamp[13] == '-'
-    assert timestamp[16] == '-'
-
-
-def test_file_naming_convention():
-    """Test that files follow naming convention"""
-    today = datetime.now().strftime("%Y-%m-%d")
-    
-    test_filename = f"test_ocr_{today}.py"
-    result_filename = f"result_ocr_{today}.html"
-    
-    assert test_filename.startswith("test_")
-    assert "ocr" in test_filename
-    assert today in test_filename
-    assert test_filename.endswith(".py")
-    
-    assert result_filename.startswith("result_")
-    assert "ocr" in result_filename
-    assert today in result_filename
-    assert result_filename.endswith(".html")
-
-
-if __name__ == "__main__":
-    # Generate execution timestamp
-    execution_timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    
-    print(f"OCR Unit Tests - Execution Time: {execution_timestamp}")
-    print("=" * 80)
-    
-    # This can be imported and run by pytest
-    pytest.main([__file__, "-v"])

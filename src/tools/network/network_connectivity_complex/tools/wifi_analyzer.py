@@ -9,7 +9,7 @@ import re
 import platform
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional, Callable, Set, Tuple
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from enum import Enum
 import logging
@@ -89,7 +89,7 @@ class AccessPoint:
     standard: WiFiStandard
     band: ChannelBand
     vendor: Optional[str] = None
-    capabilities: List[str] = None
+    capabilities: List[str] = field(default_factory=list)
     channel_width: Optional[int] = None  # MHz
     last_seen: Optional[datetime] = None
     beacon_interval: Optional[int] = None
@@ -132,7 +132,7 @@ class ChannelInfo:
     access_points: List[str]  # BSSIDs
     interference_level: float  # 0.0 to 1.0
     recommended: bool = False
-    overlapping_channels: List[int] = None
+    overlapping_channels: List[int] = field(default_factory=list)
 
     def __post_init__(self):
         if self.overlapping_channels is None:
@@ -164,7 +164,7 @@ class SecurityAssessment:
     recommendations: List[str]
     wps_vulnerable: bool = False
     encryption_strength: str = "Unknown"
-    timestamp: datetime = None
+    timestamp: datetime = field(default_factory=datetime.now)
 
     def __post_init__(self):
         if self.timestamp is None:
@@ -182,7 +182,7 @@ class WiFiAlert:
     interface_name: Optional[str] = None
     ssid: Optional[str] = None
     bssid: Optional[str] = None
-    details: Dict[str, Any] = None
+    details: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if self.details is None:
@@ -988,7 +988,7 @@ class ChannelAnalyzer:
 
 
 class NetworkDiscovery:
-    """Network discovery component placeholder."""
+    """Compatibility boundary for the unimplemented legacy analysis backend."""
 
     def __init__(self, platform_detector, oui_database):
         self.platform_detector = platform_detector
@@ -1000,7 +1000,10 @@ class NetworkDiscovery:
         scan_type: str = "active",
         bands: Optional[List[ChannelBand]] = None,
     ) -> List[AccessPoint]:
-        return []
+        raise NotImplementedError(
+            "Legacy Wi-Fi analysis does not implement access-point discovery. "
+            "Use the Network Tools platform scanner for supported hosts."
+        )
 
 
 class InterferenceDetector:

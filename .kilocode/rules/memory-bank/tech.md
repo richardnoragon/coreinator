@@ -1,4 +1,4 @@
-# Richard's File Utilities - Technology Stack
+# coreinator - Technology Stack
 
 **Last Updated:** September 26, 2025
 **Tech Stack Version:** 3.1.0
@@ -998,7 +998,7 @@ export RFU_AUDIT_MODE=1
 {
   "configurations": [
     {
-      "name": "RFU Main Application",
+      "name": "coreinator Main Application",
       "type": "python",
       "request": "launch",
       "program": "${workspaceFolder}/main.py",
@@ -1111,4 +1111,4 @@ export RFU_AUDIT_MODE=1
 }
 ```
 
-This comprehensive technology documentation serves as the definitive reference for all technical decisions, development practices, and system architecture for Richard's File Utilities, ensuring consistent implementation and maintainable codebase evolution.
+This comprehensive technology documentation serves as the definitive reference for all technical decisions, development practices, and system architecture for coreinator, ensuring consistent implementation and maintainable codebase evolution.

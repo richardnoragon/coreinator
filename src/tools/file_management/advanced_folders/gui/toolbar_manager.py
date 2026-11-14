@@ -11,34 +11,26 @@ Features:
 - Context-sensitive tool availability
 - Performance optimized with lazy loading
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
 
-from PyQt5.QtCore import QObject, QSettings, QSize, Qt, pyqtSignal
-from PyQt5.QtGui import QIcon, QKeySequence, QPainter, QPixmap
+from PyQt5.QtCore import QObject, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QIcon, QKeySequence, QPixmap
 from PyQt5.QtWidgets import (
     QAction,
     QActionGroup,
-    QApplication,
-    QButtonGroup,
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
-    QMenu,
-    QPushButton,
     QToolBar,
     QToolButton,
-    QVBoxLayout,
     QWidget,
 )
 
 from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 
 class ToolbarAction:
@@ -49,13 +41,13 @@ class ToolbarAction:
         action_id: str,
         title: str,
         tooltip: str,
-        icon_path: Optional[str] = None,
-        shortcut: Optional[str] = None,
-        callback: Optional[Callable] = None,
+        icon_path: str | None = None,
+        shortcut: str | None = None,
+        callback: Callable | None = None,
         enabled: bool = True,
         checkable: bool = False,
         checked: bool = False,
-        group: Optional[str] = None,
+        group: str | None = None,
     ):
         """Initialize toolbar action.
 
@@ -83,7 +75,7 @@ class ToolbarAction:
         self.group = group
 
         # Runtime properties
-        self.qaction: Optional[QAction] = None
+        self.qaction: QAction | None = None
         self.visible = True
         self.priority = 0
 
@@ -91,7 +83,7 @@ class ToolbarAction:
 class ToolbarSection:
     """Logical section of toolbar with related actions."""
 
-    def __init__(self, section_id: str, title: str, actions: List[ToolbarAction]):
+    def __init__(self, section_id: str, title: str, actions: list[ToolbarAction]):
         """Initialize toolbar section.
 
         Args:
@@ -114,7 +106,7 @@ class AdvancedFoldersToolbar(QObject):
     contextChanged = pyqtSignal(str)  # context_name
     toolbarConfigChanged = pyqtSignal(dict)  # configuration
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize toolbar manager.
 
         Args:
@@ -126,14 +118,14 @@ class AdvancedFoldersToolbar(QObject):
         self.parent_widget = parent
 
         # Toolbar configuration
-        self.toolbar_sections: Dict[str, ToolbarSection] = {}
-        self.action_registry: Dict[str, ToolbarAction] = {}
-        self.action_groups: Dict[str, QActionGroup] = {}
+        self.toolbar_sections: dict[str, ToolbarSection] = {}
+        self.action_registry: dict[str, ToolbarAction] = {}
+        self.action_groups: dict[str, QActionGroup] = {}
 
         # UI components
-        self.main_toolbar: Optional[QToolBar] = None
-        self.context_toolbars: Dict[str, QToolBar] = {}
-        self.quick_access_bar: Optional[QFrame] = None
+        self.main_toolbar: QToolBar | None = None
+        self.context_toolbars: dict[str, QToolBar] = {}
+        self.quick_access_bar: QFrame | None = None
 
         # State management
         self.current_context = "default"
@@ -392,7 +384,7 @@ class AdvancedFoldersToolbar(QObject):
 
         self.main_toolbar = QToolBar("Main Toolbar", parent_widget)
         self.main_toolbar.setObjectName("AdvancedFoldersMainToolbar")
-        self.main_toolbar.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.main_toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.main_toolbar.setIconSize(QSize(24, 24))
         self.main_toolbar.setMovable(True)
         self.main_toolbar.setFloatable(False)
@@ -467,7 +459,7 @@ class AdvancedFoldersToolbar(QObject):
         """
         toolbar.clear()
 
-        for section_id, section in self.toolbar_sections.items():
+        for section in self.toolbar_sections.values():
             if not section.visible:
                 continue
 
@@ -558,9 +550,9 @@ class AdvancedFoldersToolbar(QObject):
 
         if not icon_only:
             button.setText(action_def.title)
-            button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         else:
-            button.setToolButtonStyle(Qt.ToolButtonIconOnly)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
 
         button.setToolTip(action_def.tooltip)
         button.setEnabled(action_def.enabled)
@@ -599,7 +591,7 @@ class AdvancedFoldersToolbar(QObject):
         # If icon is null, create a simple colored rectangle as fallback
         if icon.isNull():
             pixmap = QPixmap(24, 24)
-            pixmap.fill(Qt.gray)
+            pixmap.fill(Qt.GlobalColor.gray)
             icon = QIcon(pixmap)
 
         return icon
@@ -802,7 +794,7 @@ class AdvancedFoldersToolbar(QObject):
             else:
                 self.actionTriggered.emit(action_id, None)
 
-    def get_action_shortcuts(self) -> Dict[str, str]:
+    def get_action_shortcuts(self) -> dict[str, str]:
         """Get all action keyboard shortcuts.
 
         Returns:
@@ -863,7 +855,7 @@ class AdvancedFoldersToolbar(QObject):
 
         self.logger.debug("Toolbar configuration loaded")
 
-    def get_toolbar_sections(self) -> Dict[str, ToolbarSection]:
+    def get_toolbar_sections(self) -> dict[str, ToolbarSection]:
         """Get all toolbar sections.
 
         Returns:
@@ -871,7 +863,7 @@ class AdvancedFoldersToolbar(QObject):
         """
         return self.toolbar_sections.copy()
 
-    def get_action_registry(self) -> Dict[str, ToolbarAction]:
+    def get_action_registry(self) -> dict[str, ToolbarAction]:
         """Get all registered actions.
 
         Returns:

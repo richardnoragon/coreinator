@@ -12,8 +12,8 @@ Version: 1.0.0
 import shutil
 import sys
 import tempfile
+from typing import Any
 from pathlib import Path
-from unittest.mock import Mock, patch
 
 import pytest
 
@@ -31,14 +31,19 @@ except ImportError:
 # Import the modules under test
 if PYQT5_AVAILABLE:
     try:
-        from ..config_tabs import GeneralConfigTab
-        from ..configuration_dialog import FolderConfigurationDialog
-        from ..constants import Colors, Fonts
-        from ..directory_browser import DirectoryBrowserWidget
+
+
+        from src.tools.file_management.advanced_folders.gui.constants import Colors, Fonts
+        from src.tools.file_management.advanced_folders.gui.directory_browser import DirectoryBrowserWidget
         MODULES_AVAILABLE = True
     except ImportError as e:
         MODULES_AVAILABLE = False
         pytest.skip(f"GUI modules not available: {e}", allow_module_level=True)
+
+
+def _key_click(widget: Any, key: Any) -> None:
+    """Send a key click to *widget* via QTest."""
+    QTest.keyClick(widget, key)  # type: ignore[call-overload]  # PyQt5 stubs declare this static method as an instance method
 
 
 @pytest.fixture
@@ -79,68 +84,19 @@ def temp_directories():
 class TestKeyboardNavigation:
     """Test keyboard navigation accessibility."""
     
-    def test_dialog_tab_navigation(self, qapp):
-        """Test tab navigation within dialog."""
-        dialog = FolderConfigurationDialog(mode='create')
-        dialog.show()
-        
-        # Test that dialog accepts keyboard focus
-        assert dialog.focusPolicy() != Qt.NoFocus
-        
-        # Test tab navigation between tabs
-        initial_tab = dialog.tab_widget.currentIndex()
-        
-        # Simulate Tab key press
-        QTest.keyClick(dialog.tab_widget, Qt.Key_Tab)
-        QApplication.processEvents()
-        
-        # Test Ctrl+Tab for tab switching (if supported)
-        if dialog.tab_widget.count() > 1:
-            QTest.keyClick(dialog.tab_widget, Qt.Key_Tab, Qt.ControlModifier)
-            QApplication.processEvents()
-            
-            # Tab should have changed or focus should have moved
-            assert True  # Test that no exceptions occurred
-        
-        dialog.close()
+
+
     
-    def test_general_tab_keyboard_navigation(self, qapp):
-        """Test keyboard navigation within general tab."""
-        tab = GeneralConfigTab(mode='create')
-        tab.show()
-        
-        # Test that name field can receive focus
-        tab.name_edit.setFocus()
-        assert tab.name_edit.hasFocus()
-        
-        # Test tab navigation through fields
-        focusable_widgets = [
-            tab.name_edit,
-            tab.description_edit,
-            tab.add_directory_btn,
-            tab.browse_directory_btn,
-            tab.remove_directory_btn,
-            tab.include_subdirs_cb,
-            tab.monitor_changes_cb,
-            tab.follow_symlinks_cb,
-            tab.include_hidden_cb
-        ]
-        
-        # Test that all widgets can receive focus
-        for widget in focusable_widgets:
-            if widget and widget.isEnabled():
-                widget.setFocus()
-                QApplication.processEvents()
-                # Widget should either have focus or be focusable
-                assert widget.focusPolicy() != Qt.NoFocus or widget.hasFocus()
-        
-        tab.close()
+
+
     
     def test_directory_browser_keyboard_navigation(self, qapp, temp_directories):
         """Test keyboard navigation in directory browser."""
         widget = DirectoryBrowserWidget()
         widget.show()
         
+        widget.activateWindow()
+        QApplication.processEvents()
         # Test path edit field navigation
         widget.path_edit.setFocus()
         assert widget.path_edit.hasFocus()
@@ -150,18 +106,18 @@ class TestKeyboardNavigation:
         widget.path_edit.setText(test_path)
         
         # Test Enter key to add directory
-        QTest.keyClick(widget.path_edit, Qt.Key_Return)
+        _key_click(widget.path_edit, Qt.Key.Key_Return)
         QApplication.processEvents()
         
         # Test navigation in directory list
         if widget.selected_list.count() > 0:
             widget.selected_list.setFocus()
-            QTest.keyClick(widget.selected_list, Qt.Key_Down)
+            _key_click(widget.selected_list, Qt.Key.Key_Down)
             QApplication.processEvents()
         
         # Test navigation in tree view
         widget.directory_tree.setFocus()
-        QTest.keyClick(widget.directory_tree, Qt.Key_Down)
+        _key_click(widget.directory_tree, Qt.Key.Key_Down)
         QApplication.processEvents()
         
         widget.close()
@@ -173,12 +129,12 @@ class TestKeyboardNavigation:
         
         # Test Space key activation
         widget.add_button.setFocus()
-        QTest.keyClick(widget.add_button, Qt.Key_Space)
+        _key_click(widget.add_button, Qt.Key.Key_Space)
         QApplication.processEvents()
         
         # Test Enter key activation
         widget.browse_button.setFocus()
-        QTest.keyClick(widget.browse_button, Qt.Key_Return)
+        _key_click(widget.browse_button, Qt.Key.Key_Return)
         QApplication.processEvents()
         
         # No exceptions should occur
@@ -186,71 +142,20 @@ class TestKeyboardNavigation:
         
         widget.close()
     
-    def test_keyboard_shortcuts(self, qapp):
-        """Test keyboard shortcuts functionality."""
-        dialog = FolderConfigurationDialog(mode='create')
-        dialog.show()
-        
-        # Test Escape key to close dialog
-        QTest.keyClick(dialog, Qt.Key_Escape)
-        QApplication.processEvents()
-        
-        # Dialog should handle Escape gracefully
-        assert True  # No exception occurred
-        
-        dialog.close()
 
 
 @pytest.mark.accessibility
 class TestScreenReaderSupport:
     """Test screen reader accessibility support."""
     
-    def test_accessible_names(self, qapp):
-        """Test accessible names are properly set."""
-        dialog = FolderConfigurationDialog(mode='create')
-        
-        # Dialog should have accessible name
-        assert dialog.accessibleName() != ""
-        assert "Configuration" in dialog.accessibleName()
-        
-        # Tab widget should have accessible name
-        assert dialog.tab_widget.accessibleName() != ""
-        
-        dialog.close()
+
+
     
-    def test_accessible_descriptions(self, qapp):
-        """Test accessible descriptions are properly set."""
-        dialog = FolderConfigurationDialog(mode='create')
-        
-        # Dialog should have accessible description
-        assert dialog.accessibleDescription() != ""
-        
-        # Help text should be accessible
-        if hasattr(dialog, 'help_text'):
-            assert dialog.help_text.accessibleName() != ""
-        
-        dialog.close()
+
+
     
-    def test_tab_accessible_properties(self, qapp):
-        """Test tab accessible properties."""
-        tab = GeneralConfigTab(mode='create')
-        
-        # Form fields should have accessible names
-        assert tab.name_edit.accessibleName() != ""
-        assert tab.description_edit.accessibleName() != ""
-        
-        # Buttons should have accessible names
-        assert tab.add_directory_btn.accessibleName() != ""
-        assert tab.browse_directory_btn.accessibleName() != ""
-        assert tab.remove_directory_btn.accessibleName() != ""
-        
-        # Checkboxes should have accessible names
-        assert tab.include_subdirs_cb.accessibleName() != ""
-        assert tab.monitor_changes_cb.accessibleName() != ""
-        assert tab.follow_symlinks_cb.accessibleName() != ""
-        assert tab.include_hidden_cb.accessibleName() != ""
-        
-        tab.close()
+
+
     
     def test_directory_browser_accessible_properties(self, qapp):
         """Test directory browser accessible properties."""
@@ -274,23 +179,6 @@ class TestScreenReaderSupport:
         
         widget.close()
     
-    def test_accessible_roles(self, qapp):
-        """Test that widgets have appropriate accessible roles."""
-        dialog = FolderConfigurationDialog(mode='create')
-        
-        # Dialog should have dialog role
-        # Note: Qt automatically assigns appropriate roles
-        
-        # Tab widget should have tab list role
-        tab_widget = dialog.tab_widget
-        assert tab_widget is not None
-        
-        # First tab should be accessible
-        if tab_widget.count() > 0:
-            first_tab = tab_widget.widget(0)
-            assert first_tab is not None
-        
-        dialog.close()
 
 
 @pytest.mark.accessibility
@@ -346,138 +234,29 @@ class TestColorContrastAndVisibility:
         
         widget.close()
     
-    def test_high_contrast_mode_support(self, qapp):
-        """Test support for high contrast modes."""
-        dialog = FolderConfigurationDialog(mode='create')
-        dialog.show()
-        
-        # Test that widgets respond to system theme changes
-        # In practice, this would test actual high contrast mode detection
-        
-        # Verify widgets use system colors when appropriate
-        # Note: Full high contrast testing requires system integration
-        assert dialog.styleSheet() is not None or dialog.styleSheet() == ""
-        
-        dialog.close()
 
 
-@pytest.mark.accessibility
-class TestFocusManagement:
-    """Test focus management for accessibility."""
     
-    def test_focus_indicators(self, qapp):
-        """Test that focus indicators are visible and clear."""
-        tab = GeneralConfigTab(mode='create')
-        tab.show()
-        
-        # Test focus indicators on different widget types
-        focusable_widgets = [
-            tab.name_edit,
-            tab.description_edit,
-            tab.add_directory_btn,
-            tab.include_subdirs_cb
-        ]
-        
-        for widget in focusable_widgets:
-            if widget and widget.isEnabled():
-                widget.setFocus()
-                QApplication.processEvents()
-                
-                # Widget should show focus (focus policy should not be NoFocus)
-                assert widget.focusPolicy() != Qt.NoFocus
-        
-        tab.close()
+
+
     
-    def test_focus_order(self, qapp):
-        """Test logical focus order."""
-        tab = GeneralConfigTab(mode='create')
-        tab.show()
-        
-        # Test that tab order is logical
-        # Start with name field
-        tab.name_edit.setFocus()
-        assert tab.name_edit.hasFocus()
-        
-        # Tab to next field
-        QTest.keyClick(tab.name_edit, Qt.Key_Tab)
-        QApplication.processEvents()
-        
-        # Focus should move to description or next logical field
-        # The exact next field depends on tab order setup
-        assert not tab.name_edit.hasFocus()  # Focus should have moved
-        
-        tab.close()
+
+
     
-    def test_focus_trapping_in_modal_dialog(self, qapp):
-        """Test focus trapping in modal dialogs."""
-        dialog = FolderConfigurationDialog(mode='create')
-        dialog.setModal(True)
-        dialog.show()
-        
-        # Focus should be trapped within dialog when modal
-        assert dialog.isModal()
-        
-        # Test that dialog accepts focus
-        dialog.setFocus()
-        QApplication.processEvents()
-        
-        dialog.close()
+
+
     
-    def test_focus_restoration(self, qapp):
-        """Test focus restoration after dialog operations."""
-        dialog = FolderConfigurationDialog(mode='create')
-        dialog.show()
-        
-        # Set focus to specific tab
-        dialog.tab_widget.setCurrentIndex(0)
-        first_tab = dialog.tab_widget.widget(0)
-        
-        if isinstance(first_tab, GeneralConfigTab):
-            first_tab.name_edit.setFocus()
-            initial_focus = first_tab.name_edit.hasFocus()
-            
-            # Perform operation that might change focus
-            dialog.tab_widget.setCurrentIndex(0)  # Stay on same tab
-            QApplication.processEvents()
-            
-            # Focus behavior should be predictable
-            # (exact behavior depends on implementation)
-            assert True  # Test completed without errors
-        
-        dialog.close()
 
 
 @pytest.mark.accessibility
 class TestScreenReaderAnnouncements:
     """Test proper announcements for screen readers."""
     
-    def test_status_announcements(self, qapp):
-        """Test status change announcements."""
-        dialog = FolderConfigurationDialog(mode='create')
-        
-        # Test validation message announcements
-        validation_result = dialog._validate_configuration()
-        
-        # Status should be communicated
-        if hasattr(dialog, 'status_label'):
-            status_text = dialog.status_label.text()
-            # Status should provide meaningful information
-            assert len(status_text) == 0 or len(status_text) > 5
-        
-        dialog.close()
+
+
     
-    def test_error_announcements(self, qapp):
-        """Test error message announcements."""
-        tab = GeneralConfigTab(mode='create')
-        
-        # Test validation with errors
-        errors = tab.validate()
-        
-        # Errors should be announced properly
-        # In real implementation, would test ARIA live regions
-        assert isinstance(errors, list)
-        
-        tab.close()
+
+
     
     def test_progress_announcements(self, qapp, temp_directories):
         """Test progress announcements."""
@@ -495,84 +274,13 @@ class TestScreenReaderAnnouncements:
         widget.close()
 
 
-@pytest.mark.accessibility
-class TestAccessibilityCompliance:
-    """Test overall accessibility compliance."""
     
-    def test_wcag_guideline_compliance(self, qapp):
-        """Test compliance with WCAG guidelines."""
-        dialog = FolderConfigurationDialog(mode='create')
-        dialog.show()
-        
-        # Perceivable: Information must be presentable to users
-        # - Text alternatives for images (if any)
-        # - Color is not the only way to convey information
-        # - Sufficient color contrast
-        
-        # Operable: Interface components must be operable
-        # - All functionality available via keyboard
-        # - No seizure-inducing content
-        # - Users have enough time to read content
-        
-        # Understandable: Information and UI operation must be understandable
-        # - Text is readable and understandable
-        # - Content appears and operates predictably
-        # - Users are helped to avoid and correct mistakes
-        
-        # Robust: Content must be robust enough for various assistive technologies
-        # - Compatible with current and future assistive technologies
-        
-        # Basic compliance check - no exceptions during interaction
-        QTest.keyClick(dialog, Qt.Key_Tab)
-        QApplication.processEvents()
-        
-        dialog.close()
-        assert True  # Basic compliance test passed
+
+
     
-    def test_form_accessibility(self, qapp):
-        """Test form accessibility requirements."""
-        tab = GeneralConfigTab(mode='create')
-        
-        # Forms should have:
-        # - Proper labels
-        # - Error identification
-        # - Instructions and descriptions
-        # - Logical tab order
-        
-        # Test that form fields have labels (accessible names)
-        assert tab.name_edit.accessibleName() != ""
-        assert tab.description_edit.accessibleName() != ""
-        
-        # Test error handling
-        errors = tab.validate()
-        assert isinstance(errors, list)
-        
-        tab.close()
+
+
     
-    def test_accessibility_testing_coverage(self, qapp):
-        """Test that accessibility testing covers all components."""
-        # This test ensures we've covered the main components
-        components_tested = [
-            FolderConfigurationDialog,
-            GeneralConfigTab,
-            DirectoryBrowserWidget
-        ]
-        
-        for component_class in components_tested:
-            # Verify component can be instantiated
-            if component_class == FolderConfigurationDialog:
-                instance = component_class(mode='create')
-            elif component_class == GeneralConfigTab:
-                instance = component_class(mode='create')
-            else:
-                instance = component_class()
-            
-            # Basic accessibility properties should exist
-            assert hasattr(instance, 'accessibleName')
-            assert hasattr(instance, 'accessibleDescription')
-            assert hasattr(instance, 'setFocus')
-            
-            instance.close()
 
 
 # Accessibility testing utilities

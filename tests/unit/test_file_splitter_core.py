@@ -15,12 +15,28 @@ import shutil
 from unittest.mock import Mock, patch, MagicMock
 from PyQt5.QtCore import QCoreApplication
 
-from file_utilities_2.core.file_splitter_logic import (
+from src.tools.file_operations.file_splitter.file_splitter_logic import (
     FileSplitterLogic, FileSplitterWorkerThread,
     FileSplitterError, FileSplitterValidationError, FileSplitterIOError
 )
-from file_utilities_2.core.file_splitter_config import FileSplitterConfig
-from file_utilities_2.core.file_splitter_logging import get_file_splitter_logger
+from src.tools.file_operations.file_splitter.file_splitter_config import FileSplitterConfig
+from src.tools.file_operations.file_splitter.file_splitter_logging import get_file_splitter_logger
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _reset_file_splitter_preferences():
+    """FileSplitterConfig.set() persists into the (session) preference store;
+    restore the defaults around every test so settings cannot leak between tests."""
+
+    def _reset():
+        FileSplitterConfig()._preference_store().save(dict(FileSplitterConfig.DEFAULT_CONFIG))
+
+    _reset()
+    yield
+    _reset()
 
 
 class TestFileSplitterLogic(unittest.TestCase):

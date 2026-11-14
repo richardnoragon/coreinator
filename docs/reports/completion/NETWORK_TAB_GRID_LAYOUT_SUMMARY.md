@@ -136,7 +136,7 @@ Network Tools Tab Layout:
 ```
 
 ### **🚀 Applications Ready:**
-- **Main RFU App**: `python run_rfu.py` - Network tab now enhanced
+- **Main Core-inator App**: `python run_rfu.py` - Network tab now enhanced
 - **Demo App**: `python organized_layout_demo.py` - Complete showcase with 4 enhanced tabs
 
 **🎉 The Network tab now features the same professional, organized grid layout as the other enhanced tabs, providing a consistent and modern user experience across the application!**

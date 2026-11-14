@@ -1,96 +1,173 @@
 """
 Delete Cookies Tool
 
-This tool deletes browser cookies across all supported browsers and platforms,
-with options for selective deletion by domain, date range, and cookie type.
+Deletes browser cookies from the supported browsers (Chromium family and
+Firefox SQLite stores, Safari's binary cookie file), optionally limited to a
+domain or to cookies older than a number of days.
+
+Safety contract:
+
+* Nothing is modified while the browser is running (its cookie database is
+  locked and would be rewritten from memory anyway).
+* With ``create_backup=True`` every database is snapshotted first; a failed
+  backup aborts that database instead of modifying it.
+* Deletions run in a single SQLite transaction in place; counts reported are
+  the rows SQLite actually deleted, and failures are reported as errors --
+  never as "0 deleted, success".
 """
 
-import sqlite3
-from datetime import datetime, timedelta
-from pathlib import Path
-from typing import List, Dict, Any, Optional
+from __future__ import annotations
 
-from ..core.privacy_base import PrivacyToolBase, PrivacyOperationResult
-from ..core.platform_utils import PlatformUtils
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 from ..core.data_locations import DataLocations
+from ..core.platform_utils import PlatformUtils
+from ..core.privacy_base import PrivacyOperationResult, PrivacyToolBase
+
+# Chromium stores times as microseconds since 1601-01-01 (Windows epoch).
+_CHROMIUM_EPOCH_OFFSET_US = 11644473600 * 1_000_000
+_CHROMIUM_BROWSERS = (DataLocations.CHROME, DataLocations.EDGE)
 
 
 class DeleteCookiesTool(PrivacyToolBase):
     """Tool for deleting browser cookies across multiple browsers."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("Delete Browser Cookies")
+        self.last_backups: List[Path] = []
 
     def get_description(self) -> str:
         """Get description of this tool."""
         return (
             "Deletes browser cookies from all supported browsers. "
-            "Supports selective deletion by domain, date range, "
-            "and cookie type."
+            "Supports selective deletion by domain and age."
         )
 
     def get_supported_platforms(self) -> List[str]:
         """Get list of supported platforms."""
-        return [
-            PlatformUtils.WINDOWS,
-            PlatformUtils.MACOS,
-            PlatformUtils.LINUX,
-        ]
+        return [PlatformUtils.WINDOWS, PlatformUtils.MACOS, PlatformUtils.LINUX]
 
     def is_supported(self) -> bool:
         """Check if this tool is supported on current platform."""
         return PlatformUtils.get_platform() in self.get_supported_platforms()
 
-    def preview_operation(self, **kwargs) -> Dict[str, Any]:
-        """Preview what the operation will do."""
-        browsers = kwargs.get("browsers", [])
-        domain_filter = kwargs.get("domain_filter", None)
-        days_old = kwargs.get("days_old", None)
-        cookie_types = kwargs.get("cookie_types", ["all"])
+    # ------------------------------------------------------------------ query
+    def _cookie_files(self, browser: str) -> List[Path]:
+        paths = self.browser_detector.get_browser_data_paths(browser).get("cookies", [])
+        return [path for path in paths if path.is_file() and not path.is_symlink()]
 
-        preview = {
-            "browsers": browsers
-            or self.browser_detector.detect_installed_browsers(),
+    @staticmethod
+    def _filters(
+        browser: str, domain_filter: Optional[str], days_old: Optional[int]
+    ) -> Tuple[str, str, List[Any]]:
+        """Return (table, WHERE clause, params) for a browser's cookie store."""
+        if browser in _CHROMIUM_BROWSERS:
+            table, host_col, created_col = "cookies", "host_key", "creation_utc"
+            scale, offset = 1_000_000, _CHROMIUM_EPOCH_OFFSET_US
+        else:  # Firefox
+            table, host_col, created_col = "moz_cookies", "host", "creationTime"
+            scale, offset = 1_000_000, 0
+        where = "1=1"
+        params: List[Any] = []
+        if domain_filter:
+            where += f" AND {host_col} LIKE ?"
+            params.append(f"%{domain_filter}%")
+        if days_old is not None:
+            cutoff = time.time() - days_old * 86400
+            where += f" AND {created_col} < ?"
+            params.append(int(cutoff * scale) + offset)
+        return table, where, params
+
+    def _count_in_file(
+        self,
+        browser: str,
+        cookie_path: Path,
+        domain_filter: Optional[str] = None,
+        days_old: Optional[int] = None,
+    ) -> Optional[int]:
+        """Count matching cookies in one store (None when not countable)."""
+        if browser == DataLocations.SAFARI:
+            return None  # binary format: individual cookies are not parsed
+        table, where, params = self._filters(browser, domain_filter, days_old)
+        return self._query_int(cookie_path, f"SELECT COUNT(*) FROM {table} WHERE {where}", params)
+
+    def _count_cookies(
+        self,
+        browser: str,
+        domain_filter: Optional[str] = None,
+        days_old: Optional[int] = None,
+    ) -> int:
+        """Count cookies that would be deleted (unreadable stores count 0)."""
+        total = 0
+        for cookie_path in self._cookie_files(browser):
+            try:
+                total += self._count_in_file(browser, cookie_path, domain_filter, days_old) or 0
+            except (sqlite3.Error, OSError):  # unreadable store counts as 0 here
+                continue
+        return total
+
+    # ---------------------------------------------------------------- preview
+    def preview_operation(self, **kwargs: Any) -> Dict[str, Any]:
+        """Preview what the operation will do (read-only)."""
+        browsers = kwargs.get("browsers") or self.browser_detector.detect_installed_browsers()
+        domain_filter = kwargs.get("domain_filter")
+        days_old = kwargs.get("days_old")
+
+        preview: Dict[str, Any] = {
+            "browsers": list(browsers),
             "domain_filter": domain_filter,
             "days_old": days_old,
-            "cookie_types": cookie_types,
+            "cookie_types": kwargs.get("cookie_types", ["all"]),
             "estimated_cookies": {},
+            "cookie_files": {},
             "warnings": [],
+            "errors": [],
             "browser_status": {},
         }
 
-        # Check each browser
-        for browser in preview["browsers"]:
-            if not self.browser_detector.is_browser_running(browser):
-                cookie_count = self._count_cookies(
-                    browser, domain_filter, days_old
-                )
-                preview["estimated_cookies"][browser] = cookie_count
-                preview["browser_status"][browser] = "ready"
-            else:
+        for browser in browsers:
+            files = self._cookie_files(browser)
+            preview["cookie_files"][browser] = [str(path) for path in files]
+            if self.browser_detector.is_browser_running(browser):
                 preview["browser_status"][browser] = "running"
                 preview["warnings"].append(
-                    f"{browser.title()} is currently running. "
-                    f"Please close it before proceeding."
+                    f"{browser.title()} is currently running. Please close it before proceeding."
                 )
+                continue
+            count = 0
+            for cookie_path in files:
+                try:
+                    value = self._count_in_file(browser, cookie_path, domain_filter, days_old)
+                except (sqlite3.Error, OSError) as exc:
+                    preview["errors"].append(f"{cookie_path}: {exc}")
+                    continue
+                if value is None:
+                    preview["warnings"].append(
+                        f"{browser.title()}: cookie count unavailable for {cookie_path.name}; "
+                        "the whole cookie file will be removed."
+                    )
+                else:
+                    count += value
+            preview["estimated_cookies"][browser] = count
+            preview["browser_status"][browser] = "ready"
 
         return preview
 
-    def execute_operation(self, **kwargs) -> PrivacyOperationResult:
+    # ---------------------------------------------------------------- execute
+    def execute_operation(self, **kwargs: Any) -> PrivacyOperationResult:
         """Execute the cookie deletion operation."""
-        browsers = kwargs.get("browsers", [])
-        domain_filter = kwargs.get("domain_filter", None)
-        days_old = kwargs.get("days_old", None)
-        cookie_types = kwargs.get("cookie_types", ["all"])
-        create_backup = kwargs.get("create_backup", False)
-
-        if not browsers:
-            browsers = self.browser_detector.detect_installed_browsers()
+        browsers = kwargs.get("browsers") or self.browser_detector.detect_installed_browsers()
+        domain_filter = kwargs.get("domain_filter")
+        days_old = kwargs.get("days_old")
+        create_backup = bool(kwargs.get("create_backup", False))
+        self.last_backups = []
 
         self._emit_status("Starting cookie deletion operation...")
 
-        # Validate browsers are not running
-        if not self._validate_browser_not_running(browsers):
+        if not self._validate_browser_not_running(list(browsers)):
             return PrivacyOperationResult(
                 False,
                 "One or more browsers are currently running",
@@ -99,327 +176,63 @@ class DeleteCookiesTool(PrivacyToolBase):
             )
 
         total_deleted = 0
-        errors = []
+        errors: List[str] = []
         processed_browsers = 0
 
-        try:
-            for i, browser in enumerate(browsers):
-                if self._check_should_stop():
-                    break
-
-                self._emit_progress(
-                    i,
-                    len(browsers),
-                    f"Processing {browser.title()} cookies...",
+        for index, browser in enumerate(browsers):
+            if self._check_should_stop():
+                break
+            self._emit_progress(index, len(browsers), f"Processing {browser.title()} cookies...")
+            try:
+                deleted = self._delete_browser_cookies(
+                    browser, domain_filter, days_old, create_backup=create_backup
                 )
+            except (sqlite3.Error, OSError, ValueError) as exc:
+                message = f"Failed to process {browser}: {exc}"
+                errors.append(message)
+                self._emit_error(message)
+                continue
+            total_deleted += deleted
+            processed_browsers += 1
+            self._emit_status(f"Deleted {deleted} cookies from {browser.title()}")
 
-                try:
-                    deleted_count = self._delete_browser_cookies(
-                        browser,
-                        domain_filter,
-                        days_old,
-                        cookie_types,
-                        create_backup,
-                    )
-                    total_deleted += deleted_count
-                    processed_browsers += 1
-
-                    self._emit_status(
-                        f"Deleted {deleted_count} cookies from {browser.title()}"
-                    )
-
-                except Exception as e:
-                    error_msg = f"Failed to process {browser}: {str(e)}"
-                    errors.append(error_msg)
-                    self._emit_error(error_msg)
-
-            self._emit_progress(
-                len(browsers), len(browsers), f"Cookie deletion complete"
-            )
-
-            success = len(errors) == 0
-            message = f"Deleted {total_deleted} cookies from {processed_browsers} browsers"
-
-            return PrivacyOperationResult(
-                success, message, total_deleted, errors
-            )
-
-        except Exception as e:
-            return PrivacyOperationResult(
-                False,
-                f"Cookie deletion failed: {str(e)}",
-                total_deleted,
-                [str(e)],
-            )
-
-    def _count_cookies(
-        self,
-        browser: str,
-        domain_filter: Optional[str] = None,
-        days_old: Optional[int] = None,
-    ) -> int:
-        """Count cookies that would be deleted."""
-        try:
-            data_paths = self.browser_detector.get_browser_data_paths(browser)
-            cookie_paths = data_paths.get("cookies", [])
-
-            total_count = 0
-
-            for cookie_path in cookie_paths:
-                if not cookie_path.exists():
-                    continue
-
-                if (
-                    browser == DataLocations.CHROME
-                    or browser == DataLocations.EDGE
-                ):
-                    total_count += self._count_chromium_cookies(
-                        cookie_path, domain_filter, days_old
-                    )
-                elif browser == DataLocations.FIREFOX:
-                    total_count += self._count_firefox_cookies(
-                        cookie_path, domain_filter, days_old
-                    )
-                elif browser == DataLocations.SAFARI:
-                    total_count += self._count_safari_cookies(
-                        cookie_path, domain_filter, days_old
-                    )
-
-            return total_count
-
-        except Exception:
-            return 0
-
-    def _count_chromium_cookies(
-        self,
-        cookie_path: Path,
-        domain_filter: Optional[str] = None,
-        days_old: Optional[int] = None,
-    ) -> int:
-        """Count cookies in Chromium-based browsers."""
-        try:
-            with sqlite3.connect(str(cookie_path)) as conn:
-                cursor = conn.cursor()
-
-                query = "SELECT COUNT(*) FROM cookies WHERE 1=1"
-                params = []
-
-                if domain_filter:
-                    query += " AND host_key LIKE ?"
-                    params.append(f"%{domain_filter}%")
-
-                if days_old is not None:
-                    cutoff_time = datetime.now() - timedelta(days=days_old)
-                    # Chromium stores time as microseconds since Windows epoch
-                    cutoff_chromium = (
-                        int(cutoff_time.timestamp() * 1000000)
-                        + 11644473600000000
-                    )
-                    query += " AND creation_utc < ?"
-                    params.append(cutoff_chromium)
-
-                cursor.execute(query, params)
-                return cursor.fetchone()[0]
-
-        except Exception:
-            return 0
-
-    def _count_firefox_cookies(
-        self,
-        cookie_path: Path,
-        domain_filter: Optional[str] = None,
-        days_old: Optional[int] = None,
-    ) -> int:
-        """Count cookies in Firefox."""
-        try:
-            with sqlite3.connect(str(cookie_path)) as conn:
-                cursor = conn.cursor()
-
-                query = "SELECT COUNT(*) FROM moz_cookies WHERE 1=1"
-                params = []
-
-                if domain_filter:
-                    query += " AND host LIKE ?"
-                    params.append(f"%{domain_filter}%")
-
-                if days_old is not None:
-                    cutoff_time = datetime.now() - timedelta(days=days_old)
-                    cutoff_firefox = int(cutoff_time.timestamp())
-                    query += " AND creationTime < ?"
-                    params.append(
-                        cutoff_firefox * 1000000
-                    )  # Firefox uses microseconds
-
-                cursor.execute(query, params)
-                return cursor.fetchone()[0]
-
-        except Exception:
-            return 0
-
-    def _count_safari_cookies(
-        self,
-        cookie_path: Path,
-        domain_filter: Optional[str] = None,
-        days_old: Optional[int] = None,
-    ) -> int:
-        """Count cookies in Safari (simplified)."""
-        # Safari uses binary cookie format, complex to parse
-        # Return estimated count based on file size
-        try:
-            if cookie_path.exists():
-                file_size = cookie_path.stat().st_size
-                # Rough estimate: ~100 bytes per cookie
-                return max(1, file_size // 100)
-        except Exception:
-            pass
-        return 0
+        self._emit_progress(len(browsers), len(browsers), "Cookie deletion complete")
+        message = f"Deleted {total_deleted} cookies from {processed_browsers} browsers"
+        return PrivacyOperationResult(not errors, message, total_deleted, errors)
 
     def _delete_browser_cookies(
         self,
         browser: str,
         domain_filter: Optional[str] = None,
         days_old: Optional[int] = None,
-        cookie_types: List[str] = None,
+        cookie_types: Optional[List[str]] = None,
         create_backup: bool = False,
     ) -> int:
-        """Delete cookies for a specific browser."""
-        data_paths = self.browser_detector.get_browser_data_paths(browser)
-        cookie_paths = data_paths.get("cookies", [])
-
+        """Delete cookies for one browser; raises on any store failure."""
         total_deleted = 0
-
-        for cookie_path in cookie_paths:
-            if not cookie_path.exists():
+        for cookie_path in self._cookie_files(browser):
+            if browser == DataLocations.SAFARI:
+                if domain_filter or days_old is not None:
+                    raise ValueError(
+                        "Safari cookies can only be removed as a whole file (no filters)"
+                    )
+                if create_backup:
+                    self.last_backups.append(self._copy_backup(cookie_path))
+                cookie_path.unlink()
+                total_deleted += 1
                 continue
-
+            if browser not in _CHROMIUM_BROWSERS and browser != DataLocations.FIREFOX:
+                continue
             if create_backup:
-                self._backup_file(cookie_path)
-
-            if (
-                browser == DataLocations.CHROME
-                or browser == DataLocations.EDGE
-            ):
-                deleted = self._delete_chromium_cookies(
-                    cookie_path, domain_filter, days_old, cookie_types
-                )
-            elif browser == DataLocations.FIREFOX:
-                deleted = self._delete_firefox_cookies(
-                    cookie_path, domain_filter, days_old, cookie_types
-                )
-            elif browser == DataLocations.SAFARI:
-                deleted = self._delete_safari_cookies(
-                    cookie_path, domain_filter, days_old, cookie_types
-                )
-            else:
-                deleted = 0
-
-            total_deleted += deleted
-
+                self.last_backups.append(self._backup_database(cookie_path))
+            table, where, params = self._filters(browser, domain_filter, days_old)
+            total_deleted += self._run_sql_transaction(
+                cookie_path, [(f"DELETE FROM {table} WHERE {where}", params)]
+            )
         return total_deleted
 
-    def _delete_chromium_cookies(
-        self,
-        cookie_path: Path,
-        domain_filter: Optional[str] = None,
-        days_old: Optional[int] = None,
-        cookie_types: List[str] = None,
-    ) -> int:
-        """Delete cookies from Chromium-based browsers."""
-        try:
-            # Count before deletion
-            count_before = self._count_chromium_cookies(
-                cookie_path, domain_filter, days_old
-            )
-
-            query = "DELETE FROM cookies WHERE 1=1"
-            params = []
-
-            if domain_filter:
-                query += " AND host_key LIKE ?"
-                params.append(f"%{domain_filter}%")
-
-            if days_old is not None:
-                cutoff_time = datetime.now() - timedelta(days=days_old)
-                cutoff_chromium = (
-                    int(cutoff_time.timestamp() * 1000000) + 11644473600000000
-                )
-                query += " AND creation_utc < ?"
-                params.append(cutoff_chromium)
-
-            # Execute deletion
-            success = self._execute_sql_on_database(cookie_path, [query])
-
-            if success:
-                return count_before
-            else:
-                return 0
-
-        except Exception:
-            return 0
-
-    def _delete_firefox_cookies(
-        self,
-        cookie_path: Path,
-        domain_filter: Optional[str] = None,
-        days_old: Optional[int] = None,
-        cookie_types: List[str] = None,
-    ) -> int:
-        """Delete cookies from Firefox."""
-        try:
-            # Count before deletion
-            count_before = self._count_firefox_cookies(
-                cookie_path, domain_filter, days_old
-            )
-
-            query = "DELETE FROM moz_cookies WHERE 1=1"
-            params = []
-
-            if domain_filter:
-                query += " AND host LIKE ?"
-                params.append(f"%{domain_filter}%")
-
-            if days_old is not None:
-                cutoff_time = datetime.now() - timedelta(days=days_old)
-                cutoff_firefox = int(cutoff_time.timestamp() * 1000000)
-                query += " AND creationTime < ?"
-                params.append(cutoff_firefox)
-
-            # Execute deletion
-            success = self._execute_sql_on_database(cookie_path, [query])
-
-            if success:
-                return count_before
-            else:
-                return 0
-
-        except Exception:
-            return 0
-
-    def _delete_safari_cookies(
-        self,
-        cookie_path: Path,
-        domain_filter: Optional[str] = None,
-        days_old: Optional[int] = None,
-        cookie_types: List[str] = None,
-    ) -> int:
-        """Delete Safari cookies."""
-        try:
-            # Safari uses binary format, simpler to delete entire file
-            if cookie_path.exists():
-                estimated_count = self._count_safari_cookies(
-                    cookie_path, domain_filter, days_old
-                )
-
-                if domain_filter or days_old:
-                    # Partial deletion not easily supported for Safari binary format
-                    # Would need specialized parsing
-                    return 0
-                else:
-                    # Delete entire cookie file
-                    cookie_path.unlink()
-                    return estimated_count
-
-            return 0
-
-        except Exception:
-            return 0
+    def _copy_backup(self, file_path: Path) -> Path:
+        backup = self._backup_file(file_path)
+        if backup is None:
+            raise OSError(f"Could not back up {file_path}; not modified")
+        return backup

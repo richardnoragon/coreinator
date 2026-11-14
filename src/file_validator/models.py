@@ -1,9 +1,8 @@
 """Data models for the centralized file validator."""
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Iterable, Sequence, Set
-
 
 ConfidenceLevel = str
 ActionType = str
@@ -36,7 +35,7 @@ class ValidationResult:
     reason: str
     detection: DetectionResult
     requested_mode: str
-    allowed_types: Set[str] = field(default_factory=set)
+    allowed_types: set[str] = field(default_factory=set)
 
     def to_dict(self) -> dict[str, object]:
         payload: dict[str, object] = {
@@ -59,7 +58,7 @@ class ValidationResult:
         reason: str,
         requested_mode: str,
         allowed_types: Iterable[str] | None = None,
-    ) -> "ValidationResult":
+    ) -> ValidationResult:
         return cls(
             is_match=is_match,
             action=action,

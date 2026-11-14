@@ -1,9 +1,9 @@
 # Tool Repair Documentation
-## Richard's File Utilities - Non-Functional Tools Fix
+## Core-inator - Non-Functional Tools Fix
 
 ### Executive Summary
 
-Successfully diagnosed and repaired three non-functional tools in Richard's File Utilities:
+Successfully diagnosed and repaired three non-functional tools in Core-inator:
 - **File Finder** - Now fully operational with `FileFinderGUI` class
 - **Catalog Files** - Now fully operational with `CatalogWindow` class  
 - **Rename Files** - Now fully operational with `RenameWindow` class
@@ -225,7 +225,7 @@ python diagnostic_repair_script.py
 ## File Structure Summary
 
 ```
-Richard's File Utilities/
+Core-inator/
 ├── main.py                     # Main application hub
 ├── file_finder.py             # ✅ File Finder tool (FileFinderGUI)
 ├── catalog.py                 # ✅ Catalog Files tool (CatalogWindow)
@@ -305,6 +305,6 @@ Richard's File Utilities/
 
 The repair operation was successful, transforming a partially functional application (25% working tools) into a fully operational file utilities suite (100% working tools). The implementation of simplified, self-contained tools with minimal dependencies ensures long-term stability and maintainability.
 
-The automated diagnostic system provides ongoing monitoring capabilities to prevent similar issues in the future, making this a sustainable solution for the Richard's File Utilities application.
+The automated diagnostic system provides ongoing monitoring capabilities to prevent similar issues in the future, making this a sustainable solution for the Core-inator application.
 
 **Status: ✅ COMPLETE - All tools operational and integrated successfully**

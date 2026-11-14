@@ -17,7 +17,7 @@
    </size>
   </property>
   <property name="windowTitle">
-   <string>Richard's File Utilities Hub</string>
+   <string>Core-inator Hub</string>
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="verticalLayout">
@@ -37,7 +37,7 @@
        </font>
       </property>
       <property name="text">
-       <string>Richard's File Utilities Hub</string>
+       <string>Core-inator Hub</string>
       </property>
       <property name="alignment">
        <set>Qt::AlignCenter</set>

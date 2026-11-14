@@ -15,8 +15,8 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from src.gui.themes import token
 from src.rfu import font_tokens
-from src.gui.themes import Typography, token
 
 
 class LoadingIndicator(QWidget):
@@ -83,7 +83,7 @@ class LoadingIndicator(QWidget):
 
         self._message_label = QLabel(message, self)
         font_tokens.bind(self._message_label, "font.body")
-        self._message_label.setAlignment(Qt.AlignCenter)
+        self._message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._message_label.setStyleSheet(f"color: {token('text_secondary')};")
         self._message_label.setVisible(bool(message))
         layout.addWidget(self._message_label)

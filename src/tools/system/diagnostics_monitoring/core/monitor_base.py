@@ -8,7 +8,7 @@ from typing import Dict, Any, Optional, List, Callable
 from enum import Enum
 
 from .platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class MonitorStatus(Enum):
@@ -33,7 +33,7 @@ class MonitorBase(ABC):
     """Base class for all system monitoring tools.
 
     Provides common functionality for data collection, alerting,
-    and integration with the RFU framework.
+    and integration with the coreinator framework.
     """
 
     def __init__(self, monitor_name: str, update_interval: float = 5.0):

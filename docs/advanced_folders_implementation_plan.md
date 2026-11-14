@@ -2,16 +2,16 @@
 
 ## Executive Summary
 
-The Advanced Folders feature will enhance Richard's File Utilities (RFU) with customizable, intelligent folder management capabilities that provide advanced search functionality, persistent configuration, and seamless integration with the existing tool ecosystem. This feature represents a strategic enhancement to transform RFU from a collection of utilities into a unified file management platform.
+The Advanced Folders feature will enhance Core-inator with customizable, intelligent folder management capabilities that provide advanced search functionality, persistent configuration, and seamless integration with the existing tool ecosystem. This feature represents a strategic enhancement to transform Core-inator from a collection of utilities into a unified file management platform.
 
 ### Key Objectives
 
 - **Enhanced User Experience**: Provide intuitive, customizable folder management
 - **Advanced Search Capabilities**: Enable powerful filtering and metadata-based search
 - **Persistent Configuration**: Maintain user preferences across sessions
-- **Seamless Integration**: Work harmoniously with existing RFU tools
+- **Seamless Integration**: Work harmoniously with existing Core-inator tools
 - **Performance Optimization**: Ensure responsive operation even with large datasets
-- **Security Compliance**: Maintain RFU's security standards and practices
+- **Security Compliance**: Maintain Core-inator's security standards and practices
 
 ---
 
@@ -103,7 +103,7 @@ The Advanced Folders feature will enhance Richard's File Utilities (RFU) with cu
 
 #### Security Requirements
 
-- Respect existing RFU security policies
+- Respect existing Core-inator security policies
 - Encrypted storage of sensitive search patterns
 - Secure handling of network directory access
 - Audit logging for configuration changes
@@ -116,7 +116,7 @@ The Advanced Folders feature will enhance Richard's File Utilities (RFU) with cu
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    RFU Advanced Folders                     │
+│                    Core-inator Advanced Folders                     │
 ├─────────────────────────────────────────────────────────────┤
 │  Presentation Layer                                         │
 │  ┌─────────────────┐ ┌─────────────────┐ ┌───────────────┐ │
@@ -139,7 +139,7 @@ The Advanced Folders feature will enhance Richard's File Utilities (RFU) with cu
 ├─────────────────────────────────────────────────────────────┤
 │  Integration Layer                                          │
 │  ┌─────────────────┐ ┌─────────────────┐ ┌───────────────┐ │
-│  │ RFU Main Hub    │ │ Database        │ │ File System   │ │
+│  │ Core-inator Main Hub    │ │ Database        │ │ File System   │ │
 │  │ Integration     │ │ Manager         │ │ Monitor       │ │
 │  └─────────────────┘ └─────────────────┘ └───────────────┘ │
 └─────────────────────────────────────────────────────────────┘
@@ -819,14 +819,14 @@ CREATE TABLE folder_configuration_audit (
 
 #### Week 9: Integration & Persistence
 
-- Integrate with existing RFU tools
+- Integrate with existing Core-inator tools
 - Implement persistent settings management
 - Add import/export functionality
 - Create backup and restore capabilities
 
 **Deliverables:**
 
-- RFU integration completed
+- Core-inator integration completed
 - Settings persistence
 - Import/export functionality
 - Backup/restore system
@@ -840,7 +840,7 @@ CREATE TABLE folder_configuration_audit (
 #### Week 10: Comprehensive Testing
 
 - Execute unit test suite with >90% coverage
-- Perform integration testing with existing RFU components
+- Perform integration testing with existing Core-inator components
 - Conduct performance testing and optimization
 - Execute security testing and vulnerability assessment
 
@@ -925,8 +925,8 @@ CREATE TABLE folder_configuration_audit (
 
 #### Development Environment
 
-- **Python Version:** 3.9+ (compatibility with existing RFU codebase)
-- **GUI Framework:** PyQt5 (consistent with current RFU implementation)
+- **Python Version:** 3.9+ (compatibility with existing Core-inator codebase)
+- **GUI Framework:** PyQt5 (consistent with current Core-inator implementation)
 - **Database:** SQLite for local storage, PostgreSQL for enterprise deployments
 - **Testing Framework:** pytest with coverage reporting
 - **Version Control:** Git with branching strategy
@@ -1026,12 +1026,12 @@ pytest-xvfb>=2.0.0  # Headless testing
   - Implement platform-specific optimizations where needed
   - Use virtual environments for consistent dependency management
 
-**Risk: Integration Conflicts with Existing RFU Tools**
+**Risk: Integration Conflicts with Existing Core-inator Tools**
 
 - **Probability:** Low
 - **Impact:** High
 - **Mitigation Strategies:**
-  - Follow existing RFU architectural patterns and conventions
+  - Follow existing Core-inator architectural patterns and conventions
   - Implement feature flags for gradual rollout
   - Maintain backwards compatibility with existing configurations
   - Conduct thorough integration testing
@@ -1068,7 +1068,7 @@ pytest-xvfb>=2.0.0  # Headless testing
   - Implement user-based access controls
   - Encrypt sensitive search patterns and configurations
   - Add audit logging for configuration changes
-  - Follow existing RFU security protocols
+  - Follow existing Core-inator security protocols
 
 **Risk: Information Disclosure Through Search Results**
 
@@ -1135,9 +1135,9 @@ class TestSearchEngine:
 - Test concurrent access scenarios
 - Validate backup and restore functionality
 
-**RFU Integration:**
+**Core-inator Integration:**
 
-- Test integration with existing RFU main hub
+- Test integration with existing Core-inator main hub
 - Verify menu system integration
 - Test configuration sharing between tools
 - Validate security policy compliance
@@ -1190,7 +1190,7 @@ Database Performance:
 
 - End-to-end folder creation and search workflows
 - Configuration persistence across application restarts
-- Integration with existing RFU workflows
+- Integration with existing Core-inator workflows
 - Performance validation with real-world datasets
 
 ### 7.2 Test Data Management
@@ -1590,7 +1590,7 @@ class SearchResultsModel(QAbstractTableModel):
 
 | Task | Priority | Estimated Hours | Dependencies | Assignee |
 |------|----------|----------------|--------------|----------|
-| RFU integration implementation | Critical | 16 | All core features | Senior Dev |
+| Core-inator integration implementation | Critical | 16 | All core features | Senior Dev |
 | Settings persistence | Critical | 12 | Configuration system | Senior Dev |
 | Import/export functionality | Medium | 14 | Settings system | Senior Dev |
 | Backup and restore system | Medium | 10 | Settings system | Senior Dev |
@@ -1696,7 +1696,7 @@ class SearchResultsModel(QAbstractTableModel):
 
 **Usage Metrics:**
 
-- Feature adoption rate: >60% of RFU users within 3 months
+- Feature adoption rate: >60% of Core-inator users within 3 months
 - Daily active users of Advanced Folders: Track and report
 - Average folders per user: Track configuration complexity
 - User retention: >80% continue using after initial adoption
@@ -1747,7 +1747,7 @@ class PerformanceMonitor:
 
 ### 11.4 Integration Specifications
 
-#### Integration with Existing RFU Tools
+#### Integration with Existing Core-inator Tools
 
 **File Finder Integration:**
 
@@ -2002,7 +2002,7 @@ class SecurityAuditManager:
 
 ## 14. Conclusion
 
-The Advanced Folders feature represents a significant enhancement to the Richard's File Utilities ecosystem, transforming it from a collection of tools into a unified, intelligent file management platform. This comprehensive implementation plan provides the roadmap for delivering a feature that will significantly improve user productivity while maintaining the high standards of quality, security, and performance that RFU users expect.
+The Advanced Folders feature represents a significant enhancement to the Core-inator ecosystem, transforming it from a collection of tools into a unified, intelligent file management platform. This comprehensive implementation plan provides the roadmap for delivering a feature that will significantly improve user productivity while maintaining the high standards of quality, security, and performance that Core-inator users expect.
 
 ### Key Success Factors
 
@@ -2010,7 +2010,7 @@ The Advanced Folders feature represents a significant enhancement to the Richard
 2. **Performance Focus**: Early attention to performance optimization prevents architectural debt
 3. **User-Centric Design**: UI/UX focus ensures the feature is both powerful and accessible
 4. **Quality Assurance**: Comprehensive testing strategy ensures reliability and user confidence
-5. **Integration Excellence**: Seamless integration with existing RFU tools maintains ecosystem coherence
+5. **Integration Excellence**: Seamless integration with existing Core-inator tools maintains ecosystem coherence
 6. **Security-First Approach**: Enterprise-grade security features protect user data and configurations
 7. **Scalable Architecture**: Design supports growth from personal to enterprise use cases
 
@@ -2025,7 +2025,7 @@ Upon successful implementation, users will benefit from:
 - **Cross-Platform Compatibility**: Consistent experience across different operating systems
 - **Enterprise-Ready Security**: Comprehensive audit trails and access controls
 - **Future Extensibility**: Modular design enables additional features and integrations
-- **Seamless Integration**: Works harmoniously with existing RFU tool ecosystem
+- **Seamless Integration**: Works harmoniously with existing Core-inator tool ecosystem
 
 ### Implementation Readiness
 
@@ -2033,7 +2033,7 @@ This enhanced implementation plan now includes:
 
 ✅ **Complete Technical Specifications**: Detailed database schemas, API designs, and security implementations  
 ✅ **Comprehensive UI/UX Mockups**: Detailed interface designs with user interaction flows  
-✅ **Advanced Integration Strategies**: Seamless integration with existing RFU tools and third-party systems  
+✅ **Advanced Integration Strategies**: Seamless integration with existing Core-inator tools and third-party systems  
 ✅ **Performance Optimization**: Multi-threaded search engines and intelligent caching strategies  
 ✅ **Security Framework**: Enterprise-grade security with encryption and access controls  
 ✅ **Startup Procedures**: Detailed initialization and configuration persistence strategies  
@@ -2047,11 +2047,11 @@ This enhanced implementation plan now includes:
 3. **Environment Setup**: Establish development, testing, and deployment environments with security controls
 4. **Phase 1 Initiation**: Begin database schema design and core architecture implementation
 5. **Prototype Development**: Create working prototype to validate core concepts and user interface
-6. **Integration Planning**: Coordinate with existing RFU tool teams for seamless integration
+6. **Integration Planning**: Coordinate with existing Core-inator tool teams for seamless integration
 
 ## 13. Integration Specifications and Startup Procedures
 
-### 13.1 Integration with Existing RFU Tools
+### 13.1 Integration with Existing Core-inator Tools
 
 #### File Finder Integration
 
@@ -2076,7 +2076,7 @@ class AdvancedFoldersFileFinderBridge:
 
 #### Tool Integration Matrix
 
-| RFU Tool | Integration Type | Data Exchange | Benefit |
+| Core-inator Tool | Integration Type | Data Exchange | Benefit |
 |----------|-----------------|---------------|---------|
 | File Finder | Bidirectional | Search criteria, results | Unified search experience |
 | Duplicate Finder | Import | Duplicate file lists | Smart duplicate detection folders |
@@ -2354,7 +2354,7 @@ class IntelligentCacheManager:
         self.result_cache[search_hash] = cache_entry
 ```
 
-This implementation plan provides the foundation for delivering a world-class file management feature that will position RFU as a leading solution in the file utility space while maintaining its commitment to user empowerment and productivity enhancement.
+This implementation plan provides the foundation for delivering a world-class file management feature that will position Core-inator as a leading solution in the file utility space while maintaining its commitment to user empowerment and productivity enhancement.
 
 ---
 
@@ -2734,7 +2734,7 @@ Error Handling: Comprehensive with graceful fallbacks
 
 #### Phase 3 Integration Requirements
 
-1. **Backend Integration**: Connect mock models to actual RFU backend systems
+1. **Backend Integration**: Connect mock models to actual Core-inator backend systems
 2. **Database Integration**: Implement persistent storage for configurations
 3. **Performance Optimization**: Optimize for large-scale directory operations
 4. **User Acceptance Testing**: Conduct testing with target user groups

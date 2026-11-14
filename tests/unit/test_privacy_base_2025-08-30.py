@@ -27,7 +27,6 @@ from PyQt5.QtCore import QObject, QThread, pyqtSignal
 from PyQt5.QtTest import QSignalSpy
 
 # Add src to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
 from src.tools.privacy.privacy_tools.core.privacy_base import (
     PrivacyOperationResult, PrivacyToolBase)
@@ -229,7 +228,7 @@ class TestPrivacyToolBase:
         result = privacy_tool._safe_delete_file(test_file)
         assert result is True
     
-    @patch('utilities.privacy.privacy_tools.core.platform_utils.PlatformUtils.secure_delete_file')
+    @patch('src.tools.privacy.privacy_tools.core.platform_utils.PlatformUtils.secure_delete_file')
     def test_safe_delete_file_secure(self, mock_secure_delete, privacy_tool, temp_dir):
         """Test secure file deletion."""
         test_file = temp_dir / "secure_test.txt"
@@ -241,16 +240,19 @@ class TestPrivacyToolBase:
         assert result is True
         mock_secure_delete.assert_called_once_with(test_file)
     
-    def test_safe_delete_file_error(self, privacy_tool):
+    def test_safe_delete_file_error(self, privacy_tool, temp_dir):
         """Test file deletion error handling."""
-        # Try to delete a file that doesn't exist but will cause an error
-        invalid_path = Path("/invalid/path/file.txt")
-        
-        with patch.object(privacy_tool, '_emit_error') as mock_emit_error:
-            result = privacy_tool._safe_delete_file(invalid_path)
-            
-            assert result is False
-            mock_emit_error.assert_called_once()
+        # A missing file counts as already deleted; a failing unlink is an error
+        locked = temp_dir / "locked.txt"
+        locked.write_text("content")
+
+        with patch.object(privacy_tool, '_emit_error') as mock_emit_error, \
+                patch.object(Path, "unlink", side_effect=PermissionError("denied")):
+            result = privacy_tool._safe_delete_file(locked)
+
+        assert result is False
+        mock_emit_error.assert_called_once()
+        assert "denied" in mock_emit_error.call_args[0][0]
     
     def test_safe_delete_directory_success(self, privacy_tool, temp_dir):
         """Test successful directory deletion."""
@@ -516,6 +518,11 @@ class TestPrivacyToolBase:
 
 
 class TestEdgeCasesAndErrorHandling:
+
+    @pytest.fixture
+    def temp_dir(self, tmp_path):
+        return tmp_path
+
     """Test edge cases and error handling scenarios."""
     
     @pytest.fixture

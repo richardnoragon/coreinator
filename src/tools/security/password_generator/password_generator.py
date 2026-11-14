@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """
-Simple Password Generator Tool for Richard's File Utilities
+Simple Password Generator Tool for coreinator
 A simple password generator with customizable options.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
 import logging
-import random
 import secrets
 import string
 import sys
+from collections.abc import Callable
+from typing import Any
+
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 try:
     from PyQt5.QtCore import Qt
-    from PyQt5.QtGui import QClipboard
     from PyQt5.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -23,7 +26,7 @@ try:
         QLabel,
         QMainWindow,
         QMessageBox,
-        QSlider,
+        QPushButton,
         QSpinBox,
         QTextEdit,
         QVBoxLayout,
@@ -31,19 +34,26 @@ try:
     )
 
     from src.gui.components.inputs import TextInput
-    from src.gui.themes import ThemeManager, Typography, token
+    from src.gui.themes import ThemeManager, token
 except ImportError:
     print("PyQt5 not available. Please install PyQt5.")
     sys.exit(1)
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # CP: Component replacement imports (CP-1 through CP-5)
 # ---------------------------------------------------------------------------
 try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.modal import Modal
-    from src.gui.components.toast import ToastNotification
+    from src.gui.components.buttons import PrimaryButton as _PrimaryButton
+    from src.gui.components.buttons import SecondaryButton as _SecondaryButton
+    from src.gui.components.modal import Modal as _Modal
+    from src.gui.components.toast import ToastNotification as _ToastNotification
 
+    PrimaryButton: type[QPushButton] = _PrimaryButton
+    SecondaryButton: type[QPushButton] = _SecondaryButton
+    Modal: type[_Modal] | None = _Modal
+    ToastNotification: type[_ToastNotification] | None = _ToastNotification
     _CP_AVAILABLE = True
 except ImportError:
     PrimaryButton = QPushButton
@@ -60,23 +70,30 @@ try:
     from src.core.guardian import register_gui_component
 except ImportError:
 
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
+    def register_gui_component(
+        widget: QWidget,
+        component_type: str | None = None,
+        recovery_callback: Callable[[], bool] | None = None,
+        **kwargs: Any,
+    ) -> str:
+        return ""
 
 
 # ---------------------------------------------------------------------------
 # TEL: Telemetry helpers (graceful no-op when telemetry absent)
 # ---------------------------------------------------------------------------
+_telemetry_emit: Callable[..., Any] | None
 try:
-    from src.gui.telemetry import emit_telemetry
+    from src.gui.telemetry import emit_telemetry as _telemetry_emit_impl
 
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
+    _telemetry_emit = _telemetry_emit_impl
 except ImportError:
+    _telemetry_emit = None
 
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
+
+def _emit_telemetry(event_type: str, **kw: Any) -> None:
+    if _telemetry_emit is not None:
+        _telemetry_emit(event_type, **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -88,7 +105,7 @@ except ImportError:
 
     class _PGStrings:  # type: ignore[no-redef]
         TITLE = "Password Generator"
-        WINDOW_TITLE = "Password Generator — RFU"
+        WINDOW_TITLE = "Password Generator — coreinator"
         LOADING = "Loading Password Generator…"
         ERR_INIT_FAILED = (
             "Could not start Password Generator. "
@@ -107,6 +124,7 @@ class SimplePasswordGeneratorGUI(QMainWindow):
 
             self._logger = get_log_manager().get_logger("SimplePasswordGeneratorGUI")
         except Exception:  # ERR: non-fatal — logger fallback to module logger
+            logger.debug("get_log_manager failed", exc_info=True)
             self._logger = logging.getLogger("SimplePasswordGeneratorGUI")
         self.setWindowTitle(_PGStrings.WINDOW_TITLE)
         self.setMinimumSize(600, 500)
@@ -115,6 +133,7 @@ class SimplePasswordGeneratorGUI(QMainWindow):
         self._apply_stylesheet()
 
         self._setup_ui()
+        make_central_widget_scrollable(self)
         register_gui_component(
             self, tool_id="password_generator", recovery_callback=self.degraded_fallback
         )
@@ -174,18 +193,22 @@ class SimplePasswordGeneratorGUI(QMainWindow):
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return self.centralWidget() is not None
-        except Exception:
+        except RuntimeError:  # underlying Qt object already deleted
             return False
 
-    def degraded_fallback(self) -> None:
-        """Enter degraded / read-only state (GRD-3b)."""
+    def degraded_fallback(self) -> bool:
+        """Enter degraded / read-only state (GRD-3b).
+
+        Returns ``False``: entering the degraded state is not a recovery.
+        """
         try:
             self._logger.warning("SimplePasswordGeneratorGUI entering degraded mode")
-        except Exception:
-            pass
+        except Exception:  # best-effort logging must never raise from a fallback
+            logger.debug("degraded-mode log failed", exc_info=True)
         _emit_telemetry(
             "ui_error_event", tool_id="password_generator", error_type="degraded"
         )
+        return False
 
     def _setup_ui(self):
         """Setup the user interface."""
@@ -194,7 +217,7 @@ class SimplePasswordGeneratorGUI(QMainWindow):
         layout = QVBoxLayout(central_widget)
         # Title
         title = _ui_widget(QLabel, 'Legacy.s767f200fbf9fb0dd', 'setText')
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font_tokens.bind(title, "font.toolHeader")
         layout.addWidget(title)
         # Options group
@@ -346,7 +369,8 @@ class SimplePasswordGeneratorGUI(QMainWindow):
         password = self.password_display.text()
         if password:
             clipboard = QApplication.clipboard()
-            clipboard.setText(password)
+            if clipboard is not None:
+                clipboard.setText(password)
             if ToastNotification:
                 ToastNotification(parent=self).show_message(
                     "Password copied to clipboard!", "success"

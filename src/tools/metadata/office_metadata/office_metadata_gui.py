@@ -6,9 +6,6 @@ operations, including extraction, viewing, editing, and security analysis
 for various office formats. Integrated with the StandardWindow framework
 for consistent UI.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import importlib
 import json
 import logging
@@ -17,71 +14,38 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any
 
-try:
-    from PyQt5.QtCore import Qt, QThread, pyqtSignal
-    from PyQt5.QtWidgets import (
-        QApplication,
-        QFileDialog,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QMessageBox,
-        QTableWidget,
-        QTableWidgetItem,
-        QTabWidget,
-        QTextEdit,
-        QVBoxLayout,
-        QWidget,
-    )
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QTabWidget,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.loading_indicator import LoadingIndicator
-    from src.gui.themes import ThemeManager, token
-except ImportError:
-    print("PyQt5 not available. Please install PyQt5 to use the GUI features.")
-    sys.exit(1)
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.loading_indicator import LoadingIndicator
 
 # Import the StandardWindow framework
-try:
-    from src.gui.standard_window import StandardWindow
+from src.gui.standard_window import StandardWindow
+from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
-    STANDARD_WINDOW_AVAILABLE = True
-except ImportError:
-    print("StandardWindow not available, using basic QMainWindow")
-    from PyQt5.QtWidgets import QMainWindow as StandardWindow
+STANDARD_WINDOW_AVAILABLE = True
 
-    STANDARD_WINDOW_AVAILABLE = False
-
-try:
-    from src.log_manager import get_log_manager as _get_log_manager
-except ImportError:
-    _get_log_manager = None
-
-try:
-    from src.rfu.ui_strings import OfficeMetadata as _OMStrings
-except ImportError:
-
-    class _OMStrings:
-        """Fallback string constants used when ui strings are unavailable."""
-
-        TITLE = "Office Metadata Tools"
-        WINDOW_TITLE = "Office Metadata Tools — RFU"
-        LOADING = "Loading Office Metadata Tools…"
-        ERR_INIT_FAILED = (
-            "Could not start Office Metadata Tools. "
-            "Please try again or restart the application."
-        )
-        ERR_LOAD_FAILED = (
-            "Failed to load office document metadata. "
-            "Check that the file is a supported office format."
-        )
-        ERR_SAVE_FAILED = (
-            "Failed to save office document metadata. "
-            "Check that you have write permission to the file."
-        )
-
+from src.log_manager import get_log_manager as _get_log_manager
+from src.rfu.ui_strings import OfficeMetadata as _OMStrings
 
 OFFICE_DOCUMENT_FILTER = (
     "Office Documents (*.docx *.xlsx *.pptx *.doc *.xls *.ppt *.pdf);;"
@@ -92,17 +56,14 @@ OFFICE_DOCUMENT_FILTER = (
 # ---------------------------------------------------------------------------
 # CP: Component Placement — PrimaryButton / SecondaryButton / Modal
 # ---------------------------------------------------------------------------
-try:
-    from src.gui.components.modal import Modal
-except ImportError:
-    Modal = None  # type: ignore[assignment,misc]
+from src.gui.components.modal import Modal
 
 
 class OfficeMetadataLogic:
     """Core logic for office metadata operations."""
 
     @staticmethod
-    def extract_metadata(file_path: str) -> Dict[str, Any]:
+    def extract_metadata(file_path: str) -> dict[str, Any]:
         """Extract metadata from an office document."""
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"File not found: {file_path}")
@@ -119,7 +80,7 @@ class OfficeMetadataLogic:
             raise ValueError(f"Unsupported file type: {file_ext}")
 
     @staticmethod
-    def _extract_ooxml_metadata(file_path: str) -> Dict[str, Any]:
+    def _extract_ooxml_metadata(file_path: str) -> dict[str, Any]:
         """Extract metadata from OOXML files (docx, xlsx, pptx)."""
         metadata = {
             "file_info": OfficeMetadataLogic._get_file_info(file_path),
@@ -169,7 +130,7 @@ class OfficeMetadataLogic:
         return metadata
 
     @staticmethod
-    def _extract_ole_metadata(file_path: str) -> Dict[str, Any]:
+    def _extract_ole_metadata(file_path: str) -> dict[str, Any]:
         """Extract metadata from OLE files (doc, xls, ppt)."""
         metadata = {
             "file_info": OfficeMetadataLogic._get_file_info(file_path),
@@ -188,7 +149,7 @@ class OfficeMetadataLogic:
         return metadata
 
     @staticmethod
-    def _extract_pdf_metadata(file_path: str) -> Dict[str, Any]:
+    def _extract_pdf_metadata(file_path: str) -> dict[str, Any]:
         """Extract metadata from PDF files."""
         metadata = {
             "file_info": OfficeMetadataLogic._get_file_info(file_path),
@@ -207,7 +168,7 @@ class OfficeMetadataLogic:
         return metadata
 
     @staticmethod
-    def _get_file_info(file_path: str) -> Dict[str, Any]:
+    def _get_file_info(file_path: str) -> dict[str, Any]:
         """Get basic file information."""
         stat = os.stat(file_path)
         return {
@@ -217,23 +178,24 @@ class OfficeMetadataLogic:
             "size_formatted": (
                 OfficeMetadataLogic._format_file_size(stat.st_size)
             ),
-            "created": datetime.fromtimestamp(stat.st_ctime).isoformat(),
-            "modified": datetime.fromtimestamp(stat.st_mtime).isoformat(),
-            "accessed": datetime.fromtimestamp(stat.st_atime).isoformat(),
+            "created": datetime.fromtimestamp(stat.st_ctime).astimezone().isoformat(),
+            "modified": datetime.fromtimestamp(stat.st_mtime).astimezone().isoformat(),
+            "accessed": datetime.fromtimestamp(stat.st_atime).astimezone().isoformat(),
             "extension": os.path.splitext(file_path)[1].lower(),
         }
 
     @staticmethod
     def _format_file_size(size_bytes: int) -> str:
         """Format file size in human readable format."""
+        value = float(size_bytes)
         for unit in ["B", "KB", "MB", "GB"]:
-            if size_bytes < 1024:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024
-        return f"{size_bytes:.1f} TB"
+            if value < 1024:
+                return f"{value:.1f} {unit}"
+            value /= 1024
+        return f"{value:.1f} TB"
 
     @staticmethod
-    def _parse_core_properties(xml_data: bytes) -> Dict[str, str]:
+    def _parse_core_properties(xml_data: bytes) -> dict[str, str]:
         """Parse core properties XML."""
         try:
             root = ET.fromstring(xml_data)
@@ -275,7 +237,7 @@ class OfficeMetadataLogic:
             return {"error": f"Error parsing core properties: {exc}"}
 
     @staticmethod
-    def _parse_app_properties(xml_data: bytes) -> Dict[str, str]:
+    def _parse_app_properties(xml_data: bytes) -> dict[str, str]:
         """Parse application properties XML."""
         try:
             root = ET.fromstring(xml_data)
@@ -303,8 +265,16 @@ class OfficeMetadataLogic:
                 "SharedDoc",
             ]
 
+            # Real documents declare the extended-properties default namespace,
+            # so un-namespaced lookups alone never match.
+            ext_ns = (
+                "http://schemas.openxmlformats.org/officeDocument/2006/"
+                "extended-properties"
+            )
             for prop in app_props:
-                element = root.find(prop)
+                element = root.find(f"{{{ext_ns}}}{prop}")
+                if element is None:
+                    element = root.find(prop)
                 if element is not None:
                     properties[prop] = element.text or ""
 
@@ -314,14 +284,22 @@ class OfficeMetadataLogic:
             return {"error": f"Error parsing app properties: {exc}"}
 
     @staticmethod
-    def _parse_custom_properties(xml_data: bytes) -> Dict[str, str]:
+    def _parse_custom_properties(xml_data: bytes) -> dict[str, str]:
         """Parse custom properties XML."""
         try:
             root = ET.fromstring(xml_data)
             properties = {}
 
-            # Extract custom properties
-            for prop in root.findall(".//property"):
+            # Extract custom properties (real documents use the
+            # custom-properties default namespace)
+            custom_ns = (
+                "http://schemas.openxmlformats.org/officeDocument/2006/"
+                "custom-properties"
+            )
+            props = root.findall(f".//{{{custom_ns}}}property") or root.findall(
+                ".//property"
+            )
+            for prop in props:
                 name = prop.get("name")
                 value_elem = prop.find(".//*")
                 if name and value_elem is not None:
@@ -333,9 +311,9 @@ class OfficeMetadataLogic:
             return {"error": f"Error parsing custom properties: {exc}"}
 
     @staticmethod
-    def _analyze_security_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
+    def _analyze_security_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
         """Analyze metadata for potential security issues."""
-        security_info = {
+        security_info: dict[str, list[str]] = {
             "privacy_concerns": [],
             "sensitive_data": [],
             "recommendations": [],
@@ -353,7 +331,7 @@ class OfficeMetadataLogic:
 
     @staticmethod
     def _collect_privacy_concerns(
-        metadata: Dict[str, Any], security_info: Dict[str, Any]
+        metadata: dict[str, Any], security_info: dict[str, Any]
     ) -> None:
         core_props = metadata.get("core_properties", {})
         app_props = metadata.get("app_properties", {})
@@ -381,25 +359,25 @@ class OfficeMetadataLogic:
 
     @staticmethod
     def _append_privacy_concern(
-        security_info: Dict[str, Any], label: str, value: Any
+        security_info: dict[str, Any], label: str, value: Any
     ) -> None:
         if value:
             security_info["privacy_concerns"].append(f"{label}: {value}")
 
     @staticmethod
     def _collect_sensitive_custom_properties(
-        metadata: Dict[str, Any], security_info: Dict[str, Any]
+        metadata: dict[str, Any], security_info: dict[str, Any]
     ) -> None:
         custom_props = metadata.get("custom_properties", {})
         sensitive_keywords = ("password", "secret", "confidential", "private")
-        for key, _value in custom_props.items():
+        for key in custom_props:
             if any(keyword in key.lower() for keyword in sensitive_keywords):
                 security_info["sensitive_data"].append(
                     f"Custom property '{key}' may contain sensitive data"
                 )
 
     @staticmethod
-    def _add_security_recommendations(security_info: Dict[str, Any]) -> None:
+    def _add_security_recommendations(security_info: dict[str, Any]) -> None:
         if security_info["privacy_concerns"]:
             security_info["recommendations"].append(
                 "Consider removing or anonymizing personal information"
@@ -474,25 +452,25 @@ class OfficeMetadataGUI(StandardWindow):
         else:
             self._logger = logging.getLogger("OfficeMetadataGUI")
 
-        self.current_file = None
+        self.current_file: str | None = None
         self.current_metadata = {}
         self.metadata_worker = None
 
-        self.status_label = None
-        self.progress_bar = None
-        self.tab_widget = None
-        self.file_info_tab = None
-        self.file_info_table = None
-        self.core_props_tab = None
-        self.core_props_table = None
-        self.app_props_tab = None
-        self.app_props_table = None
-        self.custom_props_tab = None
-        self.custom_props_table = None
-        self.security_tab = None
-        self.security_text = None
-        self.raw_data_tab = None
-        self.raw_data_text = None
+        self.status_label: QLabel
+        self.progress_bar: LoadingIndicator
+        self.tab_widget: QTabWidget
+        self.file_info_tab: QWidget
+        self.file_info_table: QTableWidget
+        self.core_props_tab: QWidget
+        self.core_props_table: QTableWidget
+        self.app_props_tab: QWidget
+        self.app_props_table: QTableWidget
+        self.custom_props_tab: QWidget
+        self.custom_props_table: QTableWidget
+        self.security_tab: QWidget
+        self.security_text: QTextEdit
+        self.raw_data_tab: QWidget
+        self.raw_data_text: QTextEdit
 
         self.init_ui()
 
@@ -607,21 +585,21 @@ class OfficeMetadataGUI(StandardWindow):
         """Create the header section."""
         header_label = _ui_widget(QLabel, 'Legacy.sfedff1fa58d404d6', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
                 padding: 15px;
                 background: qlineargradient(
                     x1:0, y1:0, x2:1, y2:0,
-                    stop:0 {token('accentf')},
+                    stop:0 {token('accent')},
                     stop:1 {token('button_primary_hover')}
                 );
                 color: white;
                 border-radius: 8px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -629,15 +607,15 @@ class OfficeMetadataGUI(StandardWindow):
 
         description = _ui_widget(QLabel, 'Legacy.s84e8597cbbfe6efe', 'setText')
         description.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 color: {token('text_muted')};
                 padding: 5px 15px;
                 background-color: {token('dialog_background')};
                 border-radius: 4px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(description, "font.body")
@@ -720,22 +698,22 @@ class OfficeMetadataGUI(StandardWindow):
         self.tab_widget = QTabWidget()
         _ui_bind(self.tab_widget, 'setAccessibleName', 'Legacy.s841b0a5c37417183')
         self.tab_widget.setStyleSheet(
-            """
-            QTabWidget::pane {
+            f"""
+            QTabWidget::pane {{
                 border: 2px solid {token('text_disabled')};
                 border-radius: 6px;
-            }
-            QTabBar::tab {
+            }}
+            QTabBar::tab {{
                 background: {token('background')};
                 padding: 8px 16px;
                 margin-right: 2px;
                 border-top-left-radius: 4px;
                 border-top-right-radius: 4px;
-            }
-            QTabBar::tab:selected {
+            }}
+            QTabBar::tab:selected {{
                 background: {token('accent')};
                 color: white;
-            }
+            }}
         """
         )
 
@@ -770,7 +748,9 @@ class OfficeMetadataGUI(StandardWindow):
         _ui_bind(self.file_info_table, 'setAccessibleName', 'Legacy.s6493ab9ba8b1b3f2')
         self.file_info_table.setColumnCount(2)
         self.file_info_table.setHorizontalHeaderLabels(["Property", "Value"])
-        self.file_info_table.horizontalHeader().setStretchLastSection(True)
+        header = self.file_info_table.horizontalHeader()
+        assert header is not None
+        header.setStretchLastSection(True)
         layout.addWidget(self.file_info_table)
 
     def create_core_properties_tab(self):
@@ -784,7 +764,9 @@ class OfficeMetadataGUI(StandardWindow):
         _ui_bind(self.core_props_table, 'setAccessibleName', 'Legacy.s4c3db75292d82a8b')
         self.core_props_table.setColumnCount(2)
         self.core_props_table.setHorizontalHeaderLabels(["Property", "Value"])
-        self.core_props_table.horizontalHeader().setStretchLastSection(True)
+        header = self.core_props_table.horizontalHeader()
+        assert header is not None
+        header.setStretchLastSection(True)
         self.core_props_table.itemDoubleClicked.connect(
             self.edit_metadata_item
         )
@@ -801,7 +783,9 @@ class OfficeMetadataGUI(StandardWindow):
         _ui_bind(self.app_props_table, 'setAccessibleName', 'Legacy.s6f93be5569d32d31')
         self.app_props_table.setColumnCount(2)
         self.app_props_table.setHorizontalHeaderLabels(["Property", "Value"])
-        self.app_props_table.horizontalHeader().setStretchLastSection(True)
+        header = self.app_props_table.horizontalHeader()
+        assert header is not None
+        header.setStretchLastSection(True)
         layout.addWidget(self.app_props_table)
 
     def create_custom_properties_tab(self):
@@ -832,7 +816,9 @@ class OfficeMetadataGUI(StandardWindow):
         self.custom_props_table.setHorizontalHeaderLabels(
             ["Property", "Value"]
         )
-        self.custom_props_table.horizontalHeader().setStretchLastSection(True)
+        header = self.custom_props_table.horizontalHeader()
+        assert header is not None
+        header.setStretchLastSection(True)
         self.custom_props_table.itemDoubleClicked.connect(
             self.edit_metadata_item
         )
@@ -938,7 +924,7 @@ class OfficeMetadataGUI(StandardWindow):
         self.raw_data_text.setText(json.dumps(metadata, indent=2, default=str))
 
         # Update status
-        filename = os.path.basename(self.current_file)
+        filename = os.path.basename(self.current_file or "")
         self.status_label.setText(f"Loaded metadata from: {filename}")
 
     def populate_table(self, table, data):
@@ -954,7 +940,7 @@ class OfficeMetadataGUI(StandardWindow):
             value_item = QTableWidgetItem(str(value))
 
             # Make key column read-only
-            key_item.setFlags(key_item.flags() & ~Qt.ItemIsEditable)
+            key_item.setFlags(key_item.flags() & ~Qt.ItemFlags(Qt.ItemFlag.ItemIsEditable))
 
             table.setItem(row, 0, key_item)
             table.setItem(row, 1, value_item)
@@ -1013,182 +999,105 @@ class OfficeMetadataGUI(StandardWindow):
 
     def handle_error(self, error_message):
         """Handle worker errors."""
-        if Modal:
-            Modal(
-                "Error",
-                f"Error processing file:\n{error_message}",
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            QMessageBox.critical(
-                self, "Error", f"Error processing file:\n{error_message}"
-            )
+        Modal(
+            "Error",
+            f"Error processing file:\n{error_message}",
+            ["OK"],
+            self,
+        ).exec_()
         self.status_label.setText("Error - Failed to process file")
 
     def edit_metadata_item(self, item):
         """Handle editing of metadata items."""
         if item.column() == 1:  # Only allow editing of value column
-            if Modal:
-                Modal(
-                    "Edit Metadata",
-                    "Metadata editing will be available in a future "
-                    "version.\n\nThis will allow you to modify metadata "
-                    "values and save changes back to the document.",
-                    ["OK"],
-                    self,
-                ).exec_()
-            else:
-                QMessageBox.information(
-                    self,
-                    "Edit Metadata",
-                    "Metadata editing will be available in a future "
-                    "version.\n\nThis will allow you to modify metadata "
-                    "values and save changes back to the document.",
-                )
+            Modal(
+                "Edit Metadata",
+                "Metadata editing will be available in a future "
+                "version.\n\nThis will allow you to modify metadata "
+                "values and save changes back to the document.",
+                ["OK"],
+                self,
+            ).exec_()
 
     def add_custom_property(self):
         """Add a new custom property."""
-        if Modal:
-            Modal(
-                "Add Custom Property",
-                "Custom property addition will be available in a future "
-                "version.",
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            QMessageBox.information(
-                self,
-                "Add Custom Property",
-                "Custom property addition will be available in a future "
-                "version.",
-            )
+        Modal(
+            "Add Custom Property",
+            "Custom property addition will be available in a future "
+            "version.",
+            ["OK"],
+            self,
+        ).exec_()
 
     def remove_custom_property(self):
         """Remove selected custom property."""
-        if Modal:
-            Modal(
-                "Remove Custom Property",
-                "Custom property removal will be available in a future "
-                "version.",
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            QMessageBox.information(
-                self,
-                "Remove Custom Property",
-                "Custom property removal will be available in a future "
-                "version.",
-            )
+        Modal(
+            "Remove Custom Property",
+            "Custom property removal will be available in a future "
+            "version.",
+            ["OK"],
+            self,
+        ).exec_()
 
     def batch_process(self):
         """Process multiple files in batch."""
-        if Modal:
-            Modal(
-                "Batch Processing",
-                "Batch processing will be available in a future version.\n\n"
-                "This will allow you to:\n"
-                "• Process multiple files simultaneously\n"
-                "• Apply metadata templates\n"
-                "• Generate batch reports\n"
-                "• Clean metadata from multiple files",
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            QMessageBox.information(
-                self,
-                "Batch Processing",
-                "Batch processing will be available in a future version.\n\n"
-                "This will allow you to:\n"
-                "• Process multiple files simultaneously\n"
-                "• Apply metadata templates\n"
-                "• Generate batch reports\n"
-                "• Clean metadata from multiple files",
-            )
+        Modal(
+            "Batch Processing",
+            "Batch processing will be available in a future version.\n\n"
+            "This will allow you to:\n"
+            "• Process multiple files simultaneously\n"
+            "• Apply metadata templates\n"
+            "• Generate batch reports\n"
+            "• Clean metadata from multiple files",
+            ["OK"],
+            self,
+        ).exec_()
 
     def security_scan(self):
         """Perform detailed security scan."""
         if not self.current_metadata:
-            if Modal:
-                Modal(
-                    "Warning",
-                    "No file is currently loaded.",
-                    ["OK"],
-                    self,
-                ).exec_()
-            else:
-                QMessageBox.warning(
-                    self,
-                    "Warning",
-                    "No file is currently loaded.",
-                )
+            Modal(
+                "Warning",
+                "No file is currently loaded.",
+                ["OK"],
+                self,
+            ).exec_()
             return
 
         # Switch to security analysis tab
         self.tab_widget.setCurrentWidget(self.security_tab)
 
-        if Modal:
-            Modal(
-                "Security Scan",
-                "Enhanced security scanning features will be available "
-                "in a future version, including:\n\n"
-                "• Deep metadata analysis\n"
-                "• Hidden content detection\n"
-                "• Privacy risk assessment\n"
-                "• Automated cleaning recommendations",
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            QMessageBox.information(
-                self,
-                "Security Scan",
-                "Enhanced security scanning features will be available "
-                "in a future version, including:\n\n"
-                "• Deep metadata analysis\n"
-                "• Hidden content detection\n"
-                "• Privacy risk assessment\n"
-                "• Automated cleaning recommendations",
-            )
+        Modal(
+            "Security Scan",
+            "Enhanced security scanning features will be available "
+            "in a future version, including:\n\n"
+            "• Deep metadata analysis\n"
+            "• Hidden content detection\n"
+            "• Privacy risk assessment\n"
+            "• Automated cleaning recommendations",
+            ["OK"],
+            self,
+        ).exec_()
 
     def save_metadata(self):
         """Save metadata changes back to file."""
         if not self.current_file:
-            if Modal:
-                Modal(
-                    "Warning",
-                    "No file is currently open.",
-                    ["OK"],
-                    self,
-                ).exec_()
-            else:
-                QMessageBox.warning(
-                    self,
-                    "Warning",
-                    "No file is currently open.",
-                )
-            return
-
-        if Modal:
             Modal(
-                "Save Metadata",
-                "Metadata saving functionality will be implemented "
-                "in a future version.\n\nThis will allow you to "
-                "save edited metadata back to the original document.",
+                "Warning",
+                "No file is currently open.",
                 ["OK"],
                 self,
             ).exec_()
-        else:
-            QMessageBox.information(
-                self,
-                "Save Metadata",
-                "Metadata saving functionality will be implemented "
-                "in a future version.\n\nThis will allow you to "
-                "save edited metadata back to the original document.",
-            )
+            return
+
+        Modal(
+            "Save Metadata",
+            "Metadata saving functionality will be implemented "
+            "in a future version.\n\nThis will allow you to "
+            "save edited metadata back to the original document.",
+            ["OK"],
+            self,
+        ).exec_()
 
     def export_metadata(self):
         """Export metadata to external file."""
@@ -1200,7 +1109,7 @@ class OfficeMetadataGUI(StandardWindow):
             self,
             "Export Metadata",
             (
-                f"{os.path.splitext(os.path.basename(self.current_file))[0]}"
+                f"{os.path.splitext(os.path.basename(self.current_file or ""))[0]}"
                 "_metadata.json"
             ),
             (
@@ -1220,10 +1129,7 @@ class OfficeMetadataGUI(StandardWindow):
 
     def _show_export_warning(self, message: str) -> None:
         """Show an alert when export cannot proceed."""
-        if Modal:
-            Modal("Warning", message, ["OK"], self).exec_()
-        else:
-            QMessageBox.warning(self, "Warning", message)
+        Modal("Warning", message, ["OK"], self).exec_()
 
     def _write_metadata_export(self, filename: str, file_type: str) -> None:
         """Persist metadata using the user's chosen file type."""
@@ -1250,35 +1156,21 @@ class OfficeMetadataGUI(StandardWindow):
 
     def _show_export_success(self, filename: str) -> None:
         """Notify the user that the export completed."""
-        if Modal:
-            Modal(
-                "Export Successful",
-                f"Metadata exported to:\n{filename}",
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            QMessageBox.information(
-                self,
-                "Export Successful",
-                f"Metadata exported to:\n{filename}",
-            )
+        Modal(
+            "Export Successful",
+            f"Metadata exported to:\n{filename}",
+            ["OK"],
+            self,
+        ).exec_()
 
     def _show_export_error(self, error_message: str) -> None:
         """Notify the user that the export failed."""
-        if Modal:
-            Modal(
-                "Export Error",
-                f"Error exporting metadata:\n{error_message}",
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            QMessageBox.critical(
-                self,
-                "Export Error",
-                f"Error exporting metadata:\n{error_message}",
-            )
+        Modal(
+            "Export Error",
+            f"Error exporting metadata:\n{error_message}",
+            ["OK"],
+            self,
+        ).exec_()
 
     @staticmethod
     def _build_help_text() -> str:
@@ -1360,21 +1252,12 @@ class OfficeMetadataGUI(StandardWindow):
     def show_help(self):
         """Show comprehensive help for Office Metadata Tools."""
         help_text = self._build_help_text()
-        if Modal:
-            Modal(
-                "Office Metadata Tools - Help",
-                help_text,
-                ["OK"],
-                self,
-            ).exec_()
-        else:
-            msg_box = QMessageBox()
-            _ui_bind(msg_box, 'setWindowTitle', 'Legacy.s1ef07ffc40d8ee16')
-            msg_box.setTextFormat(Qt.RichText)
-            msg_box.setText(help_text)
-            msg_box.setStandardButtons(QMessageBox.Ok)
-            msg_box.resize(800, 600)
-            msg_box.exec_()
+        Modal(
+            "Office Metadata Tools - Help",
+            help_text,
+            ["OK"],
+            self,
+        ).exec_()
 
 
 def main():

@@ -121,7 +121,7 @@ except ImportError:
 Duplicate Finder started successfully!
 Window size: PyQt5.QtCore.QSize(800, 600)
 Has menu bar: True
-Window title: Duplicate Finder - Richard's File Utilities
+Window title: Duplicate Finder - Core-inator
 ```
 
 ## Files Modified

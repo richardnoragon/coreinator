@@ -304,7 +304,7 @@ class TestNetworkTransferProtocols:
     - test_sftp_transfer_workflow()              # SFTP protocol
     - test_scp_transfer_workflow()               # SCP protocol
     - test_http_transfer_workflow()              # HTTP protocol
-    - test_custom_protocol_workflow()            # RFU protocol
+    - test_custom_protocol_workflow()            # Core-inator protocol
 
 class TestNetworkTransferConfiguration:
     - test_settings_synchronization_workflow()   # Config sync
@@ -483,7 +483,7 @@ class NetworkToolsSignalTracker:
 
 - File transfer operations (single, batch, large files, directories)
 - Security workflows (encryption, authentication, path validation)
-- Protocol implementations (FTP, SFTP, SCP, HTTP, custom RFU protocol)
+- Protocol implementations (FTP, SFTP, SCP, HTTP, custom Core-inator protocol)
 - Configuration management (settings sync, collections, history)
 - Error recovery (network failures, corruption, permissions, timeouts)
 - Performance validation (large files, resume capability, progress tracking)
@@ -725,7 +725,7 @@ This comprehensive Network Tools E2E testing implementation plan provides a road
 **Expected Outcomes:**
 
 - Network Tools E2E coverage: 0% → 95%
-- Overall RFU system E2E coverage maintained at 95%
+- Overall Core-inator system E2E coverage maintained at 95%
 - Enhanced network operation reliability and performance
 - Comprehensive validation of network security measures
 - Sustainable maintenance framework for ongoing quality assurance

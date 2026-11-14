@@ -7,7 +7,7 @@ from typing import Dict, Any, Optional, List
 from pathlib import Path
 
 from ...core.platform_detector import SupportedPlatform
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class SmartAnalyzer:
@@ -19,7 +19,7 @@ class SmartAnalyzer:
             "RFU.DiagnosticsMonitoring.SmartAnalyzer"
         )
         self.platform = None
-        self.smartctl_path = None
+        self.smartctl_path: Optional[str] = None
         self.initialized = False
 
         # SMART attribute mappings
@@ -275,6 +275,8 @@ class SmartAnalyzer:
         Returns:
             Device path or None if not found
         """
+        if self.smartctl_path is None:
+            return None
         try:
             # Use smartctl --scan to find devices
             result = subprocess.run(
@@ -292,7 +294,7 @@ class SmartAnalyzer:
                 if device in line or device.replace("/", "") in line:
                     parts = line.split()
                     if parts:
-                        return parts[0]
+                        return str(parts[0])
 
             return None
 
@@ -309,6 +311,8 @@ class SmartAnalyzer:
         Returns:
             Parsed JSON data or None
         """
+        if self.smartctl_path is None:
+            return None
         try:
             result = subprocess.run(
                 [self.smartctl_path, "-a", "-j", device_path],
@@ -318,7 +322,8 @@ class SmartAnalyzer:
             )
 
             if result.stdout:
-                return json.loads(result.stdout)
+                smart_json = json.loads(result.stdout)
+                return smart_json if isinstance(smart_json, dict) else None
 
             return None
 
@@ -341,6 +346,8 @@ class SmartAnalyzer:
         Returns:
             Parsed SMART data or None
         """
+        if self.smartctl_path is None:
+            return None
         try:
             result = subprocess.run(
                 [self.smartctl_path, "-a", device_path],
@@ -375,7 +382,7 @@ class SmartAnalyzer:
             Parsed SMART data
         """
         try:
-            parsed_data = {
+            parsed_data: Dict[str, Any] = {
                 "overall_health": "unknown",
                 "temperature": None,
                 "power_on_hours": None,
@@ -440,7 +447,7 @@ class SmartAnalyzer:
             Parsed SMART data
         """
         try:
-            parsed_data = {
+            parsed_data: Dict[str, Any] = {
                 "overall_health": "unknown",
                 "temperature": None,
                 "power_on_hours": None,

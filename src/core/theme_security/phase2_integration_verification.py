@@ -6,20 +6,17 @@ components with the Phase 1 migration system and validates all security
 features work together correctly.
 """
 
-import os
-import sys
 import json
-import tempfile
+import logging
+import os
 import shutil
 import sqlite3
-import logging
-from pathlib import Path
-from datetime import datetime
+import sys
+import tempfile
+from typing import Any
 
-# Setup logging
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
-)
+from src.core.clock import local_now
+
 logger = logging.getLogger(__name__)
 
 
@@ -28,13 +25,13 @@ class Phase2IntegrationVerifier:
 
     def __init__(self):
         """Initialize the integration verifier."""
-        self.test_dir = None
-        self.results = {
+        self.test_dir: str | None = None
+        self.results: dict[str, Any] = {
             "total_tests": 0,
             "passed_tests": 0,
             "failed_tests": 0,
             "test_results": [],
-            "start_time": datetime.now(),
+            "start_time": local_now(),
             "end_time": None,
         }
 
@@ -113,9 +110,15 @@ class Phase2IntegrationVerifier:
                 "success": success,
                 "message": message,
                 "details": details,
-                "timestamp": datetime.now(),
+                "timestamp": local_now(),
             }
         )
+
+    def _path(self, *parts: str) -> str:
+        """Join *parts* onto the test directory (requires setup)."""
+        if self.test_dir is None:
+            raise RuntimeError("Test environment has not been set up")
+        return self._path(*parts)
 
     def setup_test_environment(self):
         """Set up test environment."""
@@ -123,10 +126,10 @@ class Phase2IntegrationVerifier:
             self.test_dir = tempfile.mkdtemp(prefix="phase2_integration_test_")
 
             # Create directory structure
-            os.makedirs(os.path.join(self.test_dir, "config"), exist_ok=True)
-            os.makedirs(os.path.join(self.test_dir, "data"), exist_ok=True)
-            os.makedirs(os.path.join(self.test_dir, "backups"), exist_ok=True)
-            os.makedirs(os.path.join(self.test_dir, "themes"), exist_ok=True)
+            os.makedirs(self._path("config"), exist_ok=True)
+            os.makedirs(self._path("data"), exist_ok=True)
+            os.makedirs(self._path("backups"), exist_ok=True)
+            os.makedirs(self._path("themes"), exist_ok=True)
 
             self._log_test(
                 "Test Environment Setup",
@@ -136,6 +139,7 @@ class Phase2IntegrationVerifier:
             return True
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Test Environment Setup", False, str(e))
             return False
 
@@ -151,6 +155,7 @@ class Phase2IntegrationVerifier:
             return True
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Test Environment Cleanup", False, str(e))
             return False
 
@@ -180,7 +185,7 @@ class Phase2IntegrationVerifier:
         logger.info("Testing database migration...")
 
         try:
-            db_path = os.path.join(self.test_dir, "data", "test_migration.db")
+            db_path = self._path("data", "test_migration.db")
 
             # Create a simple database connection to test
             conn = sqlite3.connect(db_path)
@@ -222,6 +227,7 @@ class Phase2IntegrationVerifier:
                 )
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Database Migration Test", False, str(e))
 
     def test_configuration_system(self):
@@ -241,10 +247,9 @@ class Phase2IntegrationVerifier:
             return
 
         try:
-            config_file = os.path.join(
-                self.test_dir, "config", "security.json"
+            config_file = self._path("config", "security.json"
             )
-            db_path = os.path.join(self.test_dir, "data", "security.db")
+            db_path = self._path("data", "security.db")
 
             # Initialize configuration
             config = ThemeSecurityConfig(config_file, db_path)
@@ -284,6 +289,7 @@ class Phase2IntegrationVerifier:
                 )
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Configuration System Test", False, str(e))
 
     def test_encryption_system(self):
@@ -342,6 +348,7 @@ class Phase2IntegrationVerifier:
                 )
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Encryption System Test", False, str(e))
 
     def test_validation_system(self):
@@ -364,7 +371,7 @@ class Phase2IntegrationVerifier:
             validator = ThemeIntegrityValidator()
 
             # Test valid theme
-            valid_theme = {
+            valid_theme: dict[str, Any] = {
                 "name": "test_theme",
                 "version": "1.0",
                 "colors": {"primary": "#FF0000"},
@@ -402,6 +409,7 @@ class Phase2IntegrationVerifier:
                 self._log_test("Theme Validation", False, "Validation failed")
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Validation System Test", False, str(e))
 
     def test_backup_system(self):
@@ -419,8 +427,8 @@ class Phase2IntegrationVerifier:
             return
 
         try:
-            backup_dir = os.path.join(self.test_dir, "backups")
-            db_path = os.path.join(self.test_dir, "data", "backup.db")
+            backup_dir = self._path("backups")
+            db_path = self._path("data", "backup.db")
 
             # Create test database for backup manager
             conn = sqlite3.connect(db_path)
@@ -442,8 +450,7 @@ class Phase2IntegrationVerifier:
             backup_manager = ThemeBackupManager(backup_dir, db_path)
 
             # Create test theme file
-            theme_file = os.path.join(
-                self.test_dir, "themes", "test_theme.json"
+            theme_file = self._path("themes", "test_theme.json"
             )
             test_theme = {"name": "test_theme", "data": "test_data"}
 
@@ -479,6 +486,7 @@ class Phase2IntegrationVerifier:
                 )
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Backup System Test", False, str(e))
 
     def test_security_manager_integration(self):
@@ -517,8 +525,7 @@ class Phase2IntegrationVerifier:
                     "data": "test_data",
                 }
 
-                theme_file = os.path.join(
-                    self.test_dir, "themes", "secure_theme.json"
+                theme_file = self._path("themes", "secure_theme.json"
                 )
 
                 # Mock keyring operations for testing
@@ -568,6 +575,7 @@ class Phase2IntegrationVerifier:
                 )
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Security Manager Integration", False, str(e))
 
     def test_complete_workflow(self):
@@ -598,10 +606,9 @@ class Phase2IntegrationVerifier:
 
         try:
             # Initialize all components
-            config_file = os.path.join(
-                self.test_dir, "config", "workflow.json"
+            config_file = self._path("config", "workflow.json"
             )
-            db_path = os.path.join(self.test_dir, "data", "workflow.db")
+            db_path = self._path("data", "workflow.db")
 
             # Create minimal database schema
             conn = sqlite3.connect(db_path)
@@ -647,9 +654,9 @@ class Phase2IntegrationVerifier:
             ]
 
             config = ThemeSecurityConfig(config_file, db_path)
-            manager = ThemeSecurityManager()
+            ThemeSecurityManager()
             backup_mgr = ThemeBackupManager(
-                os.path.join(self.test_dir, "backups"), db_path
+                self._path("backups"), db_path
             )
             validator = ThemeIntegrityValidator()
 
@@ -670,8 +677,7 @@ class Phase2IntegrationVerifier:
                 )
 
                 # 2. Create backup
-                theme_file = os.path.join(
-                    self.test_dir, "themes", "workflow.json"
+                theme_file = self._path("themes", "workflow.json"
                 )
                 with open(theme_file, "w") as f:
                     json.dump(workflow_theme, f)
@@ -711,11 +717,12 @@ class Phase2IntegrationVerifier:
                 )
 
         except Exception as e:
+            logger.debug("Verification step failed", exc_info=True)
             self._log_test("Complete Workflow Test", False, str(e))
 
     def generate_report(self):
         """Generate comprehensive test report."""
-        self.results["end_time"] = datetime.now()
+        self.results["end_time"] = local_now()
         duration = self.results["end_time"] - self.results["start_time"]
 
         logger.info("\n" + "=" * 60)
@@ -772,8 +779,7 @@ class Phase2IntegrationVerifier:
 
         # Save report to file
         if self.test_dir:
-            report_file = os.path.join(
-                self.test_dir, "integration_report.json"
+            report_file = self._path("integration_report.json"
             )
             try:
                 with open(report_file, "w") as f:
@@ -792,8 +798,8 @@ class Phase2IntegrationVerifier:
                     json.dump(json_results, f, indent=2)
 
                 logger.info(f"\nReport saved to: {report_file}")
-            except Exception as e:
-                logger.error(f"Failed to save report: {e}")
+            except Exception:
+                logger.exception('Failed to save report')
 
         return self.results
 
@@ -828,7 +834,10 @@ class Phase2IntegrationVerifier:
 
 def main():
     """Main verification function."""
-    print("RFU Hub Phase 2 - Integration Verification")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+    )
+    print("coreinator Hub Phase 2 - Integration Verification")
     print("=" * 50)
 
     verifier = Phase2IntegrationVerifier()

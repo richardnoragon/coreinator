@@ -59,7 +59,7 @@
 #### **Configuration Management Tests**
 ```
 🔍 Settings Storage: ✅ PASS
-   - String settings: "Richard's File Utilities" ✓
+   - String settings: "Core-inator" ✓
    - Integer settings: 1000 (type: int) ✓  
    - Boolean settings: True (type: bool) ✓
    - JSON settings: ['pdf', 'txt', 'docx'] (type: list) ✓
@@ -301,7 +301,7 @@ The SQLite integration has been **successfully implemented and validated**. All 
 - Log viewer interfaces
 - Additional tool integrations
 
-**The SQLite integration successfully transforms Richard's File Utilities from a stateless application to a modern, data-driven productivity suite with persistent settings, comprehensive analytics, and robust logging capabilities.**
+**The SQLite integration successfully transforms Core-inator from a stateless application to a modern, data-driven productivity suite with persistent settings, comprehensive analytics, and robust logging capabilities.**
 
 ---
 

@@ -35,7 +35,7 @@ except ImportError:
     IOKIT_AVAILABLE = False
 
 from ....core.monitor_base import MonitorBase
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class MacOSDiskMonitor(MonitorBase):

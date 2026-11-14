@@ -36,6 +36,8 @@ PyMuPDF==1.25.4                           # PDFmanipulation
 PyPDF2==3.0.1                             # PDFprocessing
 PyPDF4==1.27.0                            # EnhancedPDFsupport
 pikepdf==9.5.2                            # AdvancedPDFoperations
+pdfplumber==0.11.6                        # PDF text/table extraction; compatible with Pillow 11.1.0
+pdfminer.six==20250327                    # Matching pdfplumber text engine
 py7zr==1.0.0                              # 7-Zipformat
 pyzstd==0.16.2                            # Zstandardcompression
 multivolumefile==0.2.3                    # Multi-volumearchives
@@ -83,3 +85,12 @@ python-magic-bin==0.4.14; sys_platform=="win32"  # Windowsfiletypedetection
 pyobjc-framework-Cocoa==10.3.1; sys_platform=="darwin"  # macOSintegration
 
 schedule==1.2.2                          # Software maintenance scheduler
+
+# HTML-to-PDF Chromium renderer (browser binaries installed separately)
+playwright==1.65.1
+
+# OCR adapter; uses the installed Tesseract executable
+pytesseract==0.3.13
+
+# PDF-to-Word conversion
+pdf2docx==0.5.8

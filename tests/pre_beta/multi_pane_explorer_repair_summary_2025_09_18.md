@@ -50,7 +50,7 @@ The `multi_pane_explorer.py` file has been **successfully repaired and refactore
 All original functionality has been preserved:
 - Multi-pane layout management (1-4 panes)
 - File explorer operations
-- Tool integration (30+ RFU tools)
+- Tool integration (30+ Core-inator tools)
 - UI components (toolbars, status bars, docks)
 - Configuration management
 - Cross-pane operations
@@ -95,7 +95,7 @@ The repair maintained all structural patterns from the original implementation:
 - **Backward compatibility**: 100% maintained
 - **Dependency compatibility**: All import fallbacks preserved
 - **PyQt5 integration**: Fully functional with graceful fallbacks
-- **RFU tool integration**: All tool launch methods preserved and enhanced
+- **Core-inator tool integration**: All tool launch methods preserved and enhanced
 
 ## Future Maintenance Benefits
 

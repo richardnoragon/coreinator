@@ -362,12 +362,14 @@ class TestBrowserDetector:
             'chrome': ['chrome.exe', 'google-chrome'],
             'firefox': ['firefox.exe', 'firefox']
         }
-        mock_is_running.side_effect = [True, False, False, True]
-        
+        # any() short-circuits: chrome matches on its first executable,
+        # firefox on its second.
+        mock_is_running.side_effect = [True, False, True]
+
         result = self.detector.get_running_browsers()
-        
+
         assert result == ['chrome', 'firefox']
-        assert mock_is_running.call_count == 4
+        assert mock_is_running.call_count == 3
     
     @patch.object(BrowserDetector, 'get_running_browsers')
     def test_is_browser_running_true(self, mock_get_running):

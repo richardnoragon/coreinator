@@ -1,14 +1,14 @@
-from PyQt5 import QtWidgets
-
-from PyQt5.QtWidgets import QMainWindow, QApplication, QFileDialog, QMessageBox
-from PyQt5.QtGui import QImage, QPixmap
-from PyQt5.QtCore import Qt
-from PyQt5 import uic
-import sys
-import fitz  # PyMuPDF
 import os
-from config_manager import ConfigManager
-from log_config import setup_logger
+import sys
+
+import fitz  # PyMuPDF
+from PyQt5 import QtWidgets, uic
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QImage, QPixmap
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
+
+from src.config.config_manager import ConfigManager
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
@@ -17,7 +17,7 @@ logger = setup_logger(__name__)
 class PDFViewer(QMainWindow):
     def __init__(self):
         try:
-            super(PDFViewer, self).__init__()
+            super().__init__()
             self.config = ConfigManager()
 
             # Load UI
@@ -44,12 +44,20 @@ class PDFViewer(QMainWindow):
             logger.info("PDF viewer initialized")
             self.show()
         except Exception as e:
-            logger.error("Failed to initialize viewer: %s", str(e))
+            logger.exception('Failed to initialize viewer')
             QMessageBox.critical(
-                self, "Error", f"Failed to initialize viewer: {str(e)}"
+                self, "Error", f"Failed to initialize viewer: {e!s}"
             )
             self.close()
 
+
+    def _status_bar(self) -> QtWidgets.QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QtWidgets.QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def load_settings(self):
         """Load settings from configuration"""
         try:
@@ -62,13 +70,13 @@ class PDFViewer(QMainWindow):
             )
 
             # Load viewer specific settings
-            viewer_config = self.config.get_module_config("viewer")
+            viewer_config = self.config.get_section("viewer")
             self.zoom_factor = viewer_config.get("zoom_factor", 1.0)
             self.default_page = viewer_config.get("default_page", 1)
         except Exception as e:
-            logger.warning("Error loading settings: %s", str(e))
+            logger.warning("Error loading settings: %s", str(e), exc_info=True)
             QMessageBox.warning(
-                self, "Warning", f"Error loading settings: {str(e)}"
+                self, "Warning", f"Error loading settings: {e!s}"
             )
             # Use defaults
             self.last_directory = os.path.expanduser("~")
@@ -82,9 +90,9 @@ class PDFViewer(QMainWindow):
                 "general", "last_opened_dir", self.last_directory
             )
         except Exception as e:
-            logger.warning("Error saving settings: %s", str(e))
+            logger.warning("Error saving settings: %s", str(e), exc_info=True)
             QMessageBox.warning(
-                self, "Warning", f"Error saving settings: {str(e)}"
+                self, "Warning", f"Error saving settings: {e!s}"
             )
 
     def open_file(self):
@@ -114,7 +122,7 @@ class PDFViewer(QMainWindow):
                         self.show_page()
                         self.previousButton.setEnabled(True)
                         self.nextButton.setEnabled(True)
-                        self.statusBar().showMessage(
+                        self._status_bar().showMessage(
                             f"Loaded {os.path.basename(file_name)}", 3000
                         )
                         logger.info("PDF file loaded successfully")
@@ -123,7 +131,7 @@ class PDFViewer(QMainWindow):
                         QMessageBox.warning(
                             self, "Warning", "The PDF file is empty"
                         )
-                        self.statusBar().showMessage("Empty PDF file", 3000)
+                        self._status_bar().showMessage("Empty PDF file", 3000)
 
                 except fitz.FileDataError:
                     logger.error("Invalid or corrupted PDF file")
@@ -131,15 +139,15 @@ class PDFViewer(QMainWindow):
                         self, "Error", "Invalid or corrupted PDF file"
                     )
                 except Exception as e:
-                    logger.error("Could not open PDF file: %s", str(e))
+                    logger.exception('Could not open PDF file')
                     QMessageBox.critical(
-                        self, "Error", f"Could not open PDF file: {str(e)}"
+                        self, "Error", f"Could not open PDF file: {e!s}"
                     )
 
         except Exception as e:
-            logger.error("Error in file open operation: %s", str(e))
+            logger.exception('Error in file open operation')
             QMessageBox.critical(
-                self, "Error", f"Error in file open operation: {str(e)}"
+                self, "Error", f"Error in file open operation: {e!s}"
             )
 
     def show_page(self):
@@ -167,7 +175,7 @@ class PDFViewer(QMainWindow):
                     self.pdfView.scene().addPixmap(pixmap)
                     self.pdfView.fitInView(
                         self.pdfView.scene().itemsBoundingRect(),
-                        Qt.KeepAspectRatio,
+                        Qt.AspectRatioMode.KeepAspectRatio,
                     )
 
                     # Update page label
@@ -180,18 +188,18 @@ class PDFViewer(QMainWindow):
                     logger.warning(
                         "Error rendering page %d: %s",
                         self.current_page + 1,
-                        str(e),
+                        str(e), exc_info=True,
                     )
                     QMessageBox.warning(
                         self,
                         "Warning",
-                        f"Error rendering page {self.current_page + 1}: {str(e)}",
+                        f"Error rendering page {self.current_page + 1}: {e!s}",
                     )
 
         except Exception as e:
-            logger.error("Error displaying page: %s", str(e))
+            logger.exception('Error displaying page')
             QMessageBox.critical(
-                self, "Error", f"Error displaying page: {str(e)}"
+                self, "Error", f"Error displaying page: {e!s}"
             )
 
     def previous_page(self):
@@ -203,9 +211,9 @@ class PDFViewer(QMainWindow):
             self.nextButton.setEnabled(True)
             logger.debug("Moving to previous page: %d", self.current_page + 1)
         except Exception as e:
-            logger.error("Error navigating to previous page: %s", str(e))
+            logger.exception('Error navigating to previous page')
             QMessageBox.critical(
-                self, "Error", f"Error navigating to previous page: {str(e)}"
+                self, "Error", f"Error navigating to previous page: {e!s}"
             )
 
     def next_page(self):
@@ -219,9 +227,9 @@ class PDFViewer(QMainWindow):
             self.previousButton.setEnabled(True)
             logger.debug("Moving to next page: %d", self.current_page + 1)
         except Exception as e:
-            logger.error("Error navigating to next page: %s", str(e))
+            logger.exception('Error navigating to next page')
             QMessageBox.critical(
-                self, "Error", f"Error navigating to next page: {str(e)}"
+                self, "Error", f"Error navigating to next page: {e!s}"
             )
 
     def closeEvent(self, event):
@@ -232,20 +240,20 @@ class PDFViewer(QMainWindow):
             event.accept()
             logger.info("PDF viewer closed")
         except Exception as e:
-            logger.warning("Error cleaning up resources: %s", str(e))
+            logger.warning("Error cleaning up resources: %s", str(e), exc_info=True)
             event.accept()
 
 
 def main():
     try:
         app = QApplication(sys.argv)
-        window = PDFViewer()
+        _window = PDFViewer()  # keep a reference so the window is not garbage-collected
         logger.info("Application started")
         sys.exit(app.exec_())
     except Exception as e:
-        logger.critical("Application failed to start: %s", str(e))
+        logger.critical("Application failed to start: %s", str(e), exc_info=True)
         QMessageBox.critical(
-            None, "Fatal Error", f"Application failed to start: {str(e)}"
+            None, "Fatal Error", f"Application failed to start: {e!s}"
         )
         sys.exit(1)
 

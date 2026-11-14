@@ -1,18 +1,18 @@
-# RFU Hub Security Menu - User Guide
+# Core-inator Hub Security Menu - User Guide
 
 ## Overview
 
-The RFU Hub Security Menu provides comprehensive access to all security features implemented in the RFU Hub Preferences Security System. This menu system offers both tabbed interface access and a dedicated menu bar for quick navigation to security features.
+The Core-inator Hub Security Menu provides comprehensive access to all security features implemented in the Core-inator Hub Preferences Security System. This menu system offers both tabbed interface access and a dedicated menu bar for quick navigation to security features.
 
 ## Accessing Security Features
 
 ### Method 1: Security Tab
-1. Launch RFU Hub: `python main.py`
+1. Launch Core-inator Hub: `python main.py`
 2. Click on the **"Security"** tab in the main window
 3. Click **"Security Preferences"** to open the comprehensive security dialog
 
 ### Method 2: Menu Bar Access
-1. Launch RFU Hub: `python main.py`
+1. Launch Core-inator Hub: `python main.py`
 2. Use the **"Security"** menu in the menu bar
 3. Select **"Security Preferences..."** or use keyboard shortcut `Ctrl+Shift+S`
 
@@ -282,7 +282,7 @@ Security
 
 ## Integration with Other Tools
 
-The security menu integrates seamlessly with other RFU Hub tools:
+The security menu integrates seamlessly with other Core-inator Hub tools:
 - **File Operations**: Directory protection applies to all file operations
 - **PDF Tools**: Theme encryption protects PDF processing themes
 - **Network Tools**: Security audit logs network operations

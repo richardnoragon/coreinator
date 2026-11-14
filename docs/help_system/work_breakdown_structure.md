@@ -1,8 +1,8 @@
-# RFU Qt Help System - Work Breakdown Structure
+# Core-inator Qt Help System - Work Breakdown Structure
 
 **Document Version:** 1.0.0  
 **Last Updated:** September 6, 2025  
-**Project:** Richard's File Utilities Help Documentation System  
+**Project:** Core-inator Help Documentation System  
 **Total Duration:** 13 weeks (65 working days)  
 **Estimated Effort:** 1,040 hours  
 
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-This Work Breakdown Structure (WBS) provides detailed task decomposition, dependencies, resource allocation, and timeline estimates for implementing the RFU Qt Help System. The project is organized into 4 major phases with 23 work packages and 89 specific tasks.
+This Work Breakdown Structure (WBS) provides detailed task decomposition, dependencies, resource allocation, and timeline estimates for implementing the Core-inator Qt Help System. The project is organized into 4 major phases with 23 work packages and 89 specific tasks.
 
 ### Project Timeline Overview
 
@@ -240,7 +240,7 @@ Phase 4: Testing & Deployment (10 days)
 
 - Morning: Theme selection and customization
   - Choose appropriate Sphinx theme
-  - Customize colors to match RFU branding
+  - Customize colors to match Core-inator branding
   - Configure navigation and layout options
   - Setup responsive design elements
 - Afternoon: Asset optimization
@@ -648,7 +648,7 @@ Phase 4: Testing & Deployment (10 days)
   - Test F1 key functionality across all contexts
   - Verify search functionality
 - Day 2: Integration testing
-  - Test help system with all RFU tools
+  - Test help system with all Core-inator tools
   - Validate context-sensitive help accuracy
   - Test error handling and recovery
   - Verify cross-platform compatibility
@@ -909,6 +909,6 @@ The project will be considered successful when:
 
 ## Conclusion
 
-This Work Breakdown Structure provides a comprehensive, detailed plan for implementing the RFU Qt Help System. With clear task definitions, realistic time estimates, and proper dependency management, the project is positioned for successful completion within the 13-week timeline while maintaining high quality standards.
+This Work Breakdown Structure provides a comprehensive, detailed plan for implementing the Core-inator Qt Help System. With clear task definitions, realistic time estimates, and proper dependency management, the project is positioned for successful completion within the 13-week timeline while maintaining high quality standards.
 
-Regular progress reviews and proactive risk management will ensure the project stays on track and delivers maximum value to RFU users.
+Regular progress reviews and proactive risk management will ensure the project stays on track and delivers maximum value to Core-inator users.

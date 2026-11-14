@@ -3,109 +3,55 @@
 This module provides the main GUI interface for the advanced catalog generator
 with comprehensive sorting, color-coding, and export capabilities.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
-from src.rfu import font_tokens
+import contextlib
 import logging
-import os
 import sys
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional
 
-from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QPalette
+from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
     QFileDialog,
-    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QMainWindow,
     QMessageBox,
     QProgressBar,
-    QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSplitter,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
 
-# Import StandardWindow for menu integration
-try:
-    from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-    StandardWindow = QMainWindow
+from src.core.clock import local_timestamp
+from src.core.guardian import register_gui_component
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.modal import Modal
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.gui.standard_window import StandardWindow as _StandardWindow
+from src.gui.telemetry import emit_telemetry
+from src.gui.themes import Typography, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import AdvancedCatalog as _AdvCatalogStrings
+
+# CP: shared components ship with the application (flag kept for compatibility).
+_CP_AVAILABLE = True
+
+logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# GRD-1a: Guardian registration (graceful no-op when guardian absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
-
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# TEL: Telemetry helpers (graceful no-op when telemetry absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
-
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# STR: Centralised string constants with fallback (P1-C15 / STR-1)
-# ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import AdvancedCatalog as _AdvCatalogStrings
-except ImportError:
-
-    class _AdvCatalogStrings:  # type: ignore[no-redef]
-        TITLE = "Advanced Catalog Generator"
-        WINDOW_TITLE = "Advanced Catalog Generator — RFU"
-        LOADING = "Loading Advanced Catalog Generator…"
-        ERR_INIT_FAILED = (
-            "Could not start Advanced Catalog Generator. "
-            "Please try again or restart the application."
-        )
-        ERR_SCAN_FAILED = "Could not scan directory. Please try again."
-        ERR_EXPORT_FAILED = "Could not export catalog. Please try again."
-
-
-# ---------------------------------------------------------------------------
-# CP: Component Placement — PrimaryButton / SecondaryButton / Modal
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-
-    _CP_AVAILABLE = True
-except ImportError:
-    PrimaryButton = QPushButton  # type: ignore[misc,assignment]
-    SecondaryButton = QPushButton  # type: ignore[misc,assignment]
-    _CP_AVAILABLE = False
-
-try:
-    from src.gui.components.modal import Modal
-except ImportError:
-    Modal = None  # type: ignore[assignment,misc]
+def _emit_telemetry(event_type, **kw):
+    """TEL: forward telemetry events to the shared emitter."""
+    emit_telemetry(event_type, **kw)
 
 
 from .catalog_data_model import CatalogData, ColorScheme, SortCriteria
@@ -125,23 +71,23 @@ class FileScanThread(QThread):
         super().__init__()
         self.directory = directory
         self.recursive = recursive
-        self.catalog_data = None
+        self.catalog_data: CatalogData | None = None
 
     def run(self):
         """Run the file scanning process."""
         try:
             self.progress_updated.emit(10, "Initializing scan...")
-            self.catalog_data = CatalogData()
+            catalog_data = CatalogData()
+            self.catalog_data = catalog_data
 
             self.progress_updated.emit(20, "Scanning directory...")
-            self.catalog_data.scan_directory(self.directory, self.recursive)
+            catalog_data.scan_directory(self.directory, self.recursive)
 
             self.progress_updated.emit(100, "Scan completed")
-            self.scan_completed.emit(self.catalog_data)
+            self.scan_completed.emit(catalog_data)
 
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — surfaced via scan_failed signal; handled in _on_scan_failed
+        except Exception as e:  # ERR: non-fatal — surfaced via scan_failed signal
+            logger.exception("Catalog scan failed")
             self.scan_failed.emit(str(e))
 
 
@@ -171,9 +117,8 @@ class ExportThread(QThread):
             else:
                 self.export_failed.emit("Export failed - unknown error")
 
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — surfaced via export_failed signal; handled in _on_export_failed
+        except Exception as e:  # ERR: non-fatal — surfaced via export_failed signal
+            logger.exception("Catalog export failed")
             self.export_failed.emit(str(e))
 
     def _progress_callback(self, percentage: int, message: str):
@@ -181,7 +126,7 @@ class ExportThread(QThread):
         self.progress_updated.emit(percentage, message)
 
 
-class AdvancedCatalogWindow(StandardWindow):
+class AdvancedCatalogWindow(_StandardWindow):
     """Main window for advanced catalog generation."""
 
     def __init__(self, hub_instance=None):
@@ -204,6 +149,7 @@ class AdvancedCatalogWindow(StandardWindow):
 
             self._logger = get_log_manager().get_logger("AdvancedCatalogWindow")
         except Exception:
+            logger.debug("Log manager unavailable; using std logging", exc_info=True)
             self._logger = logging.getLogger("AdvancedCatalogWindow")
 
         # Initialize data
@@ -218,6 +164,7 @@ class AdvancedCatalogWindow(StandardWindow):
 
         # Setup UI
         self._setup_ui()
+        make_central_widget_scrollable(self)
         self._connect_signals()
         self._setup_menu_callbacks()
 
@@ -226,7 +173,7 @@ class AdvancedCatalogWindow(StandardWindow):
         register_gui_component(
             self,
             tool_id="advanced_catalog",
-            recovery_callback=self.degraded_fallback,
+            recovery_callback=self._degraded_recovery,
         )
         _emit_telemetry("ui_view_load", tool_id="advanced_catalog")
 
@@ -234,18 +181,21 @@ class AdvancedCatalogWindow(StandardWindow):
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return self.centralWidget() is not None
-        except Exception:
+        except RuntimeError:
             return False
 
     def degraded_fallback(self) -> None:
         """Enter degraded / read-only state (GRD-3b)."""
-        try:
+        with contextlib.suppress(AttributeError):
             self._logger.warning("AdvancedCatalogWindow entering degraded mode")
-        except Exception:
-            pass
         _emit_telemetry(
             "ui_error_event", tool_id="advanced_catalog", error_type="degraded"
         )
+
+    def _degraded_recovery(self) -> bool:
+        """Guardian recovery hook: enter degraded mode, report not recovered."""
+        self.degraded_fallback()
+        return False
 
     def _setup_ui(self):
         """Setup the user interface."""
@@ -255,8 +205,8 @@ class AdvancedCatalogWindow(StandardWindow):
 
         # Main layout
         main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(20, 20, 20, 20)
-        main_layout.setSpacing(15)
+        main_layout.setContentsMargins(10, 10, 10, 10)
+        main_layout.setSpacing(10)
 
         # Header
         header_label = _ui_widget(QLabel, 'Legacy.s04592b544f8d18f7', 'setText')
@@ -264,7 +214,7 @@ class AdvancedCatalogWindow(StandardWindow):
 
         header_font.setBold(True)
         header_label.setFont(header_font)
-        header_label.setAlignment(Qt.AlignCenter)
+        header_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(header_label)
 
         # Directory selection
@@ -272,7 +222,8 @@ class AdvancedCatalogWindow(StandardWindow):
         main_layout.addWidget(dir_group)
 
         # Create splitter for main content
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
         main_layout.addWidget(splitter)
 
         # Left panel - Configuration
@@ -293,6 +244,9 @@ class AdvancedCatalogWindow(StandardWindow):
         # Status and progress
         status_layout = QHBoxLayout()
         self.status_label = _ui_widget(QLabel, 'Legacy.s0506135a8bea582e', 'setText')
+        # Long status messages (export paths) must not widen the window.
+        self.status_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.status_label.setMinimumWidth(120)
         self.progress_bar = QProgressBar()
         self.progress_bar.setVisible(False)
 
@@ -302,7 +256,7 @@ class AdvancedCatalogWindow(StandardWindow):
 
     def _create_directory_group(self) -> QGroupBox:
         """Create directory selection group."""
-        group = _ui_widget(QGroupBox, 'Legacy.s30d2d5574cce5ea3', 'setTitle')
+        group: QGroupBox = _ui_widget(QGroupBox, 'Legacy.s30d2d5574cce5ea3', 'setTitle')
         layout = QHBoxLayout(group)
 
         self.select_dir_btn = _ui_widget(SecondaryButton, 'Legacy.s220c3fe6289ca828', 'setText')
@@ -310,6 +264,9 @@ class AdvancedCatalogWindow(StandardWindow):
         self.dir_label.setStyleSheet(
             f"QLabel {{ border: 1px solid gray; padding: 5px; background-color: {token('surface')}; }}"
         )
+        # A long path must not push the buttons out of the window.
+        self.dir_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.dir_label.setMinimumWidth(120)
         self.recursive_cb = _ui_widget(QCheckBox, 'Legacy.s73d35e999740bfc8', 'setText')
         self.recursive_cb.setChecked(True)
         _ui_bind(self.recursive_cb, 'setAccessibleName', 'Legacy.s7fe3b250ab4b4940')
@@ -445,7 +402,7 @@ class AdvancedCatalogWindow(StandardWindow):
 
     def _create_export_group(self) -> QGroupBox:
         """Create export configuration group."""
-        group = _ui_widget(QGroupBox, 'Legacy.sfa02422c2640e672', 'setTitle')
+        group: QGroupBox = _ui_widget(QGroupBox, 'Legacy.sfa02422c2640e672', 'setTitle')
         layout = QHBoxLayout(group)
 
         # Format selection
@@ -465,7 +422,8 @@ class AdvancedCatalogWindow(StandardWindow):
 
         # Open after export
         self.open_after_export_cb = _ui_widget(QCheckBox, 'Legacy.se16d248630cc1b61', 'setText')
-        self.open_after_export_cb.setChecked(True)
+        # Off by default: exporting must not unexpectedly launch a browser/app.
+        self.open_after_export_cb.setChecked(False)
         _ui_bind(self.open_after_export_cb, 'setAccessibleName', 'Legacy.se16d248630cc1b61')
         _ui_bind(self.open_after_export_cb, 'setAccessibleDescription', 'Legacy.s5bb3506732731c57')
         self.open_after_export_cb.setMinimumHeight(44)
@@ -510,6 +468,7 @@ class AdvancedCatalogWindow(StandardWindow):
         if directory:
             self.current_directory = Path(directory)
             self.dir_label.setText(directory)
+            self.dir_label.setToolTip(directory)
             self._start_file_scan()
 
     def _start_file_scan(self):
@@ -572,7 +531,7 @@ class AdvancedCatalogWindow(StandardWindow):
         self.progress_bar.setVisible(False)
         self.status_label.setText("Scan failed")
 
-        if Modal:
+        if Modal is not None:
             Modal(
                 "Scan Error",
                 f"Failed to scan directory:\n{error_message}",
@@ -682,7 +641,10 @@ class AdvancedCatalogWindow(StandardWindow):
         """Update the color legend display."""
         # Clear existing legend
         for i in reversed(range(self.legend_layout.count())):
-            self.legend_layout.itemAt(i).widget().setParent(None)
+            item = self.legend_layout.itemAt(i)
+            widget = item.widget() if item is not None else None
+            if widget is not None:
+                widget.setParent(None)
 
         if not self.catalog_data.color_legend:
             return
@@ -772,7 +734,7 @@ File Types:
     def _export_catalog(self):
         """Export the catalog in the selected format."""
         if not self.catalog_data.entries:
-            if Modal:
+            if Modal is not None:
                 Modal(
                     "No Data",
                     "No files to export. Please scan a directory first.",
@@ -801,7 +763,7 @@ File Types:
         extension, exporter_class = format_map[format_text]
 
         # Get output file
-        default_name = f"catalog_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{extension}"
+        default_name = f"catalog_{local_timestamp('%Y%m%d_%H%M%S')}.{extension}"
         output_path, _ = QFileDialog.getSaveFileName(
             self,
             "Export Catalog",
@@ -844,7 +806,7 @@ File Types:
         self.progress_bar.setVisible(False)
         self.status_label.setText(f"Export completed: {output_path}")
 
-        if Modal:
+        if Modal is not None:
             Modal(
                 "Export Complete",
                 f"Catalog exported successfully to:\n{output_path}",
@@ -874,7 +836,7 @@ File Types:
         self.progress_bar.setVisible(False)
         self.status_label.setText("Export failed")
 
-        if Modal:
+        if Modal is not None:
             Modal(
                 "Export Error",
                 f"Failed to export catalog:\n{error_message}",
@@ -906,12 +868,10 @@ File Types:
     def _save_settings(self):
         """Save current settings."""
         # Implementation for saving settings
-        pass
 
     def _load_settings(self):
         """Load saved settings."""
         # Implementation for loading settings
-        pass
 
 
 def main():

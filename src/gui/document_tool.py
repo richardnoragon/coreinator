@@ -1,15 +1,20 @@
 """Shared worker lifecycle and controls for source-preserving document tools."""
-from threading import Event
+import logging
 from contextvars import copy_context
+from threading import Event
+
 from PyQt5.QtCore import QObject, QRunnable, QThreadPool, pyqtSignal
-from PyQt5.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QLabel, QSizePolicy
-from src.core.operations import operation
+from PyQt5.QtWidgets import QLabel, QMainWindow, QSizePolicy, QVBoxLayout, QWidget
+
 from src.core.error_codes import resolve_error
+from src.core.operations import operation
 from src.core.workflows import WorkflowCancelled
 from src.gui.components import LoadingIndicator, PrimaryButton, SecondaryButton
+from src.gui.scroll_layout import make_central_widget_scrollable
 from src.rfu import font_tokens
 from src.rfu.localization import service, tr
 
+logger = logging.getLogger(__name__)
 
 class Signals(QObject):
     result = pyqtSignal(object)
@@ -35,6 +40,7 @@ class Job(QRunnable):
         except WorkflowCancelled:
             self.signals.failed.emit('DocumentTool.CANCELLED')
         except Exception as exc:
+            logger.debug("Document tool job %s failed", self.name, exc_info=True)
             self.signals.failed.emit(resolve_error(exc).code)
         finally:
             self.signals.finished.emit()
@@ -54,15 +60,15 @@ class DocumentToolWindow(QMainWindow):
         self.resize(1100, 800)
         self.body = QWidget(self)
         self.setCentralWidget(self.body)
-        self.layout = QVBoxLayout(self.body)
-        self.layout.setContentsMargins(24, 24, 24, 24)
-        self.layout.setSpacing(12)
+        self.body_layout = QVBoxLayout(self.body)
+        self.body_layout.setContentsMargins(24, 24, 24, 24)
+        self.body_layout.setSpacing(12)
         label = QLabel()
         label.setWordWrap(True)
         label.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         service.bind(label, 'setText', instructions)
         font_tokens.bind(label)
-        self.layout.addWidget(label)
+        self.body_layout.addWidget(label)
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
@@ -70,8 +76,9 @@ class DocumentToolWindow(QMainWindow):
         self.loading = LoadingIndicator(self, cancellable=True)
         self.loading.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.loading.cancelled.connect(self.cancel.set)
-        self.layout.addWidget(self.loading)
-        self.layout.addWidget(self.status)
+        self.body_layout.addWidget(self.loading)
+        self.body_layout.addWidget(self.status)
+        make_central_widget_scrollable(self)
 
     def button(self, key, callback, primary=False):
         button = (PrimaryButton if primary else SecondaryButton)(tr(key))
@@ -82,7 +89,8 @@ class DocumentToolWindow(QMainWindow):
         return button
 
     def run_job(self, name, work, completed):
-        if self._job is not None:
+        pool = QThreadPool.globalInstance()
+        if self._job is not None or pool is None:
             return False
         self._closing = False
         self.cancel.clear()
@@ -94,7 +102,7 @@ class DocumentToolWindow(QMainWindow):
         self._job.signals.result.connect(completed)
         self._job.signals.failed.connect(self.failed)
         self._job.signals.finished.connect(self._finished)
-        QThreadPool.globalInstance().start(self._job)
+        pool.start(self._job)
         return True
 
     def failed(self, code):

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-PyVisualizer Demo for Richard's File Utilities (RFU)
+PyVisualizer Demo for Core-inator
 ====================================================
 
 This script demonstrates how to use PyVisualizer for data visualization
-in the RFU project. It shows various ways to visualize file system data,
+in the Core-inator project. It shows various ways to visualize file system data,
 usage statistics, and other metrics that would be relevant to a file
 management utility.
 
@@ -27,7 +27,7 @@ plt.switch_backend("TkAgg")
 
 
 def create_sample_data():
-    """Create sample data that mimics RFU file operations and statistics."""
+    """Create sample data that mimics Core-inator file operations and statistics."""
 
     # Create sample file operation data
     np.random.seed(42)  # For reproducible results
@@ -108,7 +108,7 @@ def demo_pyvisualizer_basic():
 def demo_custom_visualizations():
     """Create custom visualizations using matplotlib/seaborn directly."""
 
-    print("\n🎨 Creating Custom RFU Visualizations")
+    print("\n🎨 Creating Custom Core-inator Visualizations")
     print("=" * 40)
 
     # File size distribution
@@ -117,7 +117,7 @@ def demo_custom_visualizations():
     # Set up the plotting style
     plt.style.use("seaborn-v0_8")
     fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(15, 12))
-    fig.suptitle("Richard's File Utilities - System Analytics Dashboard", fontsize=16)
+    fig.suptitle("Core-inator - System Analytics Dashboard", fontsize=16)
 
     # 1. File size distribution pie chart
     colors = plt.cm.Set3(np.linspace(0, 1, len(file_data)))
@@ -190,9 +190,9 @@ def demo_custom_visualizations():
 
 
 def demo_integration_with_rfu():
-    """Show how PyVisualizer could integrate with your RFU project."""
+    """Show how PyVisualizer could integrate with your Core-inator project."""
 
-    print("\n🔧 Integration Ideas for RFU Project")
+    print("\n🔧 Integration Ideas for Core-inator Project")
     print("=" * 40)
 
     integration_ideas = [
@@ -210,7 +210,7 @@ def demo_integration_with_rfu():
         print(f"  {idea}")
 
     print(f"\n💡 Integration Steps:")
-    print("  1. Add data logging to your RFU tools")
+    print("  1. Add data logging to your Core-inator tools")
     print("  2. Create data collection utilities in your ConfigManager")
     print("  3. Use PyVisualizer to generate reports and dashboards")
     print("  4. Add visualization menu items to your GUI")
@@ -219,10 +219,10 @@ def demo_integration_with_rfu():
 def main():
     """Main demonstration function."""
 
-    print("🚀 PyVisualizer Integration Demo for RFU")
+    print("🚀 PyVisualizer Integration Demo for Core-inator")
     print("=" * 50)
     print("This demo shows how PyVisualizer can be used with")
-    print("Richard's File Utilities for data visualization.\n")
+    print("Core-inator for data visualization.\n")
 
     try:
         # Run basic PyVisualizer demo

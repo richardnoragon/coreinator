@@ -1,7 +1,7 @@
 # Core Consolidation Migration Package
 
 **Date**: September 17, 2025  
-**Project**: Richard's File Utilities (RFU)  
+**Project**: Core-inator  
 **Purpose**: Finalize the migration from legacy `src\core_rfu` to the consolidated `src\core`
 
 ---
@@ -182,7 +182,7 @@ src/
 
 ### Before Migration
 
-- **Stop all RFU processes** to avoid file locking issues
+- **Stop all Core-inator processes** to avoid file locking issues
 - **Verify no critical imports** still reference the legacy `src/core_rfu` path
 - **Ensure sufficient disk space** for backups (~500MB)
 
@@ -328,4 +328,4 @@ For issues or questions:
 
 **Migration Package Created**: September 17, 2025  
 **Package Location**: `docs\core_consolidation\`  
-**Workspace**: Richard's File Utilities (RFU)
+**Workspace**: Core-inator

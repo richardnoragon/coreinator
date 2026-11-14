@@ -1,5 +1,5 @@
 """
-Theme Recovery Manager for RFU Hub
+Theme Recovery Manager for coreinator Hub
 
 Provides comprehensive recovery and failsafe mechanisms for theme corruption:
 - Automatic corruption detection and recovery
@@ -8,12 +8,29 @@ Provides comprehensive recovery and failsafe mechanisms for theme corruption:
 - Integration with backup and validation systems
 """
 
+import json
 import logging
 import sqlite3
-import datetime
-import json
-from typing import Dict, Any, List
 from enum import Enum
+from typing import Any, NotRequired, TypedDict
+
+from src.core.clock import local_now
+
+
+class RecoveryTestResults(TypedDict):
+    test_timestamp: str
+    tests_passed: int
+    tests_failed: int
+    test_details: list[dict[str, str | None]]
+    overall_status: NotRequired[str]
+
+
+class DefaultTheme(TypedDict):
+    theme_name: str
+    version: str
+    colors: dict[str, str]
+    fonts: dict[str, dict[str, str | int]]
+    layout: dict[str, str]
 
 
 class RecoveryStrategy(Enum):
@@ -32,17 +49,17 @@ class RecoveryResult:
     def __init__(
         self,
         success: bool,
-        strategy_used: RecoveryStrategy = None,
-        recovered_data: Dict[str, Any] = None,
-        error: str = None,
+        strategy_used: RecoveryStrategy | None = None,
+        recovered_data: dict[str, Any] | None = None,
+        error: str | None = None,
     ):
         self.success = success
         self.strategy_used = strategy_used
         self.recovered_data = recovered_data
         self.error = error
-        self.timestamp = datetime.datetime.now().isoformat()
+        self.timestamp = local_now().isoformat()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert recovery result to dictionary."""
         return {
             "success": self.success,
@@ -97,7 +114,7 @@ class ThemeRecoveryManager:
         ]
 
         # Default theme data for fallback
-        self.default_theme_data = {
+        self.default_theme_data: DefaultTheme = {
             "theme_name": "Default Safe Theme",
             "version": "1.0",
             "colors": {
@@ -170,7 +187,7 @@ class ThemeRecoveryManager:
         self,
         theme_name: str,
         user_id: str = "default",
-        corruption_details: Dict[str, Any] = None,
+        corruption_details: dict[str, Any] | None = None,
     ) -> RecoveryResult:
         """
         Attempt to recover a corrupted theme using available strategies.
@@ -184,7 +201,7 @@ class ThemeRecoveryManager:
             RecoveryResult with recovery outcome
         """
         try:
-            start_time = datetime.datetime.now()
+            start_time = local_now()
 
             self.logger.info(
                 f"Starting recovery for theme '{theme_name}' (user: {user_id})"
@@ -207,7 +224,7 @@ class ThemeRecoveryManager:
 
                 # Calculate recovery duration
                 duration_ms = int(
-                    (datetime.datetime.now() - start_time).total_seconds()
+                    (local_now() - start_time).total_seconds()
                     * 1000
                 )
 
@@ -240,7 +257,7 @@ class ThemeRecoveryManager:
             )
 
         except Exception as e:
-            self.logger.error(f"Recovery attempt failed: {e}")
+            self.logger.exception('Recovery attempt failed')
             return RecoveryResult(success=False, error=str(e))
 
     def _try_recovery_strategy(
@@ -248,7 +265,7 @@ class ThemeRecoveryManager:
         strategy: RecoveryStrategy,
         theme_name: str,
         user_id: str,
-        corruption_details: Dict[str, Any] = None,
+        corruption_details: dict[str, Any] | None = None,
     ) -> RecoveryResult:
         """Try a specific recovery strategy."""
         try:
@@ -273,6 +290,7 @@ class ThemeRecoveryManager:
                 )
 
         except Exception as e:
+            self.logger.warning("Theme recovery step failed", exc_info=True)
             return RecoveryResult(
                 success=False, strategy_used=strategy, error=str(e)
             )
@@ -323,6 +341,7 @@ class ThemeRecoveryManager:
                     )
 
                 except Exception as e:
+                    self.logger.warning("Theme recovery step failed", exc_info=True)
                     return RecoveryResult(
                         success=False,
                         strategy_used=RecoveryStrategy.BACKUP_RESTORE,
@@ -330,6 +349,7 @@ class ThemeRecoveryManager:
                     )
 
         except Exception as e:
+            self.logger.warning("Theme recovery step failed", exc_info=True)
             return RecoveryResult(
                 success=False,
                 strategy_used=RecoveryStrategy.BACKUP_RESTORE,
@@ -340,7 +360,7 @@ class ThemeRecoveryManager:
         self,
         theme_name: str,
         user_id: str,
-        corruption_details: Dict[str, Any] = None,
+        corruption_details: dict[str, Any] | None = None,
     ) -> RecoveryResult:
         """Attempt to repair corrupted theme data."""
         try:
@@ -364,7 +384,7 @@ class ThemeRecoveryManager:
                 "fonts": self.default_theme_data["fonts"].copy(),
                 "layout": self.default_theme_data["layout"].copy(),
                 "_repaired": True,
-                "_repair_timestamp": datetime.datetime.now().isoformat(),
+                "_repair_timestamp": local_now().isoformat(),
             }
 
             # Add any salvageable data from corruption details
@@ -376,7 +396,9 @@ class ThemeRecoveryManager:
                     if section in partial_data and isinstance(
                         partial_data[section], dict
                     ):
-                        repaired_data[section].update(partial_data[section])
+                        target = repaired_data[section]
+                        if isinstance(target, dict):
+                            target.update(partial_data[section])
 
             return RecoveryResult(
                 success=True,
@@ -385,6 +407,7 @@ class ThemeRecoveryManager:
             )
 
         except Exception as e:
+            self.logger.warning("Theme recovery step failed", exc_info=True)
             return RecoveryResult(
                 success=False,
                 strategy_used=RecoveryStrategy.REPAIR_ATTEMPT,
@@ -407,11 +430,11 @@ class ThemeRecoveryManager:
                 )
 
             # Create default theme with original name
-            default_data = self.default_theme_data.copy()
+            default_data = dict(self.default_theme_data)
             default_data["theme_name"] = theme_name
             default_data["_recovery_method"] = "default_theme"
             default_data["_recovery_timestamp"] = (
-                datetime.datetime.now().isoformat()
+                local_now().isoformat()
             )
 
             return RecoveryResult(
@@ -421,6 +444,7 @@ class ThemeRecoveryManager:
             )
 
         except Exception as e:
+            self.logger.warning("Theme recovery step failed", exc_info=True)
             return RecoveryResult(
                 success=False,
                 strategy_used=RecoveryStrategy.DEFAULT_THEME,
@@ -453,7 +477,7 @@ class ThemeRecoveryManager:
                 },
                 "layout": {"margin": "0px", "padding": "0px"},
                 "_safe_mode": True,
-                "_recovery_timestamp": datetime.datetime.now().isoformat(),
+                "_recovery_timestamp": local_now().isoformat(),
             }
 
             return RecoveryResult(
@@ -463,6 +487,7 @@ class ThemeRecoveryManager:
             )
 
         except Exception as e:
+            self.logger.warning("Theme recovery step failed", exc_info=True)
             return RecoveryResult(
                 success=False,
                 strategy_used=RecoveryStrategy.SAFE_MODE,
@@ -473,7 +498,7 @@ class ThemeRecoveryManager:
         self,
         theme_name: str,
         user_id: str,
-        corruption_details: Dict[str, Any] = None,
+        corruption_details: dict[str, Any] | None = None,
     ) -> None:
         """Log a corruption incident."""
         try:
@@ -503,8 +528,8 @@ class ThemeRecoveryManager:
 
                 conn.commit()
 
-        except Exception as e:
-            self.logger.error(f"Failed to log corruption incident: {e}")
+        except Exception:
+            self.logger.exception('Failed to log corruption incident')
 
     def _log_recovery_attempt(
         self,
@@ -512,7 +537,7 @@ class ThemeRecoveryManager:
         user_id: str,
         strategy: RecoveryStrategy,
         success: bool,
-        error_message: str = None,
+        error_message: str | None = None,
         duration_ms: int = 0,
     ) -> None:
         """Log a recovery attempt."""
@@ -539,12 +564,12 @@ class ThemeRecoveryManager:
 
                 conn.commit()
 
-        except Exception as e:
-            self.logger.error(f"Failed to log recovery attempt: {e}")
+        except Exception:
+            self.logger.exception('Failed to log recovery attempt')
 
     def get_recovery_history(
-        self, theme_name: str = None, user_id: str = None, limit: int = 50
-    ) -> List[Dict[str, Any]]:
+        self, theme_name: str | None = None, user_id: str | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
         """
         Get recovery operation history.
 
@@ -566,7 +591,7 @@ class ThemeRecoveryManager:
                     FROM theme_recovery_log
                     WHERE 1=1
                 """
-                params = []
+                params: list[str | int] = []
 
                 if theme_name:
                     query += " AND theme_name = ?"
@@ -597,11 +622,11 @@ class ThemeRecoveryManager:
 
                 return history
 
-        except Exception as e:
-            self.logger.error(f"Failed to get recovery history: {e}")
+        except Exception:
+            self.logger.exception('Failed to get recovery history')
             return []
 
-    def get_corruption_statistics(self) -> Dict[str, Any]:
+    def get_corruption_statistics(self) -> dict[str, Any]:
         """
         Get corruption and recovery statistics.
 
@@ -666,17 +691,17 @@ class ThemeRecoveryManager:
                     "corruption_types": corruption_types,
                     "avg_recovery_time_ms": round(avg_recovery_time, 2),
                     "recovery_enabled": self.config["auto_recovery_enabled"],
-                    "timestamp": datetime.datetime.now().isoformat(),
+                    "timestamp": local_now().isoformat(),
                 }
 
         except Exception as e:
-            self.logger.error(f"Failed to get corruption statistics: {e}")
+            self.logger.exception('Failed to get corruption statistics')
             return {
                 "error": str(e),
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
-    def test_recovery_system(self) -> Dict[str, Any]:
+    def test_recovery_system(self) -> dict[str, Any]:
         """
         Test the recovery system with simulated corruption.
 
@@ -684,8 +709,8 @@ class ThemeRecoveryManager:
             Dictionary with test results
         """
         try:
-            test_results = {
-                "test_timestamp": datetime.datetime.now().isoformat(),
+            test_results: RecoveryTestResults = {
+                "test_timestamp": local_now().isoformat(),
                 "tests_passed": 0,
                 "tests_failed": 0,
                 "test_details": [],
@@ -717,6 +742,9 @@ class ThemeRecoveryManager:
                     )
 
                 except Exception as e:
+                    self.logger.warning(
+                        "Recovery strategy test failed", exc_info=True
+                    )
                     test_results["tests_failed"] += 1
                     test_results["test_details"].append(
                         {
@@ -730,11 +758,11 @@ class ThemeRecoveryManager:
                 "PASS" if test_results["tests_failed"] == 0 else "FAIL"
             )
 
-            return test_results
+            return dict(test_results)
 
         except Exception as e:
-            self.logger.error(f"Recovery system test failed: {e}")
+            self.logger.exception('Recovery system test failed')
             return {
                 "error": str(e),
-                "test_timestamp": datetime.datetime.now().isoformat(),
+                "test_timestamp": local_now().isoformat(),
             }

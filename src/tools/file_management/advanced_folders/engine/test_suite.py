@@ -13,19 +13,14 @@ Test Categories:
 - Mock data generation and validation
 """
 
-import asyncio
 import logging
-import multiprocessing
 import shutil
 import sqlite3
-import tempfile
-import threading
 import time
 import tracemalloc
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-from unittest.mock import MagicMock, Mock, patch
+from typing import Any, Dict, List
 
 import pytest
 
@@ -207,7 +202,7 @@ class ConcurrencyTester:
         Returns:
             Test results
         """
-        results = {
+        results: Dict[str, Any] = {
             'success': False,
             'total_operations': 0,
             'successful_operations': 0,
@@ -221,7 +216,7 @@ class ConcurrencyTester:
         
         def worker_thread(thread_id: int) -> Dict[str, Any]:
             """Worker thread function."""
-            thread_results = {
+            thread_results: Dict[str, Any] = {
                 'thread_id': thread_id,
                 'successful': 0,
                 'failed': 0,
@@ -584,7 +579,7 @@ class TestPerformanceBenchmarks:
     
     def test_metrics_collection(self):
         """Test metrics collection."""
-        metrics = {
+        metrics: dict[str, list[float]] = {
             'execution_times': [],
             'throughput': [],
             'memory_usage': []

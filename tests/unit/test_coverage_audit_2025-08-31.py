@@ -22,7 +22,7 @@ from typing import Dict, List, Set, Tuple
 
 
 class TestCoverageAuditor:
-    """Comprehensive test coverage auditor for the RFU project."""
+    """Comprehensive test coverage auditor for the coreinator project."""
     
     def __init__(self, project_root: str):
         self.project_root = Path(project_root)
@@ -277,9 +277,9 @@ class TestCoverageAuditor:
             "network_base.py",
             "performance_analyzer.py", 
             "security_validator.py",
-            "metrics_service.py",
-            "extract_text.py",
-            "enhanced_editor.py"
+            "src.tools.network.network_connectivity_complex.core.metrics_service.py",
+            "src.tools.pdf_tools.pdf_content_extraction.extract_text.py",
+            "src.tools.file_operations.enhanced_editor.enhanced_editor.py"
         ]
         
         corrected_sections = []
@@ -379,7 +379,7 @@ class TestCoverageAuditor:
 
 def main():
     """Main audit execution."""
-    print("🚀 Starting Test Coverage Audit for RFU Project")
+    print("🚀 Starting Test Coverage Audit for coreinator Project")
     
     # Initialize auditor
     project_root = Path(__file__).parent.parent.parent

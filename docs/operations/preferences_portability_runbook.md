@@ -6,7 +6,7 @@ _Status: Draft · Last Updated: 2025-11-12_
 
 This runbook provides step-by-step guidance for operations engineers responsible for
 executing and validating the preferences portability tooling in Richard's File
-Utilities (RFU). The CLI resides at `scripts/tools/preferences_portability.py`
+Utilities (Core-inator). The CLI resides at `scripts/tools/preferences_portability.py`
 and supports both export and import workflows with optional AES encryption.
 
 ## Cluster Scope
@@ -15,8 +15,8 @@ This runbook is the repo-authoritative operations guide for the existing UI/pref
 
 ## 1. Prerequisites
 
-- Active RFU virtual environment (`venv\Scripts\activate` on Windows).
-- Access to the RFU data directory (`data/rfu_database.db`) and log output (`logs/rfu.log`).
+- Active Core-inator virtual environment (`venv\Scripts\activate` on Windows).
+- Access to the Core-inator data directory (`data/rfu_database.db`) and log output (`logs/rfu.log`).
 - Optional: `pyAesCrypt` installed if encrypted exports or imports are required.
 - Confirm telemetry logging by tailing `logs/rfu.log` and locating
   `RFU.PreferencePortability` entries.
@@ -82,7 +82,7 @@ This runbook is the repo-authoritative operations guide for the existing UI/pref
 | `pyAesCrypt not installed` error                            | AES dependency absent                       | Install `pyAesCrypt` or rerun without `--encrypt/--decrypt`.                 |
 | `PreferencePortabilityError: destination is not writable`   | Insufficient permissions                    | Choose a writable path or adjust directory ACLs.                             |
 | Import reports zero applied entries                         | Source archive empty or categories filtered | Inspect the export JSON and re-run without restrictive `--category` filters. |
-| CLI exits with `ClickException` referencing schema mismatch | Export created against newer schema         | Upgrade RFU to match schema version, then retry.                             |
+| CLI exits with `ClickException` referencing schema mismatch | Export created against newer schema         | Upgrade Core-inator to match schema version, then retry.                             |
 
 ## 6. Post-Execution Validation
 

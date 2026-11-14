@@ -1,6 +1,6 @@
 # Cross-Platform E2E Test Adaptation Plan
 
-**Project:** Richard's File Utilities (RFU)  
+**Project:** Core-inator  
 **Scope:** Adapt existing E2E tests for cross-platform compatibility  
 **Target Platforms:** Windows 10/11, macOS 10.15+, Linux  
 **Created:** September 5, 2025  
@@ -469,8 +469,8 @@ The existing `FileManagementTestDataFactory` needs enhancement for cross-platfor
 - Network bandwidth limitations
 
 **Concurrent Access Issues:**
-- Multiple RFU instances accessing same files
-- External applications modifying files during RFU operations
+- Multiple Core-inator instances accessing same files
+- External applications modifying files during Core-inator operations
 - Database concurrent access and locking
 - Configuration file race conditions
 ```
@@ -503,7 +503,7 @@ The existing `FileManagementTestDataFactory` needs enhancement for cross-platfor
 ### 6.2 Hub Integration Platform Testing
 
 ```markdown
-**RFU Hub Cross-Platform Integration:**
+**Core-inator Hub Cross-Platform Integration:**
 
 **Platform-Specific Hub Features:**
 - Windows: Windows Explorer context menu integration

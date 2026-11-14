@@ -1,22 +1,25 @@
 """Core file operations functionality."""
 
+import logging
 import os
-
-from core.error_handler import error_handler
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
+
+from mutagen import File as MutagenFile
 from PIL import Image
 from PIL.ExifTags import TAGS
-from mutagen import File as MutagenFile
+
+from src.core.clock import local_fromtimestamp, local_strptime
+
+logger = logging.getLogger(__name__)
 
 
 class FileRenamer:
     """Core file renaming functionality."""
 
     @staticmethod
-    def get_file_metadata_date(filepath: Union[str, Path]) -> datetime:
+    def get_file_metadata_date(filepath: str | Path) -> datetime:
         """Extract date from file metadata based on file type."""
         try:
             filepath = str(filepath)
@@ -31,35 +34,32 @@ class FileRenamer:
                             tag = TAGS.get(tag_id, tag_id)
                             if tag in ("DateTimeOriginal", "DateTime"):
                                 date_str = exif[tag_id]
-                                return datetime.strptime(
+                                return local_strptime(
                                     date_str, "%Y:%m:%d %H:%M:%S"
                                 )
 
             # Audio files (MP3, FLAC, etc.)
             elif filepath.lower().endswith((".mp3", ".flac", ".m4a", ".wav")):
                 audio = MutagenFile(filepath)
-                if audio:
-                    if hasattr(audio, "tags"):
-                        # Try common metadata date tags
-                        for tag in ("date", "TDRC", "year"):
-                            if tag in audio.tags:
-                                date_str = str(audio.tags[tag][0])
+                if audio and hasattr(audio, "tags"):
+                    # Try common metadata date tags
+                    for tag in ("date", "TDRC", "year"):
+                        if tag in audio.tags:
+                            date_str = str(audio.tags[tag][0])
+                            try:
+                                return local_strptime(date_str, "%Y-%m-%d")
+                            except ValueError:
                                 try:
-                                    return datetime.strptime(
-                                        date_str, "%Y-%m-%d"
-                                    )
+                                    return local_strptime(date_str, "%Y")
                                 except ValueError:
-                                    try:
-                                        return datetime.strptime(
-                                            date_str, "%Y"
-                                        )
-                                    except ValueError:
-                                        continue
+                                    continue
 
             # Fallback to file modification time
-            return datetime.fromtimestamp(os.path.getmtime(filepath))
+            return local_fromtimestamp(os.path.getmtime(filepath))
         except Exception:
-            return datetime.fromtimestamp(os.path.getmtime(filepath))
+            # Pillow/mutagen can raise arbitrary errors on malformed files.
+            logger.debug("Metadata date lookup failed for %s", filepath, exc_info=True)
+            return local_fromtimestamp(os.path.getmtime(filepath))
 
     @staticmethod
     def format_date(date: datetime, format_str: str) -> str:
@@ -74,7 +74,7 @@ class FileRenamer:
         return date.strftime(formats.get(format_str, "%Y-%m-%d_%H%M%S"))
 
     @staticmethod
-    def split_filename(filename: str) -> Tuple[str, str]:
+    def split_filename(filename: str) -> tuple[str, str]:
         """Split a filename into name and extension."""
         return os.path.splitext(filename)
 
@@ -83,8 +83,8 @@ class FileRenamer:
         filename: str,
         mode: str,
         text: str = "",
-        date_format: Optional[str] = None,
-        filepath: Optional[Union[str, Path]] = None,
+        date_format: str | None = None,
+        filepath: str | Path | None = None,
     ) -> str:
         """
         Generate a new filename based on the specified mode and parameters.
@@ -124,7 +124,7 @@ class FileRenamer:
         elif mode == "upper":
             new_name = name.upper()
         elif mode in ("date_prefix", "date_suffix") and filepath:
-            date = datetime.fromtimestamp(os.path.getmtime(filepath))
+            date = local_fromtimestamp(os.path.getmtime(filepath))
             date_str = date.strftime("%Y%m%d")
             new_name = (
                 f"{date_str}_{name}"
@@ -135,7 +135,7 @@ class FileRenamer:
         return new_name + ext
 
     @staticmethod
-    def rename_file(old_path: Union[str, Path], new_name: str) -> bool:
+    def rename_file(old_path: str | Path, new_name: str) -> bool:
         """
         Rename a file.
 
@@ -153,16 +153,17 @@ class FileRenamer:
                 shutil.move(str(old_path), str(new_path))
                 return True
             return False
-        except Exception:
+        except OSError:
+            logger.debug("Rename failed for %s", old_path, exc_info=True)
             return False
 
     @staticmethod
     def rename_files(
-        files: List[Union[str, Path]],
+        files: list[str | Path],
         mode: str,
         text: str = "",
-        date_format: Optional[str] = None,
-    ) -> List[bool]:
+        date_format: str | None = None,
+    ) -> list[bool]:
         """
         Rename multiple files.
 

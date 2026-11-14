@@ -1,0 +1,3 @@
+# Full release gate: Python 3.12, including supported optional tool dependencies.
+# Uses the application pins and the compatible PDF text-extraction versions.
+-r validation-py312.txt

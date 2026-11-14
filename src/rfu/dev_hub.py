@@ -9,21 +9,24 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any
+
+logger = logging.getLogger(__name__)
 
 try:  # pragma: no cover - exercised via test patching
-    from PyQt5 import QtCore, QtWidgets  # type: ignore
+    from PyQt5 import QtCore, QtWidgets
     PYQT5_AVAILABLE = True
-except Exception:  # pragma: no cover - compatibility fallback
+except (ImportError, RuntimeError):  # pragma: no cover - compatibility fallback
     PYQT5_AVAILABLE = False
-    QtCore = None  # type: ignore[assignment]
-    QtWidgets = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        QtCore = None
+        QtWidgets = None
 
 
 class LogHandler(logging.Handler):
     """Simple log collector compatible with historical dev_hub tests."""
 
-    def __init__(self, log_signal: Optional[Any] = None, max_entries: int = 1000):
+    def __init__(self, log_signal: Any | None = None, max_entries: int = 1000):
         super().__init__()
         self.log_signal = log_signal
         self.log_entries: list[dict[str, Any]] = []
@@ -32,7 +35,7 @@ class LogHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         try:
             message = self.format(record)
-        except Exception:  # pragma: no cover - defensive fallback
+        except (TypeError, ValueError, KeyError, AttributeError):  # pragma: no cover - defensive fallback
             message = str(record.getMessage())
 
         entry = {
@@ -60,10 +63,10 @@ class PerformanceMonitor:
         self.performance_updated = None
         self._thread = QtCore.QThread() if PYQT5_AVAILABLE and QtCore is not None else None
 
-    def _collect_metrics(self) -> Dict[str, Any]:
+    def _collect_metrics(self) -> dict[str, Any]:
         try:
             import psutil
-        except Exception:  # pragma: no cover - safe fallback
+        except ImportError:  # pragma: no cover - safe fallback
             psutil = None
 
         cpu_percent = 0.0
@@ -80,10 +83,12 @@ class PerformanceMonitor:
             try:
                 cpu_percent = float(psutil.cpu_percent(interval=0.1))
             except Exception:
+                logger.debug("psutil cpu_percent failed", exc_info=True)
                 cpu_percent = 0.0
             try:
                 cpu_count = int(psutil.cpu_count() or 0)
             except Exception:
+                logger.debug("psutil cpu_count failed", exc_info=True)
                 cpu_count = 0
             try:
                 mem = psutil.virtual_memory()
@@ -91,7 +96,7 @@ class PerformanceMonitor:
                 memory_available_gb = float(getattr(mem, "available", 0) or 0) / (1024 ** 3)
                 memory_total_gb = float(getattr(mem, "total", 0) or 0) / (1024 ** 3)
             except Exception:
-                pass
+                logger.debug("psutil virtual_memory failed", exc_info=True)
             try:
                 disk = psutil.disk_usage("/")
                 disk_total = float(getattr(disk, "total", 0) or 0)
@@ -100,14 +105,14 @@ class PerformanceMonitor:
                 disk_percent = (disk_used / disk_total * 100.0) if disk_total else 0.0
                 disk_free_gb = disk_free / (1024 ** 3)
             except Exception:
-                pass
+                logger.debug("psutil disk_usage failed", exc_info=True)
             try:
                 proc = psutil.Process()
                 proc_mem = proc.memory_info()
                 process_memory_mb = float(getattr(proc_mem, "rss", 0) or 0) / (1024 ** 2)
                 process_cpu_percent = float(proc.cpu_percent() or 0.0)
             except Exception:
-                pass
+                logger.debug("psutil process metrics failed", exc_info=True)
 
         return {
             "timestamp": time.time(),
@@ -139,7 +144,7 @@ class PerformanceProfiler:
 
     def __init__(self):
         self._started = False
-        self._samples: list[Dict[str, Any]] = []
+        self._samples: list[dict[str, Any]] = []
 
     def start_profiling(self) -> None:
         self._started = True
@@ -148,7 +153,7 @@ class PerformanceProfiler:
     def stop_profiling(self) -> None:
         self._started = False
 
-    def get_results(self) -> Dict[str, Any]:
+    def get_results(self) -> dict[str, Any]:
         return {"started": self._started, "samples": list(self._samples)}
 
 
@@ -197,16 +202,16 @@ def main() -> DevHub:
                 app = QtWidgets.QApplication([])
             hub.show()
         except Exception:  # pragma: no cover - conservative fallback
-            pass
+            logger.debug("DevHub window could not be shown", exc_info=True)
     return hub
 
 
 __all__ = [
+    "PYQT5_AVAILABLE",
     "DevHub",
     "LogHandler",
     "PerformanceMonitor",
     "PerformanceProfiler",
-    "PYQT5_AVAILABLE",
     "QtCore",
     "QtWidgets",
     "main",

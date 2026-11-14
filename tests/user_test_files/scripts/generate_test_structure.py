@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test File Structure Generator for RFU Test Suite.
+Test File Structure Generator for coreinator Test Suite.
 Generates all required directories and placeholder files based on the
 outline_of_user_test_documents.md specification.
 
@@ -23,7 +23,7 @@ def create_placeholder_file(filepath: Path, content: str = None):
         ext = filepath.suffix.lower()
         if ext in [".txt", ".md"]:
             content = (
-                f"# Placeholder file: {filepath.name}\n# Generated for RFU test suite\n"
+                f"# Placeholder file: {filepath.name}\n# Generated for coreinator test suite\n"
             )
         elif ext in [".bin", ".dat"]:
             content = b"\x00" * 10  # Binary placeholder
@@ -58,7 +58,7 @@ def create_directory(dirpath: Path):
 def generate_structure():
     """Generate the complete test file structure."""
     print("=" * 60)
-    print("RFU Test File Structure Generator")
+    print("coreinator Test File Structure Generator")
     print("=" * 60)
     print(f"\nBase directory: {BASE_DIR}\n")
 
@@ -858,8 +858,8 @@ def generate_structure():
     # =========================================================================
     create_placeholder_file(
         BASE_DIR / "README.md",
-        "# RFU Test Files\n\n"
-        "This directory contains test files for the Richard's File Utilities test suite.\n\n"
+        "# coreinator Test Files\n\n"
+        "This directory contains test files for the coreinator test suite.\n\n"
         "## Structure\n\n"
         "See `outline_of_user_test_documents.md` for the complete specification.\n\n"
         "## Generation\n\n"

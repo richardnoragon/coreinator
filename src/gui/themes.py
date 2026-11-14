@@ -1,21 +1,40 @@
 """
-Centralized theme system for Richard's File Utilities.
+Centralized theme system for coreinator.
 
 This module provides consistent styling and appearance across all utilities.
 """
 
-from typing import Callable, List
+import logging
+from collections.abc import Callable
+from typing import Any, ClassVar
+
+logger = logging.getLogger(__name__)
+
+QObject: Any
+Qt: Any
+pyqtSignal: Any
+QColor: Any
+QFont: Any
 
 try:
-    from PyQt5.QtCore import QObject, Qt, pyqtSignal
-    from PyQt5.QtGui import QColor, QFont
+    from PyQt5.QtCore import QObject as _QObject
+    from PyQt5.QtCore import Qt as _Qt
+    from PyQt5.QtCore import pyqtSignal as _pyqtSignal
+    from PyQt5.QtGui import QColor as _QColor
+    from PyQt5.QtGui import QFont as _QFont
+
+    QObject = _QObject
+    Qt = _Qt
+    pyqtSignal = _pyqtSignal
+    QColor = _QColor
+    QFont = _QFont
 except ImportError:  # pragma: no cover - headless / startup-safe fallback
-    class QObject:  # type: ignore[override]
+    class _QObjectFallback:
         pass
 
     class _FallbackSignal:
         def __init__(self):
-            self._callbacks: List[Callable] = []
+            self._callbacks: list[Callable] = []
 
         def __call__(self, *args, **kwargs):
             return None
@@ -32,10 +51,10 @@ except ImportError:  # pragma: no cover - headless / startup-safe fallback
             for callback in list(self._callbacks):
                 callback(*args, **kwargs)
 
-    def pyqtSignal(*args, **kwargs):
+    def _pyqtSignalFallback(*args, **kwargs):
         return _FallbackSignal()
 
-    class Qt:
+    class _QtFallback:
         align_center = 0
         dialog = 0
         window = 0
@@ -45,24 +64,30 @@ except ImportError:  # pragma: no cover - headless / startup-safe fallback
         window_minimize_button_hint = 0
         window_maximize_button_hint = 0
 
-    class QColor:
+    class _QColorFallback:
         def __init__(self, *args, **kwargs):
             self.value = args[0] if args else "#000000"
 
-    class QFont:
-        normal = 0
-        bold = 1
-        demi_bold = 2
+    class _QFontFallback:
+        Normal = 0
+        Bold = 1
+        DemiBold = 2
 
         def __init__(self, *args, **kwargs):
             self.family = args[0] if args else "Sans"
             self.point_size = kwargs.get("pointSize", 10)
 
-        def set_point_size(self, value):
+        def setPointSize(self, value):
             self.point_size = value
 
-        def set_weight(self, value):
+        def setWeight(self, value):
             self.weight = value
+
+    QObject = _QObjectFallback
+    Qt = _QtFallback
+    pyqtSignal = _pyqtSignalFallback
+    QColor = _QColorFallback
+    QFont = _QFontFallback
 
 
 # Color Palette
@@ -282,7 +307,7 @@ class Typography:
 # P1-C01 — Token system (spec §4.1.2)
 # ---------------------------------------------------------------------------
 
-TOKENS: dict = {
+TOKENS: dict[str, dict[str, str]] = {
     "light": {
         # Core palette
         "primary": LightColors.PRIMARY,
@@ -428,7 +453,7 @@ def token(key: str) -> str:
 
     Raises ``KeyError`` if the key is not in the token registry.
     """
-    return TOKENS[_active_variant][key]
+    return str(TOKENS[_active_variant][key])
 
 
 def apply_theme(variant: str) -> None:
@@ -445,6 +470,7 @@ def apply_theme(variant: str) -> None:
         try:
             _cb(_active_variant)
         except Exception as _e:
+            logger.debug("Theme change callback failed", exc_info=True)
             print(f"Error in theme change callback: {_e}")
 
 
@@ -505,6 +531,9 @@ class Styles:
     @classmethod
     def get_primary_button_style(cls):
         """Get primary button stylesheet."""
+        # No ``min-width``: a style-sheet min-width becomes the button's
+        # explicit minimum width, which overrides the text-based minimum and
+        # lets layouts clip the label.  The padding keeps buttons roomy.
         return f"""
             QPushButton {{
                 background-color: {Colors.BUTTON_PRIMARY};
@@ -513,7 +542,6 @@ class Styles:
                 border-radius: 8px;
                 padding: {Spacing.BUTTON_PADDING};
                 font-weight: bold;
-                min-width: {Dimensions.BUTTON_MIN_WIDTH}px;
                 min-height: {Dimensions.BUTTON_MIN_HEIGHT}px;
             }}
             QPushButton:hover {{
@@ -531,6 +559,9 @@ class Styles:
     @classmethod
     def get_secondary_button_style(cls):
         """Get secondary button stylesheet."""
+        # No ``min-width``: a style-sheet min-width becomes the button's
+        # explicit minimum width, which overrides the text-based minimum and
+        # lets layouts clip the label.  The padding keeps buttons roomy.
         return f"""
             QPushButton {{
                 background-color: {Colors.BUTTON_SECONDARY};
@@ -539,7 +570,6 @@ class Styles:
                 border-radius: 8px;
                 padding: {Spacing.BUTTON_PADDING};
                 font-weight: bold;
-                min-width: {Dimensions.BUTTON_MIN_WIDTH}px;
                 min-height: {Dimensions.BUTTON_MIN_HEIGHT}px;
             }}
             QPushButton:hover {{
@@ -785,13 +815,23 @@ class ThemeManager:
     """Manager for applying themes consistently and dynamically (T042-T043)."""
 
     _instance: "_ThemeManagerSignals | None" = None
-    _theme_changed_callbacks: List[Callable] = []
+    _theme_changed_callbacks: ClassVar[list[Callable]] = []
 
     @classmethod
     def instance(cls) -> "_ThemeManagerSignals":
-        """Return the singleton QObject signals carrier (T043)."""
+        """Return the singleton QObject signals carrier (T043).
+
+        On first use the carrier subscribes to the core UAP notifications so
+        ``UAPService`` changes arrive as ``uap_font_changed`` /
+        ``uap_geometry_changed`` signals without core importing the GUI.
+        """
         if cls._instance is None:
-            cls._instance = _ThemeManagerSignals()
+            carrier = _ThemeManagerSignals()
+            from src.core.preferences.uap import events as uap_events
+
+            uap_events.subscribe_font_changed(carrier.uap_font_changed.emit)
+            uap_events.subscribe_geometry_changed(carrier.uap_geometry_changed.emit)
+            cls._instance = carrier
         return cls._instance
 
     @classmethod
@@ -817,6 +857,7 @@ class ThemeManager:
             try:
                 callback(theme_name)
             except Exception as e:
+                logger.debug("Theme change callback failed", exc_info=True)
                 print(f"Error in theme change callback: {e}")
         # Emit QObject signal (T042)
         cls.instance().theme_changed.emit(theme_name)
@@ -919,12 +960,13 @@ class ThemeManager:
                 ThemeManager._apply_inferred_widget_style(widget)
 
         except Exception as e:
+            logger.debug("Theme application failed for %r", widget, exc_info=True)
             print(f"Error applying theme to widget {widget}: {e}")
 
     @staticmethod
     def _apply_explicit_widget_style(widget, widget_type):
         """Apply styling based on explicit widget type."""
-        widget_type_handlers = {
+        widget_type_handlers: dict[str, Callable[..., Any]] = {
             "tree": ThemeManager.style_tree_widget,
             "frame": ThemeManager.style_frame,
             "combo": ThemeManager.style_combo_box,
@@ -945,7 +987,7 @@ class ThemeManager:
         """Apply styling based on inferred widget class."""
         widget_class = widget.__class__.__name__
 
-        class_handlers = {
+        class_handlers: dict[str, Callable[..., Any]] = {
             "TreeWidget": ThemeManager.style_tree_widget,
             "Frame": ThemeManager.style_frame,
             "ComboBox": ThemeManager.style_combo_box,
@@ -1007,5 +1049,5 @@ try:  # pragma: no cover - optional integration
     _initial_theme = _pm.get_theme(default=Colors.get_theme())
     Colors.set_theme(_initial_theme)
 except Exception:
-    # Prefer silent fallback to default theme on any import/DB errors
-    pass
+    # Prefer quiet fallback to default theme on any import/DB errors
+    logger.debug("Initial theme preference unavailable; using default", exc_info=True)

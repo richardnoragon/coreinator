@@ -9,6 +9,7 @@ Author: RFU Development Team
 Version: 1.0.0
 """
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -63,9 +64,7 @@ def pytest_collection_modifyitems(config, items):
 # Skip all tests if PyQt5 is not available
 def pytest_runtest_setup(item):
     """Skip tests if PyQt5 is not available."""
-    try:
-        import PyQt5  # noqa: F401
-    except ImportError:
+    if importlib.util.find_spec("PyQt5") is None:
         pytest.skip("PyQt5 not available")
 
 

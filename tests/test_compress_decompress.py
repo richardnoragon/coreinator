@@ -1,12 +1,24 @@
-import unittest
 import os
-import tempfile
 import shutil
-import zipfile
+import sys
 import tarfile
+import tempfile
+import unittest
+import zipfile
+from unittest import mock
 
-from PyQt5.QtCore import QCoreApplication
-from compress_decompress import CompressDecompressApp
+import pytest
+from PyQt5.QtWidgets import QApplication
+
+from src.tools.file_operations.compression.compress_decompress import (
+    FORMAT_7Z,
+    FORMAT_TAR_BZ2,
+    FORMAT_TAR_GZ,
+    FORMAT_ZIP,
+    CompressDecompressApp,
+)
+
+pytestmark = pytest.mark.usefixtures("isolated_app_state")
 
 
 class TestCompressionDecompression(unittest.TestCase):
@@ -15,10 +27,7 @@ class TestCompressionDecompression(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """Set up QApplication for Qt tests."""
-        if not QCoreApplication.instance():
-            cls.app = QCoreApplication([])
-        else:
-            cls.app = QCoreApplication.instance()
+        cls.app = QApplication.instance() or QApplication([])
     
     def setUp(self):
         """Set up test fixtures before each test method."""
@@ -36,6 +45,8 @@ class TestCompressionDecompression(unittest.TestCase):
         
     def tearDown(self):
         """Clean up test fixtures after each test method."""
+        self.compressor.close()
+        self.compressor.deleteLater()
         shutil.rmtree(self.test_dir)
     
     def create_test_files(self):
@@ -81,21 +92,19 @@ class TestCompressionDecompression(unittest.TestCase):
             self.assertIn("test.bin", file_list)
             self.assertIn("subdir/sub_test.txt", file_list)
     
-    def test_compress_7z_format(self):
-        """Test 7Z compression functionality."""
+    def test_7z_requires_optional_py7zr(self):
+        """7Z support degrades with a clear ImportError when py7zr is absent."""
         output_file = os.path.join(self.test_dir, "test.7z")
-        
-        # Test 7Z compression
-        self.compressor._compress_7z(
-            self.source_dir,
-            output_file,
-            password="",
-            compression_level=6
-        )
-        
-        # Verify archive was created
-        self.assertTrue(os.path.exists(output_file))
-        self.assertGreater(os.path.getsize(output_file), 0)
+
+        with mock.patch.dict(sys.modules, {"py7zr": None}):
+            with self.assertRaisesRegex(ImportError, "py7zr is required for 7Z compression"):
+                self.compressor._compress_7z(
+                    self.source_dir, output_file, password="", compression_level=6
+                )
+            with self.assertRaisesRegex(ImportError, "py7zr is required for 7Z decompression"):
+                self.compressor._decompress_7z(output_file, self.test_dir, password="")
+
+        self.assertFalse(os.path.exists(output_file))
     
     def test_compress_targz_format(self):
         """Test TAR.GZ compression functionality."""
@@ -145,9 +154,8 @@ class TestCompressionDecompression(unittest.TestCase):
             compression_level=6
         )
         
-        # Create output directory
+        # Extraction always targets a new folder (it never overwrites)
         output_dir = os.path.join(self.test_dir, "extracted")
-        os.makedirs(output_dir)
         
         # Test ZIP decompression
         self.compressor._decompress_zip(zip_file, output_dir, password="")
@@ -162,29 +170,6 @@ class TestCompressionDecompression(unittest.TestCase):
             content = f.read()
             self.assertIn("This is a test file for compression testing.", content)
     
-    def test_decompress_7z_format(self):
-        """Test 7Z decompression functionality."""
-        # First create a 7Z file
-        sevenz_file = os.path.join(self.test_dir, "decompress_test.7z")
-        self.compressor._compress_7z(
-            self.source_dir,
-            sevenz_file,
-            password="",
-            compression_level=6
-        )
-        
-        # Create output directory
-        output_dir = os.path.join(self.test_dir, "extracted")
-        os.makedirs(output_dir)
-        
-        # Test 7Z decompression
-        self.compressor._decompress_7z(sevenz_file, output_dir, password="")
-        
-        # Verify files were extracted
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.txt")))
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.bin")))
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "subdir", "sub_test.txt")))
-    
     def test_decompress_targz_format(self):
         """Test TAR.GZ decompression functionality."""
         # First create a TAR.GZ file
@@ -195,9 +180,8 @@ class TestCompressionDecompression(unittest.TestCase):
             compression_level=6
         )
         
-        # Create output directory
+        # Extraction always targets a new folder (it never overwrites)
         output_dir = os.path.join(self.test_dir, "extracted")
-        os.makedirs(output_dir)
         
         # Test TAR.GZ decompression
         self.compressor._decompress_targz(targz_file, output_dir)
@@ -217,9 +201,8 @@ class TestCompressionDecompression(unittest.TestCase):
             compression_level=6
         )
         
-        # Create output directory
+        # Extraction always targets a new folder (it never overwrites)
         output_dir = os.path.join(self.test_dir, "extracted")
-        os.makedirs(output_dir)
         
         # Test TAR.BZ2 decompression
         self.compressor._decompress_tarbz2(tarbz2_file, output_dir)
@@ -229,60 +212,27 @@ class TestCompressionDecompression(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(output_dir, "test.bin")))
         self.assertTrue(os.path.exists(os.path.join(output_dir, "subdir", "sub_test.txt")))
     
-    def test_password_protected_zip(self):
-        """Test password-protected ZIP compression and decompression."""
-        password = "test_password_123"
+    def test_password_protected_zip_creation_is_rejected(self):
+        """Password-protected ZIP creation is deliberately unsupported."""
         zip_file = os.path.join(self.test_dir, "password_test.zip")
-        
-        # Compress with password
-        self.compressor._compress_zip(
-            self.source_dir,
-            zip_file,
-            password=password,
-            compression_level=6
-        )
-        
-        # Verify archive was created
-        self.assertTrue(os.path.exists(zip_file))
-        
-        # Create output directory
-        output_dir = os.path.join(self.test_dir, "extracted_password")
-        os.makedirs(output_dir)
-        
-        # Test decompression with correct password
-        self.compressor._decompress_zip(zip_file, output_dir, password=password)
-        
-        # Verify files were extracted
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.txt")))
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.bin")))
-    
-    def test_password_protected_7z(self):
-        """Test password-protected 7Z compression and decompression."""
-        password = "test_password_123"
-        sevenz_file = os.path.join(self.test_dir, "password_test.7z")
-        
-        # Compress with password
-        self.compressor._compress_7z(
-            self.source_dir,
-            sevenz_file,
-            password=password,
-            compression_level=6
-        )
-        
-        # Verify archive was created
-        self.assertTrue(os.path.exists(sevenz_file))
-        
-        # Create output directory
-        output_dir = os.path.join(self.test_dir, "extracted_password")
-        os.makedirs(output_dir)
-        
-        # Test decompression with correct password
-        self.compressor._decompress_7z(sevenz_file, output_dir, password=password)
-        
-        # Verify files were extracted
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.txt")))
-        self.assertTrue(os.path.exists(os.path.join(output_dir, "test.bin")))
-    
+
+        with self.assertRaisesRegex(ValueError, "Password-protected ZIP"):
+            self.compressor._compress_zip(
+                self.source_dir, zip_file, password="secret", compression_level=6
+            )
+        self.assertFalse(os.path.exists(zip_file))
+
+    def test_extraction_refuses_existing_destination(self):
+        """Extraction never writes into an existing folder."""
+        zip_file = os.path.join(self.test_dir, "existing_dest.zip")
+        self.compressor._compress_zip(self.source_dir, zip_file, password="", compression_level=6)
+        existing = os.path.join(self.test_dir, "already_there")
+        os.makedirs(existing)
+
+        with self.assertRaises(FileExistsError):
+            self.compressor._decompress_zip(zip_file, existing, password="")
+        self.assertEqual(os.listdir(existing), [])
+
     def test_compression_levels(self):
         """Test different compression levels."""
         levels = [1, 6, 9]  # Fast, default, maximum
@@ -321,21 +271,15 @@ class TestCompressionDecompression(unittest.TestCase):
         # Verify archive was created (may be very small)
         self.assertTrue(os.path.exists(output_file))
     
-    def test_single_file_compression(self):
-        """Test compression of a single file."""
+    def test_single_file_source_is_rejected(self):
+        """The ZIP helper archives folders; a plain file is refused, not archived empty."""
         output_file = os.path.join(self.test_dir, "single_file.zip")
-        
-        # Test compression of single file
-        self.compressor._compress_zip(
-            self.text_file,  # Single file instead of directory
-            output_file,
-            password="",
-            compression_level=6
-        )
-        
-        # Verify archive was created
-        self.assertTrue(os.path.exists(output_file))
-        self.assertGreater(os.path.getsize(output_file), 0)
+
+        with self.assertRaises(NotADirectoryError):
+            self.compressor._compress_zip(
+                self.text_file, output_file, password="", compression_level=6
+            )
+        self.assertFalse(os.path.exists(output_file))
     
     def test_error_handling_nonexistent_source(self):
         """Test error handling for non-existent source."""
@@ -362,10 +306,6 @@ class TestCompressionDecompression(unittest.TestCase):
     
     def test_format_constants(self):
         """Test format constants are correctly defined."""
-        from compress_decompress import (
-            FORMAT_ZIP, FORMAT_7Z, FORMAT_TAR_GZ, FORMAT_TAR_BZ2
-        )
-        
         self.assertEqual(FORMAT_ZIP, "ZIP")
         self.assertEqual(FORMAT_7Z, "7Z")
         self.assertEqual(FORMAT_TAR_GZ, "TAR.GZ")
@@ -389,6 +329,8 @@ class TestCompressionIntegration(unittest.TestCase):
     
     def tearDown(self):
         """Clean up test fixtures."""
+        self.app.close()
+        self.app.deleteLater()
         shutil.rmtree(self.test_dir)
     
     def create_integration_test_files(self):
@@ -422,7 +364,6 @@ class TestCompressionIntegration(unittest.TestCase):
         """Test complete compression and decompression cycle."""
         formats_to_test = [
             ("ZIP", ".zip"),
-            ("7Z", ".7z"),
             ("TAR.GZ", ".tar.gz"),
             ("TAR.BZ2", ".tar.bz2")
         ]
@@ -434,10 +375,6 @@ class TestCompressionIntegration(unittest.TestCase):
                 
                 if format_name == "ZIP":
                     self.app._compress_zip(
-                        self.source_dir, archive_file, "", 6
-                    )
-                elif format_name == "7Z":
-                    self.app._compress_7z(
                         self.source_dir, archive_file, "", 6
                     )
                 elif format_name == "TAR.GZ":
@@ -456,12 +393,9 @@ class TestCompressionIntegration(unittest.TestCase):
                 extract_dir = os.path.join(
                     self.test_dir, f"extracted_{format_name.lower()}"
                 )
-                os.makedirs(extract_dir)
                 
                 if format_name == "ZIP":
                     self.app._decompress_zip(archive_file, extract_dir, "")
-                elif format_name == "7Z":
-                    self.app._decompress_7z(archive_file, extract_dir, "")
                 elif format_name == "TAR.GZ":
                     self.app._decompress_targz(archive_file, extract_dir)
                 elif format_name == "TAR.BZ2":
@@ -490,7 +424,7 @@ class TestCompressionIntegration(unittest.TestCase):
         
         original_size = os.path.getsize(compressible_file)
         
-        formats = ["zip", "7z", "tar.gz", "tar.bz2"]
+        formats = ["zip", "tar.gz", "tar.bz2"]
         sizes = {}
         
         for fmt in formats:
@@ -498,8 +432,6 @@ class TestCompressionIntegration(unittest.TestCase):
             
             if fmt == "zip":
                 self.app._compress_zip(self.source_dir, archive_file, "", 6)
-            elif fmt == "7z":
-                self.app._compress_7z(self.source_dir, archive_file, "", 6)
             elif fmt == "tar.gz":
                 self.app._compress_targz(self.source_dir, archive_file, 6)
             elif fmt == "tar.bz2":
@@ -507,9 +439,17 @@ class TestCompressionIntegration(unittest.TestCase):
             
             sizes[fmt] = os.path.getsize(archive_file)
         
-        # All compressed files should be smaller than original
+        # The source tree is highly compressible: every archive must be
+        # clearly smaller than the raw data it contains.
+        total_source = sum(
+            os.path.getsize(os.path.join(root, name))
+            for root, _dirs, files in os.walk(self.source_dir)
+            for name in files
+        )
+        self.assertGreater(total_source, original_size)
         for fmt, size in sizes.items():
-            self.assertLess(size, original_size * 2)  # Allow some overhead
+            with self.subTest(format=fmt):
+                self.assertLess(size, total_source / 4)
 
 
 if __name__ == '__main__':

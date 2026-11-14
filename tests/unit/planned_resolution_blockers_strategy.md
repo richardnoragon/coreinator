@@ -1,6 +1,6 @@
 # PLANNED RESOLUTION BLOCKERS - COMPREHENSIVE STRATEGY
 **Generated:** September 2, 2025  
-**Project:** Richard's File Utilities Testing Framework  
+**Project:** Core-inator Testing Framework  
 **Document Version:** 1.0  
 **Status:** ACTIVE RESOLUTION PLAN
 

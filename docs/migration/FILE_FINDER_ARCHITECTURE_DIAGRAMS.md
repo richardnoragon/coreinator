@@ -140,10 +140,10 @@ file_utilities_1 Package:
 └── file_finder.ui (UI definition)
 ```
 
-### Integration Flow from RFU Hub to FileFinderWindow
+### Integration Flow from Core-inator Hub to FileFinderWindow
 
 ```
-RFU Hub Application
+Core-inator Hub Application
          │
          │ User clicks "Find Files" button
          ▼
@@ -225,10 +225,10 @@ RFU Hub Application
 ### User Interaction Flow
 
 ```
-[User launches RFU Hub]
+[User launches Core-inator Hub]
          │
          ▼
-[RFU Hub main window displays]
+[Core-inator Hub main window displays]
          │
          ▼
 [User clicks 'Find Files' button]
@@ -240,7 +240,7 @@ RFU Hub Application
 [Success: Create instance]  [Error: Display message]
          │                      │
          ▼                      ▼
-[Initialize FileFinderWindow]  [Return to RFU Hub]
+[Initialize FileFinderWindow]  [Return to Core-inator Hub]
          │
          ▼
 [Load UI file: file_finder.ui]

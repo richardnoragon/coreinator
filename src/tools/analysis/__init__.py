@@ -1,5 +1,5 @@
 """
-Richard's File Utilities - Analysis Tools
+coreinator - Analysis Tools
 
 This package contains file analysis utilities including:
 - Size Analyzer: Disk space usage analysis
@@ -9,6 +9,7 @@ This package contains file analysis utilities including:
 
 import sys
 from pathlib import Path
+from typing import Any
 
 # Add current directory to path for relative imports
 current_dir = Path(__file__).parent
@@ -17,46 +18,66 @@ if str(current_dir) not in sys.path:
 
 # Import main GUI classes with error handling
 try:
-    from .size_analyzer import SizeAnalyzerGUI
+    from .size_analyzer import SizeAnalyzerGUI as _SizeAnalyzerGUI
+
+    SizeAnalyzerGUI: type[Any] | None = _SizeAnalyzerGUI
 except ImportError as e:
     print(f"Warning: Could not import SizeAnalyzerGUI: {e}")
     SizeAnalyzerGUI = None
 
+DuplicateFinderApp: type[Any] | None = None
 try:
-    from .duplicate_finder.find_duplicate_files import DuplicateFinderApp
+    from .duplicate_finder.find_duplicate_files import (
+        DuplicateFinderApp as _DuplicateFinderApp,
+    )
+
+    DuplicateFinderApp = _DuplicateFinderApp
 except ImportError as e:
     print(f"Warning: Could not import DuplicateFinderApp: {e}")
-    DuplicateFinderApp = None
 
+ChecksumGUI: type[Any] | None = None
 try:
-    from .checksum.check_sum import ChecksumGUI
+    from .checksum.check_sum import ChecksumGUI as _ChecksumGUI
+
+    ChecksumGUI = _ChecksumGUI
 except ImportError as e:
     print(f"Warning: Could not import ChecksumGUI: {e}")
-    ChecksumGUI = None
 
 # Import core logic classes with error handling
+SizeAnalyzer: type[Any] | None = None
+SizeAnalyzerWorker: type[Any] | None = None
 try:
-    from .size_analyzer.size_analyzer_logic import SizeAnalyzer, SizeAnalyzerWorker
+    from .size_analyzer.size_analyzer_logic import (
+        SizeAnalyzer as _SizeAnalyzer,
+    )
+    from .size_analyzer.size_analyzer_logic import (
+        SizeAnalyzerWorker as _SizeAnalyzerWorker,
+    )
+
+    SizeAnalyzer = _SizeAnalyzer
+    SizeAnalyzerWorker = _SizeAnalyzerWorker
 except ImportError as e:
     print(f"Warning: Could not import core logic classes: {e}")
-    SizeAnalyzer = None
-    SizeAnalyzerWorker = None
 
 # Import configuration classes with error handling
+SizeAnalyzerConfig: type[Any] | None = None
 try:
-    from .size_analyzer.size_analyzer_config import SizeAnalyzerConfig
+    from .size_analyzer.size_analyzer_config import (
+        SizeAnalyzerConfig as _SizeAnalyzerConfig,
+    )
+
+    SizeAnalyzerConfig = _SizeAnalyzerConfig
 except ImportError as e:
     print(f"Warning: Could not import configuration classes: {e}")
-    SizeAnalyzerConfig = None
 
 # Export all available classes
 __all__ = [
-    "SizeAnalyzerGUI",
-    "DuplicateFinderApp",
     "ChecksumGUI",
+    "DuplicateFinderApp",
     "SizeAnalyzer",
-    "SizeAnalyzerWorker",
     "SizeAnalyzerConfig",
+    "SizeAnalyzerGUI",
+    "SizeAnalyzerWorker",
 ]
 
 # Provide module information for debugging

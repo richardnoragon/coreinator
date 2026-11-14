@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Src Folder Organization Script for Richard's File Utilities
+Src Folder Organization Script for Core-inator
 
 This script will systematically organize the src folder by:
 1. Consolidating related files into proper module structures
@@ -53,7 +53,7 @@ class SrcOrganizer:
         # Create __init__.py
         init_file = core_dir / "__init__.py"
         init_content = '''"""
-Core constants and configuration for Richard's File Utilities.
+Core constants and configuration for Core-inator.
 """
 
 from .constants import (
@@ -74,11 +74,11 @@ __all__ = [
         # Create constants.py
         constants_file = core_dir / "constants.py"
         constants_content = '''"""
-Constants for Richard's File Utilities Main Application.
+Constants for Core-inator Main Application.
 """
 
 # Application Identity
-APP_NAME = "Richard's File Utilities"
+APP_NAME = "Core-inator"
 
 # File Dialog Filters
 JSON_FILES_FILTER = "JSON Files (*.json);;All Files (*)"
@@ -259,7 +259,7 @@ APP_ORGANIZATION = "Richard's File Utilities"
             ]
 
             rfu_summary = (
-                f"RFU folder: {len(py_files)} Python files, "
+                f"Core-inator folder: {len(py_files)} Python files, "
                 f"{len(subdirs)} subdirectories"
             )
             self.log_change("ANALYZED", rfu_summary)
@@ -277,7 +277,7 @@ APP_ORGANIZATION = "Richard's File Utilities"
         # Main utilities __init__.py
         utilities_init = self.src_path / "utilities" / "__init__.py"
         utilities_content = '''"""
-Richard's File Utilities - Utilities Package
+Core-inator - Utilities Package
 
 This package contains all the file utility tools organized by category:
 - analysis: File analysis tools (checksum, duplicates, size analysis)
@@ -460,7 +460,7 @@ def main():
         # Create __init__.py
         init_file = core_dir / "__init__.py"
         init_content = '''"""
-Core constants and configuration for Richard's File Utilities.
+Core constants and configuration for Core-inator.
 """
 
 from .constants import (
@@ -479,11 +479,11 @@ __all__ = [
         # Create constants.py
         constants_file = core_dir / "constants.py"
         constants_content = '''"""
-Constants for Richard's File Utilities Main Application.
+Constants for Core-inator Main Application.
 """
 
 # Application Identity
-APP_NAME = "Richard's File Utilities"
+APP_NAME = "Core-inator"
 
 # File Dialog Filters
 JSON_FILES_FILTER = "JSON Files (*.json);;All Files (*)"
@@ -537,11 +537,11 @@ APP_ORGANIZATION = "Richard's File Utilities"
             print(notice)
             # Just create the constants file
             constants_content = '''"""
-Constants for Richard's File Utilities Main Application.
+Constants for Core-inator Main Application.
 """
 
 # Application Identity
-APP_NAME = "Richard's File Utilities"
+APP_NAME = "Core-inator"
 
 # File Dialog Filters
 JSON_FILES_FILTER = "JSON Files (*.json);;All Files (*)"

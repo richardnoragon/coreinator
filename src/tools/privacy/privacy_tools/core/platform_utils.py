@@ -89,10 +89,9 @@ class PlatformUtils:
             trash_dir = cls.get_home_directory() / ".local" / "share" / "Trash"
             if trash_dir.exists():
                 return trash_dir
-            # Fallback to common locations
-            for path in ["/tmp/.Trash-1000", "/tmp/.Trash"]:
-                if Path(path).exists():
-                    return Path(path)
+            # No fallback to shared per-volume trash directories (for
+            # example ``/tmp/.Trash-<uid>``): only the user's home trash
+            # is ever emptied by these tools.
         return None
 
     @classmethod
@@ -109,19 +108,18 @@ class PlatformUtils:
     def is_admin(cls) -> bool:
         """Check if running with administrator/root privileges."""
         try:
-            if cls.is_windows():
+            if sys.platform == "win32":
                 import ctypes
 
-                return ctypes.windll.shell32.IsUserAnAdmin() != 0
-            else:
-                return os.geteuid() == 0
+                return bool(ctypes.windll.shell32.IsUserAnAdmin() != 0)
+            return os.geteuid() == 0
         except Exception:
             return False
 
     @classmethod
     def request_admin_privileges(cls) -> bool:
         """Request administrator privileges (Windows only)."""
-        if not cls.is_windows():
+        if sys.platform != "win32":
             return False
 
         try:
@@ -129,21 +127,30 @@ class PlatformUtils:
 
             if ctypes.windll.shell32.IsUserAnAdmin():
                 return True
-            else:
-                # Re-run the program with admin rights
-                ctypes.windll.shell32.ShellExecuteW(
-                    None, "runas", sys.executable, " ".join(sys.argv), None, 1
-                )
-                return False
+            # Re-run the program with admin rights
+            ctypes.windll.shell32.ShellExecuteW(
+                None, "runas", sys.executable, " ".join(sys.argv), None, 1
+            )
+            return False
         except Exception:
             return False
 
     @classmethod
     def secure_delete_file(cls, file_path: Path, passes: int = 3) -> bool:
-        """Securely delete a file by overwriting it multiple times."""
+        """Securely delete a file by overwriting it multiple times.
+
+        Symbolic links are removed without being followed: overwriting
+        through a link would destroy the link *target*, which may live
+        anywhere on disk.
+        """
         try:
+            if file_path.is_symlink():
+                file_path.unlink()
+                return True
             if not file_path.exists():
                 return True
+            if not file_path.is_file():
+                return False
 
             file_size = file_path.stat().st_size
 
@@ -171,7 +178,7 @@ class PlatformUtils:
     def empty_trash(cls) -> bool:
         """Empty the system trash/recycle bin."""
         try:
-            if cls.is_windows():
+            if sys.platform == "win32":
                 # Use Windows API to empty recycle bin
                 import ctypes
                 from ctypes import wintypes
@@ -187,7 +194,7 @@ class PlatformUtils:
                 # SHERB_NOCONFIRMATION = 0x00000001
                 # SHERB_NOPROGRESSUI = 0x00000002
                 result = SHEmptyRecycleBin(None, None, 0x00000001 | 0x00000002)
-                return result == 0
+                return bool(result == 0)
 
             elif cls.is_macos():
                 # Empty macOS Trash

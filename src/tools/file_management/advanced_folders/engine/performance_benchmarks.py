@@ -28,9 +28,15 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 import psutil
+
+if TYPE_CHECKING:
+    from .cache_manager import MultiTierCacheManager
+    from .multi_threaded_search_engine import MultiThreadedSearchEngine
+
+logger = logging.getLogger(__name__)
 
 # Local imports - commented out until implementation complete
 # try:
@@ -86,8 +92,8 @@ class BenchmarkConfig:
 
     # Data generation
     test_data_size: int = 10000
-    file_count_range: Tuple[int, int] = (100, 1000)
-    file_size_range: Tuple[int, int] = (1024, 1024 * 1024)  # 1KB to 1MB
+    file_count_range: tuple[int, int] = (100, 1000)
+    file_size_range: tuple[int, int] = (1024, 1024 * 1024)  # 1KB to 1MB
 
     # Memory profiling
     enable_memory_profiling: bool = True
@@ -106,7 +112,7 @@ class BenchmarkConfig:
     detailed_logging: bool = True
 
     # Regression testing
-    baseline_results_file: Optional[str] = None
+    baseline_results_file: str | None = None
     performance_degradation_threshold: float = 0.05  # 5%
 
 
@@ -119,7 +125,7 @@ class BenchmarkResult:
     start_time: float
     end_time: float
     success: bool
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
     # Performance metrics
     execution_time_ms: float = 0.0
@@ -129,10 +135,10 @@ class BenchmarkResult:
     throughput_ops_per_sec: float = 0.0
 
     # Detailed metrics
-    metrics: Dict[MetricType, List[float]] = field(default_factory=dict)
+    metrics: dict[MetricType, list[float]] = field(default_factory=dict)
 
     # Additional data
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     @property
     def duration_seconds(self) -> float:
@@ -150,7 +156,7 @@ class BenchmarkResult:
             self.metrics[metric_type] = []
         self.metrics[metric_type].append(value)
 
-    def get_metric_stats(self, metric_type: MetricType) -> Dict[str, float]:
+    def get_metric_stats(self, metric_type: MetricType) -> dict[str, float]:
         """Get statistics for a metric type.
 
         Args:
@@ -184,13 +190,13 @@ class SystemMonitor:
         """
         self.interval = interval
         self.is_monitoring = False
-        self.monitor_thread = None
+        self.monitor_thread: threading.Thread | None = None
 
         # Metrics storage
-        self.cpu_usage: List[float] = []
-        self.memory_usage: List[float] = []
-        self.disk_io: List[Tuple[int, int]] = []  # (read_bytes, write_bytes)
-        self.network_io: List[Tuple[int, int]] = []  # (sent_bytes, recv_bytes)
+        self.cpu_usage: list[float] = []
+        self.memory_usage: list[float] = []
+        self.disk_io: list[tuple[int, int]] = []  # (read_bytes, write_bytes)
+        self.network_io: list[tuple[int, int]] = []  # (sent_bytes, recv_bytes)
 
         # Process reference
         self.process = psutil.Process()
@@ -251,11 +257,11 @@ class SystemMonitor:
 
                 time.sleep(self.interval)
 
-            except Exception as e:
-                logging.error(f"Error in system monitoring: {e}")
+            except Exception:
+                logger.exception("Error in system monitoring")
                 break
 
-    def get_statistics(self) -> Dict[str, Dict[str, float]]:
+    def get_statistics(self) -> dict[str, dict[str, float]]:
         """Get monitoring statistics.
 
         Returns:
@@ -320,7 +326,7 @@ class MemoryProfiler:
 
     def __init__(self):
         """Initialize memory profiler."""
-        self.snapshots: List[Tuple[float, tracemalloc.Snapshot]] = []
+        self.snapshots: list[tuple[float, tracemalloc.Snapshot]] = []
         self.is_profiling = False
 
     @contextmanager
@@ -345,7 +351,7 @@ class MemoryProfiler:
             snapshot = tracemalloc.take_snapshot()
             self.snapshots.append((time.time(), snapshot))
 
-    def get_memory_growth(self) -> Dict[str, float]:
+    def get_memory_growth(self) -> dict[str, Any]:
         """Analyze memory growth between snapshots.
 
         Returns:
@@ -393,7 +399,6 @@ class BenchmarkHarness(ABC):
         Returns:
             True if setup successful
         """
-        pass
 
     @abstractmethod
     def run_benchmark(self, config: BenchmarkConfig) -> BenchmarkResult:
@@ -405,12 +410,10 @@ class BenchmarkHarness(ABC):
         Returns:
             Benchmark result
         """
-        pass
 
     @abstractmethod
     def teardown(self):
         """Clean up after benchmark."""
-        pass
 
 
 class SearchPerformanceBenchmark(BenchmarkHarness):
@@ -418,8 +421,8 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
 
     def __init__(self):
         """Initialize search benchmark."""
-        self.search_engine = None
-        self.test_data = []
+        self.search_engine: MultiThreadedSearchEngine | None = None
+        self.test_data: list[dict[str, Any]] = []
         self.logger = logging.getLogger("SearchBenchmark")
 
     def setup(self) -> bool:
@@ -431,9 +434,7 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
                 SearchEngineConfig,
             )
 
-            config = SearchEngineConfig(
-                max_workers=4, queue_size=1000, result_batch_size=100
-            )
+            config = SearchEngineConfig(max_workers=4)
 
             self.search_engine = MultiThreadedSearchEngine(config)
 
@@ -442,8 +443,8 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to set up search benchmark: {e}")
+        except Exception:
+            self.logger.exception('Failed to set up search benchmark')
             return False
 
     def run_benchmark(self, config: BenchmarkConfig) -> BenchmarkResult:
@@ -486,7 +487,7 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
                         search_params = self._generate_search_params()
 
                         # Perform search
-                        results = self.search_engine.search(search_params)
+                        self._execute_search(search_params)
 
                         search_time = (time.time() - search_start) * 1000
                         search_times.append(search_time)
@@ -500,9 +501,9 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
                             MetricType.THROUGHPUT, 1.0 / (search_time / 1000)
                         )
 
-                    except Exception as e:
+                    except Exception:
                         failed_searches += 1
-                        self.logger.error(f"Search failed: {e}")
+                        self.logger.exception('Search failed')
 
                 profiler.take_snapshot("end")
 
@@ -541,7 +542,7 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
 
         except Exception as e:
             result.error_message = str(e)
-            self.logger.error(f"Search benchmark failed: {e}")
+            self.logger.exception('Search benchmark failed')
 
         finally:
             result.end_time = time.time()
@@ -551,7 +552,7 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
     def teardown(self):
         """Clean up search benchmark."""
         if self.search_engine:
-            self.search_engine.shutdown()
+            self.search_engine.stop_engine()
         self.test_data.clear()
 
     def _generate_test_data(self):
@@ -575,11 +576,28 @@ class SearchPerformanceBenchmark(BenchmarkHarness):
         while time.time() < warmup_end:
             try:
                 search_params = self._generate_search_params()
-                self.search_engine.search(search_params)
+                self._execute_search(search_params)
             except Exception:
-                pass  # Ignore warmup errors
+                # Warmup errors are not fatal for the benchmark
+                self.logger.debug("Warmup search failed", exc_info=True)
 
-    def _generate_search_params(self) -> "SearchParameter":
+    def _execute_search(self, search_params: dict[str, str | bool]) -> Any:
+        """Run one synchronous search against the configured engine.
+
+        ``MultiThreadedSearchEngine`` currently only exposes the asynchronous
+        ``submit_search`` API, so engines without a ``search`` method raise and
+        are counted as failed searches by the caller.
+        """
+        if self.search_engine is None:
+            raise RuntimeError("Search benchmark has not been set up")
+        search = getattr(self.search_engine, "search", None)
+        if search is None:
+            raise NotImplementedError(
+                "Search engine does not provide a synchronous search() API"
+            )
+        return search(search_params)
+
+    def _generate_search_params(self) -> dict[str, str | bool]:
         """Generate random search parameters."""
         import random
 
@@ -601,7 +619,7 @@ class CacheEfficiencyBenchmark(BenchmarkHarness):
 
     def __init__(self):
         """Initialize cache benchmark."""
-        self.cache_manager = None
+        self.cache_manager: MultiTierCacheManager | None = None
         self.logger = logging.getLogger("CacheBenchmark")
 
     def setup(self) -> bool:
@@ -618,8 +636,8 @@ class CacheEfficiencyBenchmark(BenchmarkHarness):
             self.cache_manager = MultiTierCacheManager(config)
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to set up cache benchmark: {e}")
+        except Exception:
+            self.logger.exception('Failed to set up cache benchmark')
             return False
 
     def run_benchmark(self, config: BenchmarkConfig) -> BenchmarkResult:
@@ -633,6 +651,10 @@ class CacheEfficiencyBenchmark(BenchmarkHarness):
         )
 
         try:
+            cache_manager = self.cache_manager
+            if cache_manager is None:
+                raise RuntimeError("Cache benchmark has not been set up")
+
             # Monitor system resources
             monitor = SystemMonitor()
             monitor.start_monitoring()
@@ -645,7 +667,7 @@ class CacheEfficiencyBenchmark(BenchmarkHarness):
             for i in range(config.test_data_size):
                 key = f"test_key_{i}"
                 value = f"test_value_{i}" * 100  # Make values substantial
-                self.cache_manager.set(key, value)
+                cache_manager.set(key, value)
 
             populate_time = time.time() - populate_start
 
@@ -657,7 +679,7 @@ class CacheEfficiencyBenchmark(BenchmarkHarness):
             for i in range(config.test_data_size * 2):  # Read more than stored
                 read_start = time.time()
                 key = f"test_key_{i % config.test_data_size}"
-                value = self.cache_manager.get(key)
+                value = cache_manager.get(key)
                 read_time = (time.time() - read_start) * 1000
 
                 read_times.append(read_time)
@@ -670,7 +692,7 @@ class CacheEfficiencyBenchmark(BenchmarkHarness):
                 result.add_metric(MetricType.EXECUTION_TIME, read_time)
 
             # Get cache statistics
-            cache_stats = self.cache_manager.get_stats()
+            cache_stats = cache_manager.get_stats()
 
             # Calculate metrics
             total_operations = config.test_data_size * 2
@@ -701,7 +723,7 @@ class CacheEfficiencyBenchmark(BenchmarkHarness):
 
         except Exception as e:
             result.error_message = str(e)
-            self.logger.error(f"Cache benchmark failed: {e}")
+            self.logger.exception('Cache benchmark failed')
 
         finally:
             result.end_time = time.time()
@@ -735,13 +757,13 @@ class PerformanceBenchmarkSuite:
         }
 
         # Results storage
-        self.results: List[BenchmarkResult] = []
+        self.results: list[BenchmarkResult] = []
 
         # Output directory
         self.output_dir = Path(config.output_directory)
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-    def run_all_benchmarks(self) -> List[BenchmarkResult]:
+    def run_all_benchmarks(self) -> list[BenchmarkResult]:
         """Run all available benchmarks.
 
         Returns:
@@ -778,17 +800,15 @@ class PerformanceBenchmarkSuite:
                         f"{benchmark_type.value} failed: {result.error_message}"
                     )
 
-            except Exception as e:
-                self.logger.error(
-                    f"Benchmark {benchmark_type.value} error: {e}"
-                )
+            except Exception:
+                self.logger.exception(f'Benchmark {benchmark_type.value} error')
 
             finally:
                 # Cleanup
                 try:
                     benchmark.teardown()
                 except Exception as e:
-                    self.logger.warning(f"Teardown error: {e}")
+                    self.logger.warning(f"Teardown error: {e}", exc_info=True)
 
                 # Brief pause between benchmarks
                 time.sleep(self.config.cooldown_duration_seconds)
@@ -846,7 +866,7 @@ class PerformanceBenchmarkSuite:
 
         self.logger.info(f"Reports generated in {self.output_dir}")
 
-    def _generate_json_report(self) -> Dict:
+    def _generate_json_report(self) -> dict:
         """Generate JSON report."""
         return {
             "benchmark_suite": {
@@ -881,7 +901,7 @@ class PerformanceBenchmarkSuite:
                             metric_type.value: result.get_metric_stats(
                                 metric_type
                             )
-                            for metric_type in result.metrics.keys()
+                            for metric_type in result.metrics
                         },
                         "metadata": result.metadata,
                     }
@@ -927,7 +947,7 @@ class PerformanceBenchmarkSuite:
             f.write("ADVANCED FOLDERS PERFORMANCE BENCHMARK REPORT\n")
             f.write("=" * 50 + "\n\n")
 
-            f.write(f"Test Configuration:\n")
+            f.write("Test Configuration:\n")
             f.write(f"  Duration: {self.config.test_duration_seconds}s\n")
             f.write(f"  Workers: {self.config.max_workers}\n")
             f.write(f"  Test Data Size: {self.config.test_data_size}\n\n")

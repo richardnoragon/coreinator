@@ -8,13 +8,10 @@ Governance:
 
 from __future__ import annotations
 
-from typing import Optional
-
-from PyQt5.QtGui import QFont
+from PyQt5.QtGui import QFont, QFontDatabase
 from PyQt5.QtWidgets import (
     QDialog,
     QDialogButtonBox,
-    QFontDatabase,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -27,7 +24,7 @@ from PyQt5.QtWidgets import (
 class FontPickerDialog(QDialog):
     """Pick a font family and size; propagate change via UAPService (N7)."""
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Choose Font")
         self.resize(440, 380)
@@ -89,6 +86,6 @@ class FontPickerDialog(QDialog):
         UAPService().set_font(family, size)
         self.accept()
 
-    def accept(self) -> None:  # type: ignore[override]
+    def accept(self) -> None:
         """Override to allow test doubles to intercept."""
         super().accept()

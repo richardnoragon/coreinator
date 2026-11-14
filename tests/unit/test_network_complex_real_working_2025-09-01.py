@@ -25,11 +25,8 @@ import pytest
 current_dir = os.path.dirname(os.path.abspath(__file__))
 project_root = os.path.join(current_dir, '..', '..')
 src_dir = os.path.join(project_root, 'src')
-sys.path.insert(0, src_dir)
 
 # Mock external dependencies that may not be available
-sys.modules['scapy'] = Mock()
-sys.modules['scapy.all'] = Mock()
 
 
 class TestWiFiAnalyzerWorking:
@@ -44,13 +41,13 @@ class TestWiFiAnalyzerWorking:
         oui_db = OUIDatabase()
         
         # Test real built-in vendor mappings
-        assert oui_db.get_vendor("00:1F:F3:12:34:56") == "Apple"
+        assert oui_db.get_vendor("00:03:93:12:34:56") == "Apple"
         assert oui_db.get_vendor("00:21:6A:11:22:33") == "Intel" 
         assert oui_db.get_vendor("00:1A:A0:77:88:99") == "Netgear"
         assert oui_db.get_vendor("FF:FF:FF:12:34:56") is None
         
         # Test case insensitivity
-        assert oui_db.get_vendor("00:1f:f3:12:34:56") == "Apple"
+        assert oui_db.get_vendor("00:03:93:12:34:56") == "Apple"
         
         # Test custom vendor mapping functionality
         oui_db.add_vendor_mapping("AA:BB:CC", "TestVendor")

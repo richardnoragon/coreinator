@@ -30,7 +30,7 @@ except ImportError:
 
 try:
     from src.gui.standard_window import StandardWindow
-    from gui.themes import ThemeManager, Colors, Fonts
+    from src.gui.themes import ThemeManager, Colors, Fonts
 except ImportError:
     # Fallback for standalone execution
     from PyQt5.QtWidgets import QMainWindow as StandardWindow
@@ -127,7 +127,7 @@ class EnhancedSecureDeleteGUI(StandardWindow):
     
     def __init__(self):
         super().__init__(
-            title="Secure Delete - Richard's File Utilities",
+            title="Secure Delete - Core-inator",
             enable_menu=True,
             window_type="utility"
         )
@@ -560,9 +560,9 @@ def main():
     app = QApplication(sys.argv)
     
     # Set application properties
-    app.setApplicationName("RFU Secure Delete")
+    app.setApplicationName("Core-inator Secure Delete")
     app.setApplicationVersion("2.0.0")
-    app.setOrganizationName("Richard's File Utilities")
+    app.setOrganizationName("Core-inator")
     
     window = EnhancedSecureDeleteGUI()
     window.show()

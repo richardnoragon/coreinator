@@ -4,7 +4,7 @@
 
 ### Overview
 
-This specification details the implementation of comprehensive privacy protection and corruption-handling safeguards for persisted theme data storage in the RFU Hub project. The system provides data validation, integrity checks, error recovery mechanisms, and secure storage practices to prevent unauthorized access or data loss.
+This specification details the implementation of comprehensive privacy protection and corruption-handling safeguards for persisted theme data storage in the Core-inator Hub project. The system provides data validation, integrity checks, error recovery mechanisms, and secure storage practices to prevent unauthorized access or data loss.
 
 ## Architecture Components
 

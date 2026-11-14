@@ -4,12 +4,14 @@ Provides PDF optimization, compression, metadata management,
 and quality improvements.
 """
 
-import os
 import logging
-from enum import Enum
+import os
 from dataclasses import dataclass, field
-from typing import Optional, Dict, List, Any, Tuple
 from datetime import datetime
+from enum import Enum
+from typing import Any
+
+from src.core.clock import local_now
 
 try:
     import fitz  # PyMuPDF
@@ -31,6 +33,9 @@ try:
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
+
+
+logger = logging.getLogger(__name__)
 
 
 class EnhancementOperation(Enum):
@@ -84,15 +89,15 @@ class EnhancementResult:
     success: bool
     operation: EnhancementOperation
     message: str
-    input_path: Optional[str] = None
-    output_path: Optional[str] = None
+    input_path: str | None = None
+    output_path: str | None = None
     original_size: int = 0
     optimized_size: int = 0
     compression_ratio: float = 0.0
     processing_time: float = 0.0
-    improvements: Dict[str, Any] = field(default_factory=dict)
-    errors: List[str] = field(default_factory=list)
-    warnings: List[str] = field(default_factory=list)
+    improvements: dict[str, Any] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -109,7 +114,7 @@ class EnhancementSettings:
     linearize_pdf: bool = False
     remove_metadata: bool = False
     preserve_quality: bool = True
-    target_file_size_mb: Optional[float] = None
+    target_file_size_mb: float | None = None
     max_image_width: int = 1200
     max_image_height: int = 1600
     grayscale_conversion: bool = False
@@ -125,9 +130,9 @@ class MetadataSettings:
     keywords: str = ""
     creator: str = ""
     producer: str = ""
-    creation_date: Optional[datetime] = None
-    modification_date: Optional[datetime] = None
-    custom_properties: Dict[str, str] = field(default_factory=dict)
+    creation_date: datetime | None = None
+    modification_date: datetime | None = None
+    custom_properties: dict[str, str] = field(default_factory=dict)
     remove_all_metadata: bool = False
     preserve_creation_date: bool = True
 
@@ -136,7 +141,7 @@ class PDFEnhancementValidator:
     """Validates PDF files and enhancement operations"""
 
     @staticmethod
-    def validate_pdf_file(file_path: str) -> Tuple[bool, str]:
+    def validate_pdf_file(file_path: str) -> tuple[bool, str]:
         """Validate if file is a valid PDF"""
         if not os.path.exists(file_path):
             return False, f"File not found: {file_path}"
@@ -155,12 +160,13 @@ class PDFEnhancementValidator:
             else:
                 return False, "No PDF processing library available"
         except Exception as e:
-            return False, f"Invalid PDF file: {str(e)}"
+            logger.warning("Invalid PDF file: %s", file_path, exc_info=True)
+            return False, f"Invalid PDF file: {e!s}"
 
     @staticmethod
     def validate_enhancement_settings(
         settings: EnhancementSettings,
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Validate enhancement settings"""
         if settings.target_file_size_mb and settings.target_file_size_mb <= 0:
             return False, "Target file size must be positive"
@@ -190,7 +196,7 @@ class PDFOptimizer:
     ) -> EnhancementResult:
         """Optimize PDF with specified settings"""
         try:
-            start_time = datetime.now()
+            start_time = local_now()
 
             # Validate inputs
             valid, msg = PDFEnhancementValidator.validate_pdf_file(input_path)
@@ -230,7 +236,7 @@ class PDFOptimizer:
                 optimized_size = PDFEnhancementValidator.get_file_size(
                     output_path
                 )
-                processing_time = (datetime.now() - start_time).total_seconds()
+                processing_time = (local_now() - start_time).total_seconds()
 
                 result.original_size = original_size
                 result.optimized_size = optimized_size
@@ -250,11 +256,11 @@ class PDFOptimizer:
             return result
 
         except Exception as e:
-            self.logger.error(f"PDF optimization failed: {str(e)}")
+            self.logger.exception('PDF optimization failed')
             return EnhancementResult(
                 False,
                 EnhancementOperation.OPTIMIZE,
-                f"Optimization failed: {str(e)}",
+                f"Optimization failed: {e!s}",
             )
 
     def _optimize_with_pikepdf(
@@ -270,10 +276,10 @@ class PDFOptimizer:
                 # Optimize content streams
                 if settings.optimize_content_streams:
                     for page in pdf.pages:
-                        page.compress_content_streams()
+                        page.contents_coalesce()
 
                 # Save with optimization
-                save_params = {
+                save_params: dict[str, Any] = {
                     "compress_streams": True,
                     "stream_decode_level": pikepdf.StreamDecodeLevel.generalized,
                     "object_stream_mode": pikepdf.ObjectStreamMode.generate,
@@ -286,16 +292,17 @@ class PDFOptimizer:
             return EnhancementResult(
                 True,
                 EnhancementOperation.OPTIMIZE,
-                f"PDF optimized successfully using pikepdf",
+                "PDF optimized successfully using pikepdf",
                 input_path=input_path,
                 output_path=output_path,
             )
 
         except Exception as e:
+            logger.exception("pikepdf optimization failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.OPTIMIZE,
-                f"pikepdf optimization failed: {str(e)}",
+                f"pikepdf optimization failed: {e!s}",
             )
 
     def _optimize_with_pymupdf(
@@ -329,16 +336,17 @@ class PDFOptimizer:
             return EnhancementResult(
                 True,
                 EnhancementOperation.OPTIMIZE,
-                f"PDF optimized successfully using PyMuPDF",
+                "PDF optimized successfully using PyMuPDF",
                 input_path=input_path,
                 output_path=output_path,
             )
 
         except Exception as e:
+            logger.exception("PyMuPDF optimization failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.OPTIMIZE,
-                f"PyMuPDF optimization failed: {str(e)}",
+                f"PyMuPDF optimization failed: {e!s}",
             )
 
     def _compress_images_pymupdf(self, doc, settings: EnhancementSettings):
@@ -360,7 +368,7 @@ class PDFOptimizer:
                         # Process with PIL
                         import io
 
-                        pil_image = Image.open(io.BytesIO(image_bytes))
+                        pil_image: Image.Image = Image.open(io.BytesIO(image_bytes))
 
                         # Resize if too large
                         if (
@@ -400,7 +408,7 @@ class PDFOptimizer:
                             doc._replace_image(xref, compressed_bytes)
 
         except Exception as e:
-            self.logger.warning(f"Image compression failed: {e}")
+            self.logger.warning(f"Image compression failed: {e}", exc_info=True)
 
     def compress_pdf(
         self,
@@ -429,10 +437,11 @@ class PDFOptimizer:
                 )
 
         except Exception as e:
+            logger.exception("PDF repair failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.REPAIR,
-                f"PDF repair failed: {str(e)}",
+                f"PDF repair failed: {e!s}",
             )
 
     def _repair_with_pikepdf(
@@ -453,10 +462,11 @@ class PDFOptimizer:
             )
 
         except Exception as e:
+            logger.exception("pikepdf repair failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.REPAIR,
-                f"pikepdf repair failed: {str(e)}",
+                f"pikepdf repair failed: {e!s}",
             )
 
     def _repair_with_pymupdf(
@@ -480,10 +490,11 @@ class PDFOptimizer:
             )
 
         except Exception as e:
+            logger.exception("PyMuPDF repair failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.REPAIR,
-                f"PyMuPDF repair failed: {str(e)}",
+                f"PyMuPDF repair failed: {e!s}",
             )
 
 
@@ -520,10 +531,11 @@ class PDFMetadataManager:
                 )
 
         except Exception as e:
+            logger.exception("Metadata update failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.UPDATE_METADATA,
-                f"Metadata update failed: {str(e)}",
+                f"Metadata update failed: {e!s}",
             )
 
     def _update_metadata_pikepdf(
@@ -559,7 +571,7 @@ class PDFMetadataManager:
                         if metadata.modification_date:
                             meta["xmp:ModifyDate"] = metadata.modification_date
                         else:
-                            meta["xmp:ModifyDate"] = datetime.now()
+                            meta["xmp:ModifyDate"] = local_now()
 
                 pdf.save(output_path)
 
@@ -572,10 +584,11 @@ class PDFMetadataManager:
             )
 
         except Exception as e:
+            logger.exception("pikepdf metadata update failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.UPDATE_METADATA,
-                f"pikepdf metadata update failed: {str(e)}",
+                f"pikepdf metadata update failed: {e!s}",
             )
 
     def _update_metadata_pymupdf(
@@ -613,7 +626,7 @@ class PDFMetadataManager:
                         ]
 
                 # Set modification date
-                meta_dict["modDate"] = datetime.now().strftime(
+                meta_dict["modDate"] = local_now().strftime(
                     "D:%Y%m%d%H%M%S"
                 )
 
@@ -631,10 +644,11 @@ class PDFMetadataManager:
             )
 
         except Exception as e:
+            logger.exception("PyMuPDF metadata update failed")
             return EnhancementResult(
                 False,
                 EnhancementOperation.UPDATE_METADATA,
-                f"PyMuPDF metadata update failed: {str(e)}",
+                f"PyMuPDF metadata update failed: {e!s}",
             )
 
     def clean_metadata(
@@ -644,26 +658,27 @@ class PDFMetadataManager:
         metadata = MetadataSettings(remove_all_metadata=True)
         return self.update_metadata(input_path, output_path, metadata)
 
-    def get_metadata(self, file_path: str) -> Dict[str, Any]:
+    def get_metadata(self, file_path: str) -> dict[str, Any]:
         """Get PDF metadata information"""
         try:
             if HAS_PYMUPDF:
                 doc = fitz.open(file_path)
                 metadata = doc.metadata
                 doc.close()
-                return metadata
+                return dict(metadata or {})
             elif HAS_PIKEPDF:
                 with pikepdf.open(file_path) as pdf:
                     try:
                         with pdf.open_metadata() as meta:
                             return dict(meta)
                     except Exception:
+                        logger.debug("Could not read XMP metadata", exc_info=True)
                         return {}
             else:
                 return {}
 
-        except Exception as e:
-            self.logger.error(f"Failed to get metadata: {e}")
+        except Exception:
+            self.logger.exception('Failed to get metadata')
             return {}
 
 
@@ -675,7 +690,7 @@ class PDFEnhancementEngine:
         self.optimizer = PDFOptimizer()
         self.metadata_manager = PDFMetadataManager()
 
-    def check_dependencies(self) -> Dict[str, bool]:
+    def check_dependencies(self) -> dict[str, bool]:
         """Check available enhancement libraries"""
         return {"pymupdf": HAS_PYMUPDF, "pikepdf": HAS_PIKEPDF, "pil": HAS_PIL}
 
@@ -716,16 +731,16 @@ class PDFEnhancementEngine:
         """Remove all metadata from PDF"""
         return self.metadata_manager.clean_metadata(input_path, output_path)
 
-    def get_metadata(self, file_path: str) -> Dict[str, Any]:
+    def get_metadata(self, file_path: str) -> dict[str, Any]:
         """Get PDF metadata"""
         return self.metadata_manager.get_metadata(file_path)
 
     def batch_optimize(
         self,
-        file_paths: List[str],
+        file_paths: list[str],
         output_dir: str,
         settings: EnhancementSettings,
-    ) -> List[EnhancementResult]:
+    ) -> list[EnhancementResult]:
         """Optimize multiple PDF files"""
         results = []
 
@@ -738,20 +753,21 @@ class PDFEnhancementEngine:
                 results.append(result)
 
             except Exception as e:
+                logger.exception("Batch optimization failed for %s", file_path)
                 results.append(
                     EnhancementResult(
                         False,
                         EnhancementOperation.OPTIMIZE,
-                        f"Batch optimization failed for {file_path}: {str(e)}",
+                        f"Batch optimization failed for {file_path}: {e!s}",
                     )
                 )
 
         return results
 
-    def analyze_pdf(self, file_path: str) -> Dict[str, Any]:
+    def analyze_pdf(self, file_path: str) -> dict[str, Any]:
         """Analyze PDF file for optimization opportunities"""
         try:
-            analysis = {
+            analysis: dict[str, Any] = {
                 "file_size": PDFEnhancementValidator.get_file_size(file_path),
                 "metadata": self.get_metadata(file_path),
                 "optimization_suggestions": [],
@@ -795,7 +811,7 @@ class PDFEnhancementEngine:
             return analysis
 
         except Exception as e:
-            self.logger.error(f"PDF analysis failed: {e}")
+            self.logger.exception('PDF analysis failed')
             return {"error": str(e)}
 
 

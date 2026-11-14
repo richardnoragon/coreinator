@@ -5,11 +5,13 @@ Enhanced file renaming logic with comprehensive functionality,
 progress tracking, and error handling.
 """
 
+import logging
 import os
 import shutil
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Tuple, Union, NamedTuple, Callable
+from typing import NamedTuple
 
 try:
     from PIL import Image
@@ -30,6 +32,10 @@ except ImportError:
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
+from src.core.clock import local_fromtimestamp, local_now, local_strptime
+
+logger = logging.getLogger(__name__)
+
 
 class RenameOperation(NamedTuple):
     """Result of a rename operation."""
@@ -37,7 +43,7 @@ class RenameOperation(NamedTuple):
     success: bool
     original_path: str
     new_path: str
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
 
 class FileRenamer(QObject):
@@ -59,7 +65,7 @@ class FileRenamer(QObject):
         """Cancel the current operation."""
         self._should_cancel = True
 
-    def get_file_metadata_date(self, filepath: Union[str, Path]) -> datetime:
+    def get_file_metadata_date(self, filepath: str | Path) -> datetime:
         """Extract date from file metadata based on file type.
 
         Args:
@@ -82,14 +88,14 @@ class FileRenamer(QObject):
                 return audio_date
 
             # Fallback to file modification time
-            return datetime.fromtimestamp(os.path.getmtime(filepath))
-        except Exception:
+            return local_fromtimestamp(os.path.getmtime(filepath))
+        except (OSError, ValueError, OverflowError):
             # Ultimate fallback to current time
-            return datetime.now()
+            return local_now()
 
     def _extract_image_metadata_date(
         self, filepath: str
-    ) -> Optional[datetime]:
+    ) -> datetime | None:
         """Extract date from image metadata."""
         if not PIL_AVAILABLE or not filepath.lower().endswith(
             (".jpg", ".jpeg", ".png", ".tiff", ".bmp")
@@ -104,16 +110,16 @@ class FileRenamer(QObject):
                         tag = TAGS.get(tag_id, tag_id)
                         if tag in ("DateTimeOriginal", "DateTime"):
                             date_str = exif[tag_id]
-                            return datetime.strptime(
+                            return local_strptime(
                                 date_str, "%Y:%m:%d %H:%M:%S"
                             )
-        except Exception:
-            pass
+        except Exception:  # Pillow can raise arbitrary errors on corrupt images
+            logger.debug("Image metadata unreadable: %s", filepath, exc_info=True)
         return None
 
     def _extract_audio_metadata_date(
         self, filepath: str
-    ) -> Optional[datetime]:
+    ) -> datetime | None:
         """Extract date from audio metadata."""
         if not MUTAGEN_AVAILABLE or not filepath.lower().endswith(
             (".mp3", ".flac", ".m4a", ".wav")
@@ -130,17 +136,17 @@ class FileRenamer(QObject):
                         date_result = self._parse_audio_date(date_str)
                         if date_result:
                             return date_result
-        except Exception:
-            pass
+        except Exception:  # mutagen can raise arbitrary errors on corrupt files
+            logger.debug("Audio metadata unreadable: %s", filepath, exc_info=True)
         return None
 
-    def _parse_audio_date(self, date_str: str) -> Optional[datetime]:
+    def _parse_audio_date(self, date_str: str) -> datetime | None:
         """Parse audio metadata date string."""
         try:
-            return datetime.strptime(date_str, "%Y-%m-%d")
+            return local_strptime(date_str, "%Y-%m-%d")
         except ValueError:
             try:
-                return datetime.strptime(date_str, "%Y")
+                return local_strptime(date_str, "%Y")
             except ValueError:
                 return None
 
@@ -167,7 +173,7 @@ class FileRenamer(QObject):
         }
         return date.strftime(formats.get(format_str, "%Y-%m-%d_%H%M%S"))
 
-    def split_filename(self, filename: str) -> Tuple[str, str]:
+    def split_filename(self, filename: str) -> tuple[str, str]:
         """Split a filename into name and extension.
 
         Args:
@@ -183,9 +189,9 @@ class FileRenamer(QObject):
         filename: str,
         mode: str,
         text: str = "",
-        date_format: Optional[str] = None,
-        filepath: Optional[Union[str, Path]] = None,
-        counter: Optional[int] = None,
+        date_format: str | None = None,
+        filepath: str | Path | None = None,
+        counter: int | None = None,
     ) -> str:
         """Generate a new filename based on the specified mode and parameters.
 
@@ -216,7 +222,7 @@ class FileRenamer(QObject):
         return f"{new_name}{ext}"
 
     def _generate_metadata_mode_name(
-        self, filepath: Union[str, Path], ext: str, date_format: Optional[str]
+        self, filepath: str | Path, ext: str, date_format: str | None
     ) -> str:
         """Generate name for metadata mode."""
         date = self.get_file_metadata_date(filepath)
@@ -230,9 +236,9 @@ class FileRenamer(QObject):
         name: str,
         mode: str,
         text: str = "",
-        date_format: Optional[str] = None,
-        filepath: Optional[Union[str, Path]] = None,
-        counter: Optional[int] = None,
+        date_format: str | None = None,
+        filepath: str | Path | None = None,
+        counter: int | None = None,
     ) -> str:
         """Generate name based on specific mode."""
         if mode in ("prefix", "remove_prefix", "suffix", "remove_suffix"):
@@ -286,7 +292,7 @@ class FileRenamer(QObject):
         return name
 
     def _handle_sequential_mode(
-        self, text: str, counter: Optional[int]
+        self, text: str, counter: int | None
     ) -> str:
         """Handle sequential numbering."""
         if counter is not None:
@@ -298,12 +304,12 @@ class FileRenamer(QObject):
         self,
         name: str,
         mode: str,
-        filepath: Optional[Union[str, Path]],
-        date_format: Optional[str],
+        filepath: str | Path | None,
+        date_format: str | None,
     ) -> str:
         """Handle date prefix/suffix operations."""
         if filepath:
-            date = datetime.fromtimestamp(os.path.getmtime(filepath))
+            date = local_fromtimestamp(os.path.getmtime(filepath))
             date_str = self.format_date(date, date_format or "YYYYMMDD")
             return (
                 f"{date_str}_{name}"
@@ -322,8 +328,8 @@ class FileRenamer(QObject):
         return name
 
     def validate_rename(
-        self, old_path: Union[str, Path], new_name: str
-    ) -> Tuple[bool, str]:
+        self, old_path: str | Path, new_name: str
+    ) -> tuple[bool, str]:
         """Validate a rename operation.
 
         Args:
@@ -362,11 +368,11 @@ class FileRenamer(QObject):
 
             return True, ""
 
-        except Exception as e:
-            return False, f"Validation error: {str(e)}"
+        except (OSError, TypeError, ValueError) as e:
+            return False, f"Validation error: {e!s}"
 
     def rename_file(
-        self, old_path: Union[str, Path], new_name: str
+        self, old_path: str | Path, new_name: str
     ) -> RenameOperation:
         """Rename a single file.
 
@@ -393,17 +399,17 @@ class FileRenamer(QObject):
 
             return RenameOperation(True, str(old_path), str(new_path), None)
 
-        except Exception as e:
+        except (OSError, TypeError, ValueError) as e:
             return RenameOperation(False, str(old_path), str(new_path), str(e))
 
     def rename_files_batch(
         self,
-        files: List[Union[str, Path]],
+        files: list[str | Path],
         mode: str,
         text: str = "",
-        date_format: Optional[str] = None,
-        progress_callback: Optional[Callable[[int, int], None]] = None,
-    ) -> List[RenameOperation]:
+        date_format: str | None = None,
+        progress_callback: Callable[[int, int], None] | None = None,
+    ) -> list[RenameOperation]:
         """Rename multiple files with progress tracking.
 
         Args:
@@ -458,12 +464,13 @@ class FileRenamer(QObject):
                     )
 
             except Exception as e:
+                logger.exception("Error processing %s", filepath)
                 error_result = RenameOperation(
                     False, str(filepath), "", str(e)
                 )
                 results.append(error_result)
                 self.error_occurred.emit(
-                    f"Error processing {filepath}: {str(e)}"
+                    f"Error processing {filepath}: {e!s}"
                 )
 
         self.operation_completed.emit(results)
@@ -471,11 +478,11 @@ class FileRenamer(QObject):
 
     def get_rename_preview(
         self,
-        files: List[Union[str, Path]],
+        files: list[str | Path],
         mode: str,
         text: str = "",
-        date_format: Optional[str] = None,
-    ) -> List[Tuple[str, str, bool]]:
+        date_format: str | None = None,
+    ) -> list[tuple[str, str, bool]]:
         """Generate a preview of rename operations without executing them.
 
         Args:
@@ -509,6 +516,7 @@ class FileRenamer(QObject):
                 preview.append((filepath.name, new_name, is_valid))
 
             except Exception:
+                logger.debug("Preview failed for %s", filepath, exc_info=True)
                 preview.append((str(filepath), "ERROR", False))
 
         return preview

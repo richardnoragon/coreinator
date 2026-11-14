@@ -19,7 +19,7 @@ except ImportError:
     PSUTIL_AVAILABLE = False
     psutil = None
 
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class MacOSPerformanceImpl:
@@ -39,8 +39,8 @@ class MacOSPerformanceImpl:
         self._tools_available = self._check_tool_availability()
 
         # Cache for expensive operations
-        self._cpu_info_cache = None
-        self._cache_timestamp = 0
+        self._cpu_info_cache: Optional[Dict[str, Any]] = None
+        self._cache_timestamp: float = 0
         self._cache_duration = 30  # Cache for 30 seconds
 
         self.logger.info("macOS performance implementation initialized")
@@ -162,7 +162,7 @@ class MacOSPerformanceImpl:
         Returns:
             Dict containing sysctl CPU information
         """
-        cpu_info = {}
+        cpu_info: Dict[str, Any] = {}
 
         try:
             # Get various CPU-related sysctl values
@@ -523,7 +523,7 @@ class MacOSPerformanceImpl:
         Returns:
             Dict containing vm_stat memory information
         """
-        memory_info = {}
+        memory_info: Dict[str, Any] = {}
 
         try:
             result = subprocess.run(
@@ -569,7 +569,7 @@ class MacOSPerformanceImpl:
         Returns:
             Dict containing sysctl memory information
         """
-        memory_info = {}
+        memory_info: Dict[str, Any] = {}
 
         try:
             memory_queries = {
@@ -610,7 +610,7 @@ class MacOSPerformanceImpl:
         Returns:
             Dict containing memory pressure information
         """
-        pressure_info = {}
+        pressure_info: Dict[str, Any] = {}
 
         try:
             # Try to get memory pressure from sysctl

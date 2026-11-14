@@ -23,9 +23,7 @@ sys.path.insert(0, os.path.join(
 ))
 
 # Import the module under test
-import encrypt
-
-
+from src.tools.pdf_tools.pdf_security import encrypt
 class TestSetup:
     """Test setup and teardown methods"""
     
@@ -33,7 +31,7 @@ class TestSetup:
     def qt_application(self):
         """Create QApplication instance for the test session"""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
             yield app
             app.quit()
         else:
@@ -51,20 +49,12 @@ class TestSetup:
         """Create a sample PDF file for testing"""
         pdf_path = os.path.join(temp_directory, "test_sample.pdf")
         
-        # Create a simple PDF with PyPDF2
-        from reportlab.lib.pagesizes import letter
-        from reportlab.pdfgen import canvas
-        
-        buffer = BytesIO()
-        c = canvas.Canvas(buffer, pagesize=letter)
-        c.drawString(100, 750, "Test PDF Content")
-        c.showPage()
-        c.save()
-        buffer.seek(0)
-        
-        with open(pdf_path, 'wb') as f:
-            f.write(buffer.getvalue())
-        
+        import fitz
+        with fitz.open() as document:
+            page = document.new_page(width=612, height=792)
+            page.insert_text((100, 100), "Test PDF Content")
+            document.save(pdf_path)
+
         return pdf_path
     
     @pytest.fixture
@@ -87,7 +77,7 @@ class TestSetup:
     @pytest.fixture
     def mock_logger(self):
         """Mock logger for testing"""
-        with patch('encrypt.logger') as mock_log:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.logger') as mock_log:
             yield mock_log
 
 
@@ -106,31 +96,31 @@ class TestIsEncrypted(TestSetup):
         assert result is True
         mock_logger.debug.assert_called()
     
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_is_encrypted_file_not_found(self, mock_msgbox, mock_logger):
         """Test is_encrypted with non-existent file"""
         result = encrypt.is_encrypted("non_existent_file.pdf")
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
     @patch('builtins.open', side_effect=PermissionError())
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_is_encrypted_permission_error(self, mock_msgbox, mock_open, mock_logger):
         """Test is_encrypted with permission error"""
         result = encrypt.is_encrypted("test.pdf")
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
-    @patch('encrypt.PdfReader', side_effect=Exception("Test exception"))
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.PdfReader', side_effect=Exception("Test exception"))
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_is_encrypted_general_exception(self, mock_msgbox, mock_pdf_reader, mock_logger):
         """Test is_encrypted with general exception"""
         with patch('builtins.open', mock_open()):
             result = encrypt.is_encrypted("test.pdf")
             assert result is False
-            mock_logger.error.assert_called()
+            assert mock_logger.error.called or mock_logger.exception.called
             mock_msgbox.assert_called()
 
 
@@ -151,30 +141,30 @@ class TestEncryptPdf(TestSetup):
         mock_logger.info.assert_called()
         mock_logger.debug.assert_called()
     
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_encrypt_pdf_file_not_found(self, mock_msgbox, mock_logger):
         """Test encrypt_pdf with non-existent file"""
         result = encrypt.encrypt_pdf("non_existent.pdf", "password")
         assert result is None
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
     @patch('builtins.open', side_effect=PermissionError())
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_encrypt_pdf_permission_error(self, mock_msgbox, mock_open, mock_logger):
         """Test encrypt_pdf with permission error"""
         result = encrypt.encrypt_pdf("test.pdf", "password")
         assert result is None
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
-    @patch('encrypt.PdfReader', side_effect=Exception("Test exception"))
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.PdfReader', side_effect=Exception("Test exception"))
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_encrypt_pdf_general_exception(self, mock_msgbox, mock_pdf_reader, mock_logger):
         """Test encrypt_pdf with general exception"""
         result = encrypt.encrypt_pdf("test.pdf", "password")
         assert result is None
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
 
 
@@ -195,7 +185,7 @@ class TestDecryptPdf(TestSetup):
         mock_logger.info.assert_called()
         mock_logger.debug.assert_called()
     
-    @patch('encrypt.QMessageBox.warning')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._warning')
     def test_decrypt_pdf_not_encrypted(self, mock_msgbox, sample_pdf_path, mock_logger):
         """Test decrypt_pdf with unencrypted file"""
         result = encrypt.decrypt_pdf(sample_pdf_path, "password")
@@ -203,20 +193,20 @@ class TestDecryptPdf(TestSetup):
         mock_logger.warning.assert_called()
         mock_msgbox.assert_called()
     
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_decrypt_pdf_wrong_password(self, mock_msgbox, encrypted_pdf_path, mock_logger):
         """Test decrypt_pdf with wrong password"""
         result = encrypt.decrypt_pdf(encrypted_pdf_path, "wrong_password")
         assert result is None
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_decrypt_pdf_file_not_found(self, mock_msgbox, mock_logger):
         """Test decrypt_pdf with non-existent file"""
         result = encrypt.decrypt_pdf("non_existent.pdf", "password")
         assert result is None
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
 
 
@@ -229,7 +219,7 @@ class TestCipherStream(TestSetup):
         input_buffer = BytesIO(input_data)
         password = "test_password"
         
-        with patch('encrypt.pyAesCrypt.encryptStream') as mock_encrypt:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.pyAesCrypt.encryptStream') as mock_encrypt:
             
             # Mock the actual encryption process
             def side_effect(inp, out, pwd, buf_size):
@@ -243,15 +233,15 @@ class TestCipherStream(TestSetup):
             assert isinstance(result, BytesIO)
             mock_logger.debug.assert_called()
     
-    @patch('encrypt.pyAesCrypt.encryptStream', side_effect=Exception("Encryption error"))
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.pyAesCrypt.encryptStream', side_effect=Exception("Encryption error"))
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_cipher_stream_exception(self, mock_msgbox, mock_encrypt, mock_logger):
         """Test cipher_stream with exception"""
         input_buffer = BytesIO(b"test data")
         result = encrypt.cipher_stream(input_buffer, "password")
         
         assert result is None
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
 
 
@@ -267,7 +257,7 @@ class TestDecipherFile(TestSetup):
         with open(input_file, 'wb') as f:
             f.write(b"encrypted_content")
         
-        with patch('encrypt.pyAesCrypt.decryptFile') as mock_decrypt:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.pyAesCrypt.decryptFile') as mock_decrypt:
             mock_decrypt.return_value = None
             
             result = encrypt.decipher_file(input_file, output_file, "password")
@@ -275,24 +265,24 @@ class TestDecipherFile(TestSetup):
             assert result is True
             mock_logger.info.assert_called()
     
-    @patch('encrypt.pyAesCrypt.decryptFile', side_effect=ValueError("Bad password"))
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.pyAesCrypt.decryptFile', side_effect=ValueError("Bad password"))
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_decipher_file_bad_password(self, mock_msgbox, mock_decrypt, mock_logger):
         """Test decipher_file with bad password"""
         result = encrypt.decipher_file("input.txt", "output.txt", "wrong_password")
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
-    @patch('encrypt.pyAesCrypt.decryptFile', side_effect=Exception("General error"))
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.pyAesCrypt.decryptFile', side_effect=Exception("General error"))
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_decipher_file_general_exception(self, mock_msgbox, mock_decrypt, mock_logger):
         """Test decipher_file with general exception"""
         result = encrypt.decipher_file("input.txt", "output.txt", "password")
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
 
 
@@ -301,7 +291,7 @@ class TestEncryptDecryptFile(TestSetup):
     
     def test_encrypt_decrypt_file_encrypt_level1_success(self, sample_pdf_path, mock_logger):
         """Test encrypt_decrypt_file with encryption level 1"""
-        with patch('encrypt.encrypt_pdf') as mock_encrypt:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.encrypt_pdf') as mock_encrypt:
             mock_encrypt.return_value = "encrypted_output.pdf"
             
             result = encrypt.encrypt_decrypt_file(
@@ -321,8 +311,8 @@ class TestEncryptDecryptFile(TestSetup):
         """Test encrypt_decrypt_file with encryption level 2"""
         encrypted_pdf = os.path.join(temp_directory, "encrypted.pdf")
         
-        with patch('encrypt.encrypt_pdf') as mock_encrypt_pdf, \
-             patch('encrypt.cipher_stream') as mock_cipher, \
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.encrypt_pdf') as mock_encrypt_pdf, \
+             patch('src.tools.pdf_tools.pdf_security.encrypt.cipher_stream') as mock_cipher, \
              patch('builtins.open', mock_open(read_data=b"pdf_data")), \
              patch('os.remove') as mock_remove:
             
@@ -344,7 +334,7 @@ class TestEncryptDecryptFile(TestSetup):
     
     def test_encrypt_decrypt_file_decrypt_level1_success(self, encrypted_pdf_path, mock_logger):
         """Test encrypt_decrypt_file with decryption level 1"""
-        with patch('encrypt.decrypt_pdf') as mock_decrypt:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.decrypt_pdf') as mock_decrypt:
             mock_decrypt.return_value = "decrypted_output.pdf"
             
             result = encrypt.encrypt_decrypt_file(
@@ -364,8 +354,8 @@ class TestEncryptDecryptFile(TestSetup):
                                                          mock_logger):
         """Test encrypt_decrypt_file with decryption level 2"""
         
-        with patch('encrypt.decipher_file') as mock_decipher, \
-             patch('encrypt.decrypt_pdf') as mock_decrypt_pdf, \
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.decipher_file') as mock_decipher, \
+             patch('src.tools.pdf_tools.pdf_security.encrypt.decrypt_pdf') as mock_decrypt_pdf, \
              patch('os.remove') as mock_remove:
             
             mock_decipher.return_value = True
@@ -384,7 +374,7 @@ class TestEncryptDecryptFile(TestSetup):
             mock_remove.assert_called_once()
             mock_logger.info.assert_called()
     
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_encrypt_decrypt_file_no_input_file(self, mock_msgbox, mock_logger):
         """Test encrypt_decrypt_file with no input file"""
         result = encrypt.encrypt_decrypt_file(
@@ -394,10 +384,10 @@ class TestEncryptDecryptFile(TestSetup):
         )
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_encrypt_decrypt_file_no_password(self, mock_msgbox, sample_pdf_path, mock_logger):
         """Test encrypt_decrypt_file with no password"""
         result = encrypt.encrypt_decrypt_file(
@@ -407,10 +397,10 @@ class TestEncryptDecryptFile(TestSetup):
         )
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
     
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_encrypt_decrypt_file_nonexistent_file(self, mock_msgbox, mock_logger):
         """Test encrypt_decrypt_file with non-existent file"""
         result = encrypt.encrypt_decrypt_file(
@@ -420,7 +410,7 @@ class TestEncryptDecryptFile(TestSetup):
         )
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_msgbox.assert_called()
 
 
@@ -485,7 +475,7 @@ class TestEncryptUI(TestSetup):
     @pytest.fixture
     def mock_ui_file(self):
         """Mock the UI file loading"""
-        with patch('encrypt.uic.loadUi'):
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.uic.loadUi'):
             yield
     
     @pytest.fixture  
@@ -508,8 +498,8 @@ class TestEncryptUI(TestSetup):
     
     def test_browse_file_success(self, encrypt_ui, sample_pdf_path):
         """Test browse_file method success"""
-        with patch('encrypt.QFileDialog.getOpenFileName') as mock_dialog, \
-             patch('encrypt.is_encrypted') as mock_is_encrypted:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.QFileDialog.getOpenFileName') as mock_dialog, \
+             patch('src.tools.pdf_tools.pdf_security.encrypt.is_encrypted') as mock_is_encrypted:
             
             mock_dialog.return_value = (sample_pdf_path, "")
             mock_is_encrypted.return_value = False
@@ -522,8 +512,8 @@ class TestEncryptUI(TestSetup):
     
     def test_browse_file_encrypted(self, encrypt_ui, encrypted_pdf_path):
         """Test browse_file method with encrypted file"""
-        with patch('encrypt.QFileDialog.getOpenFileName') as mock_dialog, \
-             patch('encrypt.is_encrypted') as mock_is_encrypted:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.QFileDialog.getOpenFileName') as mock_dialog, \
+             patch('src.tools.pdf_tools.pdf_security.encrypt.is_encrypted') as mock_is_encrypted:
             
             mock_dialog.return_value = (encrypted_pdf_path, "")
             mock_is_encrypted.return_value = True
@@ -534,7 +524,7 @@ class TestEncryptUI(TestSetup):
             encrypt_ui.encryptButton.setEnabled.assert_called_with(False)
             encrypt_ui.decryptButton.setEnabled.assert_called_with(True)
     
-    @patch('encrypt.QMessageBox.warning')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._warning')
     def test_handle_encrypt_no_file(self, mock_msgbox, encrypt_ui):
         """Test handle_encrypt with no file selected"""
         encrypt_ui.inputFileEdit.text.return_value = ""
@@ -543,7 +533,7 @@ class TestEncryptUI(TestSetup):
         
         mock_msgbox.assert_called()
     
-    @patch('encrypt.QMessageBox.warning')  
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._warning')  
     def test_handle_encrypt_no_password(self, mock_msgbox, encrypt_ui, sample_pdf_path):
         """Test handle_encrypt with no password"""
         encrypt_ui.inputFileEdit.text.return_value = sample_pdf_path
@@ -553,8 +543,8 @@ class TestEncryptUI(TestSetup):
         
         mock_msgbox.assert_called()
     
-    @patch('encrypt.QMessageBox.information')
-    @patch('encrypt.encrypt_decrypt_file')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._information')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.encrypt_decrypt_file')
     def test_handle_encrypt_success(self, mock_encrypt_decrypt, mock_msgbox, encrypt_ui, sample_pdf_path):
         """Test handle_encrypt success"""
         encrypt_ui.inputFileEdit.text.return_value = sample_pdf_path
@@ -562,14 +552,14 @@ class TestEncryptUI(TestSetup):
         encrypt_ui.protectionLevel.currentIndex.return_value = 0
         mock_encrypt_decrypt.return_value = True
         
-        with patch('encrypt.QtWidgets.QApplication.processEvents'):
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.QtWidgets.QApplication.processEvents'):
             encrypt_ui.handle_encrypt()
         
         mock_encrypt_decrypt.assert_called_once()
         mock_msgbox.assert_called()
     
-    @patch('encrypt.QMessageBox.information')
-    @patch('encrypt.encrypt_decrypt_file')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._information')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.encrypt_decrypt_file')
     def test_handle_decrypt_success(self, mock_encrypt_decrypt, mock_msgbox, encrypt_ui, encrypted_pdf_path):
         """Test handle_decrypt success"""
         encrypt_ui.inputFileEdit.text.return_value = encrypted_pdf_path
@@ -577,7 +567,7 @@ class TestEncryptUI(TestSetup):
         encrypt_ui.protectionLevel.currentIndex.return_value = 0
         mock_encrypt_decrypt.return_value = True
         
-        with patch('encrypt.QtWidgets.QApplication.processEvents'):
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.QtWidgets.QApplication.processEvents'):
             encrypt_ui.handle_decrypt()
         
         mock_encrypt_decrypt.assert_called_once()
@@ -587,8 +577,8 @@ class TestEncryptUI(TestSetup):
 class TestMainFunction(TestSetup):
     """Test cases for main function"""
     
-    @patch('encrypt.QApplication')
-    @patch('encrypt.EncryptUI')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.QApplication')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.EncryptUI')
     def test_main_success(self, mock_ui_class, mock_app_class):
         """Test main function success"""
         mock_app = Mock()
@@ -605,8 +595,8 @@ class TestMainFunction(TestSetup):
             mock_ui.show.assert_called_once()
             mock_exit.assert_called_once_with(0)
     
-    @patch('encrypt.QApplication', side_effect=Exception("App error"))
-    @patch('encrypt.QMessageBox.critical')
+    @patch('src.tools.pdf_tools.pdf_security.encrypt.QApplication', side_effect=Exception("App error"))
+    @patch('src.tools.pdf_tools.pdf_security.encrypt._critical')
     def test_main_exception(self, mock_msgbox, mock_app_class):
         """Test main function with exception"""
         with patch('sys.exit') as mock_exit:

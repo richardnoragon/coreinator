@@ -1,0 +1,108 @@
+{
+  "checks": [
+    {
+      "command": [
+        "/home/claude/repo/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/acceptance",
+        "-q",
+        "-p",
+        "no:randomly"
+      ],
+      "name": "Acceptance baseline",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "<sys>:0: DeprecationWarning: builtin type swigvarlink has no __module__ attribute",
+      "stdout": ".................................                                        [100%]\n=============================== warnings summary ===============================\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type swigvarlink has no __module__ attribute\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n33 passed, 5 warnings in 7.10s"
+    },
+    {
+      "command": [
+        "/home/claude/repo/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/validation/test_release_candidate_gate.py",
+        "-q"
+      ],
+      "name": "Candidate build validation",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": ".                                                                        [100%]\n1 passed in 0.07s"
+    },
+    {
+      "command": [
+        "/home/claude/repo/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/core/test_tool_lifecycle.py",
+        "-q"
+      ],
+      "name": "Architecture checks",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": "PASSED: test_resolve_tool_launch_request_uses_manifest_lookup\n.PASSED: test_resolve_tool_class_uses_standard_import_strategy\n.PASSED: test_tool_runtime_tracker_register_update_and_unregister\n.PASSED: test_manifest_lookup_matches_display_name\n.PASSED: test_tool_runtime_tracker_propagates_actor_and_session_context\n.PASSED: test_status_update_preserves_progress_and_ignores_unregistered_tools\n.                                                                   [100%]\nTest summary saved to: result_system_cleanup_test_summary_2025-08-28.json\nTotal tests executed: 6\nSession exit status: 0\n\n6 passed in 0.11s"
+    },
+    {
+      "command": [
+        "/home/claude/repo/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/regression",
+        "-q",
+        "-p",
+        "no:randomly"
+      ],
+      "name": "Startup and integration regression",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "<sys>:0: DeprecationWarning: builtin type swigvarlink has no __module__ attribute",
+      "stdout": "........................................................................ [ 32%]\n........................................................................ [ 64%]\n........................................................................ [ 96%]\n........                                                                 [100%]\n=============================== warnings summary ===============================\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type swigvarlink has no __module__ attribute\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n224 passed, 5 warnings in 5.78s"
+    },
+    {
+      "command": [
+        "/home/claude/repo/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "src"
+      ],
+      "name": "Linting",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": "All checks passed!"
+    },
+    {
+      "command": [
+        "/home/claude/repo/.venv/bin/python",
+        "-m",
+        "mypy",
+        "src"
+      ],
+      "name": "Type checking",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "/home/claude/repo/.venv/lib/python3.14/site-packages/mypy/__main__.py:52: DeprecationWarning: `numpy.typing.mypy_plugin` is deprecated, and will be removed in a future release. Please remove `plugins = numpy.typing.mypy_plugin` in your mypy config.(deprecated in NumPy 2.3)\n  console_entry()",
+      "stdout": "setup.cfg: note: unused section(s): [mypy-src.file_explorer.models.*], [mypy-src.file_explorer.services.*], [mypy-src.file_explorer.features.*], [mypy-tests.*]\nSuccess: no issues found in 435 source files"
+    },
+    {
+      "command": [
+        "/home/claude/repo/.venv/bin/python",
+        "-m",
+        "pip",
+        "check"
+      ],
+      "name": "Packaging checks",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": "No broken requirements found."
+    }
+  ],
+  "checks_failed": 0,
+  "checks_passed": 7,
+  "checks_skipped": 0,
+  "status": "PASS"
+}

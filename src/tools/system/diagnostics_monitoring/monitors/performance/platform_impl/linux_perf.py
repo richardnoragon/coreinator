@@ -8,7 +8,7 @@ import logging
 import os
 import re
 import subprocess
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 from datetime import datetime
 
 try:
@@ -19,7 +19,7 @@ except ImportError:
     PSUTIL_AVAILABLE = False
     psutil = None
 
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class LinuxPerformanceImpl:
@@ -43,8 +43,8 @@ class LinuxPerformanceImpl:
         self._tools_available = self._check_tool_availability()
 
         # Cache for expensive operations
-        self._cpu_info_cache = None
-        self._cache_timestamp = 0
+        self._cpu_info_cache: Optional[Dict[str, Any]] = None
+        self._cache_timestamp: float = 0
         self._cache_duration = 30  # Cache for 30 seconds
 
         self.logger.info("Linux performance implementation initialized")
@@ -132,7 +132,7 @@ class LinuxPerformanceImpl:
         Returns:
             Dict containing proc cpuinfo information
         """
-        cpu_info = {}
+        cpu_info: Dict[str, Any] = {}
 
         try:
             with open("/proc/cpuinfo", "r") as f:
@@ -209,7 +209,7 @@ class LinuxPerformanceImpl:
         Returns:
             Dict containing lscpu information
         """
-        cpu_info = {}
+        cpu_info: Dict[str, Any] = {}
 
         try:
             result = subprocess.run(
@@ -305,7 +305,7 @@ class LinuxPerformanceImpl:
         Returns:
             Dict containing sysfs frequency information
         """
-        freq_info = {}
+        freq_info: Dict[str, Any] = {}
 
         try:
             cpufreq_path = "/sys/devices/system/cpu/cpu0/cpufreq"
@@ -710,7 +710,7 @@ class LinuxPerformanceImpl:
         Returns:
             Dict containing proc meminfo information
         """
-        memory_info = {}
+        memory_info: Dict[str, Any] = {}
 
         try:
             with open("/proc/meminfo", "r") as f:
@@ -806,7 +806,7 @@ class LinuxPerformanceImpl:
         Returns:
             Dict containing vmstat memory information
         """
-        memory_info = {}
+        memory_info: Dict[str, Any] = {}
 
         try:
             result = subprocess.run(
@@ -1072,7 +1072,7 @@ class LinuxPerformanceImpl:
         Returns:
             Dict containing basic CPU information
         """
-        fallback_info = {}
+        fallback_info: Dict[str, Any] = {}
 
         try:
             # Try /proc/cpuinfo

@@ -33,14 +33,14 @@
 
 ## Summary
 
-Refactor the Multi-Pane Explorer to be one of two selectable hub interfaces (alongside the existing tabbed interface) for Richards File Utilities. The Multi-Pane Explorer provides a flexible 1-4 pane layout system with a fixed left pane (Bookmarks/Recent/Tools tabs), configurable center panes (file navigation), and a fixed right pane (Preview/Properties tabs). Users can quick-toggle between hub interfaces and configure layout preferences including pane count (1-4) and arrangement (horizontal/vertical/grid). The system persists all user preferences and implements graceful fallback behaviors for unavailable resources.
+Refactor the Multi-Pane Explorer to be one of two selectable hub interfaces (alongside the existing tabbed interface) for Core-inator. The Multi-Pane Explorer provides a flexible 1-4 pane layout system with a fixed left pane (Bookmarks/Recent/Tools tabs), configurable center panes (file navigation), and a fixed right pane (Preview/Properties tabs). Users can quick-toggle between hub interfaces and configure layout preferences including pane count (1-4) and arrangement (horizontal/vertical/grid). The system persists all user preferences and implements graceful fallback behaviors for unavailable resources.
 
 ## Technical Context
 
-**Language/Version**: Python 3.8+ (existing RFU codebase requirement)
-**Primary Dependencies**: PyQt5 (GUI framework), existing RFU core modules (config_manager, log_manager, database)
+**Language/Version**: Python 3.8+ (existing Core-inator codebase requirement)
+**Primary Dependencies**: PyQt5 (GUI framework), existing Core-inator core modules (config_manager, log_manager, database)
 **Storage**: JSON configuration files (rfu_config.json), SQLite database (optional, for tracking usage)
-**Testing**: pytest, pytest-qt (for GUI testing), existing RFU test infrastructure
+**Testing**: pytest, pytest-qt (for GUI testing), existing Core-inator test infrastructure
 **Target Platform**: Cross-platform desktop (Windows, macOS, Linux) - GUI application
 **Project Type**: Single desktop application with modular architecture
 **Performance Goals**:
@@ -50,7 +50,7 @@ Refactor the Multi-Pane Explorer to be one of two selectable hub interfaces (alo
 - Layout switching: perceived as instant (<200ms)
 - Bookmark/Recent list loading: <1 second
   **Constraints**:
-- Must integrate with existing RFU architecture (config_manager, hub.py, tool discovery)
+- Must integrate with existing Core-inator architecture (config_manager, hub.py, tool discovery)
 - Must maintain cross-platform consistency (Windows/macOS/Linux)
 - Must support graceful degradation when optional features unavailable
 - Must preserve user preferences across sessions reliably
@@ -162,7 +162,7 @@ src/
 │   ├── services/
 │   │   ├── bookmark_service.py         # NEW: Bookmark management
 │   │   ├── recent_items_service.py     # NEW: Recent items tracking
-│   │   ├── tools_discovery_service.py  # NEW: RFU tool discovery
+│   │   ├── tools_discovery_service.py  # NEW: Core-inator tool discovery
 │   │   └── preference_service.py       # NEW: User preference management
 │   └── features/
 │       └── hub_interface_toggle.py     # NEW: Quick-toggle button component
@@ -199,7 +199,7 @@ tests/
     └── test_layout_switching_speed.py  # NEW: <200ms requirement
 ```
 
-**Structure Decision**: Single desktop application (Option 1) with modular architecture. This refactor extends the existing `src/file_explorer/` module with new UI components, data models, and services. The existing `src/rfu/` core modules (config_manager, hub.py) will be enhanced to support the dual hub interface mode. All new code follows the established RFU pattern of separation: models, services, UI, and features.
+**Structure Decision**: Single desktop application (Option 1) with modular architecture. This refactor extends the existing `src/file_explorer/` module with new UI components, data models, and services. The existing `src/rfu/` core modules (config_manager, hub.py) will be enhanced to support the dual hub interface mode. All new code follows the established Core-inator pattern of separation: models, services, UI, and features.
 
 ## Phase 0: Outline & Research
 
@@ -313,7 +313,7 @@ The /tasks command will generate a comprehensive task list following TDD princip
 - **Phase 2.3 - UI Components** (Tasks 24-32): Widget creation
   - Left/right pane widgets parallelizable
   - LayoutManager depends on pane widgets
-- **Phase 2.4 - Integration** (Tasks 33-40): Connect to existing RFU
+- **Phase 2.4 - Integration** (Tasks 33-40): Connect to existing Core-inator
   - Sequential, builds on previous phases
 - **Phase 2.5 - Validation** (Tasks 41-45): Testing & optimization
   - Can be parallelized across team members

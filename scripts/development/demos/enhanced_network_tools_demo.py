@@ -313,7 +313,7 @@ def main():
     # Set application properties
     app.setApplicationName("Enhanced Network Tools Demo")
     app.setApplicationVersion("1.0")
-    app.setOrganizationName("Richard's File Utilities")
+    app.setOrganizationName("Core-inator")
     
     # Show demo launcher
     demo = EnhancedNetworkToolsDemo()

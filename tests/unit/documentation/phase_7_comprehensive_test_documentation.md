@@ -180,7 +180,7 @@ def test_advanced_security_scenarios(self):
 **Required Infrastructure Components:**
 - ✅ **Python 3.13+:** Advanced type hinting and async support
 - ✅ **PyQt5 Framework:** GUI component testing capability
-- ⚠️ **RFU Module System:** Import resolution requires path configuration
+- ⚠️ **Core-inator Module System:** Import resolution requires path configuration
 - ⚠️ **Utilities Integration:** Cross-module testing dependent on utilities availability
 
 **Environment Assumptions:**

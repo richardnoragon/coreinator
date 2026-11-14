@@ -7,11 +7,17 @@ Enhanced with comprehensive hub integration capabilities.
 """
 
 import json
+import logging
 import os
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
+
+from src.core.clock import local_fromtimestamp, local_now
+
+logger = logging.getLogger(__name__)
 
 
 class SizeAnalyzer(QObject):
@@ -48,14 +54,14 @@ class SizeAnalyzer(QObject):
         self._should_cancel = False
         self._current_analysis = None
         self._hub_connector = hub_connector
-        self._performance_metrics = {
+        self._performance_metrics: dict[str, Any] = {
             "start_time": None,
             "end_time": None,
             "files_per_second": 0,
             "bytes_per_second": 0,
             "peak_memory_usage": 0,
         }
-        self._resource_usage = {
+        self._resource_usage: dict[str, Any] = {
             "cpu_usage": 0,
             "memory_usage": 0,
             "disk_io": 0,
@@ -65,10 +71,10 @@ class SizeAnalyzer(QObject):
         self,
         directory_path: str,
         top_files_count: int = 10,
-        include_extensions: Optional[List[str]] = None,
-        progress_callback: Optional[Callable[[int], None]] = None,
-        name_range: Optional[Tuple[Optional[str], Optional[str]]] = None,
-    ) -> Dict[str, Any]:
+        include_extensions: list[str] | None = None,
+        progress_callback: Callable[[int], None] | None = None,
+        name_range: tuple[str | None, str | None] | None = None,
+    ) -> dict[str, Any]:
         """
         Analyze a directory and return comprehensive statistics.
 
@@ -99,7 +105,8 @@ class SizeAnalyzer(QObject):
         self._should_cancel = False
 
         # Initialize performance tracking
-        self._performance_metrics["start_time"] = datetime.now()
+        start_time = local_now()
+        self._performance_metrics["start_time"] = start_time
 
         # Report to hub if connected
         if self._hub_connector:
@@ -107,7 +114,7 @@ class SizeAnalyzer(QObject):
                 "analyzing",
                 {
                     "directory": directory_path,
-                    "start_time": self._performance_metrics["start_time"].isoformat(),
+                    "start_time": start_time.isoformat(),
                 },
             )
 
@@ -116,7 +123,7 @@ class SizeAnalyzer(QObject):
             self.milestone_reached.emit("Analysis Started", 0)
 
             # Initialize analysis results
-            analysis = {
+            analysis: dict[str, Any] = {
                 "path": directory_path,
                 "total_size": 0,
                 "file_count": 0,
@@ -171,11 +178,9 @@ class SizeAnalyzer(QObject):
                 progress_callback(100)
 
             # Calculate performance metrics
-            self._performance_metrics["end_time"] = datetime.now()
-            duration = (
-                self._performance_metrics["end_time"]
-                - self._performance_metrics["start_time"]
-            ).total_seconds()
+            end_time = local_now()
+            self._performance_metrics["end_time"] = end_time
+            duration = (end_time - start_time).total_seconds()
 
             if duration > 0:
                 self._performance_metrics["files_per_second"] = (
@@ -208,7 +213,7 @@ class SizeAnalyzer(QObject):
             return analysis
 
         except Exception as e:
-            error_msg = f"Error during analysis: {str(e)}"
+            error_msg = f"Error during analysis: {e!s}"
             self.error_occurred.emit(error_msg)
 
             # Report error to hub if connected
@@ -228,8 +233,8 @@ class SizeAnalyzer(QObject):
     def _count_items(
         self,
         directory_path: str,
-        include_extensions: Optional[List[str]] = None,
-        name_range: Optional[Tuple[Optional[str], Optional[str]]] = None,
+        include_extensions: list[str] | None = None,
+        name_range: tuple[str | None, str | None] | None = None,
     ) -> int:
         """Count total items in directory for progress tracking."""
         total = 0
@@ -247,11 +252,11 @@ class SizeAnalyzer(QObject):
     def _scan_directory_contents(
         self,
         directory_path: str,
-        analysis: Dict[str, Any],
-        include_extensions: Optional[List[str]],
-        name_range: Optional[Tuple[Optional[str], Optional[str]]],
+        analysis: dict[str, Any],
+        include_extensions: list[str] | None,
+        name_range: tuple[str | None, str | None] | None,
         total_items: int,
-        progress_callback: Optional[Callable[[int], None]],
+        progress_callback: Callable[[int], None] | None,
     ) -> None:
         """Traverse directory tree while honoring active filters."""
         items_processed = 0
@@ -291,7 +296,7 @@ class SizeAnalyzer(QObject):
         self,
         items_processed: int,
         total_items: int,
-        progress_callback: Optional[Callable[[int], None]],
+        progress_callback: Callable[[int], None] | None,
     ) -> None:
         """Emit progress updates during directory traversal."""
         if total_items > 0:
@@ -305,7 +310,7 @@ class SizeAnalyzer(QObject):
         if items_processed and items_processed % 100 == 0:
             self.progress_message.emit(f"Processed {items_processed} items...")
 
-    def _analyze_file(self, file_path: str) -> Dict[str, Any]:
+    def _analyze_file(self, file_path: str) -> dict[str, Any]:
         """Analyze a single file and return its information."""
         stat_info = os.stat(file_path)
         file_name = os.path.basename(file_path)
@@ -320,7 +325,7 @@ class SizeAnalyzer(QObject):
         }
 
     def _update_file_type_stats(
-        self, file_info: Dict[str, Any], file_types: Dict[str, Dict[str, Any]]
+        self, file_info: dict[str, Any], file_types: dict[str, dict[str, Any]]
     ) -> None:
         """Update file type statistics."""
         ext = file_info["extension"] or "no_extension"
@@ -335,14 +340,14 @@ class SizeAnalyzer(QObject):
         )
 
     def _find_largest_files(
-        self, files: List[Dict[str, Any]], count: int
-    ) -> List[Dict[str, Any]]:
+        self, files: list[dict[str, Any]], count: int
+    ) -> list[dict[str, Any]]:
         """Find the largest files in the analysis."""
         return sorted(files, key=lambda x: x["size"], reverse=True)[:count]
 
-    def _generate_directory_tree(self, directory_path: str) -> Dict[str, Any]:
+    def _generate_directory_tree(self, directory_path: str) -> dict[str, Any]:
         """Generate a directory tree structure."""
-        tree = {
+        tree: dict[str, Any] = {
             "name": os.path.basename(directory_path) or directory_path,
             "path": directory_path,
             "size": 0,
@@ -381,7 +386,7 @@ class SizeAnalyzer(QObject):
     def _name_in_range(
         self,
         file_name: str,
-        name_range: Tuple[Optional[str], Optional[str]],
+        name_range: tuple[str | None, str | None],
     ) -> bool:
         """Check if file_name falls within the specified inclusive range."""
         start_token, end_token = name_range
@@ -394,15 +399,13 @@ class SizeAnalyzer(QObject):
 
         if start_token and normalized < start_token:
             return False
-        if end_token and normalized > end_token:
-            return False
-        return True
+        return not (end_token and normalized > end_token)
 
     def _passes_filters(
         self,
         file_name: str,
-        include_extensions: Optional[List[str]] = None,
-        name_range: Optional[Tuple[Optional[str], Optional[str]]] = None,
+        include_extensions: list[str] | None = None,
+        name_range: tuple[str | None, str | None] | None = None,
     ) -> bool:
         """Return True when the file satisfies all active filters."""
         if include_extensions:
@@ -410,10 +413,7 @@ class SizeAnalyzer(QObject):
             if file_ext not in include_extensions:
                 return False
 
-        if name_range and not self._name_in_range(file_name, name_range):
-            return False
-
-        return True
+        return not (name_range and not self._name_in_range(file_name, name_range))
 
     def format_size(self, size_bytes: int) -> str:
         """
@@ -438,7 +438,7 @@ class SizeAnalyzer(QObject):
 
         return f"{size:.1f} {units[unit_index]}"
 
-    def export_analysis(self, analysis: Dict[str, Any], export_path: str) -> None:
+    def export_analysis(self, analysis: dict[str, Any], export_path: str) -> None:
         """
         Export analysis results to a JSON file.
 
@@ -459,28 +459,38 @@ class SizeAnalyzer(QObject):
             self.progress_message.emit(f"Analysis exported to {export_path}")
 
         except Exception as e:
-            error_msg = f"Failed to export analysis: {str(e)}"
+            error_msg = f"Failed to export analysis: {e!s}"
             self.error_occurred.emit(error_msg)
-            raise IOError(error_msg)
+            raise OSError(error_msg) from e
 
-    def _prepare_for_export(self, analysis: Dict[str, Any]) -> Dict[str, Any]:
+    def _prepare_for_export(self, analysis: dict[str, Any]) -> dict[str, Any]:
         """Prepare analysis data for JSON export."""
         exportable = analysis.copy()
 
-        # Convert file info to serializable format
+        # Convert file info to serializable format (on copies, so the caller's
+        # analysis keeps its numeric timestamps and can be exported again)
         if "files" in exportable:
+            files = []
             for file_info in exportable["files"]:
-                if "modified" in file_info:
+                file_info = dict(file_info)
+                if isinstance(file_info.get("modified"), (int, float)):
                     # Convert timestamp to ISO format
-                    import datetime
-
-                    file_info["modified"] = datetime.datetime.fromtimestamp(
+                    file_info["modified"] = local_fromtimestamp(
                         file_info["modified"]
                     ).isoformat()
+                files.append(file_info)
+            exportable["files"] = files
+
+        # Performance metrics carry datetime objects (start/end time)
+        if isinstance(exportable.get("performance_metrics"), dict):
+            exportable["performance_metrics"] = {
+                key: value.isoformat() if isinstance(value, datetime) else value
+                for key, value in exportable["performance_metrics"].items()
+            }
 
         # Add metadata
         exportable["export_metadata"] = {
-            "export_time": datetime.datetime.now().isoformat(),
+            "export_time": local_now().isoformat(),
             "analyzer_version": "2.0.0",
             "total_files_analyzed": len(exportable.get("files", [])),
             "formatted_total_size": self.format_size(exportable.get("total_size", 0)),
@@ -499,7 +509,7 @@ class SizeAnalyzer(QObject):
                 "cancelled",
                 {
                     "reason": "user_requested",
-                    "cancelled_at": datetime.now().isoformat(),
+                    "cancelled_at": local_now().isoformat(),
                 },
             )
 
@@ -511,11 +521,11 @@ class SizeAnalyzer(QObject):
         """Set the hub connector for this analyzer."""
         self._hub_connector = hub_connector
 
-    def get_performance_metrics(self) -> Dict[str, Any]:
+    def get_performance_metrics(self) -> dict[str, Any]:
         """Get current performance metrics."""
         return self._performance_metrics.copy()
 
-    def get_resource_usage(self) -> Dict[str, Any]:
+    def get_resource_usage(self) -> dict[str, Any]:
         """Get current resource usage statistics."""
         return self._resource_usage.copy()
 
@@ -528,7 +538,7 @@ class SizeAnalyzer(QObject):
                 "cpu_usage": cpu_usage,
                 "memory_usage": memory_usage,
                 "disk_io": disk_io,
-                "last_updated": datetime.now().isoformat(),
+                "last_updated": local_now().isoformat(),
             }
         )
 
@@ -539,7 +549,7 @@ class SizeAnalyzer(QObject):
             )
 
     def request_hub_coordination(
-        self, coordination_type: str, data: Dict[str, Any] = None
+        self, coordination_type: str, data: dict[str, Any] | None = None
     ) -> bool:
         """Request coordination with other tools through hub."""
         if not self._hub_connector:
@@ -551,11 +561,12 @@ class SizeAnalyzer(QObject):
                 {
                     "tool": "Size Analyzer",
                     "request_data": data or {},
-                    "timestamp": datetime.now().isoformat(),
+                    "timestamp": local_now().isoformat(),
                 },
             )
             return True
         except Exception:
+            logger.warning("Hub coordination request failed", exc_info=True)
             return False
 
 
@@ -622,6 +633,7 @@ class SizeAnalyzerWorker(QThread):
                 self.analysis_finished.emit(result)
 
         except Exception as e:
+            logger.exception("Size analysis worker failed")
             self.analysis_error.emit(str(e))
 
     def cancel(self):

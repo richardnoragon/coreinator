@@ -127,7 +127,7 @@ th {{ background-color: #f0f0f0; }}
 {directory_list}
 </ul>
 </section>
-<div class=\"footer\">RFU Enterprise Modernization Dashboard</div>
+<div class=\"footer\">Core-inator Enterprise Modernization Dashboard</div>
 </body>
 </html>
 """

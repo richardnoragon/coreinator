@@ -443,11 +443,11 @@ class NetworkScannerTestDataFactory:
 
 #### test_scanner_hub_coordination()
 
-**Purpose:** Validate scanner integration with RFU Hub resource management  
+**Purpose:** Validate scanner integration with Core-inator Hub resource management  
 **Target Time:** < 10 seconds  
 **Test Steps:**
 
-1. Register Network Scanner with RFU Hub
+1. Register Network Scanner with Core-inator Hub
 2. Test resource allocation and management
 3. Validate concurrent scanning coordination
 4. Test hub status reporting and monitoring

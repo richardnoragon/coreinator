@@ -52,7 +52,7 @@ class AuthSession:
         issued_at: datetime | None = None,
         expires_at: datetime | None = None,
         session_type: str = "standard",
-    ) -> "AuthSession":
+    ) -> AuthSession:
         return cls(
             username=account.username,
             role=account.role.value,

@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-This guide establishes the ongoing process for test modernization within the RFU project. It defines triggers for modernization, review criteria, approval workflows, and monitoring systems to prevent HP-04 exclusion growth while continuously improving test coverage.
+This guide establishes the ongoing process for test modernization within the Core-inator project. It defines triggers for modernization, review criteria, approval workflows, and monitoring systems to prevent HP-04 exclusion growth while continuously improving test coverage.
 
 ---
 

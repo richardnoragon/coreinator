@@ -6,10 +6,8 @@ hub/dialog/common windows, plus accessibility checks for contrast.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from enum import Enum
-from typing import Dict, Iterable, List, Tuple
-
-from src.gui.themes import Colors
 
 
 class Theme(Enum):
@@ -19,7 +17,7 @@ class Theme(Enum):
     DARK = "dark"
 
 
-_THEME_TOKENS: Dict[Theme, Dict[str, str]] = {
+_THEME_TOKENS: dict[Theme, dict[str, str]] = {
     Theme.LIGHT: {
         "window_bg": "#F4F6F8",
         "widget_bg": "#FFFFFF",
@@ -65,7 +63,7 @@ _THEME_TOKENS: Dict[Theme, Dict[str, str]] = {
 }
 
 
-def get_theme_tokens(theme: Theme = Theme.LIGHT) -> Dict[str, str]:
+def get_theme_tokens(theme: Theme = Theme.LIGHT) -> dict[str, str]:
     """Return a copy of token values for the requested theme."""
 
     return dict(_THEME_TOKENS[theme])
@@ -80,7 +78,7 @@ def _clamp_scale(ui_scale: float) -> float:
 
 
 def _scaled(font_size: int, ui_scale: float) -> int:
-    return max(8, int(round(font_size * _clamp_scale(ui_scale))))
+    return max(8, round(font_size * _clamp_scale(ui_scale)))
 
 
 def get_base_styles(
@@ -280,7 +278,7 @@ def get_base_styles(
     """
 
 
-def get_custom_styles() -> Dict[str, str]:
+def get_custom_styles() -> dict[str, str]:
     """Return component-specific style augmentations."""
 
     return {
@@ -304,7 +302,7 @@ def get_custom_styles() -> Dict[str, str]:
     }
 
 
-def _hex_to_rgb(color_hex: str) -> Tuple[float, float, float]:
+def _hex_to_rgb(color_hex: str) -> tuple[float, float, float]:
     hex_value = color_hex.lstrip("#")
     if len(hex_value) != 6:
         raise ValueError(f"Expected #RRGGBB color, got {color_hex!r}")
@@ -317,7 +315,7 @@ def _hex_to_rgb(color_hex: str) -> Tuple[float, float, float]:
 def _luminance_channel(channel: float) -> float:
     if channel <= 0.03928:
         return channel / 12.92
-    return ((channel + 0.055) / 1.055) ** 2.4
+    return float(((channel + 0.055) / 1.055) ** 2.4)
 
 
 def contrast_ratio(foreground_hex: str, background_hex: str) -> float:
@@ -346,8 +344,8 @@ def validate_theme_contrast(
     theme: Theme,
     *,
     min_ratio: float = 4.5,
-    pairs: Iterable[Tuple[str, str]] | None = None,
-) -> List[str]:
+    pairs: Iterable[tuple[str, str]] | None = None,
+) -> list[str]:
     """Validate token pairs against the minimum contrast ratio.
 
     Returns a list of failures in the format:
@@ -366,7 +364,7 @@ def validate_theme_contrast(
         ]
     )
 
-    failures: List[str] = []
+    failures: list[str] = []
     for fg_key, bg_key in checks:
         ratio = contrast_ratio(tokens[fg_key], tokens[bg_key])
         if ratio < min_ratio:

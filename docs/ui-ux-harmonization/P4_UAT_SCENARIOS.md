@@ -11,7 +11,7 @@
 **Covers:** issue #31
 
 **Pre-conditions:**
-- RFU is running.
+- Core-inator is running.
 - A hub-launched tool window is open.
 - Mouse input is not used.
 
@@ -24,7 +24,7 @@
 **Covers:** issue #32
 
 **Pre-conditions:**
-- RFU is running with Windows Narrator enabled.
+- Core-inator is running with Windows Narrator enabled.
 - A hub-launched tool window is open.
 
 **Expected outcome:**
@@ -36,7 +36,7 @@
 **Covers:** issue #33
 
 **Pre-conditions:**
-- RFU is running with NVDA enabled.
+- Core-inator is running with NVDA enabled.
 - A hub-launched tool window is open.
 
 **Expected outcome:**
@@ -48,7 +48,7 @@
 **Covers:** issue #34
 
 **Pre-conditions:**
-- RFU is running with the operating system high-contrast theme enabled.
+- Core-inator is running with the operating system high-contrast theme enabled.
 - A hub-launched tool window is open.
 
 **Expected outcome:**
@@ -60,7 +60,7 @@
 **Covers:** issue #35
 
 **Pre-conditions:**
-- RFU is running in a common color-blind simulation mode or equivalent visual filter.
+- Core-inator is running in a common color-blind simulation mode or equivalent visual filter.
 - A hub-launched tool window is open.
 
 **Expected outcome:**
@@ -72,7 +72,7 @@
 **Covers:** issue #26
 
 **Pre-conditions:**
-- RFU is running.
+- Core-inator is running.
 - A hub-launched tool window is open.
 - A fatal error path is triggered in a controlled way.
 
@@ -85,7 +85,7 @@
 **Covers:** issue #27
 
 **Pre-conditions:**
-- RFU is running.
+- Core-inator is running.
 - A hub-launched tool window is open.
 - A non-fatal validation or runtime error is triggered in a controlled way.
 
@@ -98,7 +98,7 @@
 **Covers:** issue #28
 
 **Pre-conditions:**
-- RFU is running.
+- Core-inator is running.
 - The selected tool has no data to show for the current view or filter.
 
 **Expected outcome:**
@@ -110,7 +110,7 @@
 **Covers:** issue #29
 
 **Pre-conditions:**
-- RFU is running.
+- Core-inator is running.
 - The operating system or application is zoomed to 200%.
 
 **Expected outcome:**

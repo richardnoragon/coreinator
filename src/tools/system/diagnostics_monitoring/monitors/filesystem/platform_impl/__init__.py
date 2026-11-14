@@ -4,7 +4,7 @@ import logging
 from typing import Optional
 
 from ....core.platform_detector import get_platform_detector, SupportedPlatform
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 def get_platform_filesystem_impl():

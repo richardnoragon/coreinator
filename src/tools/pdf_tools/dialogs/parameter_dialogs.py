@@ -3,52 +3,32 @@
 PDF Parameter Dialogs - User interface dialogs for PDF operations
 Provides modern, intuitive dialogs for merge, split, and sign operations
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
 import os
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
-from PyQt5.QtCore import QSize, Qt, QThread, QTimer, pyqtSignal
+from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import (
-    QColor,
     QDragEnterEvent,
     QDropEvent,
-    QFont,
-    QIcon,
-    QPalette,
-    QPixmap,
 )
 from PyQt5.QtWidgets import (
     QButtonGroup,
     QCheckBox,
-    QComboBox,
     QDialog,
-    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
-    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMessageBox,
-    QProgressBar,
-    QPushButton,
     QRadioButton,
-    QScrollArea,
     QSlider,
     QSpinBox,
     QSplitter,
-    QTabWidget,
     QTextEdit,
-    QTreeWidget,
-    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -56,6 +36,9 @@ from PyQt5.QtWidgets import (
 from src.gui.components.buttons import PrimaryButton, SecondaryButton
 from src.gui.components.inputs import TextInput
 from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 PDF_FILE_FILTER = "PDF Files (*.pdf)"
 ALL_FILES_FILTER = "All Files (*)"
@@ -74,19 +57,25 @@ class DragDropListWidget(QListWidget):
         super().__init__(parent)
         self.setAcceptDrops(True)
         self.setDragDropMode(QListWidget.InternalMove)
-        self.setDefaultDropAction(Qt.MoveAction)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
 
-    def dragEnterEvent(self, event: QDragEnterEvent):
-        if event.mimeData().hasUrls():
+    def dragEnterEvent(self, event: QDragEnterEvent | None) -> None:
+        if event is None:
+            return
+        mime = event.mimeData()
+        if mime is not None and mime.hasUrls():
             event.acceptProposedAction()
         else:
             super().dragEnterEvent(event)
 
-    def dropEvent(self, event: QDropEvent):
-        if event.mimeData().hasUrls():
+    def dropEvent(self, event: QDropEvent | None) -> None:
+        if event is None:
+            return
+        mime = event.mimeData()
+        if mime is not None and mime.hasUrls():
             # Handle external file drops
             files = []
-            for url in event.mimeData().urls():
+            for url in mime.urls():
                 if url.isLocalFile():
                     file_path = url.toLocalFile()
                     if file_path.lower().endswith(".pdf"):
@@ -95,7 +84,7 @@ class DragDropListWidget(QListWidget):
             if files:
                 for file_path in files:
                     item = QListWidgetItem(os.path.basename(file_path))
-                    item.setData(Qt.UserRole, file_path)
+                    item.setData(Qt.ItemDataRole.UserRole, file_path)
                     item.setToolTip(file_path)
                     self.addItem(item)
                 self.files_reordered.emit()
@@ -119,7 +108,7 @@ class FilePreviewWidget(QWidget):
 
         # Preview label
         self.preview_label = _ui_widget(QLabel, 'Legacy.s26bfbd5c83f90db3', 'setText')
-        self.preview_label.setAlignment(Qt.AlignCenter)
+        self.preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview_label.setStyleSheet(
             f"""
             QLabel {{
@@ -185,7 +174,7 @@ class PDFMergeDialog(QDialog):
 
     def init_ui(self):
         layout = QVBoxLayout(self)
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
         layout.addWidget(splitter)
         splitter.addWidget(self._build_left_panel())
         splitter.addWidget(self._build_right_panel())
@@ -398,13 +387,13 @@ class PDFMergeDialog(QDialog):
                 existing = False
                 for i in range(self.file_list.count()):
                     item = self.file_list.item(i)
-                    if item.data(Qt.UserRole) == file_path:
+                    if item is not None and item.data(Qt.ItemDataRole.UserRole) == file_path:
                         existing = True
                         break
 
                 if not existing:
                     item = QListWidgetItem(os.path.basename(file_path))
-                    item.setData(Qt.UserRole, file_path)
+                    item.setData(Qt.ItemDataRole.UserRole, file_path)
                     item.setToolTip(file_path)
                     self.file_list.addItem(item)
 
@@ -454,7 +443,7 @@ class PDFMergeDialog(QDialog):
         )
 
         if current_item:
-            file_path = current_item.data(Qt.UserRole)
+            file_path = current_item.data(Qt.ItemDataRole.UserRole)
             try:
                 # Get file info for preview
                 file_size = os.path.getsize(file_path)
@@ -463,7 +452,7 @@ class PDFMergeDialog(QDialog):
                 self.preview_widget.update_preview(file_path, 0, file_size)
                 self.details_text.setText(f"File: {file_path}")
             except Exception as e:
-                logger.warning(f"Error getting file info: {e}")
+                logger.warning(f"Error getting file info: {e}", exc_info=True)
                 self.preview_widget.update_preview(file_path, 0, 0)
 
     def update_file_list(self):
@@ -471,7 +460,9 @@ class PDFMergeDialog(QDialog):
         self.input_files = []
         for i in range(self.file_list.count()):
             item = self.file_list.item(i)
-            file_path = item.data(Qt.UserRole)
+            if item is None:
+                continue
+            file_path = item.data(Qt.ItemDataRole.UserRole)
             self.input_files.append(file_path)
 
         # Enable/disable merge button
@@ -496,7 +487,7 @@ class PDFMergeDialog(QDialog):
         for file_path in self.input_files:
             filename = os.path.basename(file_path)
             item = QListWidgetItem(f"{filename}: ")
-            item.setData(Qt.UserRole, file_path)
+            item.setData(Qt.ItemDataRole.UserRole, file_path)
             self.ranges_list.addItem(item)
 
     def toggle_custom_ranges(self, enabled: bool):
@@ -516,7 +507,7 @@ class PDFMergeDialog(QDialog):
             self.output_file_edit.setText(file_path)
             self.update_file_list()  # Update merge button state
 
-    def get_merge_options(self) -> Dict[str, Any]:
+    def get_merge_options(self) -> dict[str, Any]:
         """Get merge options from the dialog"""
         options = {
             "preserve_bookmarks": self.preserve_bookmarks_cb.isChecked(),
@@ -529,14 +520,16 @@ class PDFMergeDialog(QDialog):
         if self.custom_ranges_cb.isChecked():
             for i in range(self.ranges_list.count()):
                 item = self.ranges_list.item(i)
-                file_path = item.data(Qt.UserRole)
+                if item is None:
+                    continue
+                file_path = item.data(Qt.ItemDataRole.UserRole)
                 # This would need implementation to parse range text
                 # For now, include all pages
                 options["page_ranges"][file_path] = None
 
         return options
 
-    def get_input_files(self) -> List[str]:
+    def get_input_files(self) -> list[str]:
         """Get list of input files"""
         return self.input_files.copy()
 
@@ -825,7 +818,7 @@ class PDFSplitDialog(QDialog):
                 # Update preview
                 self.update_preview()
             except Exception as e:
-                logger.warning(f"Error getting file info: {e}")
+                logger.warning(f"Error getting file info: {e}", exc_info=True)
                 self.file_info_label.setText("Error reading file")
         else:
             self.file_info_label.setText("")
@@ -882,9 +875,9 @@ class PDFSplitDialog(QDialog):
         has_output = bool(self.output_dir_edit.text().strip())
         self.split_btn.setEnabled(has_input and has_output)
 
-    def get_split_options(self) -> Dict[str, Any]:
+    def get_split_options(self) -> dict[str, Any]:
         """Get split options from the dialog"""
-        options = {
+        options: dict[str, Any] = {
             "naming_pattern": self.naming_edit.text().strip() or "split_{index}.pdf"
         }
 
@@ -984,7 +977,7 @@ class PDFSignDialog(QDialog):
         layout.addWidget(files_group)
 
         # Create splitter for position and preview
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
         layout.addWidget(splitter)
 
         # Left panel - Position and options
@@ -1116,7 +1109,7 @@ class PDFSignDialog(QDialog):
         options_layout.addRow("Size:", size_layout)
 
         # Transparency
-        self.transparency_slider = QSlider(Qt.Horizontal)
+        self.transparency_slider = QSlider(Qt.Orientation.Horizontal)
         _ui_bind(self.transparency_slider, 'setAccessibleName', 'Legacy.s47363504883f23b0')
         self.transparency_slider.setMinimumHeight(44)
         self.transparency_slider.setRange(0, 100)
@@ -1168,7 +1161,7 @@ class PDFSignDialog(QDialog):
 
         # Preview area (placeholder)
         self.preview_label = _ui_widget(QLabel, 'Legacy.s0a44b1414f67ff5d', 'setText')
-        self.preview_label.setAlignment(Qt.AlignCenter)
+        self.preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview_label.setStyleSheet(
             f"""
             QLabel {{
@@ -1370,10 +1363,10 @@ class PDFSignDialog(QDialog):
 
         self.sign_btn.setEnabled(has_pdf and has_signature and has_output)
 
-    def get_sign_options(self) -> Dict[str, Any]:
+    def get_sign_options(self) -> dict[str, Any]:
         """Get sign options from the dialog"""
         # Get selected position
-        position = "bottom_right"  # default
+        position: str | tuple[int, int] = "bottom_right"  # default
         for button in self.position_group.buttons():
             if button.isChecked():
                 position = button.property("position_value")
@@ -1383,7 +1376,7 @@ class PDFSignDialog(QDialog):
             position = (self.custom_x_spin.value(), self.custom_y_spin.value())
 
         # Get pages to sign
-        pages = "all"  # default
+        pages: str | list[int] = "all"  # default
         if self.first_page_radio.isChecked():
             pages = "first"
         elif self.last_page_radio.isChecked():

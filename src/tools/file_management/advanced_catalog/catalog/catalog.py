@@ -7,9 +7,8 @@ with optional metadata and duplicate detection capabilities.
 import os
 import sys
 import webbrowser
-from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, TextIO, Tuple
+from typing import ClassVar, TextIO
 
 # Add parent directories to path for imports first
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -19,30 +18,17 @@ project_root = os.path.dirname(
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+from PyQt5 import uic
+from PyQt5.QtGui import QIcon
+from PyQt5.QtWidgets import QApplication, QMessageBox
+
+from src.core.clock import local_fromtimestamp, local_timestamp
+from src.gui.common.base_window import BaseWindow
+from src.gui.common.dialogs import (
+    get_existing_directory,
+    show_error_dialog,
+)
 from src.gui.themes import token
-
-try:
-    from PyQt5 import uic
-    from PyQt5.QtGui import QIcon
-    from PyQt5.QtWidgets import QApplication, QMessageBox
-except ImportError:
-    # Fallback if PyQt5 not available
-    QIcon = None
-    QApplication = None
-    QMessageBox = None
-    uic = None
-
-try:
-    from src.gui.common.base_window import BaseWindow
-    from src.gui.common.dialogs import (
-        get_existing_directory,
-        show_error_dialog,
-    )
-except ImportError:
-    # Fallback for testing or when modules not available
-    BaseWindow = object
-    get_existing_directory = None
-    show_error_dialog = None
 
 
 class CatalogWindow(BaseWindow):
@@ -68,7 +54,7 @@ class CatalogWindow(BaseWindow):
     _UI_FILE = "catalog.ui"
 
     # Size formatting units
-    _SIZE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
+    _SIZE_UNITS: ClassVar[list[str]] = ["B", "KB", "MB", "GB", "TB", "PB"]
 
     def __init__(self) -> None:
         """Initialize the CatalogWindow.
@@ -90,7 +76,7 @@ class CatalogWindow(BaseWindow):
     def _init_models(self) -> None:
         """Initialize data models and internal state."""
         self._current_dir = ""
-        self._last_catalog: Optional[str] = None
+        self._last_catalog: str | None = None
 
     def _setup_ui(self) -> None:
         """Initialize and load the UI file.
@@ -163,19 +149,21 @@ class CatalogWindow(BaseWindow):
         Returns:
             str: Formatted size string with appropriate unit
         """
+        value = float(size)
         for unit in self._SIZE_UNITS:
-            if size < 1024:
-                return f"{size:.1f} {unit}"
-            size /= 1024
-        return f"{size:.1f} {self._SIZE_UNITS[-1]}"
+            if value < 1024:
+                return f"{value:.1f} {unit}"
+            value /= 1024
+        return f"{value:.1f} {self._SIZE_UNITS[-1]}"
 
     def _load_directory(self) -> None:
         """Load directory and display files in the list view.
 
         Prompts user to select a directory and updates the UI accordingly.
         """
-        directory = get_existing_directory(self, "Select Directory")
-        if directory:
+        selected = get_existing_directory(self, "Select Directory")
+        if selected:
+            directory = str(selected)
             self._current_dir = directory
             self.directory_label.setText(directory)
             self._update_file_list()
@@ -197,12 +185,12 @@ class CatalogWindow(BaseWindow):
 
         except OSError as e:
             show_error_dialog(
-                f"Could not read directory: {str(e)}",
+                f"Could not read directory: {e!s}",
                 title="Error",
                 parent=self,
             )
 
-    def _get_file_list(self) -> List[Tuple[str, str]]:
+    def _get_file_list(self) -> list[tuple[str, str]]:
         """Get list of files from the current directory.
 
         Returns:
@@ -237,19 +225,19 @@ class CatalogWindow(BaseWindow):
         Returns:
             bool: True if duplicate is found, False otherwise
         """
-        file_path = Path(file_path)
-        if not file_path.exists():
+        target = Path(file_path)
+        if not target.exists():
             return False
 
         try:
-            content = file_path.read_bytes()
+            content = target.read_bytes()
             base_path = Path(self._current_dir)
 
             # Check against all other files
             for other_path in base_path.rglob("*"):
                 if (
                     other_path.is_file()
-                    and other_path != file_path
+                    and other_path != target
                     and other_path.stat().st_size == len(content)
                 ):
                     try:
@@ -270,24 +258,24 @@ class CatalogWindow(BaseWindow):
     <title>Catalog of {dir_name}</title>
     <meta charset="utf-8">
     <style>
-        body {
+        body {{
             font-family: Arial, sans-serif;
             max-width: 1200px;
             margin: 0 auto;
             padding: 20px;
-        }
-        h1 { color: {token('button_primary')}; }
-        .file-list { list-style: none; padding: 0; }
-        .file-item {
+        }}
+        h1 {{ color: {button_primary}; }}
+        .file-list {{ list-style: none; padding: 0; }}
+        .file-item {{
             padding: 10px;
             margin: 5px 0;
-            border: 1px solid {token('border')};
+            border: 1px solid {border};
             border-radius: 4px;
-            background: {token('window_background')};
+            background: {window_background};
         }}
-        .file-item:hover {{ background: {token('surface')}; }}
-        .duplicate {{ color: {token('semantic_error')}; }}
-        .file-info { color: {token('text_muted')}; font-size: 0.9em; }
+        .file-item:hover {{ background: {surface}; }}
+        .duplicate {{ color: {semantic_error}; }}
+        .file-info {{ color: {text_muted}; font-size: 0.9em; }}
     </style>
 </head>
 <body>
@@ -312,7 +300,7 @@ class CatalogWindow(BaseWindow):
 
         except (OSError, ValueError) as e:
             show_error_dialog(
-                f"Failed to create catalog: {str(e)}",
+                f"Failed to create catalog: {e!s}",
                 title="Error",
                 parent=self,
             )
@@ -334,7 +322,13 @@ class CatalogWindow(BaseWindow):
             html.write(
                 self._HTML_HEADER.format(
                     dir_name=os.path.basename(self._current_dir),
-                    timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    timestamp=local_timestamp("%Y-%m-%d %H:%M:%S"),
+                    button_primary=token("button_primary"),
+                    border=token("border"),
+                    window_background=token("window_background"),
+                    surface=token("surface"),
+                    semantic_error=token("semantic_error"),
+                    text_muted=token("text_muted"),
                 )
             )
 
@@ -347,7 +341,7 @@ class CatalogWindow(BaseWindow):
 
         return catalog_path
 
-    def _get_files_to_process(self) -> List[Tuple[str, str, str]]:
+    def _get_files_to_process(self) -> list[tuple[str, str, str]]:
         """Get list of files to include in catalog.
 
         Returns:
@@ -374,7 +368,7 @@ class CatalogWindow(BaseWindow):
         return sorted(files)
 
     def _write_file_entry(
-        self, html_file: TextIO, file_info: Tuple[str, str, str]
+        self, html_file: TextIO, file_info: tuple[str, str, str]
     ) -> None:
         """Write a single file entry to the catalog.
 
@@ -415,7 +409,7 @@ class CatalogWindow(BaseWindow):
         except (OSError, UnicodeError) as e:
             print(f"Error processing {filename}: {e}")
 
-    def _get_file_info_parts(self, stats: "os.stat_result") -> List[str]:
+    def _get_file_info_parts(self, stats: "os.stat_result") -> list[str]:
         """Get formatted file information parts.
 
         Args:
@@ -430,7 +424,7 @@ class CatalogWindow(BaseWindow):
             parts.append(f"Size: {self._format_size(stats.st_size)}")
 
         if self.showDatesCheckBox.isChecked():
-            mtime = datetime.fromtimestamp(stats.st_mtime)
+            mtime = local_fromtimestamp(stats.st_mtime)
             date_str = mtime.strftime("%Y-%m-%d %H:%M:%S")
             parts.append(f"Modified: {date_str}")
 

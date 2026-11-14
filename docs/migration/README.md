@@ -1,4 +1,4 @@
-# Richard's File Utilities (RFU) Hub
+# Core-inator Hub
 
 ## Overview
 A comprehensive file management suite with multiple tools for file operations, analysis, and metadata management.
@@ -71,7 +71,7 @@ A comprehensive file management suite with multiple tools for file operations, a
 
 ### 6. PDF Tools Suite
 - **PDF Processing Hub** (`pdf_utilities/main.py`)
-  - Comprehensive PDF utilities integrated into RFU Hub
+  - Comprehensive PDF utilities integrated into Core-inator Hub
   - Access via "PDF Tools" button in main interface
   - 23 specialized PDF processing modules
 
@@ -117,7 +117,7 @@ A comprehensive file management suite with multiple tools for file operations, a
 - Uses Qt Designer UI files (.ui) for interface layouts
 - Comprehensive test suite available in tests directory
 - Modular architecture with separate modules for each tool
-- **PDF Tools Integration**: Bridge architecture connecting PDF utilities with main RFU systems
+- **PDF Tools Integration**: Bridge architecture connecting PDF utilities with main Core-inator systems
   - Unified configuration management via `core/config_manager.py`
   - Centralized logging through `core/logging_manager.py`
   - Consistent UI theming using `gui/common/base_window.py`
@@ -137,7 +137,7 @@ A comprehensive file management suite with multiple tools for file operations, a
    ```
 
 ### Using PDF Tools
-1. **Access PDF Tools**: Click the "PDF Tools" button in the main RFU Hub interface
+1. **Access PDF Tools**: Click the "PDF Tools" button in the main Core-inator Hub interface
 2. **Select Operation**: Choose from 23 available PDF utilities organized by category
 3. **Process Files**: Use drag-and-drop or file selection for PDF operations
 4. **View Results**: Check output directories and review operation logs
@@ -160,7 +160,7 @@ Test files are organized in the tests directory:
 - `test_gui_components.py`: GUI testing
 - `test_encryption.py`: Encryption feature tests
 
-RFU includes a comprehensive test suite that covers unit tests, integration tests, and GUI tests. The test suite is built using pytest and includes tools for measuring code coverage and automating test execution.
+Core-inator includes a comprehensive test suite that covers unit tests, integration tests, and GUI tests. The test suite is built using pytest and includes tools for measuring code coverage and automating test execution.
 
 ### Quick Start
 

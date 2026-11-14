@@ -1,6 +1,6 @@
 # MFA Readiness Blueprint (FR-013)
 
-**Objective**: prepare the RFU identity stack for optional multi-factor authentication without activating end-user prompts yet. This document captures the storage extensions, interface hooks, and phased rollout needed so later work can focus on actual factor providers (TOTP, hardware keys, etc.).
+**Objective**: prepare the Core-inator identity stack for optional multi-factor authentication without activating end-user prompts yet. This document captures the storage extensions, interface hooks, and phased rollout needed so later work can focus on actual factor providers (TOTP, hardware keys, etc.).
 
 ## 1. Data & Storage Additions
 

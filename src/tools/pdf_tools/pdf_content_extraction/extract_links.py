@@ -1,8 +1,16 @@
 """Read-only PDF link inspection with explicit atomic CSV export."""
 import csv
 from pathlib import Path
+
 import fitz
-from PyQt5.QtWidgets import QApplication, QFileDialog, QHBoxLayout, QTableWidget, QTableWidgetItem
+from PyQt5.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QHBoxLayout,
+    QTableWidget,
+    QTableWidgetItem,
+)
+
 from src.core.document_export import atomic_export, check_cancel
 from src.gui.document_tool import DocumentToolWindow
 from src.rfu import font_tokens
@@ -41,18 +49,19 @@ class ExtractLinksUI(DocumentToolWindow):
         super().__init__('pdf-extract-links', 'PDFLinks.TITLE', 'PDFLinks.HELP', parent)
         self.source = None
         self.links = []
+        body_layout = self.body_layout
         self.table = QTableWidget(0, 2)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setHorizontalHeaderLabels(tr('PDFLinks.HEADERS').split('|'))
         service.bind(self.table, 'setAccessibleName', 'PDFLinks.TABLE')
         font_tokens.bind(self.table)
-        self.layout.addWidget(self.table)
+        body_layout.addWidget(self.table)
         row = QHBoxLayout()
         row.addWidget(self.button('DocumentTool.OPEN', self.choose_file))
         row.addStretch()
         self.save_button = self.button('DocumentTool.SAVE', self.save_as, primary=True)
         row.addWidget(self.save_button)
-        self.layout.addLayout(row)
+        body_layout.addLayout(row)
         self.update_controls()
         service.subscribe(self, 'retranslate')
 

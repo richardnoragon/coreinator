@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-RFU Multi-Pane File Explorer Dependency Installation Framework
+Core-inator Multi-Pane File Explorer Dependency Installation Framework
 Enterprise Principal Engineer Implementation - Section 7
 
 This script handles the installation, validation, and testing of all
-dependencies specified in Section 7 of the RFU Multi-Pane File Explorer
+dependencies specified in Section 7 of the Core-inator Multi-Pane File Explorer
 Development Plan.
 
 Author: Enterprise Principal Engineer
@@ -634,7 +634,7 @@ class DependencyInstaller:
         total = len(self.dependency_statuses)
 
         report = f"""
-RFU Multi-Pane File Explorer Dependency Installation Summary
+Core-inator Multi-Pane File Explorer Dependency Installation Summary
 =========================================================
 Total Dependencies: {total}
 Successful Installations: {successful}

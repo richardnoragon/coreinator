@@ -197,7 +197,7 @@ SystemCleanupGUI → SystemDiagnosticsGUI → QMainWindow → QWidget → QObjec
 ✅ Has add_cleanup_tab method
 ✅ Has run_temp_cleanup method
 ✅ Has hub_instance: None
-✅ Window title: 'System Cleanup - Richard's File Utilities'
+✅ Window title: 'System Cleanup - Core-inator'
 ✅ Window hidden and closed successfully
 ✅ Final System Cleanup test completed successfully!
 ```
@@ -219,7 +219,7 @@ SystemCleanupGUI → SystemDiagnosticsGUI → QMainWindow → QWidget → QObjec
 ## Usage Instructions
 
 ### From Main Hub
-1. Launch Richard's File Utilities Hub
+1. Launch Core-inator Hub
 2. Click the "System Cleanup" button
 3. The System Cleanup interface will open with full diagnostics integration
 4. Use the cleanup tools available in the interface
@@ -267,7 +267,7 @@ hub.register_tool("System Cleanup", cleanup_gui)
 
 ### Debug Information
 
-The system provides comprehensive logging through the RFU logging system:
+The system provides comprehensive logging through the Core-inator logging system:
 - Import warnings for missing utilities
 - Cleanup operation progress
 - Error details for failed operations

@@ -2,7 +2,7 @@
 
 ## 🎯 **FEATURE OVERVIEW**
 
-The FILE FINDER Tool is a comprehensive file search and metadata analysis system that provides advanced file discovery capabilities with content searching, metadata extraction, and intelligent filtering within Richard's File Utilities (RFU).
+The FILE FINDER Tool is a comprehensive file search and metadata analysis system that provides advanced file discovery capabilities with content searching, metadata extraction, and intelligent filtering within Core-inator.
 
 ### **Key Features Implemented**
 ✅ **Advanced File Search**: Multi-criteria file discovery with pattern matching  
@@ -13,7 +13,7 @@ The FILE FINDER Tool is a comprehensive file search and metadata analysis system
 ✅ **Drag & Drop Support**: Directory selection via drag and drop interface  
 ✅ **Database Integration**: Search history and configuration persistence  
 ✅ **Real-time Progress**: Progress tracking with status updates  
-✅ **Hub Integration**: Seamless integration with RFU central hub  
+✅ **Hub Integration**: Seamless integration with Core-inator central hub  
 
 ---
 
@@ -23,7 +23,7 @@ The FILE FINDER Tool is a comprehensive file search and metadata analysis system
 
 #### **1. FileFinderWindow Class (`FileFinderWindow`)**
 - **Primary Interface**: Main GUI window with comprehensive search capabilities
-- **Base Class**: Inherits from `BaseWindow` for consistent RFU behavior
+- **Base Class**: Inherits from `BaseWindow` for consistent Core-inator behavior
 - **UI Framework**: PyQt5-based interface with `.ui` file integration
 - **Search Engine**: Multi-threaded file discovery with progress callbacks
 - **Metadata Engine**: Real-time file property extraction and display
@@ -775,11 +775,11 @@ CPU_SETTINGS = {
 
 ## 🔗 **INTEGRATION GUIDELINES**
 
-### **RFU Hub Integration**
+### **Core-inator Hub Integration**
 
 #### **Registration Process**
 ```python
-# Register FILE FINDER with RFU Hub
+# Register FILE FINDER with Core-inator Hub
 def register_with_hub(self, hub_instance):
     """Register FILE FINDER tool with central hub."""
     try:
@@ -817,7 +817,7 @@ def register_with_hub(self, hub_instance):
 ```python
 # Report search progress to hub
 def report_search_progress(self, percentage, message=""):
-    """Report search progress to RFU Hub."""
+    """Report search progress to Core-inator Hub."""
     if self.hub_instance:
         self.hub_instance.update_tool_progress(
             'file_finder', 
@@ -1013,7 +1013,7 @@ class TestFileFinderCore(unittest.TestCase):
 #### **Integration Tests**
 ```python
 class TestFileFinderIntegration(unittest.TestCase):
-    """Test FILE FINDER integration with RFU components."""
+    """Test FILE FINDER integration with Core-inator components."""
     
     def setUp(self):
         """Set up integration test fixtures."""
@@ -1027,7 +1027,7 @@ class TestFileFinderIntegration(unittest.TestCase):
         self.config_manager.update_config.assert_called_once()
         
     def test_hub_integration(self):
-        """Test RFU Hub integration."""
+        """Test Core-inator Hub integration."""
         hub_instance = Mock()
         result = self.finder.register_with_hub(hub_instance)
         
@@ -1258,7 +1258,7 @@ def backup_file_finder_config():
 
 ## 📚 **CROSS-REFERENCES AND DEPENDENCIES**
 
-### **Related RFU Components**
+### **Related Core-inator Components**
 
 #### **Direct Dependencies**
 - **BaseWindow**: [`gui.common.base_window`](../gui/common/base_window.py) - Base GUI framework
@@ -1267,7 +1267,7 @@ def backup_file_finder_config():
 - **ProgressWidget**: [`gui.common.widgets`](../gui/common/widgets.py) - Progress indication
 
 #### **Integration Points**
-- **RFU Hub**: [`main.py`](../../main.py) - Central application hub
+- **Core-inator Hub**: [`main.py`](../../main.py) - Central application hub
 - **Database Manager**: [`standalone_database_manager`](../../standalone_database_manager.py) - Database operations
 - **Security System**: [`src.rfu.gui.security_preferences_dialog`](../gui/security_preferences_dialog.py) - Security integration
 
@@ -1318,7 +1318,7 @@ graph TD
 - `docs/technical/FILE_FINDER_TECHNICAL_DOCUMENTATION.md` - This documentation
 
 #### **Integration Files**
-- `main.py` - Added FILE FINDER integration to RFU Hub
+- `main.py` - Added FILE FINDER integration to Core-inator Hub
 - `src/rfu/hub.py` - Hub integration and tool registration
 
 #### **Database Schema**
@@ -1341,7 +1341,7 @@ graph TD
 ✅ **Metadata Display**: Comprehensive file property viewing  
 
 #### **Integration & Performance**
-✅ **RFU Hub Integration**: Seamless integration with central hub  
+✅ **Core-inator Hub Integration**: Seamless integration with central hub  
 ✅ **Database Persistence**: Search history and configuration storage  
 ✅ **Performance Optimization**: Efficient directory traversal and caching  
 ✅ **Error Handling**: Comprehensive error recovery and user feedback  
@@ -1366,7 +1366,7 @@ graph TD
 ✅ **Resource Limits**: Configurable limits to prevent system overload  
 ✅ **Privacy Protection**: All operations performed locally  
 
-**The FILE FINDER Tool is now fully implemented and ready for production use in Richard's File Utilities! 🚀**
+**The FILE FINDER Tool is now fully implemented and ready for production use in Core-inator! 🚀**
 
 ---
 

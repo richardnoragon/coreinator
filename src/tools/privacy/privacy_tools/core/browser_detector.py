@@ -7,7 +7,7 @@ check if they're running, and manage browser-specific operations.
 
 import os
 from pathlib import Path
-from typing import List, Dict, Set
+from typing import Any, Dict, List, Optional
 from .platform_utils import PlatformUtils
 from .data_locations import DataLocations
 
@@ -18,8 +18,8 @@ class BrowserDetector:
     def __init__(self):
         """Initialize the browser detector."""
         self.platform = PlatformUtils.get_platform()
-        self._detected_browsers = None
-        self._browser_paths = {}
+        self._detected_browsers: Optional[List[str]] = None
+        self._browser_paths: Dict[str, Dict[str, List[Path]]] = {}
 
     def detect_installed_browsers(self) -> List[str]:
         """Detect all installed browsers on the system."""
@@ -130,11 +130,11 @@ class BrowserDetector:
         executable_names = DataLocations.get_browser_executable_names()
 
         for browser in self.detect_installed_browsers():
-            if browser in executable_names:
-                for exe_name in executable_names[browser]:
-                    if PlatformUtils.is_process_running(exe_name):
-                        running.append(browser)
-                        break
+            if any(
+                PlatformUtils.is_process_running(exe_name)
+                for exe_name in executable_names.get(browser, [])
+            ):
+                running.append(browser)
 
         return running
 
@@ -195,7 +195,7 @@ class BrowserDetector:
 
         return results
 
-    def get_browser_info(self, browser: str) -> Dict[str, any]:
+    def get_browser_info(self, browser: str) -> Dict[str, Any]:
         """Get comprehensive information about a browser."""
         return {
             "name": browser,
@@ -205,7 +205,7 @@ class BrowserDetector:
             "access_status": self.validate_browser_access(browser),
         }
 
-    def get_all_browser_info(self) -> Dict[str, Dict[str, any]]:
+    def get_all_browser_info(self) -> Dict[str, Dict[str, Any]]:
         """Get information about all detected browsers."""
         info = {}
         for browser in self.detect_installed_browsers():

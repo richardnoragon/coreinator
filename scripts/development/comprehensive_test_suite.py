@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Comprehensive Test Suite for Richard's File Utilities
+Comprehensive Test Suite for Core-inator
 Tests all 24 tools for import, instantiation, and integration success.
 """
 
@@ -422,7 +422,7 @@ class ToolTestSuite:
 
         if summary["success_rate"] == 100:
             print("🎉 Perfect! All tools are working correctly.")
-            print("✅ The Richard's File Utilities suite is fully operational.")
+            print("✅ The Core-inator suite is fully operational.")
         elif summary["success_rate"] >= 90:
             print("🎯 Excellent! Most tools are working correctly.")
             print("🔧 Focus on fixing the few remaining issues.")
@@ -445,7 +445,7 @@ class ToolTestSuite:
 
 def main():
     """Main function to run the comprehensive test suite."""
-    print("🧪 Richard's File Utilities - Comprehensive Test Suite")
+    print("🧪 Core-inator - Comprehensive Test Suite")
     print("=" * 60)
 
     # Create and run test suite

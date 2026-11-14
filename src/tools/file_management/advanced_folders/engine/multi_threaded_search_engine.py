@@ -15,10 +15,11 @@ Features:
 import logging
 import queue
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event, Lock
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any
 
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 
@@ -59,9 +60,9 @@ class SearchTask:
     task_id: str
     directory_path: Path
     search_parameters: SearchParameter
-    callback: Optional[Callable] = None
+    callback: Callable | None = None
     priority: int = 0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if self.task_id is None:
@@ -73,11 +74,11 @@ class SearchResult:
     """Container for search results with metadata."""
 
     task_id: str
-    files: List[FileMetadata]
+    files: list[FileMetadata]
     total_files_scanned: int
     search_time_seconds: float
-    errors: List[str] = field(default_factory=list)
-    performance_metrics: Dict[str, Any] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+    performance_metrics: dict[str, Any] = field(default_factory=dict)
 
     @property
     def success_rate(self) -> float:
@@ -121,7 +122,7 @@ class SearchWorker(QThread):
     def __init__(
         self,
         worker_id: str,
-        task_queue: queue.Queue,
+        task_queue: queue.Queue[SearchTask | None],
         config: SearchEngineConfig,
         parent=None,
     ):
@@ -142,7 +143,7 @@ class SearchWorker(QThread):
 
         # Worker state
         self.is_running = False
-        self.current_task: Optional[SearchTask] = None
+        self.current_task: SearchTask | None = None
         self.stop_event = Event()
 
         # Performance tracking
@@ -174,7 +175,7 @@ class SearchWorker(QThread):
                     self.tasks_completed += 1
 
                 except Exception as e:
-                    self.logger.error(f"Task {task.task_id} failed: {str(e)}")
+                    self.logger.exception(f'Task {task.task_id} failed')
                     self.task_failed.emit(task.task_id, str(e))
 
                 finally:
@@ -184,8 +185,8 @@ class SearchWorker(QThread):
             except queue.Empty:
                 # No tasks available, continue loop
                 continue
-            except Exception as e:
-                self.logger.error(f"Worker {self.worker_id} error: {str(e)}")
+            except Exception:
+                self.logger.exception(f'Worker {self.worker_id} error')
 
         self.is_running = False
         self.logger.info(f"Search worker {self.worker_id} stopped")
@@ -234,16 +235,13 @@ class SearchWorker(QThread):
                 found_files.extend(chunk_results)
 
                 # Update progress
-                progress = min(
-                    100, int(((i + 1) * chunk_size / total_scanned) * 100)
-                )
                 self.progress_updated.emit(
                     task.task_id, (i + 1) * chunk_size, total_scanned
                 )
 
         except Exception as e:
             errors.append(str(e))
-            self.logger.error(f"Search task error: {str(e)}")
+            self.logger.exception('Search task error')
 
         # Calculate search time
         search_time = time.time() - start_time
@@ -290,11 +288,11 @@ class SearchWorker(QThread):
                     yield item
 
         except (PermissionError, OSError) as e:
-            self.logger.warning(f"Cannot access {directory}: {str(e)}")
+            self.logger.warning(f"Cannot access {directory}: {e!s}")
 
     def _process_file_chunk(
-        self, files: List[Path], search_params: SearchParameter
-    ) -> List[FileMetadata]:
+        self, files: list[Path], search_params: SearchParameter
+    ) -> list[FileMetadata]:
         """Process a chunk of files for search.
 
         Args:
@@ -316,7 +314,7 @@ class SearchWorker(QThread):
                     results.append(metadata)
 
             except Exception as e:
-                self.logger.warning(f"Error processing {file_path}: {str(e)}")
+                self.logger.warning(f"Error processing {file_path}: {e!s}", exc_info=True)
 
         return results
 
@@ -339,22 +337,18 @@ class SearchWorker(QThread):
         if (
             hasattr(search_params, "name_pattern")
             and search_params.name_pattern
+            and search_params.name_pattern.lower() not in file_path.name.lower()
         ):
-            if (
-                search_params.name_pattern.lower()
-                not in file_path.name.lower()
-            ):
-                return False
+            return False
 
         # Check file extension
         if (
             hasattr(search_params, "file_extensions")
             and search_params.file_extensions
+            and file_path.suffix.lower()
+            not in [ext.lower() for ext in search_params.file_extensions]
         ):
-            if file_path.suffix.lower() not in [
-                ext.lower() for ext in search_params.file_extensions
-            ]:
-                return False
+            return False
 
         # Check file size
         if hasattr(search_params, "size_range") and search_params.size_range:
@@ -404,9 +398,9 @@ class SearchWorker(QThread):
                 content = f.read(1024 * 1024)  # Read first 1MB
                 return pattern.lower() in content.lower()
 
-        except Exception as e:
+        except OSError:
             self.logger.debug(
-                f"Content search failed for {file_path}: {str(e)}"
+                "Content search failed for %s", file_path, exc_info=True
             )
             return False
 
@@ -434,7 +428,7 @@ class SearchWorker(QThread):
 
         except Exception as e:
             self.logger.warning(
-                f"Failed to extract metadata for {file_path}: {str(e)}"
+                f"Failed to extract metadata for {file_path}: {e!s}", exc_info=True
             )
             # Return minimal metadata
             return FileMetadata(
@@ -446,7 +440,7 @@ class SearchWorker(QThread):
                 file_extension=file_path.suffix,
             )
 
-    def _chunk_list(self, lst: List, chunk_size: int):
+    def _chunk_list(self, lst: list, chunk_size: int):
         """Split list into chunks.
 
         Args:
@@ -469,7 +463,7 @@ class SearchWorker(QThread):
             import psutil
 
             process = psutil.Process()
-            return process.memory_info().rss / (1024 * 1024)
+            return float(process.memory_info().rss / (1024 * 1024))
         except ImportError:
             return 0.0
 
@@ -505,7 +499,7 @@ class MultiThreadedSearchEngine(QObject):
     engine_metrics_updated = pyqtSignal(object)  # SearchEngineMetrics
 
     def __init__(
-        self, config: Optional[SearchEngineConfig] = None, parent=None
+        self, config: SearchEngineConfig | None = None, parent=None
     ):
         """Initialize the multi-threaded search engine.
 
@@ -523,10 +517,10 @@ class MultiThreadedSearchEngine(QObject):
         self.is_running = False
 
         # Thread management
-        self.workers: List[SearchWorker] = []
-        self.task_queue = queue.Queue()
-        self.active_searches: Dict[str, SearchTask] = {}
-        self.completed_searches: Dict[str, SearchResult] = {}
+        self.workers: list[SearchWorker] = []
+        self.task_queue: queue.Queue[SearchTask | None] = queue.Queue()
+        self.active_searches: dict[str, SearchTask] = {}
+        self.completed_searches: dict[str, SearchResult] = {}
 
         # Thread safety
         self.engine_lock = Lock()
@@ -563,7 +557,7 @@ class MultiThreadedSearchEngine(QObject):
             )
 
         except Exception as e:
-            self.logger.error(f"Failed to initialize search engine: {str(e)}")
+            self.logger.error(f"Failed to initialize search engine: {e!s}")
             raise
 
     def start_engine(self):
@@ -614,9 +608,9 @@ class MultiThreadedSearchEngine(QObject):
 
     def submit_search(
         self,
-        directory_path: Union[str, Path],
+        directory_path: str | Path,
         search_parameters: SearchParameter,
-        search_id: Optional[str] = None,
+        search_id: str | None = None,
     ) -> str:
         """Submit a search task to the engine.
 
@@ -684,7 +678,7 @@ class MultiThreadedSearchEngine(QObject):
 
         return False
 
-    def get_search_result(self, search_id: str) -> Optional[SearchResult]:
+    def get_search_result(self, search_id: str) -> SearchResult | None:
         """Get result for completed search.
 
         Args:
@@ -695,7 +689,7 @@ class MultiThreadedSearchEngine(QObject):
         """
         return self.completed_searches.get(search_id)
 
-    def get_active_searches(self) -> List[str]:
+    def get_active_searches(self) -> list[str]:
         """Get list of active search IDs.
 
         Returns:

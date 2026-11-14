@@ -1,11 +1,11 @@
-"""High-level authentication orchestration for RFU."""
+"""High-level authentication orchestration for coreinator."""
 
 from __future__ import annotations
 
 import os
 import secrets
 import string
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from src.core.auth.exceptions import AccountBlockedError, AuthenticationError
 from src.core.auth.models import (
@@ -34,24 +34,23 @@ _DEFAULT_BOOTSTRAP_PASSWORD = "ChangeMeNow!2025"
 class BreakGlassJustificationRequired(AuthenticationError):
     """Break-glass login requires justification."""
 
-    pass
 
 
 class AuthService:
-    """Authenticate RFU users with account lockout and auditing."""
+    """Authenticate coreinator users with account lockout and auditing."""
 
     MAX_LOGIN_ATTEMPTS = 5
 
     def __init__(
         self,
         *,
-        store: Optional[UserStore] = None,
-        password_hasher: Optional[PasswordHasher] = None,
-        input_validator: Optional[InputValidator] = None,
-        lockout_policy: Optional[LockoutPolicy] = None,
-        break_glass_service: Optional["BreakGlassService"] = None,
-        notification_service: Optional["AdminNotificationService"] = None,
-        lockout_prevention_service: Optional["LockoutPreventionService"] = None,
+        store: UserStore | None = None,
+        password_hasher: PasswordHasher | None = None,
+        input_validator: InputValidator | None = None,
+        lockout_policy: LockoutPolicy | None = None,
+        break_glass_service: BreakGlassService | None = None,
+        notification_service: AdminNotificationService | None = None,
+        lockout_prevention_service: LockoutPreventionService | None = None,
     ) -> None:
         self.store = store or UserStore()
         self.password_hasher = password_hasher or PasswordHasher()
@@ -74,8 +73,8 @@ class AuthService:
         password: str,
         *,
         surface: str = "gui",
-        justification: Optional[str] = None,
-        source_ip: Optional[str] = None,
+        justification: str | None = None,
+        source_ip: str | None = None,
     ) -> AuthSession:
         """Authenticate a user and return a session.
 
@@ -113,17 +112,18 @@ class AuthService:
                 sanitized_username,
             )
             raise AuthenticationError("Invalid username or password")
+        assert account is not None
 
         if account.is_blocked:
             # Check if always-available account can auto-unblock
             is_always_available = getattr(account, "is_always_available", False)
             if is_always_available and self._lockout_prevention_service:
-                result = self._lockout_prevention_service.check_auto_unblock(
-                    sanitized_username
+                auto_unblock_result = self._lockout_prevention_service.check_auto_unblock(
+                    username=sanitized_username,
                 )
-                if result.should_unblock:
+                if auto_unblock_result.should_unblock:
                     self._lockout_prevention_service.perform_auto_unblock(
-                        sanitized_username
+                        username=sanitized_username,
                     )
                     self.logger.info(
                         "Auto-unblocked always-available account '%s'",
@@ -131,8 +131,10 @@ class AuthService:
                     )
                     # Re-fetch account after unblock
                     account = self.store.get_user(sanitized_username)
-                elif result.time_remaining:
-                    mins = int(result.time_remaining.total_seconds() / 60)
+                    if account is None:
+                        raise AuthenticationError("Account unavailable after auto-unblock")
+                elif auto_unblock_result.time_remaining:
+                    mins = int(auto_unblock_result.time_remaining.total_seconds() / 60)
                     raise AccountBlockedError(
                         f"Account in cooldown; auto-unblock in {mins} minute(s)"
                     )
@@ -189,7 +191,7 @@ class AuthService:
                 # For always-available: cooldown instead of permanent block
                 if is_always_available and self._lockout_prevention_service:
                     unblock_at = self._lockout_prevention_service.trigger_cooldown(
-                        sanitized_username
+                        username=sanitized_username,
                     )
                     mins = 5  # Default cooldown
                     self.logger.warning(
@@ -216,7 +218,7 @@ class AuthService:
         # Check if this is a break-glass login
         is_break_glass = getattr(account, "is_break_glass", False)
         session_type = "standard"
-        break_glass_session_id: Optional[str] = None
+        break_glass_session_id: str | None = None
 
         if is_break_glass:
             # Break-glass requires justification
@@ -227,20 +229,20 @@ class AuthService:
                 )
 
             if self._break_glass_service:
-                result = self._break_glass_service.activate(
+                break_glass_result = self._break_glass_service.activate(
                     username=sanitized_username,
                     justification=justification,
                 )
-                if not result.success:
+                if not break_glass_result.success:
                     self.logger.error(
                         "Break-glass activation failed for %s: %s",
                         sanitized_username,
-                        result.error,
+                        break_glass_result.error,
                     )
                     raise AuthenticationError(
-                        f"Break-glass activation failed: {result.error}"
+                        f"Break-glass activation failed: {break_glass_result.error}"
                     )
-                break_glass_session_id = result.session_id
+                break_glass_session_id = break_glass_result.session_id
                 self.logger.warning(
                     "Break-glass login: %s (session=%s)",
                     sanitized_username,
@@ -285,7 +287,7 @@ class AuthService:
         username: str,
         password: str,
         role: str = "user",
-        preferences_user_id: Optional[str] = None,
+        preferences_user_id: str | None = None,
         actor: str = "system",
         require_reset: bool = False,
     ) -> None:
@@ -304,7 +306,7 @@ class AuthService:
         *,
         username: str,
         actor: str,
-        temporary_password: Optional[str] = None,
+        temporary_password: str | None = None,
     ) -> str:
         self._require_account(username)
         temp_password = temporary_password or self._generate_temporary_password()

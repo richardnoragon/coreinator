@@ -12,17 +12,14 @@ Features:
 - Visual feedback and help system
 - Cross-platform compatibility
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
+from typing import Any
 
-from PyQt5.QtCore import QEvent, QObject, Qt, pyqtSignal
+from PyQt5.QtCore import QObject, Qt, pyqtSignal
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (
     QAction,
-    QApplication,
     QDialog,
     QHBoxLayout,
     QHeaderView,
@@ -35,6 +32,9 @@ from PyQt5.QtWidgets import (
 
 from src.gui.components.buttons import PrimaryButton, SecondaryButton
 from src.gui.components.inputs import TextInput
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 
 class ShortcutAction:
@@ -66,7 +66,7 @@ class ShortcutAction:
         self.callback = callback
         self.context = context
         self.enabled = enabled
-        self.qaction: Optional[QAction] = None
+        self.qaction: QAction | None = None
 
 
 class KeyboardShortcutsManager(QObject):
@@ -88,7 +88,7 @@ class KeyboardShortcutsManager(QObject):
     shortcutsChanged = pyqtSignal(dict)  # all_shortcuts
     helpRequested = pyqtSignal()
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize keyboard shortcuts manager.
 
         Args:
@@ -104,12 +104,12 @@ class KeyboardShortcutsManager(QObject):
         self.parent_widget = parent
 
         # Shortcut registry
-        self.shortcuts: Dict[str, ShortcutAction] = {}
-        self.context_shortcuts: Dict[str, List[str]] = {}
+        self.shortcuts: dict[str, ShortcutAction] = {}
+        self.context_shortcuts: dict[str, list[str]] = {}
         self.active_context = "global"
 
         # Shortcut conflicts tracking
-        self.conflicts: Dict[str, List[str]] = {}
+        self.conflicts: dict[str, list[str]] = {}
 
         # Initialize default shortcuts
         self._initialize_default_shortcuts()
@@ -481,8 +481,8 @@ class KeyboardShortcutsManager(QObject):
             self.logger.debug(f"Registered shortcut: {action_id} -> {default_shortcut}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to register shortcut {action_id}: {e}")
+        except Exception:
+            self.logger.exception(f'Failed to register shortcut {action_id}')
             return False
 
     def unregister_shortcut(self, action_id: str) -> bool:
@@ -507,9 +507,11 @@ class KeyboardShortcutsManager(QObject):
 
             # Remove from context registry
             context = shortcut_action.context
-            if context in self.context_shortcuts:
-                if action_id in self.context_shortcuts[context]:
-                    self.context_shortcuts[context].remove(action_id)
+            if (
+                context in self.context_shortcuts
+                and action_id in self.context_shortcuts[context]
+            ):
+                self.context_shortcuts[context].remove(action_id)
 
             # Remove from shortcuts registry
             del self.shortcuts[action_id]
@@ -517,8 +519,8 @@ class KeyboardShortcutsManager(QObject):
             self.logger.debug(f"Unregistered shortcut: {action_id}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to unregister shortcut {action_id}: {e}")
+        except Exception:
+            self.logger.exception(f'Failed to unregister shortcut {action_id}')
             return False
 
     def set_shortcut(self, action_id: str, new_shortcut: str) -> bool:
@@ -568,8 +570,8 @@ class KeyboardShortcutsManager(QObject):
 
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to set shortcut {action_id}: {e}")
+        except Exception:
+            self.logger.exception(f'Failed to set shortcut {action_id}')
             return False
 
     def reset_shortcut(self, action_id: str) -> bool:
@@ -635,7 +637,7 @@ class KeyboardShortcutsManager(QObject):
         """
         return self.active_context
 
-    def get_shortcuts_for_context(self, context: str) -> List[ShortcutAction]:
+    def get_shortcuts_for_context(self, context: str) -> list[ShortcutAction]:
         """Get all shortcuts for a specific context.
 
         Args:
@@ -653,7 +655,7 @@ class KeyboardShortcutsManager(QObject):
             if action_id in self.shortcuts
         ]
 
-    def get_all_shortcuts(self) -> Dict[str, Dict[str, Any]]:
+    def get_all_shortcuts(self) -> dict[str, dict[str, Any]]:
         """Get all registered shortcuts.
 
         Returns:
@@ -676,7 +678,7 @@ class KeyboardShortcutsManager(QObject):
             self.logger.warning("No parent widget provided for shortcut setup")
             return
 
-        for action_id, shortcut_action in self.shortcuts.items():
+        for shortcut_action in self.shortcuts.values():
             self._create_qaction(shortcut_action)
 
     def _create_qaction(self, shortcut_action: ShortcutAction):
@@ -730,8 +732,8 @@ class KeyboardShortcutsManager(QObject):
 
             self.logger.debug(f"Shortcut triggered: {action_id}")
 
-        except Exception as e:
-            self.logger.error(f"Error executing shortcut {action_id}: {e}")
+        except Exception:
+            self.logger.exception(f'Error executing shortcut {action_id}')
 
     def _is_shortcut_active(self, shortcut_action: ShortcutAction) -> bool:
         """Check if shortcut is active in current context.
@@ -770,15 +772,15 @@ class KeyboardShortcutsManager(QObject):
         try:
             key_sequence = QKeySequence(shortcut)
             return not key_sequence.isEmpty()
-        except Exception:
+        except (TypeError, ValueError):
             return False
 
     def _check_shortcut_conflicts(
         self,
         action_id: str,
         shortcut: str,
-        exclude_action: Optional[str] = None,
-    ) -> List[str]:
+        exclude_action: str | None = None,
+    ) -> list[str]:
         """Check for shortcut conflicts.
 
         Args:
@@ -810,12 +812,10 @@ class KeyboardShortcutsManager(QObject):
         """Load custom shortcuts from settings."""
         # This would load from QSettings or configuration file
         # For now, use defaults
-        pass
 
     def _save_custom_shortcuts(self):
         """Save custom shortcuts to settings."""
         # This would save to QSettings or configuration file
-        pass
 
     def _show_shortcuts_help(self):
         """Show keyboard shortcuts help dialog."""
@@ -829,7 +829,7 @@ class KeyboardShortcutsManager(QObject):
         """Placeholder callback for shortcuts without implementation."""
         self.logger.debug("Placeholder shortcut callback triggered")
 
-    def get_shortcut_conflicts(self) -> Dict[str, List[str]]:
+    def get_shortcut_conflicts(self) -> dict[str, list[str]]:
         """Get all shortcut conflicts.
 
         Returns:
@@ -866,7 +866,11 @@ class KeyboardShortcutsManager(QObject):
 class KeyboardShortcutsHelpDialog(QDialog):
     """Help dialog for displaying keyboard shortcuts."""
 
-    def __init__(self, parent: QWidget, shortcuts_manager: KeyboardShortcutsManager):
+    def __init__(
+        self,
+        parent: QWidget | None,
+        shortcuts_manager: KeyboardShortcutsManager,
+    ):
         """Initialize help dialog.
 
         Args:
@@ -921,10 +925,11 @@ class KeyboardShortcutsHelpDialog(QDialog):
 
         # Configure table
         header = self.shortcuts_table.horizontalHeader()
-        header.setStretchLastSection(True)
-        header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        if header is not None:
+            header.setStretchLastSection(True)
+            header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
 
         self.shortcuts_table.setAlternatingRowColors(True)
         self.shortcuts_table.setSelectionBehavior(QTableWidget.SelectRows)
@@ -956,29 +961,27 @@ class KeyboardShortcutsHelpDialog(QDialog):
 
         self.shortcuts_table.setRowCount(len(all_shortcuts))
 
-        row = 0
-        for action_id, shortcut_data in all_shortcuts.items():
+        read_only_mask = ~Qt.ItemFlags(Qt.ItemFlag.ItemIsEditable)
+        for row, (action_id, shortcut_data) in enumerate(all_shortcuts.items()):
             # Action ID
             action_item = QTableWidgetItem(action_id)
-            action_item.setFlags(action_item.flags() & ~Qt.ItemIsEditable)
+            action_item.setFlags(action_item.flags() & read_only_mask)
             self.shortcuts_table.setItem(row, 0, action_item)
 
             # Shortcut
             shortcut_item = QTableWidgetItem(shortcut_data["current_shortcut"])
-            shortcut_item.setFlags(shortcut_item.flags() & ~Qt.ItemIsEditable)
+            shortcut_item.setFlags(shortcut_item.flags() & read_only_mask)
             self.shortcuts_table.setItem(row, 1, shortcut_item)
 
             # Context
             context_item = QTableWidgetItem(shortcut_data["context"])
-            context_item.setFlags(context_item.flags() & ~Qt.ItemIsEditable)
+            context_item.setFlags(context_item.flags() & read_only_mask)
             self.shortcuts_table.setItem(row, 2, context_item)
 
             # Description
             description_item = QTableWidgetItem(shortcut_data["description"])
-            description_item.setFlags(description_item.flags() & ~Qt.ItemIsEditable)
+            description_item.setFlags(description_item.flags() & read_only_mask)
             self.shortcuts_table.setItem(row, 3, description_item)
-
-            row += 1
 
         # Sort by action ID initially
         self.shortcuts_table.sortItems(0)

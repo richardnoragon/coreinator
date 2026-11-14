@@ -4,14 +4,16 @@ Provides document comparison, annotation tools, markup capabilities,
 version tracking, and collaborative review features.
 """
 
-import os
-import logging
-from enum import Enum
-from dataclasses import dataclass, field
-from typing import Optional, Dict, List, Any, Tuple
-from datetime import datetime
-import json
 import hashlib
+import json
+import logging
+import os
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from typing import Any
+
+from src.core.clock import local_now
 
 try:
     import fitz  # PyMuPDF
@@ -26,6 +28,9 @@ try:
     HAS_DIFFLIB = True
 except ImportError:
     HAS_DIFFLIB = False
+
+
+logger = logging.getLogger(__name__)
 
 
 class AnalysisOperation(Enum):
@@ -72,14 +77,14 @@ class AnalysisResult:
     success: bool
     operation: AnalysisOperation
     message: str
-    analysis_data: Dict[str, Any] = field(default_factory=dict)
-    differences: List[Dict[str, Any]] = field(default_factory=list)
-    annotations: List[Dict[str, Any]] = field(default_factory=list)
-    statistics: Dict[str, Any] = field(default_factory=dict)
-    output_path: Optional[str] = None
+    analysis_data: dict[str, Any] = field(default_factory=dict)
+    differences: list[dict[str, Any]] = field(default_factory=list)
+    annotations: list[dict[str, Any]] = field(default_factory=list)
+    statistics: dict[str, Any] = field(default_factory=dict)
+    output_path: str | None = None
     processing_time: float = 0.0
-    errors: List[str] = field(default_factory=list)
-    warnings: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -90,7 +95,7 @@ class ComparisonSettings:
     ignore_formatting: bool = False
     ignore_whitespace: bool = True
     ignore_case: bool = False
-    page_range: Optional[Tuple[int, int]] = None
+    page_range: tuple[int, int] | None = None
     highlight_differences: bool = True
     generate_report: bool = True
     include_statistics: bool = True
@@ -105,14 +110,14 @@ class AnnotationData:
     annotation_id: str
     type: AnnotationType
     page_number: int
-    coordinates: Tuple[float, float, float, float]  # x0, y0, x1, y1
+    coordinates: tuple[float, float, float, float]  # x0, y0, x1, y1
     content: str = ""
     author: str = ""
-    creation_date: Optional[datetime] = None
-    modification_date: Optional[datetime] = None
-    color: Tuple[float, float, float] = (1.0, 1.0, 0.0)  # RGB
+    creation_date: datetime | None = None
+    modification_date: datetime | None = None
+    color: tuple[float, float, float] = (1.0, 1.0, 0.0)  # RGB
     opacity: float = 0.5
-    properties: Dict[str, Any] = field(default_factory=dict)
+    properties: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -127,7 +132,7 @@ class VersionInfo:
     file_hash: str = ""
     file_size: int = 0
     page_count: int = 0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class PDFComparisonEngine:
@@ -141,7 +146,7 @@ class PDFComparisonEngine:
     ) -> AnalysisResult:
         """Compare two PDF documents"""
         try:
-            start_time = datetime.now()
+            start_time = local_now()
 
             # Validate inputs
             if not os.path.exists(doc1_path):
@@ -184,17 +189,17 @@ class PDFComparisonEngine:
                 )
 
             # Calculate processing time
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
             result.processing_time = processing_time
 
             return result
 
         except Exception as e:
-            self.logger.error(f"Document comparison failed: {e}")
+            self.logger.exception('Document comparison failed')
             return AnalysisResult(
                 False,
                 AnalysisOperation.COMPARE_DOCUMENTS,
-                f"Comparison failed: {str(e)}",
+                f"Comparison failed: {e!s}",
             )
 
     def _compare_text_content(
@@ -205,7 +210,7 @@ class PDFComparisonEngine:
             doc1 = fitz.open(doc1_path)
             doc2 = fitz.open(doc2_path)
 
-            differences = []
+            differences: list[dict[str, Any]] = []
             statistics = {
                 "total_pages_doc1": doc1.page_count,
                 "total_pages_doc2": doc2.page_count,
@@ -277,10 +282,11 @@ class PDFComparisonEngine:
             )
 
         except Exception as e:
+            logger.exception("Text comparison failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.COMPARE_DOCUMENTS,
-                f"Text comparison failed: {str(e)}",
+                f"Text comparison failed: {e!s}",
             )
 
     def _find_text_differences(
@@ -289,9 +295,9 @@ class PDFComparisonEngine:
         text2: str,
         page_num: int,
         settings: ComparisonSettings,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Find differences between two text blocks"""
-        differences = []
+        differences: list[dict[str, Any]] = []
 
         if not HAS_DIFFLIB:
             return differences
@@ -339,7 +345,7 @@ class PDFComparisonEngine:
                 line_num += 1
 
         except Exception as e:
-            self.logger.warning(f"Text difference analysis failed: {e}")
+            self.logger.warning(f"Text difference analysis failed: {e}", exc_info=True)
 
         return differences
 
@@ -351,7 +357,7 @@ class PDFComparisonEngine:
             doc1 = fitz.open(doc1_path)
             doc2 = fitz.open(doc2_path)
 
-            differences = []
+            differences: list[dict[str, Any]] = []
             statistics = {
                 "total_pages_doc1": doc1.page_count,
                 "total_pages_doc2": doc2.page_count,
@@ -418,10 +424,11 @@ class PDFComparisonEngine:
             )
 
         except Exception as e:
+            logger.exception("Visual comparison failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.COMPARE_DOCUMENTS,
-                f"Visual comparison failed: {str(e)}",
+                f"Visual comparison failed: {e!s}",
             )
 
     def _compare_document_structure(
@@ -432,7 +439,7 @@ class PDFComparisonEngine:
             doc1 = fitz.open(doc1_path)
             doc2 = fitz.open(doc2_path)
 
-            differences = []
+            differences: list[dict[str, Any]] = []
 
             # Compare basic document properties
             if doc1.page_count != doc2.page_count:
@@ -499,10 +506,11 @@ class PDFComparisonEngine:
             )
 
         except Exception as e:
+            logger.exception("Structural comparison failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.COMPARE_DOCUMENTS,
-                f"Structural comparison failed: {str(e)}",
+                f"Structural comparison failed: {e!s}",
             )
 
     def _compare_comprehensive(
@@ -522,7 +530,7 @@ class PDFComparisonEngine:
             )
 
             # Combine results
-            all_differences = []
+            all_differences: list[dict[str, Any]] = []
             all_differences.extend(text_result.differences)
             all_differences.extend(visual_result.differences)
             all_differences.extend(struct_result.differences)
@@ -543,10 +551,11 @@ class PDFComparisonEngine:
             )
 
         except Exception as e:
+            logger.exception("Comprehensive comparison failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.COMPARE_DOCUMENTS,
-                f"Comprehensive comparison failed: {str(e)}",
+                f"Comprehensive comparison failed: {e!s}",
             )
 
 
@@ -591,7 +600,7 @@ class PDFAnnotationManager:
 
             doc.close()
 
-            statistics = {
+            statistics: dict[str, Any] = {
                 "total_annotations": len(annotations),
                 "annotations_by_type": {},
                 "annotations_by_page": {},
@@ -621,10 +630,11 @@ class PDFAnnotationManager:
             )
 
         except Exception as e:
+            logger.exception("Annotation extraction failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.EXTRACT_ANNOTATIONS,
-                f"Annotation extraction failed: {str(e)}",
+                f"Annotation extraction failed: {e!s}",
             )
 
     def add_annotation(
@@ -689,10 +699,11 @@ class PDFAnnotationManager:
             )
 
         except Exception as e:
+            logger.exception("Adding annotation failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.ADD_ANNOTATIONS,
-                f"Adding annotation failed: {str(e)}",
+                f"Adding annotation failed: {e!s}",
             )
 
 
@@ -722,14 +733,14 @@ class PDFVersionTracker:
                     doc = fitz.open(document_path)
                     page_count = doc.page_count
                     doc.close()
-                except:
-                    pass
+                except Exception:
+                    logger.debug("Could not read page count for %s", document_path, exc_info=True)
 
             # Create version info
             version_info = VersionInfo(
                 version_id=file_hash[:16],  # Use first 16 chars of hash as ID
                 document_path=document_path,
-                creation_date=datetime.now(),
+                creation_date=local_now(),
                 author=author,
                 description=description,
                 file_hash=file_hash,
@@ -791,7 +802,7 @@ class PDFAnalysisEngine:
         self.annotation_manager = PDFAnnotationManager()
         self.version_tracker = PDFVersionTracker()
 
-    def check_dependencies(self) -> Dict[str, bool]:
+    def check_dependencies(self) -> dict[str, bool]:
         """Check available analysis libraries"""
         return {"pymupdf": HAS_PYMUPDF, "difflib": HAS_DIFFLIB}
 
@@ -799,7 +810,7 @@ class PDFAnalysisEngine:
         self,
         doc1_path: str,
         doc2_path: str,
-        settings: ComparisonSettings = None,
+        settings: ComparisonSettings | None = None,
     ) -> AnalysisResult:
         """Compare two PDF documents"""
         if settings is None:
@@ -831,7 +842,7 @@ class PDFAnalysisEngine:
                     "PyMuPDF library required for content analysis",
                 )
 
-            start_time = datetime.now()
+            start_time = local_now()
             doc = fitz.open(file_path)
 
             analysis_data = {
@@ -913,7 +924,7 @@ class PDFAnalysisEngine:
 
             doc.close()
 
-            processing_time = (datetime.now() - start_time).total_seconds()
+            processing_time = (local_now() - start_time).total_seconds()
 
             return AnalysisResult(
                 True,
@@ -924,20 +935,21 @@ class PDFAnalysisEngine:
             )
 
         except Exception as e:
+            logger.exception("Content analysis failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.CONTENT_ANALYSIS,
-                f"Content analysis failed: {str(e)}",
+                f"Content analysis failed: {e!s}",
             )
 
     def generate_analysis_report(
-        self, analysis_results: List[AnalysisResult], output_path: str
+        self, analysis_results: list[AnalysisResult], output_path: str
     ) -> AnalysisResult:
         """Generate comprehensive analysis report"""
         try:
-            report_data = {
+            report_data: dict[str, Any] = {
                 "report_metadata": {
-                    "generation_date": datetime.now().isoformat(),
+                    "generation_date": local_now().isoformat(),
                     "total_analyses": len(analysis_results),
                     "report_version": "1.0",
                 },
@@ -963,16 +975,17 @@ class PDFAnalysisEngine:
             return AnalysisResult(
                 True,
                 AnalysisOperation.GENERATE_REPORT,
-                f"Analysis report generated successfully",
+                "Analysis report generated successfully",
                 output_path=output_path,
                 analysis_data=report_data,
             )
 
         except Exception as e:
+            logger.exception("Report generation failed")
             return AnalysisResult(
                 False,
                 AnalysisOperation.GENERATE_REPORT,
-                f"Report generation failed: {str(e)}",
+                f"Report generation failed: {e!s}",
             )
 
 
@@ -999,13 +1012,13 @@ def create_comparison_settings(
 def create_annotation(
     annotation_type: AnnotationType,
     page_number: int,
-    coordinates: Tuple[float, float, float, float],
+    coordinates: tuple[float, float, float, float],
     content: str = "",
     **kwargs,
 ) -> AnnotationData:
     """Create annotation data with convenience parameters"""
     annotation = AnnotationData(
-        annotation_id=f"annot_{datetime.now().timestamp()}",
+        annotation_id=f"annot_{local_now().timestamp()}",
         type=annotation_type,
         page_number=page_number,
         coordinates=coordinates,

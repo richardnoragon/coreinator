@@ -9,7 +9,7 @@ Task T066: Extended to support:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Set
+from typing import Any
 
 from src.core.auth.workflows.admin_actions import (
     DEFAULT_RESET_DELIVERY_CHANNELS,
@@ -20,7 +20,7 @@ from src.log_manager import get_log_manager
 LOGGER = get_log_manager().get_logger("AdminUsersController")
 
 # Protected account usernames that cannot be modified or deleted
-PROTECTED_USERNAMES: Set[str] = {
+PROTECTED_USERNAMES: set[str] = {
     "rfu_dev_always",
     "rfu_admin_always",
     "rfu_dev_breakglass",
@@ -28,7 +28,7 @@ PROTECTED_USERNAMES: Set[str] = {
 }
 
 # Role hierarchy for escalation checks
-ROLE_HIERARCHY: Dict[str, int] = {
+ROLE_HIERARCHY: dict[str, int] = {
     "readonly": 1,
     "user": 2,
     "standard": 2,
@@ -54,7 +54,7 @@ class AdminUsersController:
         )
 
     # ------------------------------------------------------------------
-    def post_user(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def post_user(self, payload: dict[str, Any]) -> dict[str, Any]:
         self._require_admin_role(payload, attempted_action="approve_user")
         username = payload.get("username")
         approve_flag = payload.get("approve")
@@ -78,7 +78,7 @@ class AdminUsersController:
             actor_username=actor_username,
         )
 
-    def patch_user(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def patch_user(self, payload: dict[str, Any]) -> dict[str, Any]:
         self._require_admin_role(payload, attempted_action="patch_user")
         action = (payload.get("action") or "").lower()
         username = payload.get("username")
@@ -123,7 +123,7 @@ class AdminUsersController:
 
         raise ValueError("Unsupported admin action")
 
-    def delete_user(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def delete_user(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Delete a user account.
 
         T066: Protected accounts cannot be deleted.
@@ -149,7 +149,7 @@ class AdminUsersController:
         raise NotImplementedError("User deletion not yet implemented in workflow")
 
     # ------------------------------------------------------------------
-    def _handle_role_change(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _handle_role_change(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Handle role change with escalation rules.
 
         T066: Dev-only for admin promotion, admin-only for user demotion.
@@ -182,14 +182,13 @@ class AdminUsersController:
         actor_level = ROLE_HIERARCHY.get(actor_role, 0)
 
         # Only dev can promote to admin or dev
-        if new_role_level >= ROLE_HIERARCHY["admin"]:
-            if actor_role != "dev":
-                self.workflow.log_unauthorized_attempt(
-                    actor_username=actor_username,
-                    target_username=username,
-                    attempted_action=f"promote_to_{new_role}",
-                )
-                raise PermissionError(f"Only dev role can promote to {new_role}")
+        if new_role_level >= ROLE_HIERARCHY["admin"] and actor_role != "dev":
+            self.workflow.log_unauthorized_attempt(
+                actor_username=actor_username,
+                target_username=username,
+                attempted_action=f"promote_to_{new_role}",
+            )
+            raise PermissionError(f"Only dev role can promote to {new_role}")
 
         # Cannot promote above your own level
         if new_role_level > actor_level:
@@ -235,7 +234,7 @@ class AdminUsersController:
 
     def _require_admin_role(
         self,
-        payload: Dict[str, Any],
+        payload: dict[str, Any],
         *,
         attempted_action: str,
     ) -> None:
@@ -255,7 +254,7 @@ class AdminUsersController:
 
     def _require_dev_role(
         self,
-        payload: Dict[str, Any],
+        payload: dict[str, Any],
         *,
         attempted_action: str,
     ) -> None:

@@ -1,9 +1,10 @@
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
+from src.gui.themes import ThemeManager, token
 from src.rfu import font_tokens
-from src.gui.themes import ThemeManager, Typography, token
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 """
-Simple Security Scanner Tool for Richard's File Utilities
+Simple Security Scanner Tool for coreinator
 
 A basic security scanner for common vulnerabilities and system checks.
 """
@@ -14,10 +15,11 @@ import platform
 import socket
 import subprocess
 import sys
+from collections.abc import Callable
+from typing import Any
 
 try:
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
-    from PyQt5.QtGui import QFont
     from PyQt5.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -28,7 +30,6 @@ try:
         QMessageBox,
         QProgressBar,
         QPushButton,
-        QTabWidget,
         QTextEdit,
         QVBoxLayout,
         QWidget,
@@ -40,11 +41,18 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # CP: Component replacement imports (CP-1 through CP-5)
 # ---------------------------------------------------------------------------
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.modal import Modal
-    from src.gui.components.toast import ToastNotification
+logger = logging.getLogger(__name__)
 
+try:
+    from src.gui.components.buttons import PrimaryButton as _PrimaryButton
+    from src.gui.components.buttons import SecondaryButton as _SecondaryButton
+    from src.gui.components.modal import Modal as _Modal
+    from src.gui.components.toast import ToastNotification as _ToastNotification
+
+    PrimaryButton: type[QPushButton] = _PrimaryButton
+    SecondaryButton: type[QPushButton] = _SecondaryButton
+    Modal: type[_Modal] | None = _Modal
+    ToastNotification: type[_ToastNotification] | None = _ToastNotification
     _CP_AVAILABLE = True
 except ImportError:
     PrimaryButton = QPushButton
@@ -60,23 +68,30 @@ try:
     from src.core.guardian import register_gui_component
 except ImportError:
 
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
+    def register_gui_component(
+        widget: QWidget,
+        component_type: str | None = None,
+        recovery_callback: Callable[[], bool] | None = None,
+        **kwargs: Any,
+    ) -> str:
+        return ""
 
 
 # ---------------------------------------------------------------------------
 # TEL: Telemetry helpers (graceful no-op when telemetry absent)
 # ---------------------------------------------------------------------------
+_telemetry_emit: Callable[..., Any] | None
 try:
-    from src.gui.telemetry import emit_telemetry
+    from src.gui.telemetry import emit_telemetry as _telemetry_emit_impl
 
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
+    _telemetry_emit = _telemetry_emit_impl
 except ImportError:
+    _telemetry_emit = None
 
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
+
+def _emit_telemetry(event_type: str, **kw: Any) -> None:
+    if _telemetry_emit is not None:
+        _telemetry_emit(event_type, **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -88,7 +103,7 @@ except ImportError:
 
     class _SSStrings:  # type: ignore[no-redef]
         TITLE = "Security Scanner"
-        WINDOW_TITLE = "Security Scanner — RFU"
+        WINDOW_TITLE = "Security Scanner — coreinator"
         LOADING = "Loading Security Scanner…"
         ERR_INIT_FAILED = (
             "Could not start Security Scanner. "
@@ -99,6 +114,9 @@ except ImportError:
             "Some scan modules may not be available on this system."
         )
 
+
+
+class SecurityScanWorker(QThread):
     """Worker thread for security scanning."""
 
     progress_updated = pyqtSignal(int)
@@ -159,6 +177,7 @@ except ImportError:
         except (
             Exception
         ) as e:  # ERR: non-fatal — returns error string; included in scan results
+            logger.debug("System info scan failed", exc_info=True)
             return f"System info scan error: {e}"
 
     def scan_network_ports(self):
@@ -204,6 +223,7 @@ except ImportError:
         except (
             Exception
         ) as e:  # ERR: non-fatal — returns error string; included in scan results
+            logger.debug("Network scan failed", exc_info=True)
             return f"Network scan error: {e}"
 
     def scan_file_permissions(self):
@@ -248,6 +268,7 @@ except ImportError:
                     except (
                         Exception
                     ) as e:  # ERR: non-fatal — logged inline in scan results; directory skipped
+                        logger.debug("Permission check failed for %s", directory, exc_info=True)
                         results.append(f"{directory}: Error checking permissions - {e}")
 
             results.append("✅ File permission scan completed")
@@ -255,6 +276,7 @@ except ImportError:
         except (
             Exception
         ) as e:  # ERR: non-fatal — returns error string; included in scan results
+            logger.debug("File permissions scan failed", exc_info=True)
             return f"File permissions scan error: {e}"
 
     def scan_running_processes(self):
@@ -277,6 +299,7 @@ except ImportError:
                 except (
                     Exception
                 ):  # ERR: non-fatal — process list unavailable; fallback message shown
+                    logger.debug("Process list unavailable", exc_info=True)
                     results.append("Could not retrieve process list")
             else:
                 # Use ps command for Unix-like systems
@@ -292,6 +315,7 @@ except ImportError:
                 except (
                     Exception
                 ):  # ERR: non-fatal — process list unavailable; fallback message shown
+                    logger.debug("Process list unavailable", exc_info=True)
                     results.append("Could not retrieve process list")
 
             results.append("✅ Process analysis completed")
@@ -299,6 +323,7 @@ except ImportError:
         except (
             Exception
         ) as e:  # ERR: non-fatal — returns error string; included in scan results
+            logger.debug("Process scan failed", exc_info=True)
             return f"Process scan error: {e}"
 
 
@@ -313,6 +338,7 @@ class SimpleSecurityScannerGUI(QMainWindow):
 
             self._logger = get_log_manager().get_logger("SimpleSecurityScannerGUI")
         except Exception:  # ERR: non-fatal — logger fallback to module logger
+            logger.debug("get_log_manager failed", exc_info=True)
             self._logger = logging.getLogger("SimpleSecurityScannerGUI")
         self.setWindowTitle(_SSStrings.WINDOW_TITLE)
         self.setMinimumSize(800, 700)
@@ -358,24 +384,28 @@ class SimpleSecurityScannerGUI(QMainWindow):
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return self.centralWidget() is not None
-        except Exception:
+        except RuntimeError:  # underlying Qt object already deleted
             return False
 
-    def degraded_fallback(self) -> None:
-        """Enter degraded / read-only state (GRD-3b)."""
+    def degraded_fallback(self) -> bool:
+        """Enter degraded / read-only state (GRD-3b).
+
+        Returns ``False``: entering the degraded state is not a recovery.
+        """
         try:
             self._logger.warning("SimpleSecurityScannerGUI entering degraded mode")
-        except Exception:
-            pass
+        except Exception:  # best-effort logging must never raise from a fallback
+            logger.debug("degraded-mode log failed", exc_info=True)
         _emit_telemetry(
             "ui_error_event", tool_id="security_scanner", error_type="degraded"
         )
+        return False
 
     def _setup_ui(self):
         """Setup the user interface."""
@@ -385,7 +415,7 @@ class SimpleSecurityScannerGUI(QMainWindow):
 
         # Title
         title = _ui_widget(QLabel, 'Legacy.s36002003de401cfe', 'setText')
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font_tokens.bind(title, "font.toolHeader")
         layout.addWidget(title)
 
@@ -446,10 +476,9 @@ class SimpleSecurityScannerGUI(QMainWindow):
         layout.addWidget(self.status_label)
 
         # Toast notification for completion messages (CP-5)
-        if ToastNotification:
-            self._toast = ToastNotification(parent=self)
-        else:
-            self._toast = None
+        self._toast: _ToastNotification | None = (
+            ToastNotification(parent=self) if ToastNotification else None
+        )
 
         # Results area
         results_group = _ui_widget(QGroupBox, 'Legacy.scf47fe8237c0201a', 'setTitle')

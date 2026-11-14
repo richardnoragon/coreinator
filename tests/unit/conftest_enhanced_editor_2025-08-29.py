@@ -32,7 +32,7 @@ def qapp():
         pytest.skip("PyQt5 not available")
 
     if QApplication.instance() is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
         yield app
         app.quit()
     else:

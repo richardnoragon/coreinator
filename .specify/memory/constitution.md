@@ -331,7 +331,7 @@ Previous Sync Impact Report
 Version change: 1.28.0 → 1.29.0
 Modified principles (2026-04-05 round-8 Q16 clarification applied):
    - §IX File Validation & Content Integrity → new sub-chapter §IX.X added,
-     formally defining the boundary of the "written by RFU itself" validation
+     formally defining the boundary of the "written by Core-inator itself" validation
      exemption.
    - §IX.X.1 — Purpose: exemption applies only to files that never cross
      trust boundaries.
@@ -810,7 +810,7 @@ Version change: 1.14.0 → 1.15.0
 Modified principles (2026-04-03 round-8 Q2 clarification applied):
    - §G Normative Glossary → two new normative definitions added:
      §G.3 Side effect (any persistent change to user-visible state; internal
-     RFU bookkeeping excluded); §G.4 Destructive operation (a side-effect
+     Core-inator bookkeeping excluded); §G.4 Destructive operation (a side-effect
      operation that is irreversible or hard to reverse). Both terms were
      previously used in §II without formal definition, making dry-run coverage
      unenforceable and unverifiable.
@@ -1263,7 +1263,7 @@ Follow-up TODOs:
    7. TODO(FILE_VALIDATOR_SIGS): Publish and version the signature database used by signatures.py.
 -->
 
-# RFU (Richard's File Utilities) Constitution
+# Core-inator (Core-inator) Constitution
 
 ## Normative TODO Authority and Register
 
@@ -1380,14 +1380,14 @@ NOT replace user-visible surfaces where the constitution requires user-visible.
 
 **Side effect** — Any persistent change to user-visible state, including
 creation, deletion, modification, or metadata mutation of files, directories,
-or external resources. Internal RFU bookkeeping (indexes, caches, audit logs)
+or external resources. Internal Core-inator bookkeeping (indexes, caches, audit logs)
 is not considered a side effect.
 
 Resolved ambiguous scenarios:
 
 - Reading a file that updates its filesystem access timestamp: **not** a side
   effect — not user-visible and not persistent in a user-facing sense.
-- Writing to RFU's internal index or audit log: **not** a side effect —
+- Writing to Core-inator's internal index or audit log: **not** a side effect —
   internal implementation detail, not user-visible.
 - Network operations that modify remote state: **side effect** — persistent
   change to user-visible external resources.
@@ -1397,7 +1397,7 @@ Resolved ambiguous scenarios:
 
 **CI enforcement note**: CI MUST verify that all operations classified as
 side-effect operations expose a dry-run path (§II.1). Operations that write
-only to internal RFU bookkeeping MUST NOT be classified as side-effect
+only to internal Core-inator bookkeeping MUST NOT be classified as side-effect
 operations.
 
 ### §G.4 — Destructive operation
@@ -1787,7 +1787,7 @@ anonymization is described in the opening paragraph of §II.)
 
 #### §II.3 — Internal Operations Excluded
 
-Internal RFU bookkeeping — including indexes, caches, audit logs, and other
+Internal Core-inator bookkeeping — including indexes, caches, audit logs, and other
 non-user-visible persistent writes — MUST NOT be classified as side-effect
 operations (§G.3) and MUST NOT require dry-run or confirmation.
 
@@ -2422,7 +2422,7 @@ Break-glass accounts:
 
 Rationale: Centralized, auditable identity enforcement prevents privilege
 escalation, enforces regulatory requirements, and protects the high-risk file
-operations delivered by RFU. The always-available and break-glass accounts
+operations delivered by Core-inator. The always-available and break-glass accounts
 guarantee that operators are never permanently locked out, while maintaining
 full audit trails for accountability.
 
@@ -2787,7 +2787,7 @@ could inadvertently appear in the user's file system or in application data.
   through the path sanitizer to strip shell metacharacters and prevent injection
   vectors.
 
-Rationale: RFU operates directly on users' file systems, making it a high-risk
+Rationale: Core-inator operates directly on users' file systems, making it a high-risk
 surface for accidental PII exposure and injection attacks. Proactive detection
 and minimization protect users and meet regulatory obligations (GDPR, CCPA).
 
@@ -2857,7 +2857,7 @@ CI tests T1–T8),
 
 ### IX. File Validation & Content Integrity
 
-Files processed or produced by RFU MUST be validated for content integrity
+Files processed or produced by Core-inator MUST be validated for content integrity
 using content-based (magic bytes + heuristics) detection, not solely extension
 or MIME type claims from the operating system.
 
@@ -2866,7 +2866,7 @@ or MIME type claims from the operating system.
   extension. Detection MUST precede every individual file `open()` call within
   any tool that reads or transforms file content sourced externally or from the
   user's filesystem; internal temporary files written and subsequently read back
-  by RFU itself are exempt from this validation requirement. Where a tool opens
+  by Core-inator itself are exempt from this validation requirement. Where a tool opens
   the same file multiple times within a single operation, validation MUST be
   performed at least once per file per operation; subsequent opens of that same
   file within the same operation MAY use the cached validation result, provided
@@ -2898,12 +2898,12 @@ Rationale: Processing files based solely on user-supplied extensions is an
 injection and malfunction risk. Content-based validation closes this attack
 surface and prevents tools from silently corrupting unrecognized file formats.
 
-#### §IX.X — Boundary Definition for "Written by RFU Itself" Exemption
+#### §IX.X — Boundary Definition for "Written by Core-inator Itself" Exemption
 
 ##### §IX.X.1 — Purpose
 
 The exemption for "internal temporary files written and subsequently read
-back by RFU itself" (per the Content-Based Detection bullet above) applies
+back by Core-inator itself" (per the Content-Based Detection bullet above) applies
 only to files that never cross trust boundaries. This section formally
 defines those boundaries.
 
@@ -2912,7 +2912,7 @@ defines those boundaries.
 A file qualifies for the validation exemption only if ALL of the following
 conditions are satisfied:
 
-- the file is written by the **same RFU tool instance**;
+- the file is written by the **same Core-inator tool instance**;
 - in the **same process** (identical OS process ID);
 - during the **same application session**;
 - and read back by **that same instance** without being exposed to any
@@ -2924,7 +2924,7 @@ The exemption MUST NOT apply if the file crosses any of the following
 boundaries after it is written:
 
 - **process boundary** — read by a different OS process
-- **tool boundary** — read by a different RFU tool (e.g., Tool A writes,
+- **tool boundary** — read by a different Core-inator tool (e.g., Tool A writes,
   Tool B reads)
 - **plugin boundary** — written or read by a third-party plugin
 - **session boundary** — written in session N, read in session N+1
@@ -2941,7 +2941,7 @@ before being opened, regardless of its stated origin.
 
 Files written by third-party plugins MUST NOT qualify for the exemption,
 even if the plugin is registered with ComponentGuardian. Such files MUST
-undergo full validation before being read by any part of the RFU core
+undergo full validation before being read by any part of the Core-inator core
 pipeline. This is required for supply-chain security.
 
 ##### §IX.X.5 — Cross-Session and Cross-Process Files
@@ -4172,7 +4172,7 @@ Phase 4 enforces consistency across all tools.
     - Automated anomaly detection MUST flag >10 failed attempts within any
       rolling 24-hour window per user, and escalate via two channels:
       (1) emit a `CRITICAL`-level structured log entry; and (2) surface
-      an in-app alert in the RFU hub to all currently logged-in
+      an in-app alert in the Core-inator hub to all currently logged-in
       `admin`-role and `dev`-role users. No external email or webhook is required by
       the constitution. The anomaly-detection mechanism and the consecutive-
       failure lockout mechanism (§VII) are independent; once the lockout
@@ -5177,7 +5177,7 @@ Phase 4 enforces consistency across all tools.
   → A: Yes. A new two-tier taxonomy has been adopted.
   **§G.3 — Side effect**: any persistent change to user-visible state,
   including file mutations, metadata writes, network writes, or external system
-  changes. Internal RFU bookkeeping (indexes, caches, audit logs) is NOT a side
+  changes. Internal Core-inator bookkeeping (indexes, caches, audit logs) is NOT a side
   effect. All side-effect operations require dry-run.
   **§G.4 — Destructive operation**: a side-effect operation that is
   irreversible or hard to reverse (delete, overwrite, secure wipe,
@@ -5343,7 +5343,7 @@ Phase 4 enforces consistency across all tools.
 - Q: On fresh install, do always-available accounts bootstrap to `active`, bypassing `pending` — and is that an explicit documented exception? → A: Yes. Always-available accounts bootstrap directly to `account_status = active` as an explicit documented exception to the default `pending` rule. §VII updated with explicit exception callout.
 - Q: What does "UAP" stand for in §VI User Isolation? → A: User Attribute Profile — a consistent mechanism for defining, managing, and mapping user attributes across protocols (SCIM, SAML, OIDC). §VI updated with inline definition.
 - Q: How is "headless mode" defined in §II? → A: CLI invocation without an interactive GUI session. §II updated with inline definition.
-- Q: Does the §IX per-`open()` validation apply to internal RFU-written temp files, or only externally sourced files? → A: Externally sourced files only (from the user's filesystem). Internal temp files written and read back by RFU itself are exempt. §IX updated. ✓ BOUNDARY DEFINED in v1.29.0 — exemption applies only to same-process, same-instance, same-session files. Plugin-written files, cross-tool, cross-process, and cross-session files MUST always be validated. See §IX.X and docs/file-validation-exemption-spec.md.
+- Q: Does the §IX per-`open()` validation apply to internal RFU-written temp files, or only externally sourced files? → A: Externally sourced files only (from the user's filesystem). Internal temp files written and read back by Core-inator itself are exempt. §IX updated. ✓ BOUNDARY DEFINED in v1.29.0 — exemption applies only to same-process, same-instance, same-session files. Plugin-written files, cross-tool, cross-process, and cross-session files MUST always be validated. See §IX.X and docs/file-validation-exemption-spec.md.
 - Q: Do the §VII consecutive-failure lockout mechanism and the §16 rolling-24h anomaly-detection mechanism share state? → A: They are independent, maintaining separate counters. Once one fires, the other does not additionally apply to the same account for the triggering event (blocked accounts do not also generate anomaly alerts). Both §VII lockout section and §16 updated with independence clause.
 - Q: If a user enrolls email-only MFA and goes offline, are they locked out? → A: The system MUST require at least one TOTP method enrolled before email-only MFA is accepted; email-as-sole-MFA enrollment MUST be rejected by the system. §VII MFA section updated.
 - Q: Does "Role demotion MAY occur without approval" in §19 mean always approval-free, or optionally approval-free at admin discretion? → A: Always approval-free — role demotion does not require approval. §19 updated to use unambiguous language.
@@ -5353,12 +5353,12 @@ Phase 4 enforces consistency across all tools.
 ### Session 2026-03-11
 
 - Q: Is the 30 min idle timeout a hard ceiling that no admin can exceed, or the out-of-box default with admins able to raise or lower it? → A: 30 min is the out-of-box default only. Admins MAY configure the installation cap higher or lower (up to an absolute system ceiling of 8 hours). Users configure within the admin cap.
-- Q: Must RFU operate fully offline with formal graceful-degradation guarantees, or is online connectivity assumed with offline as best-effort? → A: Online availability is assumed for network-dependent features (email MFA, breached-password denylist, signature database updates). Offline operation is best-effort: breached-password checks emit a warning instead of blocking; TOTP MUST always be available as an offline MFA fallback; no formal air-gapped deployment guarantee.
+- Q: Must Core-inator operate fully offline with formal graceful-degradation guarantees, or is online connectivity assumed with offline as best-effort? → A: Online availability is assumed for network-dependent features (email MFA, breached-password denylist, signature database updates). Offline operation is best-effort: breached-password checks emit a warning instead of blocking; TOTP MUST always be available as an offline MFA fallback; no formal air-gapped deployment guarantee.
 - Q: Is "Governance §6" a section that should be added to the constitution, or a TODO forward-pointer to a separate document? → A: It is a TODO forward-pointer to a planned docs/governance.md. The constitution rule (≥ 1 MINOR release) is the complete authoritative deprecation rule until that document is created. Both occurrences annotated with TODO(GOVERNANCE_DOC).
 - Q: For signature set updates in §IX, when is the version bump PATCH vs MINOR? → A: PATCH for new or updated signatures with no API or policy change. MINOR for: introducing a new file-type category, modifying the policy schema, or removing a previously supported type.
 - Q: What counts as sufficient "property-based or scenario edge tests" for critical engines in §III? → A: The test set MUST collectively cover all five scenarios: empty input, single-element input, maximum-expected-size input, random/unexpected input (fuzz or property-based), adversarial/malformed input. No minimum test-case count is prescribed beyond satisfying all five scenarios.
 - Q: In §VIII anonymization, when is reversible vs. irreversible mode used? → A: User-driven: the user MUST explicitly select the mode at the start of every operation (no default). Both modes are supported. The constitution now includes a documented classification: reversible operations = name substitution, email masking, address replacement, phone tokenization, custom pattern with mapping; irreversible operations = cryptographic hash replacement, SSN/national-ID redaction, financial account redaction, biometric removal/hash, bulk PII scrub, any user-declared irreversible step. Mixing is permitted per operation with per-step audit logging.
-- Q: In §XVI audit log anomaly detection, what does "escalate to maintainers" mean in practice? → A: Two channels required: (1) emit a CRITICAL-level structured log entry; (2) surface an in-app alert in the RFU hub to all currently logged-in admin-role users. No external email or webhook is mandated by the constitution.
+- Q: In §XVI audit log anomaly detection, what does "escalate to maintainers" mean in practice? → A: Two channels required: (1) emit a CRITICAL-level structured log entry; (2) surface an in-app alert in the Core-inator hub to all currently logged-in admin-role users. No external email or webhook is mandated by the constitution.
 - Q: In §VII and §18 break-glass accounts, is post-use password rotation MUST or SHOULD level enforcement — is the system required to block continued break-glass operations, or only to prompt the operator? → A: MUST throughout. The system MUST enforce rotation and MUST block further break-glass operations until rotation completes; operator discretion is not permitted.
 - Q: In §VI Portability, "non-conflicting keys are always imported without prompting" appears to conflict with "MUST NOT commit any key until the user confirms the full resolution set" — which atomicity model applies? → A: Model A — single atomic commit. Non-conflicting keys are automatically pre-approved (auto-staged) in the pending import set alongside conflicting keys awaiting user decisions; the review UI shows only conflicting keys. Nothing — conflicting or non-conflicting — is written to the database until the user confirms the full resolution set in one atomic operation.
 - Q: In §16, should the OS keyring exception for "headless automation" be retained as a scoped exception or removed entirely? → A: Removed entirely. Session identifiers MUST be stored in memory only with no exceptions. Automation and headless processes that need credential persistence MUST use a separately designed mechanism (scoped API token, service account, etc.); session identifiers MUST NOT be written to the OS keyring or any persistent storage.

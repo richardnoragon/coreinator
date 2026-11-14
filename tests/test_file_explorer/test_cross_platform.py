@@ -1,6 +1,6 @@
 """
 Enterprise-Grade Cross-Platform Unit Tests
-RFU Multi-Pane File Explorer Testing Framework
+coreinator Multi-Pane File Explorer Testing Framework
 
 Test Coverage: Windows, macOS, and Linux compatibility across file systems,
 path handling, and OS-specific features with full platform matrix.

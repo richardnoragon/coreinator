@@ -161,7 +161,7 @@ from gui.common.widgets import ProgressWidget          # Project module
 
 ## Integration Points Verification
 
-### RFU Hub Integration ✅ VERIFIED
+### Core-inator Hub Integration ✅ VERIFIED
 **File:** `rfuhub.py` (lines 377-392)  
 **Status:** ✅ Updated and functional  
 **Changes:**

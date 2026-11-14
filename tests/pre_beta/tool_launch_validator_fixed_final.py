@@ -1,4 +1,4 @@
-﻿"""RFU Tool Launch Validation and Coverage Framework."""
+﻿"""coreinator Tool Launch Validation and Coverage Framework."""
 
 from __future__ import annotations
 
@@ -563,7 +563,7 @@ class ToolLaunchValidator:
                 "id": "full",
                 "params": {
                     "parent": parent_widget,
-                    "title": f"{constructor['tool_name']} - RFU Explorer",
+                    "title": f"{constructor['tool_name']} - coreinator Explorer",
                     "window_type": "utility",
                 },
                 "requirements": ["accepts_parent"],
@@ -571,7 +571,7 @@ class ToolLaunchValidator:
             {
                 "id": "title",
                 "params": {
-                    "title": f"{constructor['tool_name']} - RFU Explorer",
+                    "title": f"{constructor['tool_name']} - coreinator Explorer",
                 },
                 "requirements": ["accepts_title"],
             },
@@ -663,7 +663,7 @@ class ToolLaunchValidator:
                     tool_name,
                 )
         if hasattr(instance, "setWindowTitle") and not instance.windowTitle():
-            instance.setWindowTitle(f"{tool_name} - RFU Explorer")
+            instance.setWindowTitle(f"{tool_name} - coreinator Explorer")
 
 
 def get_tool_validator() -> ToolLaunchValidator:

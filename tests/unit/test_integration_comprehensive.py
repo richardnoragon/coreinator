@@ -30,23 +30,23 @@ if str(src_path) not in sys.path:
 
 def test_rfu_utilities_integration():
     """
-    Test integration between RFU core and utilities modules
+    Test integration between coreinator core and utilities modules
     Phase 5: Cross-module integration validation
     """
     print("\n=== RFU-UTILITIES INTEGRATION TESTING ===")
     
-    # Attempt to import both RFU and utilities modules
+    # Attempt to import both coreinator and utilities modules
     rfu_modules = {}
     utilities_modules = {}
     
-    # RFU module imports
+    # coreinator module imports
     rfu_module_names = ['rfu.dev_hub', 'rfu.log_manager']
     for module_name in rfu_module_names:
         try:
             imported_module = __import__(module_name, fromlist=[''])
             rfu_modules[module_name] = imported_module
         except ImportError as e:
-            print(f"RFU module {module_name} not available: {e}")
+            print(f"coreinator module {module_name} not available: {e}")
     
     # Utilities module imports
     utilities_module_names = [

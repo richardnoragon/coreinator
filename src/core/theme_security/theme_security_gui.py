@@ -1,5 +1,5 @@
 """
-Theme Security GUI Components for RFU Hub
+Theme Security GUI Components for coreinator Hub
 
 Provides GUI components for theme security management:
 - Security status dashboard
@@ -9,28 +9,15 @@ Provides GUI components for theme security management:
 - Configuration management
 """
 
-import tkinter as tk
-from tkinter import ttk, messagebox, filedialog, simpledialog
 import logging
-import datetime
+import tkinter as tk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
-# Import security components
-try:
-    from .theme_security_manager import ThemeSecurityManager
-    from .theme_config import ThemeSecurityConfig
-    from .theme_backup import ThemeBackupManager
-    from .theme_recovery import ThemeRecoveryManager
-    from .theme_validator import ThemeIntegrityValidator
-    from .theme_access_control import ThemeAccessController
-except ImportError:
-    # Fallback for development
-    ThemeSecurityManager = None
-    ThemeSecurityConfig = None
-    ThemeBackupManager = None
-    ThemeRecoveryManager = None
-    ThemeIntegrityValidator = None
-    ThemeAccessController = None
+from src.core.clock import local_now
 
+from .theme_backup import ThemeBackupManager
+from .theme_config import ThemeSecurityConfig
+from .theme_security_manager import ThemeSecurityManager
 
 # Constants
 SECURITY_MANAGER_ERROR = "Security manager not available"
@@ -143,8 +130,8 @@ class SecurityStatusWidget(tk.Frame):
             color = profile_colors.get(profile, "gray")
             self.profile_label.config(text=profile.title(), foreground=color)
 
-        except Exception as e:
-            self.logger.error(f"Failed to update status: {e}")
+        except Exception:
+            self.logger.exception('Failed to update status')
 
 
 class EncryptionControlsWidget(tk.Frame):
@@ -202,7 +189,7 @@ class EncryptionControlsWidget(tk.Frame):
                 self._disable_encryption()
 
         except Exception as e:
-            self.logger.error(f"Failed to toggle encryption: {e}")
+            self.logger.exception('Failed to toggle encryption')
             messagebox.showerror("Error", f"Failed to toggle encryption: {e}")
 
     def _enable_encryption(self):
@@ -263,7 +250,7 @@ class EncryptionControlsWidget(tk.Frame):
                     messagebox.showerror("Error", msg)
 
         except Exception as e:
-            self.logger.error(f"Failed to rotate key: {e}")
+            self.logger.exception('Failed to rotate key')
             messagebox.showerror("Error", f"Failed to rotate key: {e}")
 
     def _backup_key(self):
@@ -291,7 +278,7 @@ class EncryptionControlsWidget(tk.Frame):
                     messagebox.showerror("Error", "Failed to backup key")
 
         except Exception as e:
-            self.logger.error(f"Failed to backup key: {e}")
+            self.logger.exception('Failed to backup key')
             messagebox.showerror("Error", f"Failed to backup key: {e}")
 
     def _test_encryption(self):
@@ -304,7 +291,7 @@ class EncryptionControlsWidget(tk.Frame):
             # Test with sample data
             test_data = {
                 "test": "theme_data",
-                "timestamp": str(datetime.datetime.now()),
+                "timestamp": str(local_now()),
             }
 
             # Encrypt and decrypt
@@ -323,7 +310,7 @@ class EncryptionControlsWidget(tk.Frame):
                 )
 
         except Exception as e:
-            self.logger.error(f"Encryption test failed: {e}")
+            self.logger.exception('Encryption test failed')
             messagebox.showerror("Error", f"Encryption test failed: {e}")
 
 
@@ -409,7 +396,7 @@ class BackupManagementWidget(tk.Frame):
                     messagebox.showerror("Error", "Failed to create backup")
 
         except Exception as e:
-            self.logger.error(f"Failed to create backup: {e}")
+            self.logger.exception('Failed to create backup')
             messagebox.showerror("Error", f"Failed to create backup: {e}")
 
     def _restore_backup(self):
@@ -452,7 +439,7 @@ class BackupManagementWidget(tk.Frame):
                         )
 
         except Exception as e:
-            self.logger.error(f"Failed to restore backup: {e}")
+            self.logger.exception('Failed to restore backup')
             messagebox.showerror("Error", f"Failed to restore backup: {e}")
 
     def _delete_backup(self):
@@ -489,7 +476,7 @@ class BackupManagementWidget(tk.Frame):
                         )
 
         except Exception as e:
-            self.logger.error(f"Failed to delete backup: {e}")
+            self.logger.exception('Failed to delete backup')
             messagebox.showerror("Error", f"Failed to delete backup: {e}")
 
     def _refresh_backups(self):
@@ -503,14 +490,17 @@ class BackupManagementWidget(tk.Frame):
                 return
 
             # Get backup list (implement based on backup manager API)
-            backups = []  # Placeholder
+            backups = self.backup_manager.list_backups()
 
             # Populate tree
             for backup in backups:
-                self.backup_tree.insert("", tk.END, values=backup)
+                self.backup_tree.insert("", tk.END, iid=backup["backup_id"], values=(
+                    backup["theme_name"], backup["created_at"], backup["size"],
+                    "Verified" if backup["verified"] else "Unverified",
+                ))
 
-        except Exception as e:
-            self.logger.error(f"Failed to refresh backups: {e}")
+        except Exception:
+            self.logger.exception('Failed to refresh backups')
 
 
 class ThemeSecurityGUI(tk.Toplevel):
@@ -536,28 +526,17 @@ class ThemeSecurityGUI(tk.Toplevel):
 
     def _init_security_components(self):
         """Initialize security components."""
+        self.security_config: ThemeSecurityConfig | None = None
+        self.security_manager: ThemeSecurityManager | None = None
+        self.backup_manager: ThemeBackupManager | None = None
         try:
-            # Initialize configuration
-            if ThemeSecurityConfig:
-                self.config = ThemeSecurityConfig()
-            else:
-                self.config = None
+            self.security_config = ThemeSecurityConfig()
+            self.security_manager = ThemeSecurityManager()
+            self.backup_manager = ThemeBackupManager()
 
-            # Initialize security manager
-            if ThemeSecurityManager:
-                self.security_manager = ThemeSecurityManager()
-            else:
-                self.security_manager = None
-
-            # Initialize backup manager
-            if ThemeBackupManager:
-                self.backup_manager = ThemeBackupManager()
-            else:
-                self.backup_manager = None
-
-        except Exception as e:
-            self.logger.error(f"Failed to initialize security components: {e}")
-            self.config = None
+        except Exception:
+            self.logger.exception('Failed to initialize security components')
+            self.security_config = None
             self.security_manager = None
             self.backup_manager = None
 
@@ -641,12 +620,12 @@ class ThemeSecurityGUI(tk.Toplevel):
         frame = ttk.LabelFrame(parent, text=title, padding="10")
         frame.pack(fill=tk.X, padx=5, pady=5)
 
-        if not self.config:
+        if not self.security_config:
             ttk.Label(frame, text="Configuration not available").pack()
             return
 
         # Get section config
-        section_config = self.config.get_section(section_key)
+        section_config = self.security_config.get_section(section_key)
 
         # Create config entries (simplified)
         for key, value in section_config.items():
@@ -655,6 +634,7 @@ class ThemeSecurityGUI(tk.Toplevel):
 
             ttk.Label(row_frame, text=f"{key}:").pack(side=tk.LEFT)
 
+            var: tk.Variable
             # Different widgets based on value type
             if isinstance(value, bool):
                 var = tk.BooleanVar(value=value)
@@ -673,19 +653,19 @@ class ThemeSecurityGUI(tk.Toplevel):
     def _apply_settings(self):
         """Apply configuration settings."""
         try:
-            if not self.config:
+            if not self.security_config:
                 messagebox.showerror("Error", "Configuration not available")
                 return
 
             # Save configuration
-            success = self.config.save_to_file()
+            success = self.security_config.save_to_file()
             if success:
                 messagebox.showinfo("Success", "Settings applied successfully")
             else:
                 messagebox.showerror("Error", "Failed to apply settings")
 
         except Exception as e:
-            self.logger.error(f"Failed to apply settings: {e}")
+            self.logger.exception('Failed to apply settings')
             messagebox.showerror("Error", f"Failed to apply settings: {e}")
 
     def _center_window(self):
@@ -706,6 +686,7 @@ def show_theme_security_gui(parent=None):
         gui.grab_set()
         return gui
     except Exception as e:
+        logging.getLogger(__name__).exception("Failed to open security GUI")
         if parent:
             messagebox.showerror("Error", f"Failed to open security GUI: {e}")
         else:

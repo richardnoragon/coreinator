@@ -226,7 +226,7 @@ class EnhancedEditorTestRunner:
                     "%Y-%m-%d %H:%M:%S"
                 ),
                 "test_file": self.test_file,
-                "target_module": "enhanced_editor.py",
+                "target_module": "src.tools.file_operations.enhanced_editor.enhanced_editor.py",
                 "config_file": self.config_file,
                 "requirements_file": self.requirements_file,
                 "execution_time_seconds": round(execution_time, 2),

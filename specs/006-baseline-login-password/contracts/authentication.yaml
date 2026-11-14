@@ -1,6 +1,6 @@
 openapi: 3.0.1
 info:
-  title: RFU Identity Service (Internal Contracts)
+  title: Core-inator Identity Service (Internal Contracts)
   version: 0.2.0-draft
   description: >-
     Contract used to guide CLI/GUI integration layers even though

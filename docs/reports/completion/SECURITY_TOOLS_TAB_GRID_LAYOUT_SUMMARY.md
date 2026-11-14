@@ -139,7 +139,7 @@ Security Tools Tab Layout:
 ```
 
 ### **🚀 Applications Status:**
-- **Main RFU App**: `python run_rfu.py` - Security Tools tab now enhanced ✅
+- **Main Core-inator App**: `python run_rfu.py` - Security Tools tab now enhanced ✅
 - **Demo App**: `python organized_layout_demo.py` - Complete showcase with 7 enhanced tabs ✅
 
 ### **📈 Performance Metrics:**

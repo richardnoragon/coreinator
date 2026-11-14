@@ -476,7 +476,7 @@ class TestCoreAnalysisEngineStressTests:
             # Start analysis and cancel after short delay
             def cancel_after_delay():
                 time.sleep(0.5)  # Let analysis start
-                analyzer.cancel_analysis()
+                analyzer.cancel_operation()
 
             cancel_thread = threading.Thread(target=cancel_after_delay)
             cancel_thread.start()
@@ -518,7 +518,7 @@ if __name__ == "__main__":
 
         app = QApplication.instance()
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
     except ImportError:
         pass
 

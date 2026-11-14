@@ -185,7 +185,7 @@ logger.error("Error message", exc_info=True)
 #### Differences to Address
 | Aspect | Main Project | PDF Utilities | Migration Action |
 |--------|-------------|---------------|------------------|
-| **Logger Names** | `RFU.ModuleName` | Module `__name__` | Standardize to RFU pattern |
+| **Logger Names** | `RFU.ModuleName` | Module `__name__` | Standardize to Core-inator pattern |
 | **Log Files** | `rfu.log` | `pdf_toolkit_YYYYMMDD.log` | Consolidate to main log |
 | **File Naming** | Static name | Daily rotation | Use main project pattern |
 | **Initialization** | Singleton class | Function-based | Convert to class pattern |
@@ -205,7 +205,7 @@ logger.error("Error message", exc_info=True)
 
 2. **Standardize Logger Names**
    - Convert all PDF modules to use `PDF.ModuleName` pattern
-   - Maintain hierarchical structure under main RFU logging
+   - Maintain hierarchical structure under main Core-inator logging
    - Enable PDF-specific log filtering if needed
 
 3. **Consolidate Log Files**

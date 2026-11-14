@@ -260,7 +260,7 @@ def main():
     # Set application properties
     app.setApplicationName("File Menu Integration Verification")
     app.setApplicationVersion("1.0")
-    app.setOrganizationName("Richard's File Utilities")
+    app.setOrganizationName("Core-inator")
 
     # Show verification interface
     verification = FileMenuVerificationDemo()

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Automated Tool Integration Script for Richard's File Utilities
+Automated Tool Integration Script for Core-inator
 
 This script automatically integrates legacy tools into the main application by:
 1. Scanning for available tools
@@ -36,15 +36,19 @@ class ToolIntegrator:
         
         # Common import fixes
         self.import_fixes = {
-            'from gui.common.base_window import BaseWindow': 
-                'from gui.common.base_window_simple import BaseWindow',
-            'from gui.common.dialogs import': 
-                'from gui.common.dialogs_simple import',
-            'from gui.common.widgets import': 
-                'from gui.common.widgets_simple import',
-            'from log_manager import': 
+            'from src.gui.common.base_window import BaseWindow':
+                'from src.gui.common.base_window import BaseWindow',
+            'from src.gui.common.dialogs import':
+                'from src.gui.common.dialogs import',
+            'from src.gui.common.widgets import':
+                'from src.gui.common.widgets import',
+            'from src.gui.standard_window import':
+                'from src.gui.standard_window import',
+            'from src.gui.themes import':
+                'from src.gui.themes import',
+            'from log_manager import':
                 'from log_manager import',
-            'from config_manager import': 
+            'from config_manager import':
                 'from config_manager import',
         }
         

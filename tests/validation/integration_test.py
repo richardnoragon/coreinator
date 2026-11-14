@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 PDF Utilities Integration Test Suite
-Validates the integration of PDF utilities with the main RFU Hub
+Validates the integration of PDF utilities with the main coreinator Hub
 """
 
 import sys
@@ -51,7 +51,7 @@ def test_logging_integration():
 
         # Test PDF logging bridge
         sys.path.insert(0, "pdf_utilities")
-        from log_config import setup_logger
+        from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
         pdf_logger = setup_logger("integration_test")
         print("  ✅ PDF logging bridge loaded")
@@ -99,13 +99,13 @@ def test_pdf_modules_import():
 
 
 def test_hub_integration():
-    """Test RFU Hub integration"""
+    """Test coreinator Hub integration"""
     print("🏠 Testing Hub Integration...")
     try:
         # Test main hub can be imported
         import rfuhub
 
-        print("  ✅ RFU Hub imported successfully")
+        print("  ✅ coreinator Hub imported successfully")
 
         # Test RFUHub class exists
         hub_class = getattr(rfuhub, "RFUHub", None)

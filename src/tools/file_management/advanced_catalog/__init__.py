@@ -8,7 +8,7 @@ Features:
 - Dynamic color-coding with accessibility support
 - Real-time re-sorting capabilities
 - Multi-format export (HTML, PDF, CSV, JSON, XML, Excel)
-- RFU Hub integration for progress tracking
+- coreinator Hub integration for progress tracking
 """
 
 from .advanced_catalog_window import AdvancedCatalogWindow
@@ -27,11 +27,11 @@ __author__ = "Richard's File Utilities"
 
 __all__ = [
     "AdvancedCatalogWindow",
-    "FileEntry",
     "CatalogData",
-    "SortCriteria",
-    "ColorScheme",
-    "SortingEngine",
-    "ColorCodingEngine",
     "CatalogWindow",
+    "ColorCodingEngine",
+    "ColorScheme",
+    "FileEntry",
+    "SortCriteria",
+    "SortingEngine",
 ]

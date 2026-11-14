@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Comprehensive System Diagnostics GUI for Richard's File Utilities
+Comprehensive System Diagnostics GUI for coreinator
 
 This module provides a unified interface for all system diagnostic tools,
 integrating disk health, performance monitoring, battery health, and
@@ -14,7 +14,7 @@ import logging
 import os
 import sys
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 try:
     from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
@@ -47,81 +47,102 @@ except ImportError:
     PYQT5_AVAILABLE = False
 
     # Create dummy classes for when PyQt5 is not available
-    class QMainWindow:
+    class _DummyQMainWindow:
         pass
 
-    class pyqtSignal:
+    class _DummyPyqtSignal:
         def __init__(self, *args):
             pass
 
-
-# Import diagnostic widgets with fallbacks
-try:
-    from .gui.disk_health_widget import DiskHealthWidget
-
-    DISK_WIDGET_AVAILABLE = True
-except ImportError:
-    DISK_WIDGET_AVAILABLE = False
-    DiskHealthWidget = None
-
-try:
-    from .gui.performance_widget import PerformanceWidget
-
-    PERFORMANCE_WIDGET_AVAILABLE = True
-except ImportError:
-    PERFORMANCE_WIDGET_AVAILABLE = False
-    PerformanceWidget = None
-
-try:
-    from .gui.battery_health_widget import BatteryHealthWidget
-
-    BATTERY_WIDGET_AVAILABLE = True
-except ImportError:
-    BATTERY_WIDGET_AVAILABLE = False
-    BatteryHealthWidget = None
-
-# Import monitoring components
-try:
-    from .monitors.battery.battery_monitor import BatteryMonitor
-    from .monitors.disk_health.disk_monitor import DiskHealthMonitor
-    from .monitors.performance.performance_monitor import PerformanceMonitor
-
-    MONITORS_AVAILABLE = True
-except ImportError:
-    MONITORS_AVAILABLE = False
-    DiskHealthMonitor = None
-    PerformanceMonitor = None
-    BatteryMonitor = None
-
-# Import core components
-try:
-    from .core.alert_manager import AlertManager
-    from .core.data_collector import DataCollector
-    from .core.platform_detector import PlatformDetector
-
-    CORE_AVAILABLE = True
-except ImportError:
-    CORE_AVAILABLE = False
-    PlatformDetector = None
-    DataCollector = None
-    AlertManager = None
+    QMainWindow = _DummyQMainWindow  # type: ignore[misc,assignment]
+    pyqtSignal = _DummyPyqtSignal  # type: ignore[misc,assignment]
 
 
-# ---------------------------------------------------------------------------
-# CP: Shared UI components (graceful fallback when unavailable)
-# ---------------------------------------------------------------------------
-try:
+# Import diagnostic widgets, monitors, core and shared UI components with fallbacks
+if TYPE_CHECKING:
     from src.gui.components.buttons import PrimaryButton, SecondaryButton
     from src.gui.components.modal import Modal
     from src.gui.components.toast import ToastNotification
 
-    _CP_AVAILABLE = True
-except ImportError:
-    PrimaryButton = SecondaryButton = None  # type: ignore[assignment,misc]
-    Modal = None  # type: ignore[assignment,misc]
-    ToastNotification = None
-    _CP_AVAILABLE = False
+    from .core.alert_manager import AlertManager
+    from .core.data_collector import DataCollector
+    from .core.platform_detector import PlatformDetector
+    from .gui.battery_health_widget import BatteryHealthWidget
+    from .gui.disk_health_widget import DiskHealthWidget
+    from .gui.performance_widget import PerformanceWidget
+    from .monitors.battery.battery_monitor import BatteryMonitor
+    from .monitors.disk_health.disk_monitor import DiskHealthMonitor
+    from .monitors.performance.performance_monitor import PerformanceMonitor
 
+    DISK_WIDGET_AVAILABLE = True
+    PERFORMANCE_WIDGET_AVAILABLE = True
+    BATTERY_WIDGET_AVAILABLE = True
+    MONITORS_AVAILABLE = True
+    CORE_AVAILABLE = True
+    _CP_AVAILABLE = True
+else:
+    try:
+        from .gui.disk_health_widget import DiskHealthWidget
+
+        DISK_WIDGET_AVAILABLE = True
+    except ImportError:
+        DISK_WIDGET_AVAILABLE = False
+        DiskHealthWidget = None
+
+    try:
+        from .gui.performance_widget import PerformanceWidget
+
+        PERFORMANCE_WIDGET_AVAILABLE = True
+    except ImportError:
+        PERFORMANCE_WIDGET_AVAILABLE = False
+        PerformanceWidget = None
+
+    try:
+        from .gui.battery_health_widget import BatteryHealthWidget
+
+        BATTERY_WIDGET_AVAILABLE = True
+    except ImportError:
+        BATTERY_WIDGET_AVAILABLE = False
+        BatteryHealthWidget = None
+
+    # Import monitoring components
+    try:
+        from .monitors.battery.battery_monitor import BatteryMonitor
+        from .monitors.disk_health.disk_monitor import DiskHealthMonitor
+        from .monitors.performance.performance_monitor import PerformanceMonitor
+
+        MONITORS_AVAILABLE = True
+    except ImportError:
+        MONITORS_AVAILABLE = False
+        DiskHealthMonitor = None
+        PerformanceMonitor = None
+        BatteryMonitor = None
+
+    # Import core components
+    try:
+        from .core.alert_manager import AlertManager
+        from .core.data_collector import DataCollector
+        from .core.platform_detector import PlatformDetector
+
+        CORE_AVAILABLE = True
+    except ImportError:
+        CORE_AVAILABLE = False
+        PlatformDetector = None
+        DataCollector = None
+        AlertManager = None
+
+    # CP: Shared UI components (graceful fallback when unavailable)
+    try:
+        from src.gui.components.buttons import PrimaryButton, SecondaryButton
+        from src.gui.components.modal import Modal
+        from src.gui.components.toast import ToastNotification
+
+        _CP_AVAILABLE = True
+    except ImportError:
+        PrimaryButton = SecondaryButton = None
+        Modal = None
+        ToastNotification = None
+        _CP_AVAILABLE = False
 
 class SystemDiagnosticsGUI(QMainWindow):
     """Comprehensive System Diagnostics GUI with integrated monitoring widgets.
@@ -219,6 +240,7 @@ class SystemDiagnosticsGUI(QMainWindow):
             self.create_performance_tab()
             self.create_battery_tab()
             self.create_system_info_tab()
+            self._shorten_tab_labels()
 
             # Status bar
             self.create_status_bar()
@@ -229,6 +251,23 @@ class SystemDiagnosticsGUI(QMainWindow):
         except Exception as e:
             self.logger.error(f"Error initializing UI: {e}")
             self.show_error_message("UI Initialization Error", str(e))
+
+    #: Short tab labels (full name in the tooltip) so every tab is visible
+    #: at the 800px default window width.
+    _SHORT_TAB_LABELS = {
+        "Disk Health": "Disks",
+        "Battery Health": "Battery",
+        "System Info": "Info",
+    }
+
+    def _shorten_tab_labels(self):
+        """Use short tab labels and keep the full name as the tab tooltip."""
+        for index in range(self.tab_widget.count()):
+            full = self.tab_widget.tabText(index)
+            short = self._SHORT_TAB_LABELS.get(full)
+            if short:
+                self.tab_widget.setTabText(index, short)
+                self.tab_widget.setTabToolTip(index, full)
 
     def create_menu_bar(self):
         """Create the menu bar."""
@@ -297,20 +336,20 @@ class SystemDiagnosticsGUI(QMainWindow):
 
             desc_label = _ui_widget(QLabel, 'Legacy.s951be5eb956f6cce', 'setText')
             desc_label.setStyleSheet(f"color: {token('text_muted')};")
+            desc_label.setWordWrap(True)
             title_layout.addWidget(desc_label)
 
-            header_layout.addLayout(title_layout)
-            header_layout.addStretch()
+            header_layout.addLayout(title_layout, 1)
 
             # Control buttons
             controls_layout = QVBoxLayout()
 
-            _PB = PrimaryButton if PrimaryButton else QPushButton
+            _PB = PrimaryButton if PrimaryButton is not None else QPushButton
             self.start_button = _PB("Start Monitoring")
             self.start_button.clicked.connect(self.start_monitoring)
             controls_layout.addWidget(self.start_button)
 
-            _SB = SecondaryButton if SecondaryButton else QPushButton
+            _SB = SecondaryButton if SecondaryButton is not None else QPushButton
             self.stop_button = _SB("Stop Monitoring")
             self.stop_button.clicked.connect(self.stop_monitoring)
             self.stop_button.setEnabled(False)
@@ -373,6 +412,8 @@ class SystemDiagnosticsGUI(QMainWindow):
                 progress = QProgressBar()
                 progress.setRange(0, 100)
                 progress.setValue(0)
+                progress.setFormat("Unavailable")
+                progress.setToolTip("An aggregate health score is not implemented.")
                 self.health_indicators[key] = progress
 
                 health_layout.addWidget(label, i, 0)
@@ -402,7 +443,7 @@ class SystemDiagnosticsGUI(QMainWindow):
     def create_disk_health_tab(self):
         """Create the disk health monitoring tab."""
         try:
-            if DISK_WIDGET_AVAILABLE and DiskHealthWidget:
+            if DISK_WIDGET_AVAILABLE and DiskHealthWidget is not None:
                 self.disk_widget = DiskHealthWidget()
                 self.tab_widget.addTab(self.disk_widget, "Disk Health")
             else:
@@ -425,7 +466,7 @@ class SystemDiagnosticsGUI(QMainWindow):
     def create_performance_tab(self):
         """Create the performance monitoring tab."""
         try:
-            if PERFORMANCE_WIDGET_AVAILABLE and PerformanceWidget:
+            if PERFORMANCE_WIDGET_AVAILABLE and PerformanceWidget is not None:
                 self.performance_widget = PerformanceWidget()
                 self.tab_widget.addTab(self.performance_widget, "Performance")
             else:
@@ -448,7 +489,7 @@ class SystemDiagnosticsGUI(QMainWindow):
     def create_battery_tab(self):
         """Create the battery health monitoring tab."""
         try:
-            if BATTERY_WIDGET_AVAILABLE and BatteryHealthWidget:
+            if BATTERY_WIDGET_AVAILABLE and BatteryHealthWidget is not None:
                 self.battery_widget = BatteryHealthWidget()
                 self.tab_widget.addTab(self.battery_widget, "Battery Health")
             else:
@@ -499,7 +540,7 @@ class SystemDiagnosticsGUI(QMainWindow):
             ]
 
             for i, (text, callback) in enumerate(tools):
-                _SB2 = SecondaryButton if SecondaryButton else QPushButton
+                _SB2 = SecondaryButton if SecondaryButton is not None else QPushButton
                 button = _SB2(text)
                 button.clicked.connect(callback)
                 tools_layout.addWidget(button, i // 2, i % 2)
@@ -528,12 +569,12 @@ class SystemDiagnosticsGUI(QMainWindow):
             # Title
             title_label = QLabel(title)
             font_tokens.bind(title_label, "font.title")
-            title_label.setAlignment(Qt.AlignCenter)
+            title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(title_label)
 
             # Message
             message_label = QLabel(message)
-            message_label.setAlignment(Qt.AlignCenter)
+            message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             message_label.setWordWrap(True)
             message_label.setStyleSheet(f"color: {token('text_muted')}; padding: 20px;")
             layout.addWidget(message_label)
@@ -572,59 +613,59 @@ class SystemDiagnosticsGUI(QMainWindow):
         try:
             # Main window styling
             self.setStyleSheet(
-                """
-                QMainWindow {
+                f"""
+                QMainWindow {{
                     background-color: {token('surface')};
-                }
-                QTabWidget::pane {
+                }}
+                QTabWidget::pane {{
                     border: 1px solid {token('border')};
                     background-color: white;
-                }
-                QTabBar::tab {
+                }}
+                QTabBar::tab {{
                     background-color: {token('border_light')};
                     padding: 8px 16px;
                     margin-right: 2px;
-                }
-                QTabBar::tab:selected {
+                }}
+                QTabBar::tab:selected {{
                     background-color: white;
                     border-bottom: 2px solid {token('button_primary')};
-                }
-                QGroupBox {
+                }}
+                QGroupBox {{
                     font-weight: bold;
                     border: 2px solid {token('border')};
                     border-radius: 5px;
                     margin-top: 1ex;
                     padding-top: 10px;
-                }
-                QGroupBox::title {
+                }}
+                QGroupBox::title {{
                     subcontrol-origin: margin;
                     left: 10px;
                     padding: 0 5px 0 5px;
-                }
-                QPushButton {
+                }}
+                QPushButton {{
                     background-color: {token('button_primary')};
                     color: white;
                     border: none;
                     padding: 8px 16px;
                     border-radius: 4px;
                     font-weight: bold;
-                }
-                QPushButton:hover {
+                }}
+                QPushButton:hover {{
                     background-color: {token('button_primary')};
-                }
-                QPushButton:disabled {
+                }}
+                QPushButton:disabled {{
                     background-color: {token('border')};
                     color: {token('text_muted')};
-                }
-                QProgressBar {
+                }}
+                QProgressBar {{
                     border: 1px solid {token('border')};
                     border-radius: 3px;
                     text-align: center;
-                }
-                QProgressBar::chunk {
+                }}
+                QProgressBar::chunk {{
                     background-color: {token('semantic_success')};
                     border-radius: 2px;
-                }
+                }}
             """
             )
 
@@ -636,21 +677,21 @@ class SystemDiagnosticsGUI(QMainWindow):
         try:
             if MONITORS_AVAILABLE:
                 # Initialize monitors
-                if DiskHealthMonitor:
+                if DiskHealthMonitor is not None:
                     self.disk_monitor = DiskHealthMonitor()
 
-                if PerformanceMonitor:
+                if PerformanceMonitor is not None:
                     self.performance_monitor = PerformanceMonitor()
 
-                if BatteryMonitor:
+                if BatteryMonitor is not None:
                     self.battery_monitor = BatteryMonitor()
 
             if CORE_AVAILABLE:
                 # Initialize core components
-                if DataCollector:
+                if DataCollector is not None:
                     self.data_collector = DataCollector()
 
-                if AlertManager:
+                if AlertManager is not None:
                     self.alert_manager = AlertManager()
 
             self.logger.info("Monitoring components initialized")
@@ -791,9 +832,9 @@ class SystemDiagnosticsGUI(QMainWindow):
             # Update system info labels
             if hasattr(self, "system_info_labels"):
                 # Platform info
-                if PlatformDetector:
+                if PlatformDetector is not None:
                     detector = PlatformDetector()
-                    platform_info = detector.get_platform_info()
+                    platform_info = detector.platform_info
                     self.system_info_labels["platform"].setText(
                         f"{platform_info.get('system', 'Unknown')} {platform_info.get('release', '')}"
                     )
@@ -805,11 +846,9 @@ class SystemDiagnosticsGUI(QMainWindow):
 
             # Update health indicators
             if hasattr(self, "health_indicators"):
-                # Set example values - these would come from actual monitoring
-                self.health_indicators["disk_health"].setValue(85)
-                self.health_indicators["performance"].setValue(78)
-                self.health_indicators["battery_health"].setValue(92)
-                self.health_indicators["system_stability"].setValue(88)
+                for indicator in self.health_indicators.values():
+                    indicator.setValue(0)
+                    indicator.setFormat("Unavailable")
 
         except Exception as e:
             self.logger.error(f"Error updating overview data: {e}")
@@ -828,91 +867,20 @@ class SystemDiagnosticsGUI(QMainWindow):
             )
 
     def run_system_check(self):
-        """Run comprehensive system check."""
-        try:
-            self.status_label.setText("Running system check...")
-            # Placeholder for system check implementation
-            if ToastNotification:
-                ToastNotification(parent=self).show_message(
-                    "System check completed \u2014 no critical issues detected.",
-                    "success",
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    "System Check",
-                    "System check completed successfully.\n\nNo critical issues detected.",
-                )
-            self.status_label.setText("System check completed")
-
-        except Exception as e:
-            self.logger.error(f"Error running system check: {e}")
-            self.show_error_message("System Check Error", str(e))
+        """Report the unavailable diagnostic without inventing a result."""
+        self.status_label.setText("System check unavailable: not implemented.")
 
     def check_disk_space(self):
-        """Check disk space usage."""
-        try:
-            self.status_label.setText("Checking disk space...")
-            # Placeholder for disk space check implementation
-            if ToastNotification:
-                ToastNotification(parent=self).show_message(
-                    "Disk space check completed \u2014 all drives OK.", "success"
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    "Disk Space Check",
-                    "Disk space check completed.\n\nAll drives have sufficient free space.",
-                )
-            self.status_label.setText("Disk space check completed")
-
-        except Exception as e:
-            self.logger.error(f"Error checking disk space: {e}")
-            self.show_error_message("Disk Space Check Error", str(e))
+        """Report the unavailable diagnostic without inventing a result."""
+        self.status_label.setText("Disk space check unavailable: not implemented.")
 
     def run_memory_test(self):
-        """Run memory test."""
-        try:
-            self.status_label.setText("Running memory test...")
-            # Placeholder for memory test implementation
-            if ToastNotification:
-                ToastNotification(parent=self).show_message(
-                    "Memory test completed \u2014 no issues detected.", "success"
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    "Memory Test",
-                    "Memory test completed successfully.\n\nNo memory issues detected.",
-                )
-            self.status_label.setText("Memory test completed")
-
-        except Exception as e:
-            self.logger.error(f"Error running memory test: {e}")
-            self.show_error_message("Memory Test Error", str(e))
+        """Report the unavailable diagnostic without inventing a result."""
+        self.status_label.setText("Memory test unavailable: not implemented.")
 
     def run_performance_benchmark(self):
-        """Run performance benchmark."""
-        try:
-            self.status_label.setText("Running performance benchmark...")
-            # Placeholder for performance benchmark implementation
-            if ToastNotification:
-                ToastNotification(parent=self).show_message(
-                    "Performance benchmark completed \u2014 within normal parameters.",
-                    "success",
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    "Performance Benchmark",
-                    "Performance benchmark completed.\n\n"
-                    "System performance is within normal parameters.",
-                )
-            self.status_label.setText("Performance benchmark completed")
-
-        except Exception as e:
-            self.logger.error(f"Error running performance benchmark: {e}")
-            self.show_error_message("Performance Benchmark Error", str(e))
+        """Report the unavailable diagnostic without inventing a result."""
+        self.status_label.setText("Performance benchmark unavailable: not implemented.")
 
     def export_diagnostic_report(self):
         """Export diagnostic report to file."""
@@ -942,7 +910,7 @@ class SystemDiagnosticsGUI(QMainWindow):
                     f.write("- Battery Health: Good\n")
                     f.write("- System Stability: Stable\n")
 
-                if ToastNotification:
+                if ToastNotification is not None:
                     ToastNotification(parent=self).show_message(
                         f"Diagnostic report exported to: {filename}", "success"
                     )
@@ -962,7 +930,7 @@ class SystemDiagnosticsGUI(QMainWindow):
         try:
             _about_text = (
                 "System Diagnostics Tool\n"
-                "Part of Richard's File Utilities\n\n"
+                "Part of coreinator\n\n"
                 "Version: 1.0.0\n"
                 "Comprehensive system monitoring and diagnostics\n\n"
                 "Features:\n"
@@ -973,7 +941,7 @@ class SystemDiagnosticsGUI(QMainWindow):
                 "• Real-time monitoring\n"
                 "• Diagnostic reporting"
             )
-            if Modal:
+            if Modal is not None:
                 Modal(
                     "About System Diagnostics", _about_text, ["OK"], parent=self
                 ).exec_()
@@ -991,7 +959,7 @@ class SystemDiagnosticsGUI(QMainWindow):
             message: Error message
         """
         try:
-            if Modal:
+            if Modal is not None:
                 Modal(title, message, ["OK"], parent=self).exec_()
             else:
                 QMessageBox.critical(self, title, message)

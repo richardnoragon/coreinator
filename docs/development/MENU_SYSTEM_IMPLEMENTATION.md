@@ -1,6 +1,6 @@
-# Comprehensive Menu System for Richard's File Utilities
+# Comprehensive Menu System for Core-inator
 
-This document describes the implementation of a standardized menu system for all tool interfaces in Richard's File Utilities, providing consistent navigation, keyboard shortcuts, and platform-specific design.
+This document describes the implementation of a standardized menu system for all tool interfaces in Core-inator, providing consistent navigation, keyboard shortcuts, and platform-specific design.
 
 ## Overview
 
@@ -404,4 +404,4 @@ logger = logging.getLogger('MenuManager')
 
 ## Conclusion
 
-The comprehensive menu system provides a consistent, professional interface across all RFU tools while maintaining flexibility for tool-specific customizations. The system follows platform conventions, supports full keyboard navigation, and integrates seamlessly with the existing theme system.
+The comprehensive menu system provides a consistent, professional interface across all Core-inator tools while maintaining flexibility for tool-specific customizations. The system follows platform conventions, supports full keyboard navigation, and integrates seamlessly with the existing theme system.

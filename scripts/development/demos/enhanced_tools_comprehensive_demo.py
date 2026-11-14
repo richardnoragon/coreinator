@@ -551,7 +551,7 @@ try:
         # Set application properties
         app.setApplicationName("Enhanced Tools Menu Integration Demo")
         app.setApplicationVersion("1.0")
-        app.setOrganizationName("Richard's File Utilities")
+        app.setOrganizationName("Core-inator")
         
         # Create and show the main window
         window = EnhancedToolsDemo()

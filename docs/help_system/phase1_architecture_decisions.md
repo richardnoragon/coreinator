@@ -1,4 +1,4 @@
-# RFU Qt Help System - Phase 1 Architecture Decisions
+# Core-inator Qt Help System - Phase 1 Architecture Decisions
 
 **Document Version:** 1.0.0  
 **Last Updated:** September 6, 2025  
@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-This document presents the comprehensive architecture decisions and technical specifications for Phase 1 implementation of the RFU Qt Help System. All architectural components have been analyzed, validated, and are ready for immediate implementation.
+This document presents the comprehensive architecture decisions and technical specifications for Phase 1 implementation of the Core-inator Qt Help System. All architectural components have been analyzed, validated, and are ready for immediate implementation.
 
 ### Phase 1 Implementation Overview
 
@@ -30,9 +30,9 @@ This document presents the comprehensive architecture decisions and technical sp
 
 ```
 Core Technologies:
-├── Python 3.7+ (Validated compatible with RFU)
+├── Python 3.7+ (Validated compatible with Core-inator)
 ├── Sphinx 7.1+ (Latest stable with qthelp builder)
-├── PyQt5 5.15.11 (Matches existing RFU framework)
+├── PyQt5 5.15.11 (Matches existing Core-inator framework)
 └── Qt Help Tools (qhelpgenerator, qcollectiongenerator)
 
 Development Dependencies:
@@ -58,7 +58,7 @@ docs/
 │   │   ├── index.rst               # Getting started index
 │   │   ├── installation.rst        # Installation procedures
 │   │   ├── quick_start.rst         # Quick start guide
-│   │   └── hub_overview.rst        # RFU Hub overview
+│   │   └── hub_overview.rst        # Core-inator Hub overview
 │   ├── user_guide/                 # Comprehensive tool documentation
 │   │   ├── index.rst               # User guide main index
 │   │   ├── file_management/        # File Management tools (4 tools)
@@ -137,7 +137,7 @@ docs/
 │       │   ├── screenshots/        # Application screenshots
 │       │   ├── diagrams/           # Technical diagrams
 │       │   ├── icons/              # UI icons and symbols
-│       │   └── logos/              # RFU branding assets
+│       │   └── logos/              # Core-inator branding assets
 │       └── data/                   # Data files for examples
 ├── build/                          # Build output directory
 │   ├── qthelp/                     # Qt Help build output
@@ -167,7 +167,7 @@ docs/
 # Project information
 project = 'Richard\'s File Utilities'
 copyright = '2025, RFU Development Team'
-author = 'RFU Development Team'
+author = 'Core-inator Development Team'
 version = '3.0.0'
 release = '3.0.0'
 
@@ -356,7 +356,7 @@ def setup(app):
             <filterAttribute>3.0</filterAttribute>
         </filterAttributes>
         <toc>
-            <section title="Richard's File Utilities Help" ref="index.html">
+            <section title="Core-inator Help" ref="index.html">
                 <section title="Getting Started" ref="getting_started/index.html">
                     <section title="Installation" ref="getting_started/installation.html"/>
                     <section title="Quick Start" ref="getting_started/quick_start.html"/>
@@ -431,10 +431,10 @@ qthelp_content_filters = {
 
 #### Custom Theme Configuration
 
-**RFU Brand Integration:**
+**Core-inator Brand Integration:**
 
 ```css
-/* Custom CSS for RFU branding */
+/* Custom CSS for Core-inator branding */
 :root {
     --rfu-primary-color: #2980B9;
     --rfu-secondary-color: #34495E;
@@ -501,7 +501,7 @@ qthelp_content_filters = {
 
 ---
 
-## Integration Points with Existing RFU Architecture
+## Integration Points with Existing Core-inator Architecture
 
 ### Database Integration
 
@@ -585,7 +585,7 @@ class SecurityPreferencesDialog(QDialog):
 
 **Performance Risks:**
 
-- **Risk:** Help system impacts RFU startup time
+- **Risk:** Help system impacts Core-inator startup time
 - **Mitigation:** Lazy loading and background initialization
 - **Contingency:** Disable help system if performance targets not met
 
@@ -640,7 +640,7 @@ class SecurityPreferencesDialog(QDialog):
 - [ ] Build performance meets targets
 - [ ] Help file size under 50MB
 - [ ] Cross-platform compatibility verified
-- [ ] Integration with RFU architecture confirmed
+- [ ] Integration with Core-inator architecture confirmed
 
 ### Validation Procedures
 
@@ -661,7 +661,7 @@ class SecurityPreferencesDialog(QDialog):
 - Review of generated help files
 - Visual inspection of documentation
 - Usability testing of help system
-- Integration testing with RFU
+- Integration testing with Core-inator
 
 ---
 
@@ -696,7 +696,7 @@ class SecurityPreferencesDialog(QDialog):
 
 ## Conclusion
 
-Phase 1 architecture provides a robust, scalable foundation for the RFU Qt Help System. The implementation is designed for:
+Phase 1 architecture provides a robust, scalable foundation for the Core-inator Qt Help System. The implementation is designed for:
 
 **✅ Enterprise-Grade Quality**
 
@@ -705,11 +705,11 @@ Phase 1 architecture provides a robust, scalable foundation for the RFU Qt Help 
 - Performance optimization
 - Security integration
 
-**✅ Seamless RFU Integration**
+**✅ Seamless Core-inator Integration**
 
 - Minimal modification to existing architecture
 - Leverages existing infrastructure
-- Maintains compatibility with all RFU components
+- Maintains compatibility with all Core-inator components
 - Preserves performance characteristics
 
 **✅ Scalable Architecture**
@@ -726,7 +726,7 @@ Phase 1 architecture provides a robust, scalable foundation for the RFU Qt Help 
 - Clear implementation path
 - Comprehensive validation framework
 
-Phase 1 implementation establishes the foundation for the comprehensive Qt Help System that will significantly enhance the RFU user experience while maintaining the application's enterprise-grade quality and performance standards.
+Phase 1 implementation establishes the foundation for the comprehensive Qt Help System that will significantly enhance the Core-inator user experience while maintaining the application's enterprise-grade quality and performance standards.
 
 ---
 

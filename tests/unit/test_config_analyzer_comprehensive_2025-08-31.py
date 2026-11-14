@@ -477,7 +477,8 @@ class TestBestPracticesAnalysis:
                 "port": 5432
             }
         }
-        """ * 10  # Make it long enough to trigger the check
+        """
+        content = json.dumps([json.loads(content)] * 10, indent=2)
         
         result = ConfigAnalysisResult(
             file_path="test.json",

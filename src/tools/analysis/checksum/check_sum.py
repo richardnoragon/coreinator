@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """
-Simple Checksum GUI for Richard's File Utilities
+Simple Checksum GUI for coreinator
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import contextlib
 import hashlib
 import logging
 import os
@@ -13,132 +11,61 @@ import sys
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 from PyQt5.QtWidgets import (
     QApplication,
+    QComboBox,
     QFileDialog,
     QGroupBox,
     QLabel,
     QListWidget,
-    QMainWindow,
-    QMessageBox,
     QVBoxLayout,
     QWidget,
 )
 
+from src.core.guardian import register_gui_component
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.loading_indicator import LoadingIndicator
+from src.gui.components.modal import Modal
+
+# SafeStandardWindow provides reliable menu integration
+from src.gui.safe_standard_window import SafeStandardWindow as StandardWindow
+from src.gui.telemetry import emit_telemetry
 from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import Checksum as _ChecksumStrings
 
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.loading_indicator import LoadingIndicator
-    from src.gui.components.modal import Modal
+# Legacy availability flags (kept for compatibility; dependencies always ship).
+_COMPONENTS_AVAILABLE = True
+STANDARD_WINDOW_AVAILABLE = True
 
-    _COMPONENTS_AVAILABLE = True
-except ImportError:
-    from PyQt5.QtWidgets import QPushButton as PrimaryButton
-    from PyQt5.QtWidgets import QPushButton as SecondaryButton
-
-    LoadingIndicator = None
-    Modal = None
-    _COMPONENTS_AVAILABLE = False
-
-# Import SafeStandardWindow for reliable menu integration
-try:
-    from src.gui.safe_standard_window import (
-        SafeStandardWindow as StandardWindow,
-    )
-
-    STANDARD_WINDOW_AVAILABLE = True
-except ImportError as safe_window_error:
-    print(f"SafeStandardWindow not available: {safe_window_error}")
-    try:
-        from src.gui.standard_window import StandardWindow
-
-        STANDARD_WINDOW_AVAILABLE = True
-    except ImportError:
-
-        class StandardWindow(QMainWindow):
-            """Fallback window with minimal functionality."""
-
-            def __init__(
-                self,
-                title="Window",
-                window_type="utility",
-                parent=None,
-            ):
-                super().__init__(parent)
-                self.setWindowTitle(title)
-
-            def ensure_menu_bar(self):
-                # Menu bar not available in fallback mode
-                pass
-
-        STANDARD_WINDOW_AVAILABLE = False
+logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# GRD-1a: Guardian registration (graceful no-op when guardian absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
-
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# TEL: Telemetry helpers (graceful no-op when telemetry absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
-
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# STR: Centralised string constants with fallback (P1-C15 / STR-1)
-# ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import Checksum as _ChecksumStrings
-except ImportError:
-
-    class _ChecksumStrings:  # type: ignore[no-redef]
-        TITLE = "Checksum Calculator"
-        WINDOW_TITLE = "Checksum Calculator — RFU"
-        LOADING = "Loading Checksum Calculator…"
-        ERR_INIT_FAILED = (
-            "Could not start Checksum Calculator. "
-            "Please try again or restart the application."
-        )
-        ERR_CALCULATE_FAILED = (
-            "Checksum calculation failed. "
-            "Check that the file is accessible and try again."
-        )
+def _emit_telemetry(event_type, **kw):
+    """TEL: forward telemetry events to the shared emitter."""
+    emit_telemetry(event_type, **kw)
 
 
 class ChecksumWorker(QObject):
-    """Compute an MD5 checksum in a background thread (PERF-1d)."""
+    """Compute a checksum in a background thread (PERF-1d)."""
 
-    finished = pyqtSignal(str)  # emits "MD5: <hex>"
+    finished = pyqtSignal(str)  # emits "ALGO: <hex>"
     error = pyqtSignal(str)  # emits error message
 
-    def __init__(self, file_path: str) -> None:
+    def __init__(self, file_path: str, algorithm: str) -> None:
         super().__init__()
         self._file_path = file_path
+        self._algorithm = algorithm.lower()
 
     def run(self) -> None:
         """Hash the file and emit finished or error."""
         try:
-            md5_hash = hashlib.md5()
+            hash_obj = hashlib.new(self._algorithm)
             with open(self._file_path, "rb") as f:
                 for chunk in iter(lambda: f.read(4096), b""):
-                    md5_hash.update(chunk)
-            self.finished.emit(f"MD5: {md5_hash.hexdigest()}")
-        except Exception as e:
+                    hash_obj.update(chunk)
+            self.finished.emit(f"{self._algorithm.upper()}: {hash_obj.hexdigest()}")
+        except (OSError, ValueError) as e:
             self.error.emit(str(e))
 
 
@@ -158,6 +85,7 @@ class ChecksumGUI(StandardWindow):
 
             self._logger = get_log_manager().get_logger("ChecksumGUI")
         except Exception:
+            logger.debug("Log manager unavailable; using std logging", exc_info=True)
             self._logger = logging.getLogger("ChecksumGUI")
         self.setGeometry(100, 100, 800, 600)
 
@@ -170,29 +98,32 @@ class ChecksumGUI(StandardWindow):
         # Ensure menu bar exists (safe to call in both modes)
         self.ensure_menu_bar()
         register_gui_component(
-            self, tool_id="checksum", recovery_callback=self.degraded_fallback
+            self, tool_id="checksum", recovery_callback=self._degraded_recovery
         )
         _emit_telemetry("ui_view_load", tool_id="checksum")
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return hasattr(self, "results_list") and self.results_list is not None
-        except Exception:
+        except (AttributeError, RuntimeError):
             return False
 
     def degraded_fallback(self) -> None:
         """Enter degraded / read-only state (GRD-3b)."""
-        try:
+        with contextlib.suppress(AttributeError):
             self._logger.warning("ChecksumGUI entering degraded mode")
-        except Exception:
-            pass
         _emit_telemetry("ui_error_event", tool_id="checksum", error_type="degraded")
+
+    def _degraded_recovery(self) -> bool:
+        """Guardian recovery hook: enter degraded mode, report not recovered."""
+        self.degraded_fallback()
+        return False
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -261,35 +192,20 @@ class ChecksumGUI(StandardWindow):
         </ul>
         """
 
-        if Modal:
-            Modal("Checksum Calculator Help", help_text, parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Checksum Calculator Help", help_text)
+        Modal("Checksum Calculator Help", help_text, parent=self).exec_()
 
     def show_preferences(self):
         """Show Checksum Calculator preferences."""
-        if Modal:
-            Modal(
-                "Checksum Calculator Preferences",
-                "Checksum Calculator preferences:\n\n"
-                "• Default checksum algorithm\n"
-                "• Output format options\n"
-                "• Progress display settings\n"
-                "• Auto-save results location\n\n"
-                "Advanced preferences coming soon!",
-                parent=self,
-            ).exec_()
-        else:
-            QMessageBox.information(
-                self,
-                "Checksum Calculator Preferences",
-                "Checksum Calculator preferences:\n\n"
-                "• Default checksum algorithm\n"
-                "• Output format options\n"
-                "• Progress display settings\n"
-                "• Auto-save results location\n\n"
-                "Advanced preferences coming soon!",
-            )
+        Modal(
+            "Checksum Calculator Preferences",
+            "Checksum Calculator preferences:\n\n"
+            "• Default checksum algorithm\n"
+            "• Output format options\n"
+            "• Progress display settings\n"
+            "• Auto-save results location\n\n"
+            "Advanced preferences coming soon!",
+            parent=self,
+        ).exec_()
 
     def refresh_view(self):
         """Refresh/clear the current calculation results."""
@@ -328,6 +244,16 @@ class ChecksumGUI(StandardWindow):
         file_group = _ui_widget(QGroupBox, 'Legacy.s1eef7fd26962e3d2', 'setTitle')
         file_layout = QVBoxLayout(file_group)
 
+        algorithm_row = QGroupBox()
+        algorithm_layout = QVBoxLayout(algorithm_row)
+        algorithm_label = QLabel("Hash algorithm")
+        algorithm_layout.addWidget(algorithm_label)
+        self.algorithm_combo = QComboBox()
+        self.algorithm_combo.addItems(["MD5", "SHA1", "SHA256"])
+        self.algorithm_combo.setCurrentText("SHA256")
+        algorithm_layout.addWidget(self.algorithm_combo)
+        file_layout.addWidget(algorithm_row)
+
         select_button = _ui_widget(SecondaryButton, 'Legacy.s79f376f90b59c3bc', 'setText')
         select_button.clicked.connect(self.select_file)
         file_layout.addWidget(select_button)
@@ -338,8 +264,12 @@ class ChecksumGUI(StandardWindow):
         layout.addWidget(file_group)
 
         # Calculate button
-        calc_button = _ui_widget(PrimaryButton, 'Legacy.s5178175b4930a8f0', 'setText')
+        # The label names the chosen algorithm and follows the combo box.
+        calc_button = PrimaryButton("")
+        self.calc_button = calc_button
         calc_button.clicked.connect(self.calculate_checksum)
+        self.algorithm_combo.currentTextChanged.connect(self._update_calculate_label)
+        self._update_calculate_label(self.algorithm_combo.currentText())
         layout.addWidget(calc_button)
 
         # Results
@@ -348,15 +278,18 @@ class ChecksumGUI(StandardWindow):
         layout.addWidget(self.results_list)
 
         # Loading indicator (PERF-3a/3b)
-        if LoadingIndicator:
-            self._loading_indicator = LoadingIndicator(
-                parent=self, message="Calculating checksum…"
-            )
-            layout.addWidget(self._loading_indicator)
-        else:
-            self._loading_indicator = None
+        self._loading_indicator = LoadingIndicator(
+            parent=self, message="Calculating checksum…"
+        )
+        layout.addWidget(self._loading_indicator)
 
         self.selected_file = None
+
+    def _update_calculate_label(self, algorithm: str) -> None:
+        """Show the selected algorithm on the Calculate button."""
+        label = f"Calculate {algorithm} Checksum"
+        self.calc_button.setText(label)
+        self.calc_button.setAccessibleName(label)
 
     def select_file(self):
         """Select a file for checksum calculation."""
@@ -368,12 +301,9 @@ class ChecksumGUI(StandardWindow):
             self.file_label.setText(f"Selected: {os.path.basename(file_path)}")
 
     def calculate_checksum(self):
-        """Start MD5 checksum calculation in a background thread (PERF-1d)."""
+        """Start checksum calculation for the selected algorithm in a background thread (PERF-1d)."""
         if not self.selected_file:
-            if Modal:
-                Modal("Warning", "Please select a file first.", parent=self).exec_()
-            else:
-                QMessageBox.warning(self, "Warning", "Please select a file first.")
+            Modal("Warning", "Please select a file first.", parent=self).exec_()
             return
 
         if self._thread and self._thread.isRunning():
@@ -383,7 +313,10 @@ class ChecksumGUI(StandardWindow):
         if self._loading_indicator:
             self._loading_indicator.start()
 
-        self._worker = ChecksumWorker(self.selected_file)
+        self._worker = ChecksumWorker(
+            self.selected_file,
+            self.algorithm_combo.currentText(),
+        )
         self._thread = QThread()
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
@@ -401,6 +334,9 @@ class ChecksumGUI(StandardWindow):
             self._loading_indicator.stop()
         if self._thread:
             self._thread.quit()
+            # Join before dropping the last reference: destroying a running
+            # QThread aborts the whole process.
+            self._thread.wait()
             self._thread = None
         self._worker = None
 
@@ -411,8 +347,7 @@ class ChecksumGUI(StandardWindow):
     def _on_checksum_error(self, message: str) -> None:  # ERR: non-fatal
         """Surface a checksum error via Modal."""
         self._logger.error(f"Checksum error for '{self.selected_file}': {message}")
-        if Modal:
-            Modal("Error", _ChecksumStrings.ERR_CALCULATE_FAILED, ["OK"], self).exec_()
+        Modal("Error", _ChecksumStrings.ERR_CALCULATE_FAILED, ["OK"], self).exec_()
 
 
 def main():

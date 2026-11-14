@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Dict, Mapping, Sequence
+from typing import Any
 
 from .utils import (
     bool_from_db,
@@ -29,7 +30,7 @@ class UserRole(StrEnum):
     STANDARD = "user"
 
     @classmethod
-    def from_db(cls, value: str | None) -> "UserRole":
+    def from_db(cls, value: str | None) -> UserRole:
         normalized = (value or cls.USER.value).strip().lower()
         alias_map = {
             "dev": cls.DEV,
@@ -54,7 +55,7 @@ class UserRole(StrEnum):
         }
         return levels.get(self, 2)
 
-    def has_at_least(self, required: "UserRole") -> bool:
+    def has_at_least(self, required: UserRole) -> bool:
         """Check if this role meets or exceeds required level."""
         return self.privilege_level >= required.privilege_level
 
@@ -66,7 +67,7 @@ class AccountStatus(StrEnum):
     DISABLED = "disabled"
 
     @classmethod
-    def from_db(cls, value: str | None) -> "AccountStatus":
+    def from_db(cls, value: str | None) -> AccountStatus:
         normalized = (value or cls.PENDING.value).strip().lower()
         alias_map = {
             "active": cls.ACTIVE,
@@ -86,7 +87,7 @@ class RegistrationChannel(StrEnum):
     BOOTSTRAP = "bootstrap"
 
     @classmethod
-    def from_db(cls, value: str | None) -> "RegistrationChannel":
+    def from_db(cls, value: str | None) -> RegistrationChannel:
         normalized = (value or cls.HUB.value).strip().lower()
         alias_map = {
             "hub": cls.HUB,
@@ -121,7 +122,7 @@ class UserAccount:
     preferences_id: str | None = None
     share_preferences: bool = False
     registration_channel: RegistrationChannel = RegistrationChannel.HUB
-    registration_metadata: Dict[str, Any] | None = None
+    registration_metadata: dict[str, Any] | None = None
     created_at: datetime | None = None
     activated_at: datetime | None = None
     blocked_at: datetime | None = None
@@ -140,7 +141,7 @@ class UserAccount:
     auto_unblock_at: datetime | None = None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> "UserAccount":
+    def from_row(cls, row: Mapping[str, Any]) -> UserAccount:
         metadata = json_to_dict(row.get("registration_metadata"))
         recovery_codes = json_to_list(row.get("mfa_recovery_codes")) or ()
         reset_flag = row.get(
@@ -178,7 +179,7 @@ class UserAccount:
             auto_unblock_at=parse_datetime(row.get("auto_unblock_at")),
         )
 
-    def to_record(self) -> Dict[str, Any]:
+    def to_record(self) -> dict[str, Any]:
         return {
             "username": self.username,
             "password_hash": self.password_hash,

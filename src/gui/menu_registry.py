@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 import re
 
-from PyQt5.QtCore import QObject, QEvent, QTimer
+from PyQt5.QtCore import QEvent, QObject, QTimer
 from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import QAction
 
 from src.gui.telemetry import emit_telemetry
-from src.rfu import ui_strings
+from src.rfu import font_tokens, ui_strings
 from src.rfu.localization import service, tr
-from src.rfu import font_tokens
 
+logger = logging.getLogger(__name__)
 
 class MenuRegistry(QObject):
     """Own tool contributions without replacing existing global actions.
@@ -67,7 +68,7 @@ class MenuRegistry(QObject):
                 raise ValueError("A tool ID is required")
             if menu not in self.ALLOWED:
                 raise ValueError("Tools may contribute only to View, Tools or Reports")
-            owner, attribute = label.split(".")
+            _owner, _attribute = label.split(".")  # validates the dotted token shape
             text = tr(label)
             if not isinstance(text, str) or "&" not in text.replace("&&", ""):
                 raise ValueError("Menu label must provide a mnemonic")
@@ -77,7 +78,10 @@ class MenuRegistry(QObject):
             for action in self.window.findChildren(QAction):
                 if not action.shortcut().isEmpty() and action.shortcut() == sequence:
                     raise ValueError(f"Accelerator is already assigned: {accelerator}")
-            mnemonic = re.search(r"&(.)", text.replace("&&", "")).group(1).casefold()
+            match = re.search(r"&(.)", text.replace("&&", ""))
+            if match is None:
+                raise ValueError("Menu label must provide a mnemonic")
+            mnemonic = match.group(1).casefold()
             for action in self.menus[menu].actions():
                 existing = re.search(r"&(.)", action.text().replace("&&", ""))
                 if existing and existing.group(1).casefold() == mnemonic:
@@ -105,6 +109,7 @@ class MenuRegistry(QObject):
                     callback()
                 except Exception as exc:
                     from src.core.error_codes import resolve_error
+                    logger.debug("Menu callback for %s failed", label, exc_info=True)
                     self._warn(tool_id, resolve_error(exc).message)
 
         action.triggered.connect(activate)
@@ -132,6 +137,7 @@ class MenuRegistry(QObject):
                 is_visible = bool(visible())
                 action.setEnabled(bool(enabled()))
             except Exception:
+                logger.debug("Menu condition for %s raised", tool_id, exc_info=True)
                 is_visible = False
                 action.setEnabled(False)
                 self._warn(tool_id, "Menu availability could not be evaluated")
@@ -143,7 +149,7 @@ class MenuRegistry(QObject):
 
     def eventFilter(self, watched, event):
         # Qt can deliver destruction events after Python clears a cyclic wrapper.
-        if watched is getattr(self, "window", None) and event.type() == QEvent.Close:
+        if watched is getattr(self, "window", None) and event.type() == QEvent.Type.Close:
             # A tool may reject close (unsaved data); inspect acceptance afterward.
             QTimer.singleShot(0, self._cleanup_closed)
         return False

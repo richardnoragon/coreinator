@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Advanced File Catalog Generator is a comprehensive tool for creating detailed, color-coded catalogs of file directories with multiple sorting options and export formats. It extends the existing RFU catalog functionality with advanced features including:
+The Advanced File Catalog Generator is a comprehensive tool for creating detailed, color-coded catalogs of file directories with multiple sorting options and export formats. It extends the existing Core-inator catalog functionality with advanced features including:
 
 - **Multi-criteria sorting** (alphabetical, size, type, dates)
 - **Dynamic color-coding** with accessibility support
@@ -15,7 +15,7 @@ The Advanced File Catalog Generator is a comprehensive tool for creating detaile
 
 ### Launching the Tool
 
-1. **From RFU Hub**: Click the "Advanced File Catalog" button in the main hub interface
+1. **From Core-inator Hub**: Click the "Advanced File Catalog" button in the main hub interface
 2. **Standalone**: Run the tool directly from the command line or file explorer
 
 ### Basic Workflow
@@ -311,18 +311,18 @@ Process multiple directories efficiently:
 - **Check**: Available system RAM
 - **Solution**: Close other applications or process smaller directories
 
-## Integration with RFU Hub
+## Integration with Core-inator Hub
 
 ### Hub Features
 
 - **Progress Reporting**: Real-time progress updates in hub status bar
 - **Resource Management**: Automatic resource allocation and cleanup
-- **Tool Registration**: Seamless integration with other RFU tools
-- **Settings Synchronization**: Shared preferences across RFU tools
+- **Tool Registration**: Seamless integration with other Core-inator tools
+- **Settings Synchronization**: Shared preferences across Core-inator tools
 
 ### Menu Integration
 
-Access catalog functions through RFU Hub menus:
+Access catalog functions through Core-inator Hub menus:
 
 - **File Menu**: New catalog, open directory, save settings
 - **View Menu**: Toggle accessibility mode, change color schemes

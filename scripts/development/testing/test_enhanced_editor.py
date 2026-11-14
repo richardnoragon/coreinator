@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script for Enhanced Editor integration with RFU
+Test script for Enhanced Editor integration with Core-inator
 """
 import sys
 import os

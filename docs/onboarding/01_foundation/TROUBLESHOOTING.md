@@ -2,13 +2,13 @@
 
 > **Navigation**: [Main Hub](README.md) → **Troubleshooting**
 > **Persona Fit**: All Users | **Complexity**: Beginner | **Time**: 1-3 minutes per issue
-> **Prerequisites**: RFU installed
+> **Prerequisites**: Core-inator installed
 
-Quick solutions to the most common issues you might encounter with RFU. Most problems have simple fixes that take under 2 minutes.
+Quick solutions to the most common issues you might encounter with Core-inator. Most problems have simple fixes that take under 2 minutes.
 
 ## 🚀 **Installation Issues**
 
-### RFU Won't Install
+### Core-inator Won't Install
 
 **Windows: "Windows protected your PC"**
 
@@ -25,9 +25,9 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 - **Solution**: `chmod +x RFU-v3.0.0.AppImage`
 - **Why**: Downloaded files aren't executable by default
 
-### RFU Won't Launch
+### Core-inator Won't Launch
 
-**Nothing happens when clicking RFU icon**
+**Nothing happens when clicking Core-inator icon**
 
 - **Solution**: Right-click → "Run as Administrator" (Windows) or "Open" (macOS)
 - **Check**: Available RAM (need 4GB+)
@@ -51,7 +51,7 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 
 - **Check**: Close other applications (Chrome, video editors)
 - **Setting**: File → Preferences → Performance → Reduce concurrent operations
-- **Quick fix**: Restart RFU
+- **Quick fix**: Restart Core-inator
 
 ### Out of Memory Errors
 
@@ -82,7 +82,7 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 
 **"Access denied" or permission errors**
 
-- **Solution**: Run RFU as Administrator (Windows) or use sudo (Linux)
+- **Solution**: Run Core-inator as Administrator (Windows) or use sudo (Linux)
 - **Check**: File isn't open in another program
 - **Verify**: You have write permission to destination folder
 
@@ -97,7 +97,7 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 **Tool card shows ❌ error**
 
 - **Quick fix**: Click the tool card → Check error message
-- **Common**: Missing dependencies (restart RFU)
+- **Common**: Missing dependencies (restart Core-inator)
 - **Reset**: Help → Reset Tool Status
 
 **Green checkmark but nothing happens**
@@ -120,7 +120,7 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 
 - **Expected**: Network operations take 5-10x longer
 - **Solution**: Copy files locally first, then process
-- **Alternative**: Use RFU on the network server directly
+- **Alternative**: Use Core-inator on the network server directly
 
 ### Files Disappear After Operations
 
@@ -144,7 +144,7 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
    - Task Manager (Windows) / Activity Monitor (macOS)
    - Need: 4GB+ RAM available, < 80% CPU
 
-2. **Verify RFU Status**:
+2. **Verify Core-inator Status**:
    - Status bar should show "Ready"
    - All tool cards should show ✅
 
@@ -157,9 +157,9 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 
 **Complete Reset Procedure** (2 minutes):
 
-1. Close RFU completely
+1. Close Core-inator completely
 2. File → Preferences → Reset All Settings
-3. Restart RFU
+3. Restart Core-inator
 4. Try basic operation
 
 **Still broken?**
@@ -176,7 +176,7 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 - **Use Preview**: Always preview changes before applying
 - **Check space**: Ensure adequate disk space for operations
 - **Backup important data**: Before major reorganization
-- **Update regularly**: Check for RFU updates monthly
+- **Update regularly**: Check for Core-inator updates monthly
 
 ### Performance Best Practices
 
@@ -200,4 +200,4 @@ Quick solutions to the most common issues you might encounter with RFU. Most pro
 
 ---
 
-*Most issues have simple solutions. When in doubt, restart RFU and try a smaller test case first.*
+*Most issues have simple solutions. When in doubt, restart Core-inator and try a smaller test case first.*

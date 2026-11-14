@@ -5,17 +5,18 @@ Provides queue-based batch operations, resource management, and optimization.
 
 import os
 import time
-from typing import Dict, List, Optional, Callable, Any, Union
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from queue import Queue, Empty
-from threading import Thread, Lock, Event
-from PyQt5.QtCore import QObject, pyqtSignal, QTimer
-from PyQt5.QtWidgets import QWidget, QProgressDialog, QMessageBox
+from queue import Empty, Queue
+from threading import Event, Lock, Thread
+from typing import Any
 
-from progress_manager import get_progress_manager, OperationStatus
 from error_manager import get_error_manager, handle_error
-from log_config import setup_logger
+from progress_manager import get_progress_manager
+from PyQt5.QtCore import QObject, pyqtSignal
+
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 logger = setup_logger(__name__)
 
@@ -45,15 +46,15 @@ class BatchJobItem:
     """Individual item in a batch job."""
 
     input_file: str
-    output_file: Optional[str] = None
-    parameters: Dict[str, Any] = field(default_factory=dict)
+    output_file: str | None = None
+    parameters: dict[str, Any] = field(default_factory=dict)
     status: BatchJobStatus = BatchJobStatus.QUEUED
-    error_message: Optional[str] = None
-    start_time: Optional[float] = None
-    end_time: Optional[float] = None
+    error_message: str | None = None
+    start_time: float | None = None
+    end_time: float | None = None
 
     @property
-    def processing_time(self) -> Optional[float]:
+    def processing_time(self) -> float | None:
         """Get processing time in seconds."""
         if self.start_time and self.end_time:
             return self.end_time - self.start_time
@@ -67,14 +68,14 @@ class BatchJob:
     job_id: str
     tool_name: str
     operation_type: str
-    items: List[BatchJobItem]
+    items: list[BatchJobItem]
     priority: BatchJobPriority = BatchJobPriority.NORMAL
     status: BatchJobStatus = BatchJobStatus.QUEUED
-    progress_callback: Optional[Callable] = None
-    completion_callback: Optional[Callable] = None
+    progress_callback: Callable | None = None
+    completion_callback: Callable | None = None
     created_time: float = field(default_factory=time.time)
-    start_time: Optional[float] = None
-    end_time: Optional[float] = None
+    start_time: float | None = None
+    end_time: float | None = None
 
     @property
     def total_items(self) -> int:
@@ -120,7 +121,7 @@ class BatchJob:
         return (self.completed_items / processed) * 100
 
     @property
-    def estimated_remaining_time(self) -> Optional[float]:
+    def estimated_remaining_time(self) -> float | None:
         """Estimate remaining time based on current progress."""
         if not self.start_time or self.completed_items == 0:
             return None
@@ -151,9 +152,9 @@ class BatchProcessor(QObject):
     def __init__(self, max_concurrent_jobs: int = 2):
         super().__init__()
         self.max_concurrent_jobs = max_concurrent_jobs
-        self.jobs: Dict[str, BatchJob] = {}
-        self.job_queue = Queue()
-        self.running_jobs: Dict[str, Thread] = {}
+        self.jobs: dict[str, BatchJob] = {}
+        self.job_queue: Queue[tuple[int, str]] = Queue()
+        self.running_jobs: dict[str, Thread] = {}
         self.job_counter = 0
         self.is_processing = False
         self.pause_event = Event()
@@ -178,9 +179,9 @@ class BatchProcessor(QObject):
         self,
         tool_name: str,
         operation_type: str,
-        input_files: List[str],
-        output_dir: Optional[str] = None,
-        parameters: Dict[str, Any] = None,
+        input_files: list[str],
+        output_dir: str | None = None,
+        parameters: dict[str, Any] | None = None,
         priority: BatchJobPriority = BatchJobPriority.NORMAL,
     ) -> str:
         """
@@ -244,8 +245,8 @@ class BatchProcessor(QObject):
     def start_job(
         self,
         job_id: str,
-        progress_callback: Optional[Callable] = None,
-        completion_callback: Optional[Callable] = None,
+        progress_callback: Callable | None = None,
+        completion_callback: Callable | None = None,
     ):
         """
         Start a batch job.
@@ -302,12 +303,12 @@ class BatchProcessor(QObject):
         self.pause_event.set()
         logger.info("Resumed all batch processing")
 
-    def get_job_info(self, job_id: str) -> Optional[BatchJob]:
+    def get_job_info(self, job_id: str) -> BatchJob | None:
         """Get job information."""
         with self.jobs_lock:
             return self.jobs.get(job_id)
 
-    def get_active_jobs(self) -> List[BatchJob]:
+    def get_active_jobs(self) -> list[BatchJob]:
         """Get all active jobs."""
         with self.jobs_lock:
             return [
@@ -317,7 +318,7 @@ class BatchProcessor(QObject):
                 in [BatchJobStatus.RUNNING, BatchJobStatus.QUEUED]
             ]
 
-    def get_job_statistics(self) -> Dict[str, Any]:
+    def get_job_statistics(self) -> dict[str, Any]:
         """Get processing statistics."""
         with self.jobs_lock:
             total_jobs = len(self.jobs)
@@ -366,7 +367,7 @@ class BatchProcessor(QObject):
 
                 # Get next job from queue
                 try:
-                    priority, job_id = self.job_queue.get(timeout=1.0)
+                    _priority, job_id = self.job_queue.get(timeout=1.0)
                 except Empty:
                     continue
 
@@ -392,10 +393,8 @@ class BatchProcessor(QObject):
 
                 logger.debug(f"Started processing job: {job_id}")
 
-            except Exception as e:
-                logger.error(
-                    f"Error in batch processing queue: {e}", exc_info=True
-                )
+            except Exception:
+                logger.exception('Error in batch processing queue')
                 time.sleep(1.0)
 
     def _process_job(self, job_id: str):
@@ -483,9 +482,7 @@ class BatchProcessor(QObject):
                     }
                     handle_error(e, error_context)
 
-                    logger.error(
-                        f"Failed to process item {item.input_file}: {e}"
-                    )
+                    logger.exception(f'Failed to process item {item.input_file}')
 
             # Complete the job
             job.end_time = time.time()
@@ -520,16 +517,14 @@ class BatchProcessor(QObject):
             logger.info(f"Completed batch job {job_id}: {message}")
 
         except Exception as e:
-            logger.error(
-                f"Error processing batch job {job_id}: {e}", exc_info=True
-            )
+            logger.exception(f'Error processing batch job {job_id}')
 
             with self.jobs_lock:
                 if job_id in self.jobs:
                     self.jobs[job_id].status = BatchJobStatus.FAILED
                     self.jobs[job_id].end_time = time.time()
 
-            self.job_completed.emit(job_id, False, f"Job failed: {str(e)}")
+            self.job_completed.emit(job_id, False, f"Job failed: {e!s}")
 
         finally:
             # Remove from running jobs
@@ -557,13 +552,13 @@ class BatchProcessor(QObject):
             logger.debug(f"Simulated processing of {item.input_file}")
             return True
 
-        except Exception as e:
-            logger.error(f"Error processing item {item.input_file}: {e}")
+        except Exception:
+            logger.exception(f'Error processing item {item.input_file}')
             return False
 
 
 # Global instance
-_batch_processor_instance: Optional[BatchProcessor] = None
+_batch_processor_instance: BatchProcessor | None = None
 
 
 def get_batch_processor() -> BatchProcessor:
@@ -578,9 +573,9 @@ def get_batch_processor() -> BatchProcessor:
 def create_batch_job(
     tool_name: str,
     operation_type: str,
-    input_files: List[str],
-    output_dir: Optional[str] = None,
-    parameters: Dict[str, Any] = None,
+    input_files: list[str],
+    output_dir: str | None = None,
+    parameters: dict[str, Any] | None = None,
     priority: BatchJobPriority = BatchJobPriority.NORMAL,
 ) -> str:
     """Create a batch job."""
@@ -596,8 +591,8 @@ def create_batch_job(
 
 def start_batch_job(
     job_id: str,
-    progress_callback: Optional[Callable] = None,
-    completion_callback: Optional[Callable] = None,
+    progress_callback: Callable | None = None,
+    completion_callback: Callable | None = None,
 ):
     """Start a batch job."""
     get_batch_processor().start_job(
@@ -608,6 +603,7 @@ def start_batch_job(
 if __name__ == "__main__":
     # Test the batch processor
     import sys
+
     from PyQt5.QtWidgets import QApplication
 
     app = QApplication(sys.argv)

@@ -15,26 +15,37 @@ Features:
 import logging
 import os
 import queue
-import threading
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from threading import Lock, Timer
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any
 
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
 
+FileSystemEvent: Any
+FileSystemEventHandler: Any
+Observer: Any
+
 try:
-    from watchdog.events import FileSystemEvent, FileSystemEventHandler
-    from watchdog.observers import Observer
+    from watchdog.events import FileSystemEvent as _FileSystemEvent
+    from watchdog.events import FileSystemEventHandler as _FileSystemEventHandler
+    from watchdog.observers import Observer as _Observer
+
+    FileSystemEvent = _FileSystemEvent
+    FileSystemEventHandler = _FileSystemEventHandler
+    Observer = _Observer
 
     WATCHDOG_AVAILABLE = True
 except ImportError:
     WATCHDOG_AVAILABLE = False
     Observer = None
-    FileSystemEventHandler = None
+    # Plain base class so the module still imports without watchdog; the
+    # monitor itself refuses to start when WATCHDOG_AVAILABLE is False.
+    FileSystemEventHandler = object
     FileSystemEvent = None
 
 
@@ -62,7 +73,7 @@ class FileSystemMonitorConfig:
     max_events_per_batch: int = 1000
 
     # Filtering
-    ignore_patterns: List[str] = field(
+    ignore_patterns: list[str] = field(
         default_factory=lambda: [
             "*.tmp",
             "*.temp",
@@ -72,7 +83,7 @@ class FileSystemMonitorConfig:
             "Thumbs.db",
         ]
     )
-    ignore_directories: List[str] = field(
+    ignore_directories: list[str] = field(
         default_factory=lambda: [
             "__pycache__",
             ".git",
@@ -99,11 +110,11 @@ class FileChangeEvent:
     event_id: str
     change_type: FileChangeType
     file_path: str
-    old_path: Optional[str] = None
+    old_path: str | None = None
     timestamp: float = field(default_factory=time.time)
-    file_size: Optional[int] = None
+    file_size: int | None = None
     is_directory: bool = False
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if not self.event_id:
@@ -115,7 +126,7 @@ class MonitoringStats:
     """Statistics for file system monitoring."""
 
     total_events_processed: int = 0
-    events_by_type: Dict[str, int] = field(
+    events_by_type: dict[str, int] = field(
         default_factory=lambda: {
             "created": 0,
             "modified": 0,
@@ -128,7 +139,7 @@ class MonitoringStats:
     debounced_events: int = 0
     batch_processed_events: int = 0
     errors_count: int = 0
-    last_activity: Optional[float] = None
+    last_activity: float | None = None
 
     def update_event_processed(self, change_type: FileChangeType):
         """Update statistics when an event is processed."""
@@ -263,8 +274,8 @@ class EventDebouncer:
         """
         self.delay_seconds = delay_seconds
         self.callback = callback
-        self.pending_events: Dict[str, FileChangeEvent] = {}
-        self.timers: Dict[str, Timer] = {}
+        self.pending_events: dict[str, FileChangeEvent] = {}
+        self.timers: dict[str, Timer] = {}
         self.lock = Lock()
         self.logger = logging.getLogger("FileSystemMonitor.Debouncer")
 
@@ -304,8 +315,8 @@ class EventDebouncer:
                 # Call the callback with the debounced event
                 try:
                     self.callback(event)
-                except Exception as e:
-                    self.logger.error(f"Error in debounce callback: {e}")
+                except Exception:
+                    self.logger.exception('Error in debounce callback')
 
     def flush_all(self):
         """Flush all pending events immediately."""
@@ -318,8 +329,8 @@ class EventDebouncer:
             for event in self.pending_events.values():
                 try:
                     self.callback(event)
-                except Exception as e:
-                    self.logger.error(f"Error in flush callback: {e}")
+                except Exception:
+                    self.logger.exception('Error in flush callback')
 
             # Clear state
             self.pending_events.clear()
@@ -345,7 +356,9 @@ class BatchProcessor(QThread):
         self.logger = logging.getLogger("FileSystemMonitor.BatchProcessor")
 
         # Event queue and processing
-        self.event_queue = queue.Queue(maxsize=config.max_queue_size)
+        self.event_queue: queue.Queue[FileChangeEvent] = queue.Queue(
+            maxsize=config.max_queue_size
+        )
         self.is_running = False
         self.stop_requested = False
 
@@ -372,19 +385,19 @@ class BatchProcessor(QThread):
                     self._process_batch(batch)
 
             except Exception as e:
-                self.logger.error(f"Batch processing error: {e}")
+                self.logger.exception('Batch processing error')
                 self.processing_error.emit(str(e))
 
         self.is_running = False
         self.logger.info("Batch processor stopped")
 
-    def _collect_batch(self) -> List[FileChangeEvent]:
+    def _collect_batch(self) -> list[FileChangeEvent]:
         """Collect a batch of events for processing.
 
         Returns:
             List of events to process
         """
-        batch = []
+        batch: list[FileChangeEvent] = []
         batch_timeout = self.config.batch_processing_interval
         start_time = time.time()
 
@@ -406,7 +419,7 @@ class BatchProcessor(QThread):
 
         return batch
 
-    def _process_batch(self, batch: List[FileChangeEvent]):
+    def _process_batch(self, batch: list[FileChangeEvent]):
         """Process a batch of events.
 
         Args:
@@ -427,7 +440,7 @@ class BatchProcessor(QThread):
             self.events_processed.emit(batch)
 
         except Exception as e:
-            self.logger.error(f"Error processing batch: {e}")
+            self.logger.exception('Error processing batch')
             self.processing_error.emit(str(e))
 
     def stop_processing(self):
@@ -451,7 +464,7 @@ class FileSystemMonitor(QObject):
     stats_updated = pyqtSignal(object)  # MonitoringStats
 
     def __init__(
-        self, config: Optional[FileSystemMonitorConfig] = None, parent=None
+        self, config: FileSystemMonitorConfig | None = None, parent=None
     ):
         """Initialize file system monitor.
 
@@ -475,9 +488,9 @@ class FileSystemMonitor(QObject):
 
         # Monitoring state
         self.is_monitoring = False
-        self.monitored_paths: Set[str] = set()
-        self.observers: Dict[str, Observer] = {}
-        self.event_handlers: Dict[str, FileSystemEventProcessor] = {}
+        self.monitored_paths: set[str] = set()
+        self.observers: dict[str, Any] = {}
+        self.event_handlers: dict[str, FileSystemEventProcessor] = {}
 
         # Event processing
         self.debouncer = EventDebouncer(
@@ -499,7 +512,7 @@ class FileSystemMonitor(QObject):
 
         self.logger.info("File system monitor initialized")
 
-    def start_monitoring(self, paths: List[str]) -> bool:
+    def start_monitoring(self, paths: list[str]) -> bool:
         """Start monitoring specified paths.
 
         Args:
@@ -539,8 +552,8 @@ class FileSystemMonitor(QObject):
             )
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to start monitoring: {e}")
+        except Exception:
+            self.logger.exception('Failed to start monitoring')
             self.stop_monitoring()
             return False
 
@@ -557,8 +570,8 @@ class FileSystemMonitor(QObject):
                 observer.stop()
                 observer.join(timeout=2.0)
                 self.monitoring_stopped.emit(path)
-            except Exception as e:
-                self.logger.error(f"Error stopping observer for {path}: {e}")
+            except Exception:
+                self.logger.exception(f'Error stopping observer for {path}')
 
         # Clear state
         self.observers.clear()
@@ -637,11 +650,11 @@ class FileSystemMonitor(QObject):
             self.logger.info(f"Stopped monitoring path: {path}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Error removing monitored path {path}: {e}")
+        except Exception:
+            self.logger.exception(f'Error removing monitored path {path}')
             return False
 
-    def get_monitored_paths(self) -> List[str]:
+    def get_monitored_paths(self) -> list[str]:
         """Get list of currently monitored paths.
 
         Returns:
@@ -706,7 +719,7 @@ class FileSystemMonitor(QObject):
             return True
 
         except Exception as e:
-            self.logger.error(f"Failed to start monitoring {path}: {e}")
+            self.logger.exception(f'Failed to start monitoring {path}')
             self.monitoring_error.emit(path, str(e))
             return False
 
@@ -723,7 +736,7 @@ class FileSystemMonitor(QObject):
         with self.stats_lock:
             self.stats.debounced_events += 1
 
-    def _handle_batch_processed(self, events: List[FileChangeEvent]):
+    def _handle_batch_processed(self, events: list[FileChangeEvent]):
         """Handle batch of processed events.
 
         Args:

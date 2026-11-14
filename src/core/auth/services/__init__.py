@@ -1,4 +1,4 @@
-"""Service helpers for RFU authentication flows."""
+"""Service helpers for coreinator authentication flows."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from .mfa_hook_service import MFAHookService
 from .pending_registration_dispatcher import PendingRegistrationDispatcher
 
 __all__ = [
-    "build_auth_service",
-    "build_registration_service",
     "MFAHookService",
     "PendingRegistrationDispatcher",
+    "build_auth_service",
+    "build_registration_service",
 ]

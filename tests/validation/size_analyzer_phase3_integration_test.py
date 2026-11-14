@@ -112,7 +112,7 @@ class Phase3IntegrationValidator:
 
         # Create QApplication if not exists
         if not QApplication.instance():
-            self.app = QApplication(sys.argv)
+            self.app = (QApplication.instance() or QApplication(sys.argv))
         else:
             self.app = QApplication.instance()
 

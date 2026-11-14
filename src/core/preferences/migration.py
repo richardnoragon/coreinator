@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import logging
-from typing import Iterable, Optional, Sequence
+from collections.abc import Iterable, Sequence
+from typing import TYPE_CHECKING, Any
 
-try:  # pragma: no cover - PreferenceManager may not be available at import
+if TYPE_CHECKING:  # pragma: no cover - annotation-only import (avoids cycles)
     from src.core.preferences.manager import PreferenceManager
-except Exception:  # pragma: no cover - fallback for circular import/test harness
-    PreferenceManager = None  # type: ignore
 
 
 class PreferenceMigrationHelper:
@@ -21,8 +20,8 @@ class PreferenceMigrationHelper:
     def __init__(
         self,
         *,
-        preference_manager: Optional[PreferenceManager],
-        config_manager,
+        preference_manager: PreferenceManager | None,
+        config_manager: Any,
         logger: logging.Logger,
     ) -> None:
         self._preference_manager = preference_manager
@@ -40,7 +39,7 @@ class PreferenceMigrationHelper:
                 candidate = manager.get_theme(default=fallback)
             except Exception as exc:  # pragma: no cover - defensive guard
                 self._logger.warning(
-                    "Unable to load theme from PreferenceManager: %s", exc
+                    "Unable to load theme from PreferenceManager: %s", exc, exc_info=True
                 )
             else:
                 if isinstance(candidate, str) and candidate.strip():
@@ -57,7 +56,7 @@ class PreferenceMigrationHelper:
                 return True
             except Exception as exc:  # pragma: no cover - defensive guard
                 self._logger.warning(
-                    "Unable to persist theme via PreferenceManager: %s", exc
+                    "Unable to persist theme via PreferenceManager: %s", exc, exc_info=True
                 )
         self._clear_legacy_keys([self._THEME_KEY])
         return False
@@ -73,7 +72,7 @@ class PreferenceMigrationHelper:
             except Exception as exc:  # pragma: no cover - defensive guard
                 self._logger.warning(
                     "Unable to load directory prefs from PreferenceManager: %s",
-                    exc,
+                    exc, exc_info=True,
                 )
             else:
                 if isinstance(prefs, dict):
@@ -93,7 +92,7 @@ class PreferenceMigrationHelper:
             except Exception as exc:  # pragma: no cover - defensive guard
                 self._logger.warning(
                     "Unable to persist default directory via PreferenceManager: %s",
-                    exc,
+                    exc, exc_info=True,
                 )
         self._clear_legacy_keys([self._DEFAULT_DIR_KEY])
         return False
@@ -106,7 +105,7 @@ class PreferenceMigrationHelper:
             except Exception as exc:  # pragma: no cover - defensive guard
                 self._logger.warning(
                     "Unable to load recent directories via PreferenceManager: %s",
-                    exc,
+                    exc, exc_info=True,
                 )
             else:
                 if isinstance(prefs, dict):
@@ -126,7 +125,7 @@ class PreferenceMigrationHelper:
             except Exception as exc:  # pragma: no cover - defensive guard
                 self._logger.warning(
                     "Unable to persist recent directories via PreferenceManager: %s",
-                    exc,
+                    exc, exc_info=True,
                 )
         self._clear_legacy_keys([self._RECENT_DIRS_KEY])
         return False
@@ -151,6 +150,7 @@ class PreferenceMigrationHelper:
                         section,
                         key,
                         exc,
+                        exc_info=True,
                     )
             if removed:
                 continue

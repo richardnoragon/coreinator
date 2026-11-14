@@ -7,7 +7,7 @@ status via a simple request/response interface (no framework required).
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from src.core.auth.repositories.user_account_repository import (
     UserAccountRepository,
@@ -18,7 +18,7 @@ from src.core.auth.services.lockout_prevention_service import (
 
 
 class LockoutPreventionController:
-    """Provide lockout-prevention query endpoints for the RFU identity system."""
+    """Provide lockout-prevention query endpoints for the coreinator identity system."""
 
     def __init__(self, *, db_path: str | Path | None = None) -> None:
         self.db_path = Path(db_path) if db_path else None
@@ -27,7 +27,7 @@ class LockoutPreventionController:
     # Helpers
     # ------------------------------------------------------------------
 
-    def _build_service(self) -> Optional[LockoutPreventionService]:
+    def _build_service(self) -> LockoutPreventionService | None:
         if self.db_path is None:
             return None
         repo = UserAccountRepository(database_path=self.db_path)
@@ -37,7 +37,7 @@ class LockoutPreventionController:
     # GET /lockout-prevention/health
     # ------------------------------------------------------------------
 
-    def get_health(self) -> Dict[str, Any]:
+    def get_health(self) -> dict[str, Any]:
         """Return lockout-prevention health status."""
         service = self._build_service()
         if service is None:
@@ -70,7 +70,7 @@ class LockoutPreventionController:
     # GET /lockout-prevention/check-unblock?username=...
     # ------------------------------------------------------------------
 
-    def get_check_unblock(self, username: str) -> Dict[str, Any]:
+    def get_check_unblock(self, username: str) -> dict[str, Any]:
         """Return auto-unblock status for *username*."""
         service = self._build_service()
         if service is None:
@@ -79,7 +79,7 @@ class LockoutPreventionController:
                 "message": "Database path not configured.",
             }
         result = service.check_auto_unblock(username=username)
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "status": "ok",
             "username": result.account_username,
             "should_unblock": result.should_unblock,
@@ -95,7 +95,7 @@ class LockoutPreventionController:
     # POST /lockout-prevention/auto-unblock
     # ------------------------------------------------------------------
 
-    def post_auto_unblock(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def post_auto_unblock(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Perform auto-unblock for the requested account."""
         username = payload.get("username") if isinstance(payload, dict) else None
         if not username:

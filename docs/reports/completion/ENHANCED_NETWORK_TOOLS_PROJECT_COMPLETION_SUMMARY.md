@@ -53,7 +53,7 @@ class NetworkConnectivityGUI(QMainWindow):
 class NetworkConnectivityGUI(StandardWindow):
     def __init__(self):
         super().__init__(
-            title="Network Connectivity - Richard's File Utilities",
+            title="Network Connectivity - Core-inator",
             window_type="utility"
         )
         self.init_ui()
@@ -211,7 +211,7 @@ Help
 - **Documentation:** Comprehensive documentation ensures future modifications can be made safely
 
 ### **Integration Success**
-- **Seamless Integration:** All enhanced tools work perfectly within the existing RFU ecosystem
+- **Seamless Integration:** All enhanced tools work perfectly within the existing Core-inator ecosystem
 - **Backward Compatibility:** Existing functionality is preserved while adding new capabilities
 - **Template Compliance:** Successfully used File Finder as template, ensuring design consistency
 

@@ -13,8 +13,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+winreg: Any
 try:
-    import winreg
+    import winreg as _winreg
+
+    winreg = _winreg
 except ImportError:  # pragma: no cover - Windows-only dependency
     winreg = None
 
@@ -224,7 +227,7 @@ class SafetyManager:
 
     def validate_file_safety(self, file_path: Path) -> Dict[str, Any]:
         """Validate if a file is safe to delete."""
-        safety_info = {
+        safety_info: Dict[str, Any] = {
             "safe_to_delete": True,
             "warnings": [],
             "critical": False,
@@ -277,9 +280,12 @@ class SafetyManager:
             file_stat = file_path.stat()
 
             # On Windows, check if it has system or hidden attributes
-            if hasattr(stat, "FILE_ATTRIBUTE_SYSTEM"):
-                if file_stat.st_file_attributes & stat.FILE_ATTRIBUTE_SYSTEM:
-                    return True
+            file_attributes = getattr(file_stat, "st_file_attributes", None)
+            if file_attributes is None:
+                # Non-Windows platforms expose no file attributes (legacy behaviour)
+                return False
+            if file_attributes & stat.FILE_ATTRIBUTE_SYSTEM:
+                return True
 
             # Check against known critical system files
             critical_files = {
@@ -366,7 +372,7 @@ class SafetyManager:
         self, key_path: str, hive: Optional[int] = None
     ) -> Dict[str, Any]:
         """Validate if a registry key is safe to modify."""
-        safety_info = {
+        safety_info: Dict[str, Any] = {
             "safe_to_modify": True,
             "warnings": [],
             "critical": False,

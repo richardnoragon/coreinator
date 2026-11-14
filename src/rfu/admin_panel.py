@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import TYPE_CHECKING, Any
+
+from src.core.clock import local_now
 
 try:
     from PyQt5.QtCore import Qt
-    from PyQt5.QtGui import QIcon
     from PyQt5.QtWidgets import (
         QAction,
         QHBoxLayout,
@@ -28,8 +29,9 @@ try:
     PYQT5_AVAILABLE = True
 except ImportError:  # pragma: no cover
     PYQT5_AVAILABLE = False
-    Qt = object  # type: ignore
-    QWidget = object  # type: ignore
+    if not TYPE_CHECKING:
+        Qt = object
+        QWidget = object
 
 from src.core.auth.endpoints.admin_users_controller import AdminUsersController
 from src.core.auth.policies import InputValidator
@@ -53,7 +55,7 @@ ADMIN_ROLES = {"dev", "admin"}
 
 
 def _extract_session_mapping(
-    session: Mapping[str, Any] | Dict[str, Any],
+    session: Mapping[str, Any] | dict[str, Any],
 ) -> Mapping[str, Any]:
     if isinstance(session, dict):
         return session
@@ -64,7 +66,7 @@ def _extract_role(session: Mapping[str, Any]) -> str | None:
     role = session.get("role")
     if not role and isinstance(session.get("session"), Mapping):
         nested = session["session"]
-        role = nested.get("role")  # type: ignore[index]
+        role = nested.get("role")
     return str(role).lower() if role else None
 
 
@@ -72,13 +74,13 @@ def _extract_username(session: Mapping[str, Any]) -> str | None:
     username = session.get("username")
     if not username and isinstance(session.get("session"), Mapping):
         nested = session["session"]
-        username = nested.get("username")  # type: ignore[index]
+        username = nested.get("username")
     return str(username) if username else None
 
 
 def guard_admin_panel_access(
     *,
-    session: Mapping[str, Any] | Dict[str, Any],
+    session: Mapping[str, Any] | dict[str, Any],
 ) -> None:
     """Raise when the provided session does not represent an admin user."""
 
@@ -97,7 +99,7 @@ def guard_admin_panel_access(
 
 def guard_dev_only_access(
     *,
-    session: Mapping[str, Any] | Dict[str, Any],
+    session: Mapping[str, Any] | dict[str, Any],
     feature: str = "lockout prevention",
 ) -> None:
     """Raise when session is not dev role (for security features)."""
@@ -120,7 +122,7 @@ def guard_dev_only_access(
 class ResetSecretEnvelope:
     """Container describing the outcome of a reset request."""
 
-    temporary_password: Optional[str]
+    temporary_password: str | None
     delivery: str
     justification: str
     revealed: bool
@@ -141,10 +143,10 @@ class AdminPanelActions:
         conn.execute("PRAGMA foreign_keys=ON;")
         return conn
 
-    def list_pending_users(self, limit: int = 25) -> list[Dict[str, Any]]:
+    def list_pending_users(self, limit: int = 25) -> list[dict[str, Any]]:
         return self.controller.workflow.list_pending_users(limit=limit)
 
-    def recent_audit_entries(self, limit: int = 50) -> list[Dict[str, Any]]:
+    def recent_audit_entries(self, limit: int = 50) -> list[dict[str, Any]]:
         return self.controller.workflow.export_audit_entries(limit=limit)
 
     def approve_pending_user(
@@ -153,7 +155,7 @@ class AdminPanelActions:
         username: str,
         role: str = "standard",
         template: str = "default",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         sanitized = self.validator.validate_username(username)
         payload = {
             "username": sanitized,
@@ -203,7 +205,7 @@ class AdminPanelActions:
         *,
         username: str,
         justification: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         sanitized = self.validator.validate_username(username)
         justification_value = (justification or "").strip()
         if not justification_value:
@@ -220,7 +222,7 @@ class AdminPanelActions:
         LOGGER.info("Admin panel unblocked %s", sanitized)
         return payload
 
-    def share_preferences_state(self, username: str) -> Dict[str, Any]:
+    def share_preferences_state(self, username: str) -> dict[str, Any]:
         sanitized = self.validator.validate_username(username)
         with self._connect() as conn:
             row = conn.execute(
@@ -253,7 +255,7 @@ class AdminPanelActions:
         *,
         limit: int = 50,
         hours: int = 168,  # 7 days default
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Get break-glass usage history (dev role only).
 
         Args:
@@ -281,7 +283,7 @@ class AdminPanelActions:
                 for log in logs
             ]
 
-    def get_always_available_status(self) -> List[Dict[str, Any]]:
+    def get_always_available_status(self) -> list[dict[str, Any]]:
         """Get always-available account status (dev role only).
 
         Returns:
@@ -314,7 +316,7 @@ class AdminPanelActions:
                         else None
                     ),
                     "cooldown_count": config.cooldown_count,
-                    "in_cooldown": config.is_in_cooldown(datetime.now()),
+                    "in_cooldown": config.is_in_cooldown(local_now()),
                 }
 
                 if account_row:
@@ -330,7 +332,7 @@ class AdminPanelActions:
 
             return result
 
-    def get_protected_accounts_summary(self) -> Dict[str, Any]:
+    def get_protected_accounts_summary(self) -> dict[str, Any]:
         """Get summary of all protected accounts (dev role only).
 
         Returns:
@@ -389,7 +391,7 @@ class AdminPanelContext:
 
 def open_admin_panel(
     *,
-    session: Mapping[str, Any] | Dict[str, Any],
+    session: Mapping[str, Any] | dict[str, Any],
     database_path: str | Path,
     deeplink_target: str | None = None,
 ) -> AdminPanelContext:
@@ -442,7 +444,7 @@ class AdminPanelUserModel:
         return self.is_always_available or self.is_break_glass
 
     @property
-    def protection_type(self) -> Optional[str]:
+    def protection_type(self) -> str | None:
         """Return protection type label or None."""
         if self.is_always_available:
             return "Always Available"
@@ -477,7 +479,7 @@ class AdminPanelUserRow:
         return self.model.protection_icon
 
     @property
-    def protection_type(self) -> Optional[str]:
+    def protection_type(self) -> str | None:
         """Return protection type label."""
         return self.model.protection_type
 
@@ -500,13 +502,13 @@ if PYQT5_AVAILABLE:
             *,
             database_path: str | Path,
             session_role: str = "admin",
-            parent: Optional[QWidget] = None,
+            parent: QWidget | None = None,
         ) -> None:
             super().__init__(parent)
             self.database_path = Path(database_path)
             self.session_role = session_role.lower()
-            self._users: Dict[str, AdminPanelUserRow] = {}
-            self._selected_user: Optional[str] = None
+            self._users: dict[str, AdminPanelUserRow] = {}
+            self._selected_user: str | None = None
 
             self._setup_ui()
 
@@ -528,13 +530,11 @@ if PYQT5_AVAILABLE:
             self.user_table.setHorizontalHeaderLabels(
                 ["", "Username", "Role", "Status", "Protection"]
             )
-            self.user_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-            self.user_table.setSelectionBehavior(
-                QTableWidget.SelectRows  # type: ignore
-            )
-            self.user_table.setSelectionMode(
-                QTableWidget.SingleSelection  # type: ignore
-            )
+            user_header = self.user_table.horizontalHeader()
+            if user_header is not None:
+                user_header.setSectionResizeMode(QHeaderView.Stretch)
+            self.user_table.setSelectionBehavior(QTableWidget.SelectRows)
+            self.user_table.setSelectionMode(QTableWidget.SingleSelection)
             self.user_table.itemSelectionChanged.connect(self._on_selection_changed)
             layout.addWidget(self.user_table)
 
@@ -611,7 +611,7 @@ if PYQT5_AVAILABLE:
 
                     # Icon column
                     icon_item = QTableWidgetItem(user_row.protection_icon)
-                    icon_item.setTextAlignment(Qt.AlignCenter)
+                    icon_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                     self.user_table.setItem(i, 0, icon_item)
 
                     # Username
@@ -633,7 +633,7 @@ if PYQT5_AVAILABLE:
             finally:
                 conn.close()
 
-        def get_user_row(self, username: str) -> Optional[AdminPanelUserRow]:
+        def get_user_row(self, username: str) -> AdminPanelUserRow | None:
             """Get user row data by username."""
             return self._users.get(username)
 
@@ -752,9 +752,9 @@ if PYQT5_AVAILABLE:
 
             return menu
 
-else:  # pragma: no cover
+elif not TYPE_CHECKING:  # pragma: no cover
 
-    class AdminPanelWidget:  # type: ignore[override]
+    class AdminPanelWidget:
         """Fallback when PyQt5 is not available."""
 
         def __init__(self, *_, **__) -> None:
@@ -762,6 +762,10 @@ else:  # pragma: no cover
 
 
 __all__ = [
+    "ADMIN_ROLES",
+    "DEV_ROLES",
+    "EMERGENCY_ICON",
+    "LOCK_ICON",
     "AdminPanelActions",
     "AdminPanelContext",
     "AdminPanelUserModel",
@@ -771,8 +775,4 @@ __all__ = [
     "guard_admin_panel_access",
     "guard_dev_only_access",
     "open_admin_panel",
-    "ADMIN_ROLES",
-    "DEV_ROLES",
-    "LOCK_ICON",
-    "EMERGENCY_ICON",
 ]

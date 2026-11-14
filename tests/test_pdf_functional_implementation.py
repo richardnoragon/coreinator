@@ -328,7 +328,7 @@ class PDFFunctionalTestSuite:
         try:
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
             
             # Test merge dialog creation
             merge_dialog = PDFMergeDialog()
@@ -364,7 +364,7 @@ class PDFFunctionalTestSuite:
         try:
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
             
             # Create enhanced PDF tools widget
             widget = EnhancedPDFToolsWidget()
@@ -549,7 +549,7 @@ class PDFTestWidget(QWidget):
 
 def main():
     """Main entry point"""
-    app = QApplication(sys.argv)
+    app = (QApplication.instance() or QApplication(sys.argv))
     
     # Set application properties
     app.setApplicationName("PDF Functional Implementation Test")

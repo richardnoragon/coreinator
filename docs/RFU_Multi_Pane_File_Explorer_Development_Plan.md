@@ -1,8 +1,8 @@
-# RFU Multi-Pane File Explorer Development Plan
+# Core-inator Multi-Pane File Explorer Development Plan
 
 ## Executive Summary
 
-This document outlines the comprehensive development plan for replacing Richard's File Utilities (RFU) dialog-based hub with an enhanced Total Commander-style multi-pane file explorer. The new system will serve as a cross-platform file management powerhouse with 1-4 configurable panes, integrated tool access, and advanced customization capabilities.
+This document outlines the comprehensive development plan for replacing Core-inator dialog-based hub with an enhanced Total Commander-style multi-pane file explorer. The new system will serve as a cross-platform file management powerhouse with 1-4 configurable panes, integrated tool access, and advanced customization capabilities.
 
 ## 1. Technical Requirements Specification
 
@@ -18,7 +18,7 @@ This document outlines the comprehensive development plan for replacing Richard'
 
 - **GUI Framework:** PyQt5 (current) with migration path to PyQt6
 - **Database:** SQLite 3.35+ with WAL mode
-- **Python Version:** 3.8+ (compatible with existing RFU infrastructure)
+- **Python Version:** 3.8+ (compatible with existing Core-inator infrastructure)
 - **File System Libraries:** `pathlib`, `os`, `shutil` with cross-platform abstractions
 
 ### 1.2 Performance Targets
@@ -31,7 +31,7 @@ This document outlines the comprehensive development plan for replacing Richard'
 
 ### 1.3 Integration Requirements
 
-**Existing RFU Tool Integration:**
+**Existing Core-inator Tool Integration:**
 
 ```python
 # All existing tools must remain accessible through:
@@ -529,7 +529,7 @@ class FileOperationWorker(QRunnable):
 ```python
 # src/rfu/file_explorer/tool_integration.py
 class ToolIntegration:
-    """Manages integration with existing RFU tools."""
+    """Manages integration with existing Core-inator tools."""
     
     def __init__(self, explorer_window):
         self.explorer = explorer_window
@@ -554,7 +554,7 @@ class ToolIntegration:
             self.explorer.addAction(action)
             
     def launch_tool(self, tool_name: str, selected_files: List[str] = None):
-        """Launch RFU tool with optional file context."""
+        """Launch Core-inator tool with optional file context."""
         # Get selected files from active pane if not provided
         if selected_files is None:
             active_pane = self.explorer.pane_manager.get_active_pane()
@@ -702,7 +702,7 @@ src/rfu/file_explorer/
 
 **Deliverables:**
 
-- Integration with all existing RFU tools
+- Integration with all existing Core-inator tools
 - Tool launcher with file context
 
 - Keyboard shortcuts
@@ -853,7 +853,7 @@ RFU_Multi_Pane_Explorer/
 
 ### 10.2 Migration Strategy
 
-1. **Backup Phase:** Automatic backup of existing RFU data
+1. **Backup Phase:** Automatic backup of existing Core-inator data
 2. **Configuration Migration:** Transfer user preferences
 3. **Database Setup:** Initialize new schema with migrated data
 4. **Tool Registration:** Register all existing tools in new system
@@ -911,7 +911,7 @@ class FileExplorerPlugin:
 
 ## Conclusion
 
-This comprehensive development plan provides a roadmap for creating a sophisticated multi-pane file explorer that will serve as an enhanced Total Commander alternative while maintaining full integration with the existing RFU tool ecosystem. The phased approach ensures manageable development cycles with clear deliverables and testing milestones.
+This comprehensive development plan provides a roadmap for creating a sophisticated multi-pane file explorer that will serve as an enhanced Total Commander alternative while maintaining full integration with the existing Core-inator tool ecosystem. The phased approach ensures manageable development cycles with clear deliverables and testing milestones.
 
 The emphasis on cross-platform compatibility, user customization, and extensibility positions this file explorer as a long-term solution that can evolve with user needs and technological advances.
 

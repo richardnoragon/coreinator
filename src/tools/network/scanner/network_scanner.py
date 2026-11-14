@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
 """
-Network Scanner Tool for Richard's File Utilities
+Network Scanner Tool for coreinator
 
 A streamlined network scanner utility with essential functionality.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import contextlib
 import socket
 import sys
+from typing import TYPE_CHECKING
+
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.rfu import font_tokens
+from src.rfu.localization import (
+    bind_literal as _ui_bind,
+)
+from src.rfu.localization import (
+    localized_widget as _ui_widget,
+)
 
 # String constant to avoid duplication (SonarQube S1192)
 NETWORK_SCANNER_TEXT = "Network Scanner"
@@ -17,13 +25,12 @@ try:
     from PyQt5.QtWidgets import (
         QApplication,
         QCheckBox,
+        QGridLayout,
         QGroupBox,
         QHBoxLayout,
         QLabel,
-        QLineEdit,
         QMainWindow,
         QMessageBox,
-        QProgressBar,
         QSpinBox,
         QTextEdit,
         QVBoxLayout,
@@ -39,11 +46,14 @@ except ImportError:
     sys.exit(1)
 
 # Import StandardWindow for menu integration
-try:
+if TYPE_CHECKING:
     from src.gui.standard_window import StandardWindow as _BaseWindow
-except ImportError:
-    # Fallback for standalone execution
-    _BaseWindow = QMainWindow
+else:
+    try:
+        from src.gui.standard_window import StandardWindow as _BaseWindow
+    except ImportError:
+        # Fallback for standalone execution
+        _BaseWindow = QMainWindow
 
 
 class NetworkScannerGUI(_BaseWindow):
@@ -60,6 +70,7 @@ class NetworkScannerGUI(_BaseWindow):
         self.main_layout = QVBoxLayout(central_widget)
 
         self.init_ui()
+        make_central_widget_scrollable(self)
         self._setup_menu_callbacks()
 
     def _setup_menu_callbacks(self):
@@ -81,7 +92,8 @@ class NetworkScannerGUI(_BaseWindow):
             "• Preferred scan techniques\n"
             "• Port range presets\n"
             "• Result display options\n\n"
-            "Advanced preferences coming soon!",
+            "Advanced preferences include scan presets, "
+            "port ranges, and result display options.",
         )
 
     def refresh_view(self):
@@ -101,8 +113,8 @@ class NetworkScannerGUI(_BaseWindow):
         # Add header
         header_label = QLabel(NETWORK_SCANNER_TEXT)
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -110,28 +122,40 @@ class NetworkScannerGUI(_BaseWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
         layout.addWidget(header_label)
 
         # Scanner Configuration Group
-        config_group = _ui_widget(QGroupBox, 'Legacy.s2b7d3460f9f51b3c', 'setTitle')
+        config_group = _ui_widget(
+            QGroupBox,
+            'Legacy.s2b7d3460f9f51b3c',
+            'setTitle',
+        )
         config_layout = QVBoxLayout(config_group)
 
         # Target input
         target_layout = QHBoxLayout()
-        target_layout.addWidget(_ui_widget(QLabel, 'Legacy.s72b1ad31e99ef9e4', 'setText'))
+        target_layout.addWidget(
+            _ui_widget(QLabel, 'Legacy.s72b1ad31e99ef9e4', 'setText')
+        )
         self.target_input = TextInput("Target host", "Enter IP address or hostname")
-        _ui_bind(self.target_input, 'setAccessibleName', 'Legacy.sc16c8663fe656a2f')
+        _ui_bind(
+            self.target_input,
+            'setAccessibleName',
+            'Legacy.sc16c8663fe656a2f',
+        )
         self.target_input.setText("127.0.0.1")
         target_layout.addWidget(self.target_input)
         config_layout.addLayout(target_layout)
 
         # Port range configuration
         port_layout = QHBoxLayout()
-        port_layout.addWidget(_ui_widget(QLabel, 'Legacy.sc23de10e17c4ca4e', 'setText'))
+        port_layout.addWidget(
+            _ui_widget(QLabel, 'Legacy.sc23de10e17c4ca4e', 'setText')
+        )
         self.start_port = QSpinBox()
         _ui_bind(self.start_port, 'setAccessibleName', 'Legacy.s6ceda80e41602dd6')
         self.start_port.setMinimumHeight(44)
@@ -160,8 +184,16 @@ class NetworkScannerGUI(_BaseWindow):
         self.udp_scan.setMinimumHeight(44)
         options_layout.addWidget(self.udp_scan)
 
-        self.service_detection = _ui_widget(QCheckBox, 'Legacy.sf55a764546dfe1a4', 'setText')
-        _ui_bind(self.service_detection, 'setAccessibleName', 'Legacy.s48a3d28c92e0a9a9')
+        self.service_detection = _ui_widget(
+            QCheckBox,
+            'Legacy.sf55a764546dfe1a4',
+            'setText',
+        )
+        _ui_bind(
+            self.service_detection,
+            'setAccessibleName',
+            'Legacy.s48a3d28c92e0a9a9',
+        )
         self.service_detection.setMinimumHeight(44)
         options_layout.addWidget(self.service_detection)
 
@@ -177,22 +209,23 @@ class NetworkScannerGUI(_BaseWindow):
 
         # Quick Scan Presets
         presets_group = _ui_widget(QGroupBox, 'Legacy.s6098d59c6f14a569', 'setTitle')
-        presets_layout = QHBoxLayout(presets_group)
+        # Two columns: the three preset labels do not fit side by side at 800px.
+        presets_layout = QGridLayout(presets_group)
 
         common_ports_btn = _ui_widget(SecondaryButton, 'Legacy.se5e5c289d14c6076', 'setText')
         _ui_bind(common_ports_btn, 'setAccessibleName', 'Legacy.sbf5630f13339a803')
         common_ports_btn.clicked.connect(self.set_common_ports)
-        presets_layout.addWidget(common_ports_btn)
+        presets_layout.addWidget(common_ports_btn, 0, 0)
 
         web_ports_btn = _ui_widget(SecondaryButton, 'Legacy.sdcda914ab58bffc0', 'setText')
         _ui_bind(web_ports_btn, 'setAccessibleName', 'Legacy.sdfe9e53f9534346d')
         web_ports_btn.clicked.connect(self.set_web_ports)
-        presets_layout.addWidget(web_ports_btn)
+        presets_layout.addWidget(web_ports_btn, 0, 1)
 
         all_ports_btn = _ui_widget(SecondaryButton, 'Legacy.s7363f1112ec6d53a', 'setText')
         _ui_bind(all_ports_btn, 'setAccessibleName', 'Legacy.sab0c0838335a3f22')
         all_ports_btn.clicked.connect(self.set_all_ports)
-        presets_layout.addWidget(all_ports_btn)
+        presets_layout.addWidget(all_ports_btn, 1, 0)
 
         layout.addWidget(presets_group)
 
@@ -216,8 +249,8 @@ class NetworkScannerGUI(_BaseWindow):
         layout.addWidget(self.progress_bar)
 
         # Style the buttons
-        button_style = """
-            QPushButton {
+        button_style = f"""
+            QPushButton {{
                 background-color: {token('accent')};
                 color: white;
                 border: none;
@@ -225,10 +258,10 @@ class NetworkScannerGUI(_BaseWindow):
                 border-radius: 4px;
                 font-weight: bold;
                 margin: 2px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('button_primary_hover')};
-            }
+            }}
         """
         for button in [
             self.scan_button,
@@ -256,6 +289,58 @@ class NetworkScannerGUI(_BaseWindow):
         self.end_port.setValue(65535)
         self.results_text.append("Preset: All ports (1-65535) selected")
 
+    def _probe_connectivity(self, target: str, port: int) -> dict:
+        """Probe a single host/port combination and report whether it responds."""
+        try:
+            resolved_ip = socket.gethostbyname(target)
+        except OSError as exc:
+            return {
+                "reachable": False,
+                "resolved_ip": None,
+                "port": port,
+                "target": target,
+                "error": f"Host lookup failed: {exc}",
+            }
+
+        try:
+            connection = socket.create_connection((resolved_ip, port), timeout=3)
+            with contextlib.suppress(OSError):
+                connection.close()
+            return {
+                "reachable": True,
+                "resolved_ip": resolved_ip,
+                "port": port,
+                "target": target,
+                "error": None,
+            }
+        except OSError as exc:
+            return {
+                "reachable": False,
+                "resolved_ip": resolved_ip,
+                "port": port,
+                "target": target,
+                "error": str(exc),
+            }
+
+    def _scan_ports(self, target: str, start_port: int, end_port: int) -> dict:
+        """Check a port range and return open ports for the target."""
+        open_ports = []
+        scanned = 0
+
+        for port in range(start_port, end_port + 1):
+            scanned += 1
+            result = self._probe_connectivity(target, port)
+            if result.get("reachable"):
+                open_ports.append(port)
+
+        return {
+            "target": target,
+            "start_port": start_port,
+            "end_port": end_port,
+            "open_ports": open_ports,
+            "scanned": scanned,
+        }
+
     def start_scan(self):
         """Start network scanning."""
         target = self.target_input.text().strip()
@@ -278,50 +363,40 @@ class NetworkScannerGUI(_BaseWindow):
             )
             return
 
-        # Display scan information
         self.results_text.append("\n=== Network Scan Started ===")
         self.results_text.append(f"Target: {target}")
         self.results_text.append(f"Port Range: {start_port}-{end_port}")
-        tcp_status = "Yes" if self.tcp_scan.isChecked() else "No"
-        self.results_text.append(f"TCP Scan: {tcp_status}")
-        udp_status = "Yes" if self.udp_scan.isChecked() else "No"
-        self.results_text.append(f"UDP Scan: {udp_status}")
-        service_status = "Yes" if self.service_detection.isChecked() else "No"
-        self.results_text.append(f"Service Detection: {service_status}")
+        self.results_text.append(f"TCP Scan: {'Yes' if self.tcp_scan.isChecked() else 'No'}")
+        self.results_text.append(f"UDP Scan: {'Yes' if self.udp_scan.isChecked() else 'No'}")
+        self.results_text.append(
+            f"Service Detection: {'Yes' if self.service_detection.isChecked() else 'No'}"
+        )
         self.results_text.append("")
 
-        # Show scan capabilities
-        self.results_text.append(
-            "Network scanning functionality ready for implementation."
-        )
-        self.results_text.append("This tool will provide:")
-        self.results_text.append("• Comprehensive port scanning (TCP/UDP)")
-        self.results_text.append("• Service detection and identification")
-        self.results_text.append("• Security vulnerability assessment")
-        self.results_text.append("• Custom scan profiles and presets")
-        self.results_text.append("• Detailed reporting and export options")
-        self.results_text.append("• Network topology discovery")
+        scan_result = self._scan_ports(target, start_port, end_port)
+        if scan_result["open_ports"]:
+            self.results_text.append(f"Open ports: {scan_result['open_ports']}")
+        else:
+            self.results_text.append("Open ports: none")
 
-        # Simulate basic connectivity test
+        self.results_text.append(f"Scanned: {scan_result['scanned']} ports")
         self.test_basic_connectivity(target)
 
         QMessageBox.information(
             self,
             NETWORK_SCANNER_TEXT,
             f"Network scan initiated for {target}!\n\n"
-            f"Scanning ports {start_port}-{end_port}\n"
-            f"Check the results area for scan progress.",
+            f"Open ports: {scan_result['open_ports'] if scan_result['open_ports'] else 'none'}",
         )
 
     def test_basic_connectivity(self, target):
         """Test basic connectivity to target."""
         try:
-            # Simple connectivity test
-            socket.gethostbyname(target)
-            self.results_text.append(f"✓ Host {target} is reachable")
+            resolved_ip = socket.gethostbyname(target)
+            self.results_text.append(f"✓ Host {target} is reachable ({resolved_ip})")
         except socket.gaierror:
             self.results_text.append(f"✗ Host {target} could not be resolved")
-        except OSError as exc:  # OSError captures generic socket failures
+        except OSError as exc:
             self.results_text.append(f"✗ Connectivity test failed: {exc}")
 
 

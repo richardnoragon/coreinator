@@ -5,14 +5,29 @@ This module provides comprehensive logging, audit trails, and security
 monitoring for all encryption/decryption operations with hub integration.
 """
 
-import os
-import json
-import time
-import logging
 import hashlib
+import json
+import logging
+import os
+import sys
+import time
 from datetime import datetime, timezone
-from typing import Dict, Any, List
 from enum import Enum
+from typing import Any
+
+from src.core.clock import local_timestamp
+
+_module_logger = logging.getLogger(__name__)
+
+# Standard-library level used when forwarding each LogLevel to ``logging``.
+_STDLIB_LEVELS = {
+    "DEBUG": logging.DEBUG,
+    "INFO": logging.INFO,
+    "WARNING": logging.WARNING,
+    "ERROR": logging.ERROR,
+    "CRITICAL": logging.CRITICAL,
+    "AUDIT": logging.INFO,
+}
 
 
 class LogLevel(Enum):
@@ -50,7 +65,7 @@ class EncryptionLogger:
     and integration with hub logging system.
     """
 
-    def __init__(self, log_directory: str = None, hub_instance=None):
+    def __init__(self, log_directory: str | None = None, hub_instance=None):
         """
         Initialize encryption logger.
 
@@ -67,7 +82,7 @@ class EncryptionLogger:
         self._setup_audit_logging()
 
         # Performance tracking
-        self._operation_timings = {}
+        self._operation_timings: dict[str, dict[str, float | None]] = {}
         self._session_stats = {
             "start_time": time.time(),
             "operations_count": 0,
@@ -99,7 +114,7 @@ class EncryptionLogger:
         # File handler for general logs
         log_file = os.path.join(
             self.log_directory,
-            f"encryption_{datetime.now().strftime('%Y%m%d')}.log",
+            f"encryption_{local_timestamp('%Y%m%d')}.log",
         )
 
         file_handler = logging.FileHandler(log_file, encoding="utf-8")
@@ -124,7 +139,7 @@ class EncryptionLogger:
         """Setup audit trail logging."""
         self.audit_file = os.path.join(
             self.log_directory,
-            f"encryption_audit_{datetime.now().strftime('%Y%m%d')}.json",
+            f"encryption_audit_{local_timestamp('%Y%m%d')}.json",
         )
 
         # Initialize audit file if it doesn't exist
@@ -133,7 +148,7 @@ class EncryptionLogger:
                 json.dump([], f)
 
     def log(
-        self, level: LogLevel, message: str, context: Dict[str, Any] = None
+        self, level: LogLevel, message: str, context: dict[str, Any] | None = None
     ):
         """
         Log a message with optional context.
@@ -153,20 +168,22 @@ class EncryptionLogger:
                 "context": context or {},
             }
 
-            # Log to standard logger
-            getattr(self.logger, level.value.lower())(
-                f"[{self.session_id}] {message}"
+            # Log to standard logger (AUDIT has no stdlib method; it maps to INFO)
+            self.logger.log(
+                _STDLIB_LEVELS.get(level.value, logging.INFO),
+                f"[{self.session_id}] {message}",
             )
 
             # Send to hub if available
             if self.hub_instance and hasattr(self.hub_instance, "log_event"):
                 self.hub_instance.log_event("encryption", log_entry)
 
-        except Exception as e:
+        except Exception as e:  # logging must never raise into callers
             # Fallback logging
+            _module_logger.debug("Encryption log call failed", exc_info=True)
             print(f"Logging error: {e}")
 
-    def audit(self, event: SecurityEvent, details: Dict[str, Any] = None):
+    def audit(self, event: SecurityEvent, details: dict[str, Any] | None = None):
         """
         Log security/audit event.
 
@@ -195,10 +212,11 @@ class EncryptionLogger:
             # Update session statistics
             self._update_session_stats(event)
 
-        except Exception as e:
+        except Exception as e:  # audit must never raise into callers
+            _module_logger.debug("Audit logging failed", exc_info=True)
             self.log(LogLevel.ERROR, f"Audit logging failed: {e}")
 
-    def _write_audit_entry(self, entry: Dict[str, Any]):
+    def _write_audit_entry(self, entry: dict[str, Any]):
         """Write audit entry to file."""
         try:
             # Read existing entries
@@ -212,10 +230,10 @@ class EncryptionLogger:
             with open(self.audit_file, "w", encoding="utf-8") as f:
                 json.dump(entries, f, indent=2, ensure_ascii=False)
 
-        except Exception as e:
+        except (OSError, ValueError, AttributeError) as e:  # I/O, bad JSON, non-list root
             self.log(LogLevel.ERROR, f"Failed to write audit entry: {e}")
 
-    def _get_user_context(self) -> Dict[str, Any]:
+    def _get_user_context(self) -> dict[str, Any]:
         """Get user context information."""
         return {
             "user": os.getenv("USERNAME", "unknown"),
@@ -223,14 +241,14 @@ class EncryptionLogger:
             "process_id": os.getpid(),
         }
 
-    def _get_system_context(self) -> Dict[str, Any]:
+    def _get_system_context(self) -> dict[str, Any]:
         """Get system context information."""
         return {
             "platform": os.name,
             "python_version": (
-                f"{os.sys.version_info.major}."
-                f"{os.sys.version_info.minor}."
-                f"{os.sys.version_info.micro}"
+                f"{sys.version_info.major}."
+                f"{sys.version_info.minor}."
+                f"{sys.version_info.micro}"
             ),
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         }
@@ -270,13 +288,16 @@ class EncryptionLogger:
         """
         if operation_id in self._operation_timings:
             timing = self._operation_timings[operation_id]
-            timing["end_time"] = time.time()
-            timing["duration"] = timing["end_time"] - timing["start_time"]
-            return timing["duration"]
+            end_time = time.time()
+            start_time = timing["start_time"] or end_time
+            duration = end_time - start_time
+            timing["end_time"] = end_time
+            timing["duration"] = duration
+            return duration
         return 0.0
 
     def log_operation_start(
-        self, operation_type: str, parameters: Dict[str, Any]
+        self, operation_type: str, parameters: dict[str, Any]
     ):
         """Log operation start."""
         operation_id = f"{operation_type}_{int(time.time())}"
@@ -301,7 +322,7 @@ class EncryptionLogger:
         return operation_id
 
     def log_operation_complete(
-        self, operation_id: str, results: Dict[str, Any]
+        self, operation_id: str, results: dict[str, Any]
     ):
         """Log operation completion."""
         duration = self.end_operation_timing(operation_id)
@@ -346,7 +367,7 @@ class EncryptionLogger:
         operation: str,
         file_path: str,
         success: bool,
-        file_size: int = None,
+        file_size: int | None = None,
     ):
         """Log file operation."""
         event = (
@@ -379,7 +400,7 @@ class EncryptionLogger:
             )
 
     def log_key_operation(
-        self, operation: str, key_path: str = None, success: bool = True
+        self, operation: str, key_path: str | None = None, success: bool = True
     ):
         """Log key-related operation."""
         event_map = {
@@ -404,7 +425,7 @@ class EncryptionLogger:
             self.log(LogLevel.ERROR, f"Key {operation} failed")
 
     def log_security_violation(
-        self, violation_type: str, details: Dict[str, Any]
+        self, violation_type: str, details: dict[str, Any]
     ):
         """Log security violation."""
         self.audit(
@@ -417,10 +438,10 @@ class EncryptionLogger:
         )
 
     def _sanitize_parameters(
-        self, parameters: Dict[str, Any]
-    ) -> Dict[str, Any]:  # noqa: E501
+        self, parameters: dict[str, Any]
+    ) -> dict[str, Any]:
         """Sanitize parameters for logging (remove sensitive data)."""
-        sanitized = {}
+        sanitized: dict[str, Any] = {}
         sensitive_keys = ["key", "password", "secret", "token"]
 
         for key, value in parameters.items():
@@ -433,11 +454,11 @@ class EncryptionLogger:
 
         return sanitized
 
-    def _sanitize_results(self, results: Dict[str, Any]) -> Dict[str, Any]:
+    def _sanitize_results(self, results: dict[str, Any]) -> dict[str, Any]:
         """Sanitize results for logging."""
         return self._sanitize_parameters(results)
 
-    def get_session_stats(self) -> Dict[str, Any]:
+    def get_session_stats(self) -> dict[str, Any]:
         """Get current session statistics."""
         current_time = time.time()
         session_duration = current_time - self._session_stats["start_time"]
@@ -456,8 +477,8 @@ class EncryptionLogger:
         }
 
     def export_audit_log(
-        self, start_date: str = None, end_date: str = None
-    ) -> List[Dict[str, Any]]:
+        self, start_date: str | None = None, end_date: str | None = None
+    ) -> list[dict[str, Any]]:
         """
         Export audit log entries for a date range.
 
@@ -486,9 +507,9 @@ class EncryptionLogger:
 
                 return filtered_entries
 
-            return entries
+            return entries if isinstance(entries, list) else []
 
-        except Exception as e:
+        except (OSError, ValueError, KeyError, TypeError) as e:
             self.log(LogLevel.ERROR, f"Failed to export audit log: {e}")
             return []
 
@@ -511,7 +532,7 @@ class EncryptionLogger:
                         LogLevel.INFO, f"Cleaned up old log file: {filename}"
                     )
 
-        except Exception as e:
+        except OSError as e:
             self.log(LogLevel.ERROR, f"Failed to cleanup old logs: {e}")
 
     def close(self):

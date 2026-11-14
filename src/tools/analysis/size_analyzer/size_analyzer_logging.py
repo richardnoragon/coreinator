@@ -9,15 +9,9 @@ import logging
 import logging.handlers
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
-try:
-    from src.log_manager import get_log_manager
-except ImportError:
-    try:
-        from log_manager import get_log_manager
-    except ImportError:
-        get_log_manager = None
+from src.log_manager import get_log_manager
 
 from .size_analyzer_config import SizeAnalyzerConfig
 
@@ -28,11 +22,11 @@ class SizeAnalyzerLogger:
     integration with the main logging system.
     """
 
-    def __init__(self, config: Optional[SizeAnalyzerConfig] = None):
+    def __init__(self, config: SizeAnalyzerConfig | None = None):
         """Initialize the Size Analyzer logging manager."""
         self.config = config or SizeAnalyzerConfig()
-        self.loggers: Dict[str, logging.Logger] = {}
-        self.log_manager = get_log_manager() if get_log_manager else None
+        self.loggers: dict[str, logging.Logger] = {}
+        self.log_manager = get_log_manager()
         if self.log_manager:
             self.main_logger = self.log_manager.get_logger("SizeAnalyzer")
         else:
@@ -62,9 +56,9 @@ class SizeAnalyzerLogger:
             # Configure category loggers
             self._configure_category_loggers(log_dir, logging_config)
 
-        except Exception as e:
+        except Exception:
             # Fall back to main logger
-            self.main_logger.error(f"Error setting up Size Analyzer logging: {e}")
+            self.main_logger.exception("Error setting up Size Analyzer logging")
 
     def _ensure_log_directory(self) -> str:
         """Ensure the log directory exists and return its path."""
@@ -80,7 +74,7 @@ class SizeAnalyzerLogger:
 
         return log_dir
 
-    def _configure_main_logger(self, log_file: str, config: Dict[str, Any]):
+    def _configure_main_logger(self, log_file: str, config: dict[str, Any]):
         """Configure the main Size Analyzer logger."""
         try:
             # Get log level
@@ -113,10 +107,10 @@ class SizeAnalyzerLogger:
             # Add handler to logger
             self.main_logger.addHandler(file_handler)
 
-        except Exception as e:
+        except (AttributeError, OSError, TypeError, ValueError) as e:
             print(f"Error configuring main logger: {e}")
 
-    def _configure_category_loggers(self, log_dir: str, config: Dict[str, Any]):
+    def _configure_category_loggers(self, log_dir: str, config: dict[str, Any]):
         """Configure category-specific loggers."""
         try:
             log_categories = config.get("log_categories", {})
@@ -158,8 +152,8 @@ class SizeAnalyzerLogger:
                 # Store logger reference
                 self.loggers[category] = logger
 
-        except Exception as e:
-            self.main_logger.error(f"Error configuring category loggers: {e}")
+        except Exception:
+            self.main_logger.exception("Error configuring category loggers")
 
     def get_logger(self, category: str = "main") -> logging.Logger:
         """Get a logger for a specific category."""
@@ -188,7 +182,7 @@ class SizeAnalyzerLogger:
         logger = self.get_logger("performance")
         getattr(logger, level.lower(), logger.debug)(message, **kwargs)
 
-    def log_error(self, message: str, exception: Exception = None, **kwargs):
+    def log_error(self, message: str, exception: Exception | None = None, **kwargs):
         """Log error events."""
         logger = self.get_logger("errors")
         if exception:
@@ -196,7 +190,7 @@ class SizeAnalyzerLogger:
         else:
             logger.error(message, **kwargs)
 
-    def log_analysis_start(self, directory: str, settings: Dict[str, Any]):
+    def log_analysis_start(self, directory: str, settings: dict[str, Any]):
         """Log analysis start event."""
         self.log_core_logic("info", f"Starting analysis of directory: {directory}")
         self.log_performance("debug", f"Analysis settings: {settings}")
@@ -205,7 +199,7 @@ class SizeAnalyzerLogger:
         """Log analysis progress."""
         self.log_core_logic("debug", f"Analysis progress: {percentage}% - {message}")
 
-    def log_analysis_complete(self, directory: str, results: Dict[str, Any]):
+    def log_analysis_complete(self, directory: str, results: dict[str, Any]):
         """Log analysis completion."""
         file_count = results.get("file_count", 0)
         total_size = results.get("total_size", 0)
@@ -235,7 +229,7 @@ class SizeAnalyzerLogger:
         else:
             self.log_error(f"Failed to export results to {export_path}")
 
-    def log_hub_event(self, event_type: str, data: Dict[str, Any]):
+    def log_hub_event(self, event_type: str, data: dict[str, Any]):
         """Log hub integration events."""
         self.log_hub_integration("info", f"Hub event: {event_type} - {data}")
 
@@ -268,16 +262,16 @@ class SizeAnalyzerLogger:
                 handler.close()
                 self.main_logger.removeHandler(handler)
 
-        except Exception as e:
+        except (OSError, ValueError) as e:
             print(f"Error during logging cleanup: {e}")
 
 
 # Global logger instance
-_size_analyzer_logger: Optional[SizeAnalyzerLogger] = None
+_size_analyzer_logger: SizeAnalyzerLogger | None = None
 
 
 def get_size_analyzer_logger(
-    config: Optional[SizeAnalyzerConfig] = None,
+    config: SizeAnalyzerConfig | None = None,
 ) -> SizeAnalyzerLogger:
     """Get the global Size Analyzer logger instance."""
     global _size_analyzer_logger

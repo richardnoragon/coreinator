@@ -1,5 +1,5 @@
 @echo off
-echo Activating Richard's File Utilities Python Environment...
+echo Activating coreinator Python Environment...
 call "%~dp0venv\Scripts\activate.bat"
 echo.
 echo Environment activated! Python executable: %~dp0venv\Scripts\python.exe

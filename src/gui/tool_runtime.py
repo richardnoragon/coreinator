@@ -1,13 +1,17 @@
 """Tool health, fallbacks, command routing and event-loop budget monitoring."""
+import logging
 from time import monotonic
-from weakref import ref
+
 from PyQt5.QtCore import QObject, QTimer, pyqtSignal
-from PyQt5.QtWidgets import QMainWindow, QStackedWidget, QAction
+from PyQt5.QtWidgets import QAction, QMainWindow, QStackedWidget
+
 from src.core.guardian.component_guardian import get_component_guardian
 from src.gui.command_dispatch import CommandDispatcher
 from src.gui.components.hub_error_screen import HubErrorScreen
 from src.gui.telemetry import emit_telemetry
 from src.rfu.localization import service
+
+logger = logging.getLogger(__name__)
 
 
 class UIThreadBudget(QObject):
@@ -53,8 +57,8 @@ class ToolRuntime(QObject):
         self.timer.setInterval(5000)
         self.timer.timeout.connect(self.check_health)
         self.timer.start()
-        self.fallback = None
-        self.stack = None
+        self.fallback: HubErrorScreen | None = None
+        self.stack: QStackedWidget | None = None
         self.return_action = QAction(window)
         service.bind(self.return_action, 'setText', 'Menu.RETURN_TO_HUB')
         # Reuse existing Return to Hub shortcut when the simple manager owns it.
@@ -78,6 +82,7 @@ class ToolRuntime(QObject):
             healthy = bool(check()) if callable(check) else (self.owner.centralWidget() is not None
                 if isinstance(self.owner, QMainWindow) else self.owner.layout() is not None)
         except Exception:
+            logger.debug("Tool health check raised; treating tool as unhealthy", exc_info=True)
             healthy = False
         if not healthy and not self.window.property('toolDegraded'):
             self.degrade()
@@ -90,9 +95,11 @@ class ToolRuntime(QObject):
             try:
                 fallback()
             except Exception:
-                pass
-        if self.stack is not None:
-            self.stack.widget(0).setEnabled(False)
+                logger.debug("Tool degraded_fallback hook failed", exc_info=True)
+        if self.stack is not None and self.fallback is not None:
+            current_body = self.stack.widget(0)
+            if current_body is not None:
+                current_body.setEnabled(False)
             self.stack.setCurrentWidget(self.fallback)
             self.window.setProperty('toolDegraded', True)
             self.window.command_dispatcher.refresh()
@@ -118,9 +125,10 @@ class ToolRuntime(QObject):
         try:
             healthy = bool(check())
         except Exception:
+            logger.debug("Tool health check raised during retry", exc_info=True)
             healthy = False
-        if healthy and self.stack.count() > 1:
-            body = self.stack.widget(0)
+        body = self.stack.widget(0) if self.stack is not None else None
+        if healthy and self.stack is not None and self.stack.count() > 1 and body is not None:
             body.setEnabled(True)
             self.stack.setCurrentWidget(body)
             self.window.setProperty('toolDegraded', False)

@@ -78,7 +78,7 @@ try:
     from src.config.config_manager import get_config_manager
     from src.tools.network.network_connectivity_complex.deployment.install import NetworkConnectivityInstaller
 except ImportError as e:
-    print(f"Warning: Could not import RFU modules: {e}")
+    print(f"Warning: Could not import coreinator modules: {e}")
 
 class ResourceMonitor:
     """Monitor system resources during testing"""

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Test Runner for main.py Unit Tests
-Richard's File Utilities - Main Module Testing Suite
+coreinator - Main Module Testing Suite
 
 This script executes comprehensive unit tests for main.py with detailed reporting
 and coverage analysis. Generates standardized test outputs with timestamps.
@@ -454,7 +454,7 @@ class MainTestRunner:
 
             f.write("## Executive Summary\n\n")
             f.write(
-                "Comprehensive unit testing has been completed for the main.py module of Richard's File Utilities. "
+                "Comprehensive unit testing has been completed for the main.py module of coreinator. "
             )
             f.write(
                 "This testing suite provides thorough coverage of all functions and methods including:\n\n"

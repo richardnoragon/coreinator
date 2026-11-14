@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import IntEnum
-from typing import Any, Dict, Mapping, MutableMapping
+from typing import Any
 
 from src.core.auth.models.utils import (
     bool_from_db,
@@ -22,7 +23,7 @@ class PreferenceSchemaVersion(IntEnum):
     V2 = 2
 
     @classmethod
-    def coerce(cls, value: Any) -> "PreferenceSchemaVersion":
+    def coerce(cls, value: Any) -> PreferenceSchemaVersion:
         try:
             if isinstance(value, PreferenceSchemaVersion):
                 return value
@@ -32,7 +33,7 @@ class PreferenceSchemaVersion(IntEnum):
             return cls.V1
 
 
-def _coerce_payload(value: Any) -> Dict[str, Any]:
+def _coerce_payload(value: Any) -> dict[str, Any]:
     if isinstance(value, Mapping):
         return dict(value)
     data = json_to_dict(value)
@@ -51,15 +52,15 @@ class PreferenceProfile:
     preferences_id: str
     user_id: str
     schema_version: PreferenceSchemaVersion = PreferenceSchemaVersion.V1
-    payload: Dict[str, Any] = field(default_factory=dict)
+    payload: dict[str, Any] = field(default_factory=dict)
     is_encrypted: bool = False
-    metadata: Dict[str, Any] | None = None
-    shared_metadata: Dict[str, Any] | None = None
+    metadata: dict[str, Any] | None = None
+    shared_metadata: dict[str, Any] | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> "PreferenceProfile":
+    def from_row(cls, row: Mapping[str, Any]) -> PreferenceProfile:
         return cls(
             preferences_id=row["preferences_id"],
             user_id=row["user_id"],
@@ -74,7 +75,7 @@ class PreferenceProfile:
             updated_at=parse_datetime(row.get("updated_at")),
         )
 
-    def to_record(self) -> Dict[str, Any]:
+    def to_record(self) -> dict[str, Any]:
         return {
             "preferences_id": self.preferences_id,
             "user_id": self.user_id,
@@ -94,7 +95,7 @@ class PreferenceProfile:
     ) -> None:
         self.is_encrypted = True
         if context:
-            merged: Dict[str, Any] = dict(self.metadata or {})
+            merged: dict[str, Any] = dict(self.metadata or {})
             merged["encryption"] = dict(context)
             self.metadata = merged
         self.touch()

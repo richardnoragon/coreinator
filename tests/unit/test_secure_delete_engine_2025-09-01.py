@@ -19,7 +19,6 @@ from unittest.mock import MagicMock, Mock, call, patch
 import pytest
 
 # Add the source directory to the Python path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 # Import the classes we're testing
 from src.tools.file_operations.secure_delete.secure_delete import (
@@ -341,24 +340,19 @@ class TestSecureDeleteEngine:
         mock_overwrite.assert_called()
 
     def test_verification_functionality(self, secure_delete_engine, sample_files):
-        """Test file verification after overwrite."""
+        """Verification re-reads the file and compares it with the last pass."""
         test_file = sample_files[0]
 
-        # Write some test data
-        with open(test_file, "wb") as f:
-            f.write(b"A" * 1024)  # Repeated pattern
+        # No pass has run yet: nothing to verify against.
+        assert secure_delete_engine._verify_overwrite(test_file) is False
 
-        # Test verification on pattern (should fail)
-        result1 = secure_delete_engine._verify_overwrite(test_file)
-        assert result1 is False  # Repeated pattern should fail verification
+        assert secure_delete_engine._overwrite_file(test_file, None, 1, 1) is True
+        assert secure_delete_engine._verify_overwrite(test_file) is True
 
-        # Write random-like data
-        with open(test_file, "wb") as f:
-            f.write(os.urandom(1024))  # Random data
-
-        # Test verification on random data (should pass)
-        result2 = secure_delete_engine._verify_overwrite(test_file)
-        assert result2 is True  # Random data should pass verification
+        # Content that differs from what the last pass wrote fails verification.
+        with open(test_file, "r+b") as f:
+            f.write(b"X")
+        assert secure_delete_engine._verify_overwrite(test_file) is False
 
     def test_error_handling_during_deletion(self, secure_delete_engine):
         """Test error handling during deletion operations."""

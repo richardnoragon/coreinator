@@ -25,7 +25,7 @@ import tempfile
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import Mock, mock_open, patch
+from unittest.mock import MagicMock, Mock, mock_open, patch
 
 import pytest
 
@@ -166,8 +166,8 @@ class ComprehensiveSecurityTestSuite:
         # Use variable password from generated set
         password = secrets.choice(self.test_passwords)
         
-        with patch('encrypt.PdfReader') as mock_reader, \
-             patch('encrypt.PdfWriter') as mock_writer:
+        with patch('src.tools.pdf_tools.pdf_security.encrypt.PdfReader') as mock_reader, \
+             patch('src.tools.pdf_tools.pdf_security.encrypt.PdfWriter') as mock_writer:
             
             # Configure realistic mock behaviors
             mock_pdf_instance = Mock()
@@ -175,7 +175,7 @@ class ComprehensiveSecurityTestSuite:
             mock_pdf_instance.pages = [Mock() for _ in range(secrets.randbelow(10) + 1)]  # Variable page count
             mock_reader.return_value = mock_pdf_instance
             
-            mock_writer_instance = Mock()
+            mock_writer_instance = MagicMock()
             mock_writer.return_value = mock_writer_instance
             
             try:
@@ -209,7 +209,7 @@ class ComprehensiveSecurityTestSuite:
                     test_pdf = self.create_realistic_test_pdf('small')
                     wrong_password, correct_password = scenario['setup']()
                     
-                    with patch('encrypt.PdfReader') as mock_reader:
+                    with patch('src.tools.pdf_tools.pdf_security.encrypt.PdfReader') as mock_reader:
                         mock_reader.side_effect = Exception("Invalid password")
                         
                         result = encrypt.is_encrypted(str(test_pdf))
@@ -219,7 +219,7 @@ class ComprehensiveSecurityTestSuite:
                 elif scenario['error_type'] == 'corrupted_file':
                     corrupted_file, password = scenario['setup']()
                     
-                    with patch('encrypt.PdfReader') as mock_reader:
+                    with patch('src.tools.pdf_tools.pdf_security.encrypt.PdfReader') as mock_reader:
                         mock_reader.side_effect = Exception("File corrupted")
                         
                         result = encrypt.is_encrypted(str(corrupted_file))
@@ -264,8 +264,8 @@ class ComprehensiveSecurityTestSuite:
             
             start_time = datetime.now()
             
-            with patch('encrypt.PdfReader') as mock_reader, \
-                 patch('encrypt.PdfWriter') as mock_writer:
+            with patch('src.tools.pdf_tools.pdf_security.encrypt.PdfReader') as mock_reader, \
+                 patch('src.tools.pdf_tools.pdf_security.encrypt.PdfWriter') as mock_writer:
                 
                 # Configure realistic mock with appropriate delays for file size
                 mock_pdf_instance = Mock()
@@ -273,7 +273,7 @@ class ComprehensiveSecurityTestSuite:
                 mock_pdf_instance.pages = [Mock() for _ in range(secrets.randbelow(100) + 1)]
                 mock_reader.return_value = mock_pdf_instance
                 
-                mock_writer_instance = Mock()
+                mock_writer_instance = MagicMock()
                 mock_writer.return_value = mock_writer_instance
                 
                 try:
@@ -340,8 +340,8 @@ class TestComprehensiveSecurityAdaptation(ComprehensiveSecurityTestSuite):
             password = secrets.choice(self.test_passwords)
             
             # Test encryption workflow
-            with patch('encrypt.PdfReader') as mock_reader, \
-                 patch('encrypt.PdfWriter') as mock_writer:
+            with patch('src.tools.pdf_tools.pdf_security.encrypt.PdfReader') as mock_reader, \
+                 patch('src.tools.pdf_tools.pdf_security.encrypt.PdfWriter') as mock_writer:
                 
                 mock_reader.return_value = Mock(is_encrypted=False, pages=[Mock()])
                 mock_writer.return_value = Mock()

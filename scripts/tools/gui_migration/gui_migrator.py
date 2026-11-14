@@ -97,7 +97,7 @@ class GUIFileMigrator:
         if needed_imports:
             imports = sorted(list(needed_imports))
             return (
-                f"from gui.common import (\n"
+                f"from src.gui.common import (\n"
                 f"    {','.join(imports)}\n"
                 f")"
             )

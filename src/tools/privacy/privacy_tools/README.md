@@ -1,8 +1,8 @@
-# Privacy Tools for Richard's File Utilities
+# Privacy Tools for coreinator
 
 ## Overview
 
-The Privacy Tools module provides comprehensive privacy cleaning capabilities for Richard's File Utilities. It offers cross-platform support for Windows, macOS, and Linux, with multi-browser compatibility for all major web browsers.
+The Privacy Tools module provides comprehensive privacy cleaning capabilities for coreinator. It offers cross-platform support for Windows, macOS, and Linux, with multi-browser compatibility for all major web browsers.
 
 ## Features
 
@@ -88,9 +88,9 @@ privacy_tools/
 
 ## Usage
 
-### From Main RFU Hub
+### From Main coreinator Hub
 
-1. Launch Richard's File Utilities
+1. Launch coreinator
 2. Click the "Privacy Tools" button in the main hub
 3. Select the desired privacy tool from the tabbed interface
 4. Configure options and preview operations
@@ -185,7 +185,7 @@ Browser data is located using platform-specific paths:
 
 - **Exception Catching**: All operations wrapped in try-catch blocks
 - **User-Friendly Messages**: Technical errors translated to user-friendly language
-- **Logging Integration**: Full integration with RFU logging system
+- **Logging Integration**: Full integration with coreinator logging system
 - **Recovery Options**: Suggests solutions for common error scenarios
 
 ### Common Error Scenarios
@@ -210,20 +210,20 @@ Browser data is located using platform-specific paths:
 - **CPU Efficiency**: Optimized algorithms for file operations
 - **Disk I/O**: Minimized disk operations through smart caching
 
-## Integration with RFU Hub
+## Integration with coreinator Hub
 
 ### Seamless Integration
 
-- **Consistent Styling**: Uses RFU's standard window and theme system
-- **Unified Error Handling**: Integrates with RFU's error handling framework
-- **Shared Configuration**: Uses RFU's configuration management system
-- **Logging Integration**: Full integration with RFU's logging system
+- **Consistent Styling**: Uses coreinator's standard window and theme system
+- **Unified Error Handling**: Integrates with coreinator's error handling framework
+- **Shared Configuration**: Uses coreinator's configuration management system
+- **Logging Integration**: Full integration with coreinator's logging system
 
 ### Theme Support
 
-- **Standard Themes**: Supports all RFU themes and color schemes
+- **Standard Themes**: Supports all coreinator themes and color schemes
 - **Responsive Design**: Adapts to different window sizes and resolutions
-- **Accessibility**: Follows RFU's accessibility guidelines
+- **Accessibility**: Follows coreinator's accessibility guidelines
 
 ## Testing
 
@@ -254,7 +254,7 @@ python -m pytest privacy_tools/tests/test_cookies.py
    - Note: Some browsers run background processes
 
 2. **"Permission denied" Error**
-   - Solution: Run RFU as administrator (Windows) or with sudo (Linux/macOS)
+   - Solution: Run coreinator as administrator (Windows) or with sudo (Linux/macOS)
    - Alternative: Use non-secure deletion mode
 
 3. **"No browsers detected" Message**
@@ -267,7 +267,7 @@ python -m pytest privacy_tools/tests/test_cookies.py
 
 ### Debug Mode
 
-Enable debug logging in RFU settings for detailed operation logs:
+Enable debug logging in coreinator settings for detailed operation logs:
 
 ```python
 from log_manager import LogManager
@@ -295,7 +295,7 @@ LogManager().set_level('DEBUG')
 
 ### Development Guidelines
 
-1. **Follow RFU Patterns**: Use existing RFU coding standards and patterns
+1. **Follow coreinator Patterns**: Use existing coreinator coding standards and patterns
 2. **Cross-Platform Testing**: Test on all supported platforms
 3. **Documentation**: Update documentation for new features
 4. **Error Handling**: Implement comprehensive error handling
@@ -311,8 +311,8 @@ LogManager().set_level('DEBUG')
 
 ## License
 
-This module is part of Richard's File Utilities and follows the same licensing terms as the main project.
+This module is part of coreinator and follows the same licensing terms as the main project.
 
 ## Support
 
-For support, bug reports, or feature requests, please use the main RFU support channels or create issues in the project repository.
+For support, bug reports, or feature requests, please use the main coreinator support channels or create issues in the project repository.

@@ -8,8 +8,13 @@ Author: RFU Development Team
 Version: 1.0.0
 """
 
+import importlib.util
+import logging
 import sys
 from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # Add project root to path
 project_root = Path(__file__).parent.parent.parent.parent.parent
@@ -28,13 +33,16 @@ def test_constants_direct():
         return False
 
     try:
-        # Read and execute the constants file
-        with open(constants_path, "r") as f:
-            constants_code = f.read()
-
-        # Create a namespace to execute the code
-        constants_namespace = {}
-        exec(constants_code, constants_namespace)
+        # Load the constants file directly (bypassing the package imports)
+        spec = importlib.util.spec_from_file_location(
+            "advanced_folders_constants_direct", constants_path
+        )
+        if spec is None or spec.loader is None:
+            print("✗ Constants file could not be loaded")
+            return False
+        constants_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(constants_module)
+        constants_namespace: dict[str, Any] = vars(constants_module)
 
         # Test that required classes exist
         Colors = constants_namespace.get("Colors")
@@ -54,6 +62,7 @@ def test_constants_direct():
             return False
 
     except Exception as e:
+        logger.debug("Validation step failed", exc_info=True)
         print(f"✗ Constants test failed: {e}")
         return False
 
@@ -63,9 +72,7 @@ def test_pyqt5_availability():
     print("\nTesting PyQt5 availability...")
 
     try:
-        from PyQt5.QtCore import Qt, pyqtSignal
-        from PyQt5.QtGui import QColor, QFont
-        from PyQt5.QtWidgets import QApplication, QDialog, QVBoxLayout, QWidget
+        from PyQt5.QtWidgets import QApplication, QVBoxLayout, QWidget
 
         print("✓ PyQt5 imports successful")
 
@@ -86,6 +93,7 @@ def test_pyqt5_availability():
         return True
 
     except Exception as e:
+        logger.debug("Validation step failed", exc_info=True)
         print(f"✗ PyQt5 test failed: {e}")
         return False
 
@@ -98,7 +106,6 @@ def test_file_structure():
     required_files = [
         "constants.py",
         "configuration_dialog.py",
-        "config_tabs.py",
         "directory_browser.py",
     ]
 
@@ -141,7 +148,6 @@ def test_syntax_validation():
     python_files = [
         "constants.py",
         "configuration_dialog.py",
-        "config_tabs.py",
         "directory_browser.py",
     ]
 
@@ -161,6 +167,7 @@ def test_syntax_validation():
                 print(f"✗ Syntax error in {filename}: {e}")
                 all_valid = False
             except Exception as e:
+                logger.debug("Validation step failed", exc_info=True)
                 print(f"✗ Error reading {filename}: {e}")
                 all_valid = False
 
@@ -197,6 +204,7 @@ def run_direct_tests():
                 print(f"✗ {test_name}: FAILED")
 
         except Exception as e:
+            logger.debug("Validation step failed", exc_info=True)
             print(f"✗ {test_name}: ERROR - {e}")
             results.append((test_name, False))
 

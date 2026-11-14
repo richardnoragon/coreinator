@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import secrets
 import string
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Tuple
 
 from argon2 import PasswordHasher as _PasswordHasher
 from argon2.exceptions import InvalidHash, VerifyMismatchError
@@ -45,7 +45,11 @@ class PasswordHasher:
         self._params = params or Argon2Parameters()
         self._encoding = encoding
         self._hasher = _PasswordHasher(
-            **self._params.as_kwargs(),
+            time_cost=self._params.time_cost,
+            memory_cost=self._params.memory_cost,
+            parallelism=self._params.parallelism,
+            hash_len=self._params.hash_len,
+            salt_len=self._params.salt_len,
             type=Argon2Type.ID,
         )
 
@@ -59,7 +63,7 @@ class PasswordHasher:
         password: str,
         *,
         salt: bytes | None = None,
-    ) -> Tuple[str, bytes]:
+    ) -> tuple[str, bytes]:
         normalized = self._normalize(password)
         salt_bytes = salt or secrets.token_bytes(self._params.salt_len)
         digest = hash_secret(

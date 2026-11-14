@@ -1,26 +1,37 @@
-import unittest
-import os
 import logging
+import os
+import shutil
+import tempfile
+import unittest
 from io import StringIO
-from tests.test_utils import TestUtils
-from src.log_manager import LogManager
 
-from core.error_handler import error_handler
+from src.log_manager import LogManager
 
 
 class TestLogManager(unittest.TestCase):
-    """A class that handles test log manager."""
+    """Tests for the rotating-file LogManager (explicit per-test log files)."""
+
     def setUp(self):
         """setup."""
-        self.test_dir = TestUtils.create_temp_dir()
+        # LogManager(log_file) reconfigures the shared "RFU" logger; restore it
+        # afterwards so other tests keep their handlers.
+        rfu_logger = logging.getLogger("RFU")
+        self._saved_handlers = list(rfu_logger.handlers)
+        self._saved_level = rfu_logger.level
+        self.test_dir = tempfile.mkdtemp(prefix="rfu_log_test_")
         self.log_file = os.path.join(self.test_dir, "test.log")
         self.log_manager = LogManager(self.log_file)
 
     def tearDown(self):
         """teardown."""
-        TestUtils.cleanup_temp_dir(self.test_dir)
-        # Reset logging configuration
-        logging.getLogger().handlers = []
+        rfu_logger = logging.getLogger("RFU")
+        for handler in list(rfu_logger.handlers):
+            if handler not in self._saved_handlers:
+                rfu_logger.removeHandler(handler)
+                handler.close()
+        rfu_logger.handlers[:] = self._saved_handlers
+        rfu_logger.setLevel(self._saved_level)
+        shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_log_initialization(self):
         """Test log manager initialization"""
@@ -175,6 +186,33 @@ class TestLogManager(unittest.TestCase):
                 os.path.exists(old_log),
                 f"Old log {old_log} was not cleaned up"
             )
+
+    def test_exception_logs_active_traceback(self):
+        """exception() records the exception currently being handled"""
+        try:
+            raise ValueError("Test exception")
+        except ValueError:
+            self.log_manager.exception("An error occurred")
+
+        with open(self.log_file, 'r') as f:
+            log_content = f.read()
+
+        self.assertIn("ERROR - An error occurred", log_content)
+        self.assertIn("Traceback", log_content)
+        self.assertIn("ValueError: Test exception", log_content)
+
+    def test_module_filter(self):
+        """add_filter() restricts module-tagged messages to the named modules"""
+        self.log_manager.add_filter("test_module")
+
+        self.log_manager._log("other_module", "Other module message")
+        self.log_manager._log("test_module", "Filtered message")
+
+        with open(self.log_file, 'r') as f:
+            log_content = f.read()
+
+        self.assertNotIn("Other module message", log_content)
+        self.assertIn("[test_module] Filtered message", log_content)
 
 if __name__ == '__main__':
     unittest.main()

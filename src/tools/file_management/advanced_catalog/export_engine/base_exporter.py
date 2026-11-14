@@ -8,7 +8,9 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
+
+from src.core.clock import local_now
 
 
 class ExportFormat(Enum):
@@ -25,7 +27,7 @@ class ExportFormat(Enum):
 class BaseExporter(ABC):
     """Abstract base class for all export formats."""
 
-    def __init__(self, options: Optional[Dict[str, Any]] = None):
+    def __init__(self, options: dict[str, Any] | None = None):
         self.options = options or {}
         self.color_preservation = True
         self.accessibility_mode = False
@@ -42,12 +44,10 @@ class BaseExporter(ABC):
         Returns:
             bool: True if export was successful, False otherwise
         """
-        pass
 
     @abstractmethod
     def get_file_extension(self) -> str:
         """Return the file extension for this format."""
-        pass
 
     @abstractmethod
     def validate_options(self) -> bool:
@@ -56,7 +56,6 @@ class BaseExporter(ABC):
         Returns:
             bool: True if options are valid, False otherwise
         """
-        pass
 
     def set_accessibility_mode(self, enabled: bool) -> None:
         """Enable/disable accessibility features."""
@@ -112,32 +111,32 @@ class BaseExporter(ABC):
     def _get_color_hex(self, entry) -> str:
         """Get hex color for an entry."""
         if entry.color_category and self.color_preservation:
-            return entry.color_category.color_hex
+            return str(entry.color_category.color_hex)
         return "#FFFFFF"  # noqa: TH-1  export-data fallback; document colours are not UI-theme-dependent
 
     def _get_color_rgb(self, entry) -> tuple:
         """Get RGB color for an entry."""
         if entry.color_category and self.color_preservation:
-            return entry.color_category.color_rgb
+            return tuple(entry.color_category.color_rgb)
         return (255, 255, 255)
 
     def _get_accessibility_icon(self, entry) -> str:
         """Get accessibility icon for an entry."""
         if entry.color_category and self.accessibility_mode:
-            return entry.color_category.icon
+            return str(entry.color_category.icon)
         return ""
 
     def _get_accessibility_label(self, entry) -> str:
         """Get accessibility label for an entry."""
         if entry.color_category and self.accessibility_mode:
-            return entry.color_category.accessibility_label
+            return str(entry.color_category.accessibility_label)
         return ""
 
-    def _create_export_metadata(self, catalog_data) -> Dict[str, Any]:
+    def _create_export_metadata(self, catalog_data) -> dict[str, Any]:
         """Create metadata for the export."""
         return {
             "export_format": self.get_file_extension(),
-            "export_time": datetime.now().isoformat(),
+            "export_time": local_now().isoformat(),
             "source_directory": (
                 str(catalog_data.source_directory)
                 if catalog_data.source_directory
@@ -161,7 +160,7 @@ class BaseExporter(ABC):
                 parent_dir.mkdir(parents=True, exist_ok=True)
 
             # Test write access by creating a temporary file
-            test_file = parent_dir / f".test_write_{datetime.now().timestamp()}"
+            test_file = parent_dir / f".test_write_{local_now().timestamp()}"
             test_file.touch()
             test_file.unlink()
 

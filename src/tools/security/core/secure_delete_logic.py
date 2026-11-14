@@ -8,16 +8,23 @@ Migrated from: secure_delete.py
 Target: file_utilities_2 package integration
 """
 
+import logging
 import os
 import random
 import string
-import logging
-from typing import Optional, Dict, Any
 from datetime import datetime
-from PyQt5.QtCore import QObject, pyqtSignal, QThread
+from typing import Any
+
+from PyQt5.QtCore import QObject, pyqtSignal
+
+from src.core.clock import local_now
+from src.core.file_ops.secure_delete_safety import (
+    describe_unsafe,
+    open_for_overwrite,
+)
 
 # Import hub integration components
-from ..integration.hub_connector import HubConnector, HubCommunicationProtocol
+from ..integration.hub_connector import HubConnector
 
 # Constants
 CHUNK_SIZE = 1024 * 1024  # 1MB buffer for overwriting
@@ -58,26 +65,26 @@ class SecureDeleteLogic(QObject):
         """
         super().__init__()
         self._is_running = False
-        self._filepath: Optional[str] = None
+        self._filepath: str | None = None
         self._current_pass = 0
         self._total_passes = DEFAULT_PASSES
         self._bytes_processed = 0
         self._total_bytes = 0
 
+        # Logging setup (must precede hub integration, which logs)
+        self.logger = logging.getLogger(__name__)
+        self._setup_logging()
+
         # Hub integration setup
         self.hub_connector = HubConnector("SecureDelete", hub_instance)
         self._setup_hub_integration()
 
-        # Logging setup
-        self.logger = logging.getLogger(__name__)
-        self._setup_logging()
-
         # Resource management
         self._resource_allocated = False
-        self._operation_start_time = None
+        self._operation_start_time: datetime | None = None
 
         # Statistics tracking
-        self.stats = {
+        self.stats: dict[str, Any] = {
             "files_processed": 0,
             "total_bytes_processed": 0,
             "total_time": 0,
@@ -98,8 +105,8 @@ class SecureDeleteLogic(QObject):
 
             self.logger.info("Hub integration setup completed")
 
-        except Exception as e:
-            self.logger.error(f"Failed to setup hub integration: {e}")
+        except Exception:
+            self.logger.exception('Failed to setup hub integration')
 
     def _setup_logging(self):
         """Setup comprehensive logging for secure delete operations."""
@@ -115,8 +122,9 @@ class SecureDeleteLogic(QObject):
                 self.logger.addHandler(handler)
                 self.logger.setLevel(logging.INFO)
 
-        except Exception as e:
+        except Exception as e:  # logging setup is best-effort
             print(f"Failed to setup logging: {e}")
+            logging.getLogger(__name__).debug("Logging setup failed", exc_info=True)
 
     def _report_progress_to_hub(self, value: int, total: int, message: str):
         """Report progress updates to hub."""
@@ -126,8 +134,8 @@ class SecureDeleteLogic(QObject):
                 self.hub_connector.report_progress_to_hub(percentage, message)
                 self.hub_progress_update.emit(percentage, message)
 
-        except Exception as e:
-            self.logger.error(f"Failed to report progress to hub: {e}")
+        except Exception:
+            self.logger.exception('Failed to report progress to hub')
 
     def _report_error_to_hub(self, error_message: str):
         """Report errors to hub."""
@@ -137,7 +145,7 @@ class SecureDeleteLogic(QObject):
                 "current_pass": self._current_pass,
                 "total_passes": self._total_passes,
                 "bytes_processed": self._bytes_processed,
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
             self.hub_connector.report_error_to_hub(
@@ -148,8 +156,8 @@ class SecureDeleteLogic(QObject):
             # Update statistics
             self.stats["errors_count"] += 1
 
-        except Exception as e:
-            self.logger.error(f"Failed to report error to hub: {e}")
+        except Exception:
+            self.logger.exception('Failed to report error to hub')
 
     def _report_completion_to_hub(self, success_message: str):
         """Report successful completion to hub."""
@@ -159,7 +167,7 @@ class SecureDeleteLogic(QObject):
                 "passes_completed": self._total_passes,
                 "bytes_processed": self._total_bytes,
                 "operation_time": self._get_operation_duration(),
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
             self.hub_connector.report_status_to_hub(
@@ -170,16 +178,16 @@ class SecureDeleteLogic(QObject):
             self.stats["files_processed"] += 1
             self.stats["total_bytes_processed"] += self._total_bytes
             self.stats["total_time"] += self._get_operation_duration()
-            self.stats["last_operation"] = datetime.now().isoformat()
+            self.stats["last_operation"] = local_now().isoformat()
 
-        except Exception as e:
-            self.logger.error(f"Failed to report completion to hub: {e}")
+        except Exception:
+            self.logger.exception('Failed to report completion to hub')
 
     def _get_operation_duration(self) -> float:
         """Get the duration of the current operation in seconds."""
         if self._operation_start_time:
             return (
-                datetime.now() - self._operation_start_time
+                local_now() - self._operation_start_time
             ).total_seconds()
         return 0.0
 
@@ -201,8 +209,8 @@ class SecureDeleteLogic(QObject):
                 self.logger.warning("Failed to allocate disk resources")
                 return False
 
-        except Exception as e:
-            self.logger.error(f"Failed to request resources: {e}")
+        except Exception:
+            self.logger.exception('Failed to request resources')
             return False
 
     def _release_resources(self):
@@ -213,8 +221,8 @@ class SecureDeleteLogic(QObject):
                 self._resource_allocated = False
                 self.logger.info("Resources released")
 
-        except Exception as e:
-            self.logger.error(f"Failed to release resources: {e}")
+        except Exception:
+            self.logger.exception('Failed to release resources')
 
     def stop(self) -> None:
         """Stop the deletion process gracefully."""
@@ -229,11 +237,11 @@ class SecureDeleteLogic(QObject):
                 {
                     "reason": "user_requested",
                     "progress": f"{self._current_pass}/{self._total_passes}",
-                    "timestamp": datetime.now().isoformat(),
+                    "timestamp": local_now().isoformat(),
                 },
             )
-        except Exception as e:
-            self.logger.error(f"Failed to report stop status: {e}")
+        except Exception:
+            self.logger.exception('Failed to report stop status')
 
     def _generate_random_bytes(self, length: int) -> bytes:
         """
@@ -247,8 +255,8 @@ class SecureDeleteLogic(QObject):
         """
         try:
             return os.urandom(length)
-        except Exception as e:
-            self.logger.error(f"Failed to generate random bytes: {e}")
+        except Exception:
+            self.logger.exception('Failed to generate random bytes')
             # Fallback to less secure but functional random generation
             return bytes(random.getrandbits(8) for _ in range(length))
 
@@ -273,7 +281,7 @@ class SecureDeleteLogic(QObject):
             filepath: Path to the file to be securely deleted
             passes: Number of overwrite passes (1-35)
         """
-        self._operation_start_time = datetime.now()
+        self._operation_start_time = local_now()
         self._is_running = True
         self._filepath = filepath
         self._total_passes = max(1, min(passes, MAX_PASSES))
@@ -298,15 +306,29 @@ class SecureDeleteLogic(QObject):
                 {
                     "filepath": filepath,
                     "passes": passes,
-                    "timestamp": datetime.now().isoformat(),
+                    "timestamp": local_now().isoformat(),
                 },
             )
+
+            # Never follow a symlink: remove the link itself, leave the target.
+            if os.path.islink(filepath):
+                os.unlink(filepath)
+                msg = f"Removed symbolic link (target untouched): {filepath}"
+                self.logger.info(msg)
+                self.operation_complete.emit(msg)
+                return
 
             # Validate file exists
             if not os.path.isfile(filepath):
                 error_msg = f"File not found: {filepath}"
                 self.logger.error(error_msg)
                 self.error_occurred.emit(error_msg)
+                return
+
+            unsafe = describe_unsafe(filepath, os.lstat(filepath))
+            if unsafe:
+                self.logger.error(unsafe)
+                self.error_occurred.emit(unsafe)
                 return
 
             # Get file size for progress tracking
@@ -343,8 +365,8 @@ class SecureDeleteLogic(QObject):
                 self._perform_final_deletion(filepath)
 
         except Exception as e:
-            error_msg = f"Secure deletion failed: {str(e)}"
-            self.logger.error(error_msg)
+            error_msg = f"Secure deletion failed: {e!s}"
+            self.logger.exception(error_msg)
             self.error_occurred.emit(error_msg)
         finally:
             self._release_resources()
@@ -361,7 +383,7 @@ class SecureDeleteLogic(QObject):
             True if successful, False otherwise
         """
         try:
-            with open(filepath, "r+b") as f:
+            with os.fdopen(open_for_overwrite(filepath), "r+b") as f:
                 f.seek(0)
                 bytes_written = 0
 
@@ -385,8 +407,8 @@ class SecureDeleteLogic(QObject):
 
                 return bytes_written == self._total_bytes
 
-        except Exception as e:
-            self.logger.error(f"Failed to overwrite file: {e}")
+        except Exception:
+            self.logger.exception('Failed to overwrite file')
             return False
 
     def _perform_final_deletion(self, filepath: str):
@@ -427,10 +449,10 @@ class SecureDeleteLogic(QObject):
 
         except Exception as e:
             error_msg = f"Failed during final deletion: {e}"
-            self.logger.error(error_msg)
+            self.logger.exception(error_msg)
             self.error_occurred.emit(error_msg)
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """
         Get operation statistics.
 
@@ -456,5 +478,5 @@ class SecureDeleteLogic(QObject):
             self._release_resources()
             self.hub_connector.cleanup()
             self.logger.info("SecureDeleteLogic cleanup completed")
-        except Exception as e:
-            self.logger.error(f"Failed to cleanup: {e}")
+        except Exception:
+            self.logger.exception('Failed to cleanup')

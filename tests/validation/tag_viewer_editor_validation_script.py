@@ -8,7 +8,7 @@ that have been migrated to file_utilities_2/gui/. It validates:
 1. Migration integrity through checksum comparison
 2. PyQt5 compatibility testing
 3. Import functionality validation
-4. Integration testing with RFU Hub
+4. Integration testing with coreinator Hub
 5. Backup system verification
 
 Author: Debug Mode Validation System
@@ -235,7 +235,7 @@ class TagViewerEditorValidator:
             "new_import_validation": {},
         }
 
-        # Check RFU Hub integration
+        # Check coreinator Hub integration
         rfuhub_file = self.base_dir / "rfuhub.py"
         if rfuhub_file.exists():
             try:
@@ -302,8 +302,8 @@ class TagViewerEditorValidator:
         return results
 
     def test_integration_with_rfuhub(self) -> Dict[str, Any]:
-        """Test integration functionality with RFU Hub."""
-        print("🔗 Testing RFU Hub integration...")
+        """Test integration functionality with coreinator Hub."""
+        print("🔗 Testing coreinator Hub integration...")
 
         results = {
             "import_test": {},
@@ -312,7 +312,7 @@ class TagViewerEditorValidator:
         }
 
         try:
-            # Test the import that RFU Hub uses
+            # Test the import that coreinator Hub uses
             sys.path.insert(0, str(self.base_dir))
             from file_utilities_2.gui.tag_viewer_editor import TagViewerEditor
 
@@ -551,7 +551,7 @@ class TagViewerEditorValidator:
         # Check integration
         integration = self.validation_results["integration_tests"]
         if not integration.get("import_test", {}).get("success"):
-            issues.append("❌ CRITICAL: RFU Hub integration test failed")
+            issues.append("❌ CRITICAL: coreinator Hub integration test failed")
 
         # Check backup system
         backup = self.validation_results["backup_verification"]
@@ -671,7 +671,7 @@ class TagViewerEditorValidator:
             "✅" if integration.get("import_test", {}).get("success") else "❌"
         )
         report.append(
-            f"   {int_status} RFU Hub Integration: {integration.get('import_test', {}).get('success', False)}"
+            f"   {int_status} coreinator Hub Integration: {integration.get('import_test', {}).get('success', False)}"
         )
 
         # Backup Verification

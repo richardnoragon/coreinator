@@ -1,16 +1,17 @@
-import os
-from pathlib import Path
-from PyQt5.QtWidgets import QMainWindow, QFileDialog, QApplication, QMessageBox
-from PyQt5 import uic
 import sys
-from core.logging_manager import LogManager
-from gui.common.base_window import BaseWindow
-from gui.common.dialogs import (
+from pathlib import Path
+
+from PyQt5 import uic
+from PyQt5.QtWidgets import QApplication, QMessageBox
+
+from src.core.error_handler import get_error_handler
+from src.gui.common.base_window import BaseWindow
+from src.gui.common.dialogs import (
+    get_save_file_name,
     show_error_dialog,
     show_info_dialog,
-    get_save_file_name,
 )
-from core.error_handler import get_error_handler
+from src.log_manager import LogManager
 
 # Get error handler instance
 error_handler = get_error_handler()
@@ -38,9 +39,9 @@ class LogViewerWindow(BaseWindow):
             uic.loadUi(str(ui_file), self)
             self.logger.info("UI file loaded successfully")
         except Exception as e:
-            self.logger.error(f"Failed to load UI file: {str(e)}")
+            self.logger.error(f"Failed to load UI file: {e!s}")
             show_error_dialog(
-                f"Failed to load UI file: {str(e)}",
+                f"Failed to load UI file: {e!s}",
                 title="Fatal Error",
                 parent=None,
             )
@@ -86,9 +87,9 @@ class LogViewerWindow(BaseWindow):
 
         except Exception as e:
             logger = self.log_manager.get_logger(__name__)
-            logger.error("Failed to refresh log files: %s", str(e))
+            logger.exception('Failed to refresh log files')
             show_error_dialog(
-                f"Failed to refresh log files: {str(e)}", parent=self
+                f"Failed to refresh log files: {e!s}", parent=self
             )
 
     def load_log_content(self):
@@ -117,9 +118,9 @@ class LogViewerWindow(BaseWindow):
 
         except Exception as e:
             logger = self.log_manager.get_logger(__name__)
-            logger.error("Failed to load log content: %s", str(e))
+            logger.exception('Failed to load log content')
             show_error_dialog(
-                f"Failed to load log content: {str(e)}", parent=self
+                f"Failed to load log content: {e!s}", parent=self
             )
 
     def apply_filters(self):
@@ -147,9 +148,9 @@ class LogViewerWindow(BaseWindow):
 
         except Exception as e:
             logger = self.log_manager.get_logger(__name__)
-            logger.error("Failed to apply filters: %s", str(e))
+            logger.exception('Failed to apply filters')
             show_error_dialog(
-                f"Failed to apply filters: {str(e)}", parent=self
+                f"Failed to apply filters: {e!s}", parent=self
             )
 
     def export_log(self):
@@ -187,8 +188,8 @@ class LogViewerWindow(BaseWindow):
 
         except Exception as e:
             logger = self.log_manager.get_logger(__name__)
-            logger.error("Failed to export log: %s", str(e))
-            show_error_dialog(f"Failed to export log: {str(e)}", parent=self)
+            logger.exception('Failed to export log')
+            show_error_dialog(f"Failed to export log: {e!s}", parent=self)
 
     def clear_log(self):
         """Clear the current log file"""
@@ -225,8 +226,8 @@ class LogViewerWindow(BaseWindow):
 
         except Exception as e:
             logger = self.log_manager.get_logger(__name__)
-            logger.error("Failed to clear log: %s", str(e))
-            show_error_dialog(f"Failed to clear log: {str(e)}", parent=self)
+            logger.exception('Failed to clear log')
+            show_error_dialog(f"Failed to clear log: {e!s}", parent=self)
 
 
 def main():
@@ -243,13 +244,13 @@ def main():
         logger.debug("Qt Application initialized")
 
         # Create main window
-        window = LogViewerWindow()
+        _window = LogViewerWindow()  # keep a reference alive for the event loop
         logger.info("Log Viewer window created")
 
         # Start event loop
         sys.exit(app.exec_())
     except Exception as e:
-        error_msg = f"Failed to start Log Viewer: {str(e)}"
+        error_msg = f"Failed to start Log Viewer: {e!s}"
         if logger:
             logger.critical(error_msg, exc_info=True)
         else:

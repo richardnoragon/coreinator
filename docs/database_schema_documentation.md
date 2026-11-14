@@ -1,8 +1,8 @@
-# RFU Hub Security Framework - Database Schema Documentation
+# Core-inator Hub Security Framework - Database Schema Documentation
 
 ## Overview
 
-This document provides comprehensive documentation of the database schema for the RFU Hub Security Framework, covering all tables, indexes, views, triggers, and relationships implemented across Phases 1-3 of the security enhancement project.
+This document provides comprehensive documentation of the database schema for the Core-inator Hub Security Framework, covering all tables, indexes, views, triggers, and relationships implemented across Phases 1-3 of the security enhancement project.
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ This document provides comprehensive documentation of the database schema for th
 
 ## Schema Overview
 
-The RFU Hub database schema is designed with security, performance, and scalability in mind. The schema supports:
+The Core-inator Hub database schema is designed with security, performance, and scalability in mind. The schema supports:
 
 - **Encrypted directory preference storage**
 - **Comprehensive audit logging**

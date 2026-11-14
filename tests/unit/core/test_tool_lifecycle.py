@@ -85,3 +85,15 @@ def test_tool_runtime_tracker_propagates_actor_and_session_context():
     assert first_call.kwargs["actor"] == "qa-admin"
     assert first_call.kwargs["session_id"] == "session-123"
     assert first_call.kwargs["metadata"]["role"] == "admin"
+
+def test_status_update_preserves_progress_and_ignores_unregistered_tools():
+    audit = Mock()
+    tracker = ToolRuntimeTracker(audit_trail=audit)
+    tracker.register("Diagnostics", Mock())
+    tracker.update_progress("Diagnostics", 42, "Collecting")
+    result = tracker.update_status("Diagnostics", "stopped", actor="tester")
+    assert result.status == "stopped"
+    assert result.progress == 42
+    assert result.current_operation == "Collecting"
+    assert tracker.snapshot("Diagnostics")["status"] == "stopped"
+    assert tracker.update_status("Unknown", "closed") is None

@@ -11,53 +11,45 @@ Features:
 - Real-time folder monitoring and updates
 - Accessibility compliance
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-from src.gui import menu_surfaces
-
 import logging
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Optional, overload
 
 from PyQt5.QtCore import (
     QAbstractItemModel,
-    QMimeData,
     QModelIndex,
     QObject,
     Qt,
-    QThread,
-    QTimer,
     QVariant,
     pyqtSignal,
 )
-from PyQt5.QtGui import QDrag, QFont, QIcon, QPainter, QPixmap
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QAbstractItemView,
     QAction,
-    QApplication,
     QDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
-    QInputDialog,
     QLabel,
-    QMenu,
-    QMessageBox,
     QToolButton,
     QTreeView,
     QVBoxLayout,
     QWidget,
 )
 
-try:
-    from src.gui.components.modal import ConfirmationModal, Modal
-except ImportError:
-    Modal = None
-    ConfirmationModal = None
+from src.gui import menu_surfaces
+from src.gui.components.modal import ConfirmationModal, Modal
+from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
-from ..core import ConfigurationManager, FolderConfiguration, ValidationResult
+from ..core import FolderConfiguration
 from ..database import AdvancedFoldersDBManager
 from ..repositories import FolderConfigurationRepository
+
+# Shared invalid index used as the default "root" parent argument.
+_ROOT_INDEX = QModelIndex()
 
 
 class FolderTreeNode:
@@ -65,7 +57,7 @@ class FolderTreeNode:
 
     def __init__(
         self,
-        folder_config: Optional[FolderConfiguration] = None,
+        folder_config: FolderConfiguration | None = None,
         parent: Optional["FolderTreeNode"] = None,
     ):
         """Initialize tree node.
@@ -76,12 +68,12 @@ class FolderTreeNode:
         """
         self.folder_config = folder_config
         self.parent = parent
-        self.children: List["FolderTreeNode"] = []
+        self.children: list[FolderTreeNode] = []
         self.loaded = False
         self.expanded = False
 
         # Node metadata
-        self.node_id = folder_config.id if folder_config else "root"
+        self.node_id = folder_config.folder_id if folder_config else "root"
         self.display_name = folder_config.name if folder_config else "Root"
         self.node_type = "folder" if folder_config else "root"
 
@@ -121,7 +113,7 @@ class FolderTreeModel(QAbstractItemModel):
     folderActivated = pyqtSignal(str)  # folder_id
     folderContextMenu = pyqtSignal(str, object)  # folder_id, QPoint
 
-    def __init__(self, parent: Optional[QObject] = None):
+    def __init__(self, parent: QObject | None = None):
         """Initialize tree model.
 
         Args:
@@ -160,11 +152,11 @@ class FolderTreeModel(QAbstractItemModel):
             self.endResetModel()
             self.logger.info(f"Loaded {len(folders)} folder configurations")
 
-        except Exception as e:
-            self.logger.error(f"Failed to load folder configurations: {e}")
+        except Exception:
+            self.logger.exception('Failed to load folder configurations')
 
     def index(
-        self, row: int, column: int, parent: QModelIndex = QModelIndex()
+        self, row: int, column: int, parent: QModelIndex = _ROOT_INDEX
     ) -> QModelIndex:
         """Create model index."""
         if not self.hasIndex(row, column, parent):
@@ -181,12 +173,23 @@ class FolderTreeModel(QAbstractItemModel):
 
         return QModelIndex()
 
-    def parent(self, index: QModelIndex) -> QModelIndex:
-        """Get parent model index."""
-        if not index.isValid():
+    @overload
+    def parent(self, child: QModelIndex) -> QModelIndex: ...
+
+    @overload
+    def parent(self) -> QObject | None: ...
+
+    def parent(
+        self, child: QModelIndex | None = None
+    ) -> QObject | QModelIndex | None:
+        """Get parent model index (or the QObject parent when called bare)."""
+        if child is None:
+            return super().parent()
+
+        if not child.isValid():
             return QModelIndex()
 
-        child_node = index.internalPointer()
+        child_node = child.internalPointer()
         parent_node = child_node.parent
 
         if parent_node == self.root_node or parent_node is None:
@@ -194,7 +197,7 @@ class FolderTreeModel(QAbstractItemModel):
 
         return self.createIndex(parent_node.row(), 0, parent_node)
 
-    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
+    def rowCount(self, parent: QModelIndex = _ROOT_INDEX) -> int:
         """Get number of rows."""
         if parent.column() > 0:
             return 0
@@ -206,11 +209,11 @@ class FolderTreeModel(QAbstractItemModel):
 
         return parent_node.child_count()
 
-    def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
+    def columnCount(self, parent: QModelIndex = _ROOT_INDEX) -> int:
         """Get number of columns."""
         return 3  # Name, Type, Status
 
-    def data(self, index: QModelIndex, role: int = Qt.DisplayRole) -> Any:
+    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
         """Get data for model index."""
         if not index.isValid():
             return QVariant()
@@ -218,7 +221,7 @@ class FolderTreeModel(QAbstractItemModel):
         node = index.internalPointer()
         column = index.column()
 
-        if role == Qt.DisplayRole:
+        if role == Qt.ItemDataRole.DisplayRole:
             if column == 0:  # Name
                 return node.display_name
             elif column == 1:  # Type
@@ -230,7 +233,7 @@ class FolderTreeModel(QAbstractItemModel):
                     return "Active" if node.folder_config.is_active else "Inactive"
                 return "N/A"
 
-        elif role == Qt.ToolTipRole:
+        elif role == Qt.ItemDataRole.ToolTipRole:
             if node.folder_config:
                 return (
                     f"Name: {node.folder_config.name}\n"
@@ -240,7 +243,7 @@ class FolderTreeModel(QAbstractItemModel):
                 )
             return "Folder configurations container"
 
-        elif role == Qt.DecorationRole and column == 0:
+        elif role == Qt.ItemDataRole.DecorationRole and column == 0:
             if node.folder_config:
                 # Return appropriate icon based on folder type
                 return self._get_folder_icon(node.folder_config)
@@ -248,14 +251,14 @@ class FolderTreeModel(QAbstractItemModel):
                 # Root folder icon
                 return self._get_root_icon()
 
-        elif role == Qt.FontRole:
+        elif role == Qt.ItemDataRole.FontRole:
             if not node.folder_config:
                 # Bold font for root
                 font = font_tokens.get("font.body")
                 font.setBold(True)
                 return font
 
-        elif role == Qt.UserRole:
+        elif role == Qt.ItemDataRole.UserRole:
             # Return the full node for custom operations
             return node
 
@@ -265,10 +268,10 @@ class FolderTreeModel(QAbstractItemModel):
         self,
         section: int,
         orientation: Qt.Orientation,
-        role: int = Qt.DisplayRole,
+        role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         """Get header data."""
-        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
+        if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
             headers = ["Folder Name", "Type", "Status"]
             if 0 <= section < len(headers):
                 return headers[section]
@@ -278,14 +281,16 @@ class FolderTreeModel(QAbstractItemModel):
     def flags(self, index: QModelIndex) -> Qt.ItemFlags:
         """Get item flags."""
         if not index.isValid():
-            return Qt.NoItemFlags
+            return Qt.ItemFlags(Qt.ItemFlag.NoItemFlags)
 
-        flags = Qt.ItemIsEnabled | Qt.ItemIsSelectable
+        flags = Qt.ItemFlags(Qt.ItemFlag.ItemIsEnabled)
+        flags |= Qt.ItemFlag.ItemIsSelectable
 
         # Enable drag and drop for folder nodes
         node = index.internalPointer()
         if node.folder_config:
-            flags |= Qt.ItemIsDragEnabled | Qt.ItemIsDropEnabled
+            flags |= Qt.ItemFlag.ItemIsDragEnabled
+            flags |= Qt.ItemFlag.ItemIsDropEnabled
 
         return flags
 
@@ -342,7 +347,7 @@ class FolderTreeModel(QAbstractItemModel):
             folder_id: ID of folder to remove
         """
         for i, child in enumerate(self.root_node.children):
-            if child.folder_config and child.folder_config.id == folder_id:
+            if child.folder_config and child.folder_config.folder_id == folder_id:
                 self.beginRemoveRows(QModelIndex(), i, i)
                 self.root_node.remove_child(child)
                 self.endRemoveRows()
@@ -359,7 +364,7 @@ class FolderTreeModel(QAbstractItemModel):
             folder_config: Updated folder configuration
         """
         for child in self.root_node.children:
-            if child.folder_config and child.folder_config.id == folder_config.id:
+            if child.folder_config and child.folder_config.folder_id == folder_config.folder_id:
                 child.folder_config = folder_config
                 child.display_name = folder_config.name
 
@@ -371,12 +376,12 @@ class FolderTreeModel(QAbstractItemModel):
                 return
 
         self.logger.warning(
-            f"Folder configuration not found for update: {folder_config.id}"
+            f"Folder configuration not found for update: {folder_config.folder_id}"
         )
 
     def get_folder_configuration(
         self, index: QModelIndex
-    ) -> Optional[FolderConfiguration]:
+    ) -> FolderConfiguration | None:
         """Get folder configuration for model index.
 
         Args:
@@ -388,7 +393,7 @@ class FolderTreeModel(QAbstractItemModel):
         if not index.isValid():
             return None
 
-        node = index.internalPointer()
+        node: FolderTreeNode = index.internalPointer()
         return node.folder_config
 
     def refresh(self):
@@ -406,7 +411,7 @@ class FolderTreeView(QTreeView):
     newFolderRequested = pyqtSignal()
     deleteFolderRequested = pyqtSignal(str)  # folder_id
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize folder tree view.
 
         Args:
@@ -414,6 +419,7 @@ class FolderTreeView(QTreeView):
         """
         super().__init__(parent)
 
+        self.setObjectName("FolderTreeView")
         self.logger = logging.getLogger("AdvancedFolders.TreeView")
 
         # Setup model
@@ -425,7 +431,7 @@ class FolderTreeView(QTreeView):
         self._connect_signals()
 
         # Context menu
-        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_context_menu)
 
         self.logger.info("Folder tree view initialized")
@@ -444,10 +450,11 @@ class FolderTreeView(QTreeView):
 
         # Headers
         header = self.header()
-        header.setStretchLastSection(False)
-        header.setSectionResizeMode(0, QHeaderView.Stretch)  # Name column
-        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)  # Type column
-        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)  # Status column
+        if header is not None:
+            header.setStretchLastSection(False)
+            header.setSectionResizeMode(0, QHeaderView.Stretch)  # Name column
+            header.setSectionResizeMode(1, QHeaderView.ResizeToContents)  # Type column
+            header.setSectionResizeMode(2, QHeaderView.ResizeToContents)  # Status column
 
         # Drag and drop
         self.setDragEnabled(True)
@@ -469,7 +476,9 @@ class FolderTreeView(QTreeView):
     def _connect_signals(self):
         """Connect internal signals."""
         # Selection changes
-        self.selectionModel().currentChanged.connect(self._on_selection_changed)
+        selection_model = self.selectionModel()
+        if selection_model is not None:
+            selection_model.currentChanged.connect(self._on_selection_changed)
 
         # Double-click activation
         self.doubleClicked.connect(self._on_double_clicked)
@@ -487,7 +496,7 @@ class FolderTreeView(QTreeView):
         """
         folder_config = self.folder_model.get_folder_configuration(current)
         if folder_config:
-            self.folderSelected.emit(folder_config.id)
+            self.folderSelected.emit(folder_config.folder_id)
             self.logger.debug(f"Selected folder: {folder_config.name}")
 
     def _on_double_clicked(self, index: QModelIndex):
@@ -498,7 +507,7 @@ class FolderTreeView(QTreeView):
         """
         folder_config = self.folder_model.get_folder_configuration(index)
         if folder_config:
-            self.folderActivated.emit(folder_config.id)
+            self.folderActivated.emit(folder_config.folder_id)
             self.logger.debug(f"Activated folder: {folder_config.name}")
 
     def _show_context_menu(self, position):
@@ -516,7 +525,7 @@ class FolderTreeView(QTreeView):
             # Folder-specific actions
             configure_action = _ui_widget(QAction, 'Legacy.sb2e47ad0e38da8fc', 'setText', self)
             configure_action.triggered.connect(
-                lambda: self.folderConfigurationRequested.emit(folder_config.id)
+                lambda: self.folderConfigurationRequested.emit(folder_config.folder_id)
             )
             menu.addAction(configure_action)
 
@@ -525,7 +534,7 @@ class FolderTreeView(QTreeView):
                 self,
             )
             activate_action.triggered.connect(
-                lambda: self._toggle_folder_activation(folder_config.id)
+                lambda: self._toggle_folder_activation(folder_config.folder_id)
             )
             menu.addAction(activate_action)
 
@@ -533,7 +542,7 @@ class FolderTreeView(QTreeView):
 
             delete_action = _ui_widget(QAction, 'Legacy.s0fac0167c61ceabb', 'setText', self)
             delete_action.triggered.connect(
-                lambda: self._confirm_delete_folder(folder_config.id)
+                lambda: self._confirm_delete_folder(folder_config.folder_id)
             )
             menu.addAction(delete_action)
 
@@ -561,14 +570,16 @@ class FolderTreeView(QTreeView):
             folder_config = self.folder_model.folder_repository.get_by_id(folder_id)
             if folder_config:
                 folder_config.is_active = not folder_config.is_active
-                self.folder_model.folder_repository.update(folder_config)
+                self.folder_model.folder_repository.update(
+                    folder_config.folder_id, folder_config
+                )
                 self.folder_model.update_folder_configuration(folder_config)
 
                 status = "activated" if folder_config.is_active else "deactivated"
                 self.logger.info(f"Folder {folder_config.name} {status}")
 
         except Exception as e:
-            self.logger.error(f"Failed to toggle folder activation: {e}")
+            self.logger.exception('Failed to toggle folder activation')
             Modal(
                 "Error",
                 f"Failed to toggle folder activation: {e}",
@@ -601,7 +612,7 @@ class FolderTreeView(QTreeView):
                 self.deleteFolderRequested.emit(folder_id)
 
         except Exception as e:
-            self.logger.error(f"Failed to delete folder configuration: {e}")
+            self.logger.exception('Failed to delete folder configuration')
             Modal(
                 "Error",
                 f"Failed to delete folder configuration: {e}",
@@ -649,7 +660,7 @@ class FolderTreeView(QTreeView):
         """
         # Find and select the folder
         for i, child in enumerate(self.folder_model.root_node.children):
-            if child.folder_config and child.folder_config.id == folder_id:
+            if child.folder_config and child.folder_config.folder_id == folder_id:
                 index = self.folder_model.createIndex(i, 0, child)
                 self.setCurrentIndex(index)
                 self.scrollTo(index)
@@ -657,7 +668,7 @@ class FolderTreeView(QTreeView):
 
         self.logger.warning(f"Folder not found for selection: {folder_id}")
 
-    def get_selected_folder_id(self) -> Optional[str]:
+    def get_selected_folder_id(self) -> str | None:
         """Get ID of currently selected folder.
 
         Returns:
@@ -665,7 +676,7 @@ class FolderTreeView(QTreeView):
         """
         current_index = self.currentIndex()
         folder_config = self.folder_model.get_folder_configuration(current_index)
-        return folder_config.id if folder_config else None
+        return folder_config.folder_id if folder_config else None
 
     def get_folder_count(self) -> int:
         """Get total number of folders in tree.
@@ -686,7 +697,7 @@ class FolderTreeWidget(QWidget):
     newFolderRequested = pyqtSignal()
     deleteFolderRequested = pyqtSignal(str)  # folder_id
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize folder tree widget.
 
         Args:
@@ -799,6 +810,6 @@ class FolderTreeWidget(QWidget):
         """Select folder by ID."""
         self.tree_view.select_folder(folder_id)
 
-    def get_selected_folder_id(self) -> Optional[str]:
+    def get_selected_folder_id(self) -> str | None:
         """Get selected folder ID."""
         return self.tree_view.get_selected_folder_id()

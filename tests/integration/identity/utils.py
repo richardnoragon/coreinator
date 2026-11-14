@@ -275,5 +275,5 @@ def load_callable(
 
 def expect_command_success(result: CommandResultProtocol | Any) -> Any:
     exit_code = getattr(result, "exit_code", None)
-    assert exit_code == 0, "RFU admin CLI must return exit_code=0 on success"
+    assert exit_code == 0, "coreinator admin CLI must return exit_code=0 on success"
     return getattr(result, "payload", None)

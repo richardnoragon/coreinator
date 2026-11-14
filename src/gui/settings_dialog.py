@@ -1,4 +1,5 @@
 import logging
+from typing import TYPE_CHECKING
 
 from PyQt5.QtWidgets import (
     QCheckBox,
@@ -20,40 +21,36 @@ from PyQt5.QtWidgets import (
 try:
     from src.config.config_manager import ConfigManager
 except ImportError:
-    try:
-        from core.config_manager import ConfigManager
-    except ImportError:
-        # Fallback minimal config manager
+    if not TYPE_CHECKING:
+        # Fallback minimal config manager (same call shape as the real one)
         class ConfigManager:
             def __init__(self):
                 self.settings = {}
 
-            def get_setting(self, key, default=None):
-                return self.settings.get(key, default)
+            def get_setting(self, section, key, default=None):
+                return self.settings.get((section, key), default)
 
-            def set_setting(self, key, value):
-                self.settings[key] = value
+            def set_setting(self, section, key, value):
+                self.settings[(section, key)] = value
 
             def reset_to_defaults(self):
                 self.settings = {}
+                return True
 
 
 try:
     from src.core.preferences.manager import PreferenceManager
     from src.core.preferences.migration import PreferenceMigrationHelper
 except ImportError:
-    try:
-        from core.preferences.manager import PreferenceManager
-        from core.preferences.migration import PreferenceMigrationHelper
-    except ImportError:
+    if not TYPE_CHECKING:
         PreferenceManager = None
-        PreferenceMigrationHelper = None  # type: ignore
+        PreferenceMigrationHelper = None
 
 
 try:
-    from core.error_handler import get_error_handler
-    from gui.common.base_window import BaseWindow
-    from gui.common.dialogs import (
+    from src.core.error_handler import get_error_handler
+    from src.gui.common.base_window import BaseWindow
+    from src.gui.common.dialogs import (
         get_existing_directory,
         show_error_dialog,
         show_info_dialog,
@@ -62,19 +59,20 @@ try:
     # Get error handler instance
     error_handler = get_error_handler()
 except ImportError:
-    # Fallback implementations
-    BaseWindow = object
+    if not TYPE_CHECKING:
+        # Fallback implementations
+        BaseWindow = object
 
-    def show_error_dialog(message, title="Error", parent=None):
-        QMessageBox.critical(parent, title, message)
+        def show_error_dialog(message, title="Error", parent=None):
+            QMessageBox.critical(parent, title, message)
 
-    def show_info_dialog(message, title="Information", parent=None):
-        QMessageBox.information(parent, title, message)
+        def show_info_dialog(message, title="Information", parent=None):
+            QMessageBox.information(parent, title, message)
 
-    def get_existing_directory(title, directory="", parent=None):
-        return QFileDialog.getExistingDirectory(parent, title, directory)
+        def get_existing_directory(parent=None, caption="Select Directory", directory=""):
+            return QFileDialog.getExistingDirectory(parent, caption, str(directory)) or None
 
-    error_handler = None
+        error_handler = None
 
 
 class SettingsDialog(QDialog):
@@ -368,9 +366,9 @@ class SettingsDialog(QDialog):
     def browse_default_dir(self):
         """Open directory browser for default directory selection."""
         directory = get_existing_directory(
+            self,
             "Select Default Directory",
-            directory=self.default_dir_edit.text(),
-            parent=self,
+            self.default_dir_edit.text(),
         )
         if directory:
             self.default_dir_edit.setText(str(directory))
@@ -497,8 +495,9 @@ class SettingsDialog(QDialog):
                 self.config.get_setting("organize", "move_files", True)
             )
         except Exception as e:
+            self.logger.exception("Failed to load settings")
             show_error_dialog(
-                f"Failed to load settings: {str(e)}",
+                f"Failed to load settings: {e!s}",
                 title="Error",
                 parent=self,
             )
@@ -619,8 +618,9 @@ class SettingsDialog(QDialog):
             )
 
         except Exception as e:
+            self.logger.exception("Failed to save settings")
             show_error_dialog(
-                f"Failed to save settings: {str(e)}",
+                f"Failed to save settings: {e!s}",
                 title="Error",
                 parent=self,
             )
@@ -630,9 +630,9 @@ class SettingsDialog(QDialog):
             return None
         try:
             return PreferenceManager()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             self.logger.warning(
-                "PreferenceManager unavailable for settings dialog: %s", exc
+                "PreferenceManager unavailable for settings dialog: %s", exc, exc_info=True
             )
             return None
 
@@ -690,8 +690,9 @@ class SettingsDialog(QDialog):
                     parent=self,
                 )
             except Exception as e:
+                self.logger.exception("Failed to reset settings")
                 show_error_dialog(
-                    f"Failed to reset settings: {str(e)}",
+                    f"Failed to reset settings: {e!s}",
                     title="Error",
                     parent=self,
                 )
@@ -710,7 +711,7 @@ class SettingsDialog(QDialog):
             layout.addWidget(self._uap_widget)
             return container
         except Exception as exc:
-            self.logger.warning("Could not load UAPAppearanceWidget: %s", exc)
+            self.logger.warning("Could not load UAPAppearanceWidget: %s", exc, exc_info=True)
             fallback = QWidget()
             layout = QVBoxLayout(fallback)
             from PyQt5.QtWidgets import QLabel

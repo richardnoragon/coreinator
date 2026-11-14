@@ -9,7 +9,7 @@
 
 ## Executive Overview
 
-This document presents the complete technical resolution strategy for eliminating critical test execution blockers that prevent reliable testing of 2,400+ lines of advanced network connectivity code in Richard's File Utilities project.
+This document presents the complete technical resolution strategy for eliminating critical test execution blockers that prevent reliable testing of 2,400+ lines of advanced network connectivity code in Core-inator project.
 
 ### Problem Statement Resolved
 

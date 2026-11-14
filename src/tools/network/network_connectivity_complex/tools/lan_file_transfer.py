@@ -6,10 +6,11 @@ import threading
 import time
 import json
 import hashlib
+import itertools
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional, Callable, Set
-from dataclasses import dataclass
+from typing import Dict, List, Any, Optional, Callable, Set, Tuple
+from dataclasses import dataclass, field
 from enum import Enum
 from queue import PriorityQueue
 
@@ -86,7 +87,7 @@ class NetworkDevice:
     last_seen: datetime
     public_key: Optional[str] = None
     is_trusted: bool = False
-    device_info: Dict[str, Any] = None
+    device_info: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if self.device_info is None:
@@ -117,6 +118,8 @@ class TransferJob:
     priority: int = 5  # 1-10, higher is more priority
     resume_supported: bool = True
     chunk_size: int = 65536  # 64KB default
+    progress: float = 0.0  # percentage complete (0-100)
+    encryption_key: Optional[str] = None
 
 
 @dataclass
@@ -305,7 +308,10 @@ class DeviceDiscovery:
         """Listen for discovery broadcasts from other devices."""
         while self._running:
             try:
-                data, addr = self._listen_socket.recvfrom(1024)
+                listen_socket = self._listen_socket
+                if listen_socket is None:
+                    break
+                data, addr = listen_socket.recvfrom(1024)
                 self._handle_discovery_message(data, addr[0])
             except socket.timeout:
                 continue
@@ -327,10 +333,14 @@ class DeviceDiscovery:
 
             data = json.dumps(message).encode("utf-8")
 
+            discovery_socket = self._discovery_socket
+            if discovery_socket is None:
+                return
+
             # Broadcast to all network interfaces
             for interface in self._get_broadcast_addresses():
                 try:
-                    self._discovery_socket.sendto(data, (interface, self.port))
+                    discovery_socket.sendto(data, (interface, self.port))
                 except Exception as e:
                     self.logger.debug(
                         f"Failed to broadcast to {interface}: {e}"
@@ -609,6 +619,7 @@ class ProgressTracker:
 
         self.active_transfers: Dict[str, TransferProgress] = {}
         self.progress_callbacks: List[Callable[[TransferProgress], None]] = []
+        self._start_times: Dict[str, datetime] = {}
         self._lock = threading.Lock()
 
     def start_tracking(self, job: TransferJob):
@@ -652,12 +663,13 @@ class ProgressTracker:
             progress.timestamp = datetime.now()
 
             # Calculate elapsed time
-            if hasattr(progress, "_start_time"):
+            start_time = self._start_times.get(job_id)
+            if start_time is not None:
                 progress.elapsed_time = (
-                    progress.timestamp - progress._start_time
+                    progress.timestamp - start_time
                 ).total_seconds()
             else:
-                progress._start_time = progress.timestamp
+                self._start_times[job_id] = progress.timestamp
                 progress.elapsed_time = 0.0
 
             # Calculate percentage
@@ -687,6 +699,7 @@ class ProgressTracker:
             job_id: Transfer job ID
         """
         with self._lock:
+            self._start_times.pop(job_id, None)
             if job_id in self.active_transfers:
                 del self.active_transfers[job_id]
 
@@ -727,7 +740,12 @@ class TransferQueue:
             "RFU.NetworkConnectivity.LANFileTransfer.TransferQueue"
         )
 
-        self.pending_queue = PriorityQueue()
+        # Entries are (priority, sequence, job); the sequence number keeps ordering
+        # stable for equal priorities so jobs themselves are never compared.
+        self.pending_queue: "PriorityQueue[Tuple[int, int, Optional[TransferJob]]]" = (
+            PriorityQueue()
+        )
+        self._sequence = itertools.count()
         self.active_transfers: Dict[str, TransferJob] = {}
         self.completed_transfers: List[TransferJob] = []
 
@@ -762,7 +780,7 @@ class TransferQueue:
 
         # Add sentinel values to wake up workers
         for _ in range(self.max_concurrent):
-            self.pending_queue.put((0, None))
+            self.pending_queue.put((0, next(self._sequence), None))
 
         # Wait for workers to finish
         for thread in self._worker_threads:
@@ -780,7 +798,7 @@ class TransferQueue:
         """
         # Priority queue uses negative priority for max-heap behavior
         priority = -job.priority
-        self.pending_queue.put((priority, job))
+        self.pending_queue.put((priority, next(self._sequence), job))
         self.logger.info(f"Added transfer job {job.job_id} to queue")
 
     def cancel_transfer(self, job_id: str) -> bool:
@@ -820,7 +838,7 @@ class TransferQueue:
         while self._running:
             try:
                 # Get next job from queue
-                priority, job = self.pending_queue.get(timeout=1.0)
+                _priority, _sequence, job = self.pending_queue.get(timeout=1.0)
 
                 if job is None:  # Sentinel value
                     break
@@ -879,9 +897,9 @@ class TransferQueue:
             job.bytes_transferred = 0
 
             # Open and read the file
-            file_size = os.path.getsize(job.local_path)
+            file_size = os.path.getsize(job.source_path)
 
-            with open(job.local_path, "rb") as file:
+            with open(job.source_path, "rb") as file:
                 chunk_size = 8192  # 8KB chunks
                 bytes_sent = 0
 
@@ -923,14 +941,14 @@ class TransferQueue:
             job.bytes_transferred = 0
 
             # Create directory if it doesn't exist
-            os.makedirs(os.path.dirname(job.local_path), exist_ok=True)
+            os.makedirs(os.path.dirname(job.destination_path), exist_ok=True)
 
             # Simulate receiving file data
             file_size = (
                 job.file_size if hasattr(job, "file_size") else 1024 * 1024
             )  # 1MB default
 
-            with open(job.local_path, "wb") as file:
+            with open(job.destination_path, "wb") as file:
                 chunk_size = 8192  # 8KB chunks
                 bytes_received = 0
 
@@ -1235,6 +1253,10 @@ class TransferManager:
 
                     # Encrypt chunk if enabled
                     if job.encryption_enabled:
+                        if not job.encryption_key:
+                            raise ValueError(
+                                "Encryption enabled but no encryption key configured"
+                            )
                         chunk = self._encrypt_data(chunk, job.encryption_key)
 
                     # Send chunk
@@ -1278,7 +1300,10 @@ class TransferManager:
         length_bytes = sock.recv(4)
         length = int.from_bytes(length_bytes, byteorder="big")
         data = sock.recv(length)
-        return json.loads(data.decode("utf-8"))
+        message = json.loads(data.decode("utf-8"))
+        if not isinstance(message, dict):
+            raise ValueError("Expected a JSON object message")
+        return message
 
     def _encrypt_data(self, data: bytes, encryption_key: str) -> bytes:
         """Encrypt data using simple XOR encryption.
@@ -1684,7 +1709,8 @@ class LANFileTransfer(NetworkToolBase):
             device_id = client_message.get("device_id", str(addr))
 
             # Authenticate client
-            if not self.auth_manager.authenticate_device(device_id, {}):
+            challenge_response = str(client_message.get("challenge_response", ""))
+            if not self.auth_manager.authenticate_device(device_id, challenge_response):
                 self.logger.warning(f"Authentication failed for client {addr}")
                 error_response = {
                     "status": "error",
@@ -1699,7 +1725,7 @@ class LANFileTransfer(NetworkToolBase):
             # Send authentication success
             auth_response = {
                 "status": "authenticated",
-                "server_id": self.device_id,
+                "server_id": self.device_discovery.device_id,
             }
             self.transfer_manager._send_message(client_socket, auth_response)
 
@@ -1751,6 +1777,7 @@ class LANFileTransfer(NetworkToolBase):
         """
         try:
             file_path = request.get("file_path")
+            response: Dict[str, Any]
             if not file_path or not os.path.exists(file_path):
                 response = {"status": "error", "message": "File not found"}
             else:
@@ -1778,6 +1805,7 @@ class LANFileTransfer(NetworkToolBase):
         """
         try:
             file_path = request.get("file_path")
+            response: Dict[str, Any]
             if not file_path or not os.path.exists(file_path):
                 response = {"status": "error", "message": "File not found"}
                 self.transfer_manager._send_message(client_socket, response)

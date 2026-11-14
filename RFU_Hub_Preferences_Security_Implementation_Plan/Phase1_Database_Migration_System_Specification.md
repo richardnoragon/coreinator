@@ -4,7 +4,7 @@
 
 ### Overview
 
-This specification details the implementation of a robust, versioned database migration system for the RFU Hub project that provides complete rollback capabilities, migration tracking, backward compatibility checks, automated rollback procedures, migration validation, and comprehensive error handling.
+This specification details the implementation of a robust, versioned database migration system for the Core-inator Hub project that provides complete rollback capabilities, migration tracking, backward compatibility checks, automated rollback procedures, migration validation, and comprehensive error handling.
 
 ## Architecture Components
 

@@ -1,6 +1,6 @@
 """
 Database Integration Tests - Phase 2 Week 5-6
-Comprehensive database integration testing for RFU system
+Comprehensive database integration testing for coreinator system
 
 Test Categories:
 - Connection pooling and management
@@ -14,7 +14,7 @@ import json
 import os
 import shutil
 import sqlite3
-# Import RFU system components
+# Import coreinator system components
 import sys
 import tempfile
 import threading
@@ -34,7 +34,7 @@ try:
 
     from config_manager import ConfigManager
 except ImportError as e:
-    print(f"Warning: Could not import RFU components: {e}")
+    print(f"Warning: Could not import coreinator components: {e}")
     # Create mock classes for testing
     class ConfigManager:
         def __init__(self):
@@ -79,7 +79,7 @@ class DatabaseIntegrationTestSuite:
         conn = sqlite3.connect(self.test_db_path)
         cursor = conn.cursor()
         
-        # Create test tables matching RFU schema
+        # Create test tables matching coreinator schema
         cursor.execute("""
             CREATE TABLE files (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

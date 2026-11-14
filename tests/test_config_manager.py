@@ -1,17 +1,22 @@
-import unittest
-import os
 import json
-from tests.test_utils import TestUtils
-from config_manager import ConfigManager
+import os
+import shutil
+import tempfile
+import unittest
 
-from core.error_handler import error_handler
+import pytest
+
+from src.config.config_manager import ConfigManager
+
+# Fresh ConfigManager singleton per test, rooted in tmp_path.
+pytestmark = pytest.mark.usefixtures("isolated_app_state")
 
 
 class TestConfigManager(unittest.TestCase):
     """A class that handles test config manager."""
     def setUp(self):
         """setup."""
-        self.test_dir = TestUtils.create_temp_dir()
+        self.test_dir = tempfile.mkdtemp(prefix="rfu_config_test_")
         self.config_file = os.path.join(self.test_dir, "config.json")
         self.config_manager = ConfigManager()
         # Store original config path and replace it
@@ -20,7 +25,7 @@ class TestConfigManager(unittest.TestCase):
 
     def tearDown(self):
         """teardown."""
-        TestUtils.cleanup_temp_dir(self.test_dir)
+        shutil.rmtree(self.test_dir, ignore_errors=True)
 
     def test_default_config(self):
         """Test loading default configuration"""
@@ -168,9 +173,13 @@ class TestConfigManager(unittest.TestCase):
         self.assertTrue(os.path.exists(backup_file))
         
         # Verify backup content
+        # The backup is a copy of the whole stored configuration, which
+        # contains the saved values next to the default sections.
         with open(backup_file, 'r') as f:
             backup_config = json.load(f)
-            self.assertEqual(backup_config, test_config)
+        self.assertEqual(os.path.dirname(backup_file), self.test_dir)
+        for key, value in test_config.items():
+            self.assertEqual(backup_config[key], value)
 
     def test_config_restore(self):
         """Test configuration restore functionality"""
@@ -186,13 +195,15 @@ class TestConfigManager(unittest.TestCase):
         
         # Change config
         self.config_manager.update_config('theme', 'light')
+        self.assertEqual(self.config_manager.get_config()['theme'], 'light')
         
         # Restore from backup
         self.config_manager.restore_from_backup(backup_file)
         
         # Verify restored config matches original
         restored_config = self.config_manager.get_config()
-        self.assertEqual(restored_config, original_config)
+        for key, value in original_config.items():
+            self.assertEqual(restored_config[key], value)
 
 if __name__ == '__main__':
     unittest.main()

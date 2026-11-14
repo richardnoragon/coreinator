@@ -1,7 +1,7 @@
-# RFU Tabbed Hub Tool Launch Remediation Roadmap
+# Core-inator Tabbed Hub Tool Launch Remediation Roadmap
 
 **Prepared:** 2025-10-17  
-**Maintainers:** RFU Platform Engineering  
+**Maintainers:** Core-inator Platform Engineering  
 **Scope:** All utilities launched from `src/tabbed_hub.py::RFUHub`
 
 ---

@@ -1,5 +1,5 @@
 """
-Richard's File Utilities Hub - Unified Main Application Interface
+coreinator Hub - Unified Main Application Interface
 
 This module provides the main hub interface that serves as the central
 entry point for all file utility tools. This is a consolidated version
@@ -20,18 +20,21 @@ Consolidated from:
 """
 
 import importlib
+import logging
 import os
 import sys
 import time
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
+
+logger = logging.getLogger(__name__)
 
 # Core PyQt5 imports with graceful fallback
 try:
-    from PyQt5 import QtCore
+    from PyQt5 import QtCore, QtWidgets
     from PyQt5.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
     from PyQt5.QtGui import QFont, QIcon
     from PyQt5.QtWidgets import (
@@ -53,29 +56,26 @@ try:
     PYQT5_AVAILABLE = True
 except ImportError:
     PYQT5_AVAILABLE = False
-    QtCore = None
-    QMainWindow = object
-    QWidget = object
-    QObject = object
-    pyqtSignal = None
+    if not TYPE_CHECKING:
+        # Headless fallbacks; type checkers always see the real PyQt5 names.
+        QtCore = None
+        QtWidgets = None
+        QMainWindow = object
+        QWidget = object
+        QObject = object
+        pyqtSignal = None
 
 # Core application imports with fallback for direct execution
 try:
-    from .config_manager import get_config_manager
-    from .core.error_handler import error_handler
+    from src.config.config_manager import get_config_manager
+    from src.log_manager import get_log_manager
+
     from .core.application_state import build_application_state
+    from .core.error_handler import error_handler
     from .core.tool_lifecycle import ToolRuntimeTracker
-    from .log_manager import get_log_manager
 except ImportError:
-    # Fallback for direct execution
-    try:
-        from config_manager import get_config_manager
-        from core.error_handler import error_handler
-        from core.application_state import build_application_state
-        from core.tool_lifecycle import ToolRuntimeTracker
-        from log_manager import get_log_manager
-    except ImportError:
-        # Create minimal fallbacks
+    # Create minimal fallbacks (hidden from type checkers, which see the real APIs)
+    if not TYPE_CHECKING:
         def get_log_manager():
             import logging
 
@@ -92,9 +92,10 @@ except ImportError:
             _logger_name: str,
             *,
             include_config: bool = True,
-            _include_preferences: bool = True,
+            include_preferences: bool = True,
             database_available: bool = False,
         ):
+            del include_preferences  # no preference service in the fallback state
             class _FallbackApplicationState:
                 def __init__(self):
                     self.logger = get_log_manager()
@@ -130,7 +131,7 @@ except ImportError:
 
 # Import constants for string literals with fallback
 try:
-    from core.constants import (
+    from src.core.constants import (
         ANALYSIS_TOOLS,
         PDF_TOOLS,
         PRIVACY_TOOLS,
@@ -145,8 +146,8 @@ except ImportError:
     # Define fallback constants
     PDF_TOOLS = "PDF Tools"
     SEGOE_UI_FONT = "Segoe UI"
-    TITLE_STYLE_COLOR = "#2c3e50"
-    SUBTITLE_STYLE_COLOR = "#34495e"
+    TITLE_STYLE_COLOR = "color: #2c3e50; margin-bottom: 5px;"
+    SUBTITLE_STYLE_COLOR = "color: #34495e; margin-bottom: 15px;"
     SECTION_MARGIN_STYLE = "margin: 10px;"
     PRIVACY_TOOLS = "Privacy Tools"
     NETWORK_TOOLS_TITLE = "Network Tools"
@@ -182,19 +183,15 @@ TITLE_HEADER_STYLE = f"color: {TEXT_DARK}; margin: 10px 0px;"
 try:
     from src.gui.themes import ThemeManager, Typography, token
 except ImportError:
-    try:
-        from gui.themes import ThemeManager, Typography, token
-    except ImportError:
+    def token(_key: str) -> str:  # type: ignore[misc]
+        return ""
 
-        def token(_key: str) -> str:  # type: ignore[misc]
-            return ""
+    class Typography:  # type: ignore[no-redef]
+        @staticmethod
+        def monospace():
+            from PyQt5.QtGui import QFont
 
-        class Typography:  # type: ignore[no-redef]
-            @staticmethod
-            def monospace():
-                from PyQt5.QtGui import QFont
-
-                return QFont("Consolas", 9)
+            return QFont("Consolas", 9)
 
 
 # P1-C16: HubErrorScreen — lazy import to avoid circular deps at module load
@@ -206,7 +203,8 @@ try:
     _HUB_ERROR_SCREEN_AVAILABLE = True
 except ImportError:
     _HUB_ERROR_SCREEN_AVAILABLE = False
-    _HubErrorScreen = None
+    if not TYPE_CHECKING:
+        _HubErrorScreen = None
 
 # HUB-1b: ui_strings import for tool label resolution
 try:
@@ -214,16 +212,11 @@ try:
 
     _UI_STRINGS_AVAILABLE = True
 except ImportError:
-    try:
-        from rfu import ui_strings as _ui_strings  # type: ignore[no-redef]
-
-        _UI_STRINGS_AVAILABLE = True
-    except ImportError:
-        _UI_STRINGS_AVAILABLE = False
-        _ui_strings = None  # type: ignore[assignment]
+    _UI_STRINGS_AVAILABLE = False
+    _ui_strings = None  # type: ignore[assignment]
 
 
-class UtilityWindow(QMainWindow if PYQT5_AVAILABLE else object):
+class UtilityWindow(QMainWindow):  # QMainWindow is ``object`` without PyQt5
     """Wrapper class to ensure utilities maintain the main window's menu bar."""
 
     def __init__(self, parent_hub, utility_widget, title="Utility"):
@@ -236,7 +229,7 @@ class UtilityWindow(QMainWindow if PYQT5_AVAILABLE else object):
         from src.core.tool_manifest import ToolManifestRegistry
         manifest = ToolManifestRegistry.lookup(title)
         self.tool_id = manifest.tool_id if manifest else title
-        self.setWindowTitle(f"Richard's File Utilities - {title}")
+        self.setWindowTitle(f"coreinator - {title}")
         self.resize(900, 700)
         self.move(150, 150)
         self.setAccessibleName(f"{title} tool window")
@@ -244,13 +237,13 @@ class UtilityWindow(QMainWindow if PYQT5_AVAILABLE else object):
             "Utility window with keyboard-accessible controls and status updates"
         )
         # Ensure maximize button is enabled
-        self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMaximizeButtonHint)
 
         # Use shared utility-window theme defaults when available.
         try:
             ThemeManager.apply_utility_window_theme(self)
         except Exception:
-            pass
+            logger.debug("Utility window theme could not be applied", exc_info=True)
 
         # Use the same menu bar as the parent hub
         if hasattr(parent_hub, "menuBar") and parent_hub.menuBar():
@@ -259,8 +252,11 @@ class UtilityWindow(QMainWindow if PYQT5_AVAILABLE else object):
         # Set the utility as central widget (P1-C16: show HubErrorScreen on failure)
         try:
             self.setCentralWidget(utility_widget)
+            # Scroll instead of squeezing the utility below its minimum size.
+            from src.gui.scroll_layout import make_central_widget_scrollable
+
+            make_central_widget_scrollable(self)
         except Exception as _init_err:
-            import traceback
 
             _err_code = type(_init_err).__name__
             if _HUB_ERROR_SCREEN_AVAILABLE:
@@ -285,28 +281,25 @@ class UtilityWindow(QMainWindow if PYQT5_AVAILABLE else object):
 
         # Create status bar
         status_bar = self.statusBar()
-        status_bar.showMessage(f"{title} ready")
+        if status_bar is not None:
+            status_bar.showMessage(f"{title} ready")
 
-        # Connect utility status signals if available
-        if hasattr(utility_widget, "status_changed"):
-            utility_widget.status_changed.connect(status_bar.showMessage)
+            # Connect utility status signals if available
+            if hasattr(utility_widget, "status_changed"):
+                utility_widget.status_changed.connect(status_bar.showMessage)
 
     def _clone_menu_bar(self, source_menu_bar):
         """Clone menu bar from source to maintain consistency."""
         try:
             # Use the same menu manager pattern
             if hasattr(self.parent_hub, "menu_manager"):
-                from simple_menu_manager import SimpleMenuManager
+                from src.simple_menu_manager import SimpleMenuManager
 
                 self.menu_manager = SimpleMenuManager(self)
                 self.menu_manager.create_menubar()
                 self._register_delegated_callbacks()
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — menu bar clone skipped; tool proceeds without cloned menu
-            import logging as _logging
-
-            _logging.getLogger(__name__).warning(f"Could not clone menu bar: {e}")
+        except Exception:
+            logger.warning("Could not clone menu bar", exc_info=True)
 
     def _register_delegated_callbacks(self):
         """Register menu callbacks that delegate to parent hub."""
@@ -344,7 +337,7 @@ class UtilityWindow(QMainWindow if PYQT5_AVAILABLE else object):
 if PYQT5_AVAILABLE:
 
     class _HubValidatorNotifier:
-        """Adapter that forwards validator results to the RFU hub UI."""
+        """Adapter that forwards validator results to the coreinator hub UI."""
 
         def __init__(self, hub: "RFUHub") -> None:
             self._hub = hub
@@ -356,7 +349,7 @@ if PYQT5_AVAILABLE:
             level: str,
             message: str,
             workflow: str,
-            details: Dict[str, object],
+            details: dict[str, object],
         ) -> None:
             display_message = f"[{workflow}] {message}"
             if level == "critical":
@@ -377,9 +370,9 @@ if PYQT5_AVAILABLE:
             self._hub._enqueue_validator_notification(level, display_message, details)
 
 
-class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
+class RFUHub(QMainWindow):  # QMainWindow is ``object`` without PyQt5
     """
-    Richard's File Utilities Hub - Unified Main Application Interface
+    coreinator Hub - Unified Main Application Interface
 
     This class combines the best features from all previous hub implementations:
     - Professional GUI from simple_hub.py
@@ -396,7 +389,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         hub_event_broadcast = pyqtSignal(str, str, dict)
 
     def __init__(self):
-        """Initialize the unified RFU Hub."""
+        """Initialize the unified coreinator Hub."""
         if PYQT5_AVAILABLE:
             super().__init__()
 
@@ -414,13 +407,13 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             audit_trail=self.application_state.audit_trail,
         )
 
-        self.logger.info("RFU Hub initializing...")
+        self.logger.info("coreinator Hub initializing...")
 
         self.hub_preferences_adapter = None
         self._init_hub_preferences_adapter()
         self.preference_badge_label = None
-        self._preference_badge: Optional[Dict[str, Any]] = None
-        self._session_context: Optional[Dict[str, Any]] = None
+        self._preference_badge: dict[str, Any] | None = None
+        self._session_context: dict[str, Any] | None = None
         self._last_username = ""
         self._login_prompt_shown = not PYQT5_AVAILABLE
 
@@ -434,7 +427,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             "disk": {"available": True, "allocated_to": None},
         }
 
-        self._validator_notification_queue = deque()
+        self._validator_notification_queue: deque[tuple[str, str, dict[str, object]]] = deque()
         self._validator_notification_lock = Lock()
         self._validator_notifier = None
         self._idle_watchdog_timer = None
@@ -462,12 +455,12 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self._setup_validator_notifications()
         self._setup_idle_timeout_watchdog()
 
-        self.logger.info("RFU Hub initialized successfully")
+        self.logger.info("coreinator Hub initialized successfully")
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def _init_hub_preferences_adapter(self) -> None:
         """Prepare the hub preference adapter with graceful fallback."""
@@ -485,10 +478,10 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                     "Hub preferences adapter falling back to legacy service"
                 )
             self.hub_preferences_adapter = adapter
-        except (
-            Exception
-        ) as exc:  # ERR: non-fatal — hub preferences adapter disabled; uses fallback  # pragma: no cover - defensive fallback
-            self.logger.warning("Unable to initialize hub preferences adapter: %s", exc)
+        except Exception as exc:
+            self.logger.warning(
+                "Unable to initialize hub preferences adapter: %s", exc, exc_info=True
+            )
             self.hub_preferences_adapter = None
 
     def _setup_gui(self):
@@ -497,7 +490,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             return
 
         # Initialize menu system
-        from simple_menu_manager import SimpleMenuManager
+        from src.simple_menu_manager import SimpleMenuManager
 
         self.menu_manager = SimpleMenuManager(self)
         self.menu_manager.create_menubar()
@@ -505,12 +498,12 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("Menu system initialized")
 
         # Set up the window with proper maximize support
-        self.setWindowTitle("Richard's File Utilities - Main Hub")
+        self.setWindowTitle("coreinator - Main Hub")
         self.resize(800, 600)
         self.move(100, 100)
         self.setWindowIcon(self._get_application_icon())
         # Ensure window can be maximized properly
-        self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint)
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMaximizeButtonHint)
 
         # Create central widget
         central_widget = QWidget()
@@ -528,8 +521,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         header_layout.setSpacing(10)
 
         # Title with professional styling
-        title_label = QLabel("Richard's File Utilities")
-        title_label.setAlignment(Qt.AlignCenter)
+        title_label = QLabel("coreinator")
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title_font = QFont()
         title_font.setPointSize(18)
         title_font.setBold(True)
@@ -592,7 +585,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
                     stop:0 {WHITE}, stop:1 {LIGHT_GRAY});
                 border-bottom-color: {WHITE};
-                font-weight: bold;
+                border-top: 3px solid {PRIMARY_BLUE};
             }}
             QTabBar::tab:hover {{
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
@@ -600,10 +593,9 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 color: white;
             }}
             QPushButton {{
-                min-height: 56px;
-                padding: 12px 18px;
+                min-height: 30px;
+                padding: 6px 14px;
                 font-family: '{SEGOE_UI_FONT}';
-                font-size: 12px;
             }}
         """
         )
@@ -638,7 +630,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             }}
         """
         )
-        self.status_bar.showMessage("RFU Hub initialized successfully")
+        self.status_bar.showMessage("coreinator Hub initialized successfully")
 
         # Apply startup mode that focuses solely on the tab interface
         self._apply_startup_focus_mode()
@@ -662,7 +654,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             return
 
         try:
-            from rfu.hub import register_validator_notifier
+            from src.rfu.hub import register_validator_notifier
         except ImportError as exc:
             self.logger.debug("Validator notifier registration skipped: %s", exc)
             return
@@ -673,7 +665,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
     def _teardown_validator_notifications(self) -> None:
         """Unregister the validator notifier when the hub closes."""
         try:
-            from rfu.hub import unregister_validator_notifier
+            from src.rfu.hub import unregister_validator_notifier
         except ImportError:
             return
 
@@ -710,12 +702,11 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 database_path=database_path,
                 idle_minutes=idle_minutes,
             )
-        except (
-            Exception
-        ) as exc:  # ERR: non-fatal — idle timeout watcher unavailable; feature disabled
+        except Exception as exc:
             self.logger.warning(
                 "Idle timeout watcher unavailable: %s",
                 exc,
+                exc_info=True,
             )
             return
 
@@ -742,12 +733,12 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         finally:
             self._idle_watchdog_timer = None
 
-    def _get_identity_database_path(self) -> Optional[Path]:
+    def _get_identity_database_path(self) -> Path | None:
         """Return the configured identity database path, if available."""
 
         config_manager = getattr(self, "config", None)
         get_setting = getattr(config_manager, "get_setting", None)
-        raw_value: Optional[str] = None
+        raw_value: str | None = None
         if callable(get_setting):
             raw_value = (get_setting("identity", "database_path", "") or "").strip()
 
@@ -800,10 +791,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             from src.rfu import run_idle_timeout_watcher
 
             summary = run_idle_timeout_watcher(raise_on_missing_config=False)
-        except (
-            Exception
-        ) as exc:  # ERR: non-fatal — idle watchdog tick failed; timer stopped
-            self.logger.debug("Idle timeout watcher run skipped: %s", exc)
+        except Exception as exc:
+            self.logger.debug("Idle timeout watcher run skipped: %s", exc, exc_info=True)
             self._stop_idle_watchdog_timer()
             return
 
@@ -831,7 +820,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self,
         level: str,
         message: str,
-        details: Dict[str, object],
+        details: dict[str, object],
     ) -> None:
         with self._validator_notification_lock:
             self._validator_notification_queue.append((level, message, details))
@@ -840,12 +829,12 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             QtCore.QMetaObject.invokeMethod(
                 self,
                 "_process_validator_notifications",
-                QtCore.Qt.QueuedConnection,
+                QtCore.Qt.ConnectionType.QueuedConnection,
             )
 
     @pyqtSlot()
     def _process_validator_notifications(self) -> None:
-        pending: List[tuple[str, str, Dict[str, object]]] = []
+        pending: list[tuple[str, str, dict[str, object]]] = []
         with self._validator_notification_lock:
             while self._validator_notification_queue:
                 pending.append(self._validator_notification_queue.popleft())
@@ -875,7 +864,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         icon: int,
         title: str,
         message: str,
-        details: Dict[str, object],
+        details: dict[str, object],
     ) -> None:
         if not PYQT5_AVAILABLE or not self.isVisible():
             return
@@ -936,6 +925,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                     "Login dialog import failed via %s: %s",
                     module_name,
                     exc,
+                    exc_info=True,
                 )
 
         raise ImportError(
@@ -1007,7 +997,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 initial_username=self._last_username,
             )
         except Exception as exc:  # pragma: no cover - GUI path
-            self.logger.error("Login dialog crashed: %s", exc, exc_info=True)
+            self.logger.exception("Login dialog crashed")
             QMessageBox.critical(
                 self,
                 "Authentication Error",
@@ -1052,7 +1042,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         )
         return True
 
-    def _resolve_audit_actor(self) -> Optional[str]:
+    def _resolve_audit_actor(self) -> str | None:
         """Resolve actor from authenticated session context."""
 
         context = self._session_context or {}
@@ -1066,15 +1056,16 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             if nested_actor:
                 return str(nested_actor)
 
-        if hasattr(session, "username") and getattr(session, "username"):
-            return str(getattr(session, "username"))
+        session_username = getattr(session, "username", None)
+        if session_username:
+            return str(session_username)
 
         if self._last_username:
             return self._last_username
 
         return None
 
-    def _resolve_audit_session_id(self) -> Optional[str]:
+    def _resolve_audit_session_id(self) -> str | None:
         """Resolve session id from authenticated session context."""
 
         context = self._session_context or {}
@@ -1088,12 +1079,13 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             if nested_session_id:
                 return str(nested_session_id)
 
-        if hasattr(session, "session_id") and getattr(session, "session_id"):
-            return str(getattr(session, "session_id"))
+        attr_session_id = getattr(session, "session_id", None)
+        if attr_session_id:
+            return str(attr_session_id)
 
         return None
 
-    def _build_audit_runtime_metadata(self) -> Dict[str, Any]:
+    def _build_audit_runtime_metadata(self) -> dict[str, Any]:
         """Build lightweight metadata derived from the active session."""
 
         context = self._session_context or {}
@@ -1107,11 +1099,11 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             session_type = session.get("session_type")
 
         if not role and hasattr(session, "role"):
-            role = getattr(session, "role")
+            role = getattr(session, "role", None)
         if not session_type and hasattr(session, "session_type"):
-            session_type = getattr(session, "session_type")
+            session_type = getattr(session, "session_type", None)
 
-        metadata: Dict[str, Any] = {
+        metadata: dict[str, Any] = {
             "role": str(role) if role else "unknown",
             "session_type": str(session_type) if session_type else "standard",
             "readonly_mode": self._is_readonly_mode,
@@ -1138,7 +1130,9 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         badge = QLabel("Not signed in")
         badge.setObjectName("preferenceBadge")
-        badge.setAlignment(Qt.AlignVCenter | Qt.AlignRight)
+        badge.setAlignment(
+            Qt.Alignment(Qt.AlignmentFlag.AlignVCenter) | Qt.AlignmentFlag.AlignRight
+        )
         badge.setMinimumWidth(200)
         badge.setStyleSheet(
             f"""
@@ -1157,9 +1151,9 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
     def _update_preference_badge(
         self,
-        badge: Optional[Dict[str, Any]],
+        badge: dict[str, Any] | None,
         *,
-        fallback_text: Optional[str] = None,
+        fallback_text: str | None = None,
     ) -> None:
         self._preference_badge = badge
         if not PYQT5_AVAILABLE:
@@ -1205,7 +1199,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             "🔒 READONLY MODE - Write operations are disabled for this account"
         )
         banner.setObjectName("readonlyBanner")
-        banner.setAlignment(Qt.AlignCenter)
+        banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
         banner.setStyleSheet(
             f"""
             QLabel#readonlyBanner {{
@@ -1236,7 +1230,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             "All actions are logged and audited"
         )
         banner.setObjectName("breakGlassBanner")
-        banner.setAlignment(Qt.AlignCenter)
+        banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
         banner.setStyleSheet(
             f"""
             QLabel#breakGlassBanner {{
@@ -1357,7 +1351,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
-        return result == QMessageBox.Yes
+        return bool(result == QMessageBox.Yes)
 
     def _create_multi_pane_interface(self):
         """Create the Multi-Pane Explorer interface.
@@ -1373,7 +1367,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             "Multi-Pane Explorer has been removed.\n"
             "Please use the Tabbed Interface instead."
         )
-        placeholder_label.setAlignment(Qt.AlignCenter)
+        placeholder_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         placeholder_layout.addWidget(placeholder_label)
         self.interface_stack.addWidget(placeholder)
         self.logger.info("Multi-Pane Explorer disabled - file_explorer module removed")
@@ -1400,8 +1394,10 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         if menu_bar:
             menu_bar.setVisible(False)
 
+        # The status bar stays visible: hub feedback such as "tool unavailable"
+        # or "Cannot reopen ..." is reported there and must be seen.
         if hasattr(self, "status_bar"):
-            self.status_bar.setVisible(False)
+            self.status_bar.setVisible(True)
 
         if hasattr(self, "header_widget"):
             self.header_widget.setVisible(False)
@@ -1415,7 +1411,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         if hasattr(self, "tab_widget"):
             self.tab_widget.setFocus()
-            self.tab_widget.setFocusPolicy(Qt.StrongFocus)
+            self.tab_widget.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
         # file_explorer module removed - use simple string mode
         self.current_hub_mode = "tabbed"
@@ -1438,8 +1434,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             icon_path = os.path.join(os.path.dirname(__file__), "icons", "app_icon.png")
             if os.path.exists(icon_path):
                 return QIcon(icon_path)
-        except Exception:  # ERR: non-fatal — icon load failed; falls back to empty icon
-            pass
+        except Exception as exc:
+            self.logger.debug("Icon load failed: %s", exc, exc_info=True)
         return QIcon()  # Return empty icon as fallback
 
     def show(self):
@@ -1464,16 +1460,14 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         try:
             super().show()
             self.logger.info("GUI Hub displayed successfully")
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — GUI show failed; falls back to CLI interface
-            self.logger.error(f"Failed to show GUI hub: {e}")
+        except Exception:
+            self.logger.exception("Failed to show GUI hub")
             self._show_command_line_interface()
 
     def _show_command_line_interface(self):
         """Show command line interface when GUI is not available (from rfuhub.py)."""
         print("\n" + "=" * 60)
-        print("RICHARD'S FILE UTILITIES - COMMAND LINE MODE")
+        print("coreinator - COMMAND LINE MODE")
         print("=" * 60)
         print("PyQt5 is not installed. GUI mode is not available.")
         print("\nTo install PyQt5, run:")
@@ -1487,7 +1481,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
     # Menu callback implementations (from simple_hub.py)
     def _setup_menu_callbacks(self):
-        """Setup menu callbacks for the RFU Hub."""
+        """Setup menu callbacks for the coreinator Hub."""
         if not self.menu_manager:
             return
 
@@ -1602,7 +1596,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Title
         title = QLabel(ANALYSIS_TOOLS)
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font = QFont()
         font.setPointSize(14)
         font.setBold(True)
@@ -1615,7 +1609,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             "Tools for analyzing file properties, finding duplicates, "
             "and checking data integrity"
         )
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setStyleSheet(
             f"color: {DARKER_GRAY}; margin-bottom: 15px; font-size: 10px;"
         )
@@ -1677,10 +1671,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("File Operations tab initializing")  # TEL-1
         try:
             self._create_file_operations_tab_content()
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — degraded_fallback_file_ops renders fallback tab
-            self.logger.error(f"File Operations tab init failed: {e}")  # GRD-1
+        except Exception:
+            self.logger.exception("File Operations tab init failed")  # GRD-1
             self._degraded_fallback_file_ops()
 
     def _create_file_operations_tab_content(self):
@@ -1702,7 +1694,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             else "Tools for file manipulation, splitting, copying, and synchronization"
         )
         title = QLabel(_header)
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font = QFont()
         font.setPointSize(14)
         font.setBold(True)
@@ -1712,7 +1704,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Description
         desc = QLabel(_desc_text)
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setStyleSheet(
             f"color: {DARKER_GRAY}; margin-bottom: 15px; font-size: 10px;"
         )
@@ -1789,7 +1781,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Title
         title = QLabel("Metadata Tools")
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font = QFont()
         font.setPointSize(14)
         font.setBold(True)
@@ -1802,7 +1794,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             "Tools for viewing and editing file metadata, "
             "EXIF data, and document properties"
         )
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setStyleSheet(
             f"color: {DARKER_GRAY}; margin-bottom: 15px; font-size: 10px;"
         )
@@ -1873,7 +1865,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Title
         title = QLabel(NETWORK_TOOLS_TITLE)
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font = QFont()
         font.setPointSize(14)
         font.setBold(True)
@@ -1885,7 +1877,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         desc = QLabel(
             "Network connectivity, scanning, file transfer, and remote access tools"
         )
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setStyleSheet(
             f"color: {DARKER_GRAY}; margin-bottom: 15px; font-size: 10px;"
         )
@@ -1950,17 +1942,32 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
     def create_pdf_tools_tab(self):
         """Create the PDF Tools tab with folder-based dynamic structure."""
         try:
-            # Import enhanced PDF tools widget
-            from src.tools.pdf_tools.widgets.enhanced_pdf_tools_widget import (
-                EnhancedPDFToolsWidget,
+            # The embedded PDF widget is the registered "pdf-utilities" entry
+            # point; resolve it through the manifest rather than importing a
+            # tool module directly from the hub.
+            from src.core.tool_lifecycle import (
+                describe_tool_import_failure,
+                resolve_tool_class,
             )
+            from src.core.tool_manifest import ToolManifestRegistry
 
-            pdf_tools_widget = EnhancedPDFToolsWidget(self)
+            entry = ToolManifestRegistry.lookup("pdf-utilities")
+            widget_cls = (
+                resolve_tool_class(entry.module_path, entry.class_name) if entry else None
+            )
+            if widget_cls is None:
+                raise ImportError(
+                    describe_tool_import_failure(entry.module_path, entry.class_name)
+                    if entry
+                    else "pdf-utilities is not registered"
+                )
+
+            pdf_tools_widget = widget_cls(self)
             self.tab_widget.addTab(pdf_tools_widget, PDF_TOOLS)
             self.logger.info(f"{PDF_TOOLS} tab created with enhanced widget")
 
-        except Exception as e:  # ERR: non-fatal — simple PDF tab rendered as fallback
-            self.logger.error(f"Failed to create enhanced PDF Tools tab: {e}")
+        except Exception:
+            self.logger.exception("Failed to create enhanced PDF Tools tab")
             self._create_simple_pdf_tools_tab()
 
     def _create_simple_pdf_tools_tab(self):
@@ -1972,16 +1979,16 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Professional header
         title = QLabel(PDF_TOOLS)
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setFont(QFont(SEGOE_UI_FONT, 16, QFont.Bold))
-        title.setStyleSheet(f"color: {TITLE_STYLE_COLOR};")
+        title.setStyleSheet(TITLE_STYLE_COLOR)
         layout.addWidget(title)
 
         # Description
         desc = QLabel("PDF processing, conversion, security, and analysis tools")
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setFont(QFont(SEGOE_UI_FONT, 10))
-        desc.setStyleSheet(f"color: {SUBTITLE_STYLE_COLOR};")
+        desc.setStyleSheet(SUBTITLE_STYLE_COLOR)
         layout.addWidget(desc)
 
         # Create grid widget for tools
@@ -2029,16 +2036,16 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Professional header
         title = QLabel(PRIVACY_TOOLS)
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setFont(QFont(SEGOE_UI_FONT, 16, QFont.Bold))
-        title.setStyleSheet(f"color: {TITLE_STYLE_COLOR};")
+        title.setStyleSheet(TITLE_STYLE_COLOR)
         layout.addWidget(title)
 
         # Description
         desc = QLabel("Privacy protection, data cleanup, and secure browsing tools")
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setFont(QFont(SEGOE_UI_FONT, 10))
-        desc.setStyleSheet(f"color: {SUBTITLE_STYLE_COLOR};")
+        desc.setStyleSheet(SUBTITLE_STYLE_COLOR)
         layout.addWidget(desc)
 
         # Create grid widget for tools
@@ -2085,16 +2092,16 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Professional header
         title = QLabel("Security Tools")
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setFont(QFont(SEGOE_UI_FONT, 16, QFont.Bold))
-        title.setStyleSheet(f"color: {TITLE_STYLE_COLOR};")
+        title.setStyleSheet(TITLE_STYLE_COLOR)
         layout.addWidget(title)
 
         # Description
         desc = QLabel("File encryption, secure deletion, and security analysis tools")
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setFont(QFont(SEGOE_UI_FONT, 10))
-        desc.setStyleSheet(f"color: {SUBTITLE_STYLE_COLOR};")
+        desc.setStyleSheet(SUBTITLE_STYLE_COLOR)
         layout.addWidget(desc)
 
         # Create grid widget for tools
@@ -2149,16 +2156,16 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
         # Professional header
         title = QLabel("System Tools")
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setFont(QFont(SEGOE_UI_FONT, 16, QFont.Bold))
-        title.setStyleSheet(f"color: {TITLE_STYLE_COLOR};")
+        title.setStyleSheet(TITLE_STYLE_COLOR)
         layout.addWidget(title)
 
         # Description
         desc = QLabel("System monitoring, analysis, and maintenance tools")
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setFont(QFont(SEGOE_UI_FONT, 10))
-        desc.setStyleSheet(f"color: {SUBTITLE_STYLE_COLOR};")
+        desc.setStyleSheet(SUBTITLE_STYLE_COLOR)
         layout.addWidget(desc)
 
         # Create grid widget for tools
@@ -2206,10 +2213,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("Logs tab initializing")  # TEL-1
         try:
             self._create_logs_tab_content()
-        except (
-            Exception
-        ) as e:  # ERR: non-fatal — degraded_fallback_logs renders fallback tab
-            self.logger.error(f"Logs tab init failed: {e}")  # GRD-1
+        except Exception:
+            self.logger.exception("Logs tab init failed")  # GRD-1
             self._degraded_fallback_logs()
 
     def _create_logs_tab_content(self):
@@ -2229,16 +2234,16 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             else "Real-time application logs and system monitoring"
         )
         title = QLabel(_header)
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setFont(QFont(SEGOE_UI_FONT, 16, QFont.Bold))
-        title.setStyleSheet(f"color: {TITLE_STYLE_COLOR};")
+        title.setStyleSheet(TITLE_STYLE_COLOR)
         layout.addWidget(title)
 
         # Description
         desc = QLabel(_desc_text)
-        desc.setAlignment(Qt.AlignCenter)
+        desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         desc.setFont(QFont(SEGOE_UI_FONT, 10))
-        desc.setStyleSheet(f"color: {SUBTITLE_STYLE_COLOR};")
+        desc.setStyleSheet(SUBTITLE_STYLE_COLOR)
         layout.addWidget(desc)
 
         # Enhanced log viewer
@@ -2261,8 +2266,10 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             }}
         """
         )
-        self.log_viewer.setMinimumHeight(350)
-        layout.addWidget(self.log_viewer)
+        # The viewer takes all spare height; its minimum must leave room for
+        # the header and the button row at the hub's 800x600 default size.
+        self.log_viewer.setMinimumHeight(200)
+        layout.addWidget(self.log_viewer, 1)
 
         # Load recent logs
         self.load_recent_logs()
@@ -2356,8 +2363,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                     self.log_viewer.setPlainText("".join(recent_lines))
             else:
                 self.log_viewer.setPlainText("No log file found yet.")
-        except Exception as e:  # ERR: non-fatal — surfaced via log_viewer widget
-            self.logger.error(f"Error loading logs: {e}", exc_info=True)
+        except Exception:  # ERR: non-fatal — surfaced via log_viewer widget
+            self.logger.exception("Error loading logs")
             self.log_viewer.setPlainText(
                 _ui_strings.Logs.ERR_LOAD_FAILED
                 if _UI_STRINGS_AVAILABLE
@@ -2376,14 +2383,14 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
     def export_logs(self):
         """Export current logs to file."""
         try:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             export_filename = f"exported_logs_{timestamp}.txt"
 
             log_content = self.log_viewer.toPlainText()
             if log_content:
                 with open(export_filename, "w", encoding="utf-8") as f:
-                    f.write("# RFU Application Logs Export\n")
-                    timestamp_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+                    f.write("# coreinator Application Logs Export\n")
+                    timestamp_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
                     f.write(f"# Exported on: {timestamp_str}\n")
                     f.write("# " + "=" * 38 + "\n\n")
                     f.write(log_content)
@@ -2394,13 +2401,13 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 self._update_status_bar("No logs to export")
                 self.logger.info("Export logs requested but no content available")
 
-        except Exception as e:  # ERR: non-fatal — surfaced via status bar
+        except Exception:  # ERR: non-fatal — surfaced via status bar
             self._update_status_bar(
                 _ui_strings.Logs.ERR_EXPORT_FAILED
                 if _UI_STRINGS_AVAILABLE
                 else "Could not export logs."
             )
-            self.logger.error(f"Error exporting logs: {e}", exc_info=True)
+            self.logger.exception("Error exporting logs")
 
     # =========================================================================
     # Tool Opening Methods - Stubs for missing methods
@@ -2408,10 +2415,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
     def _health_check_logs(self) -> bool:
         """Return True if the Logs tab can be safely initialized."""
-        try:
-            return self.logger is not None
-        except Exception:
-            return False
+        return self.logger is not None
 
     def _degraded_fallback_logs(self) -> None:
         """Show a minimal fallback Logs tab when initialization fails."""
@@ -2424,12 +2428,12 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 else "Could not load log file."
             )
             lbl = QLabel(_msg)
-            lbl.setAlignment(Qt.AlignCenter)
+            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(lbl)
             _title = _ui_strings.Logs.TITLE if _UI_STRINGS_AVAILABLE else "Logs"
             self.tab_widget.addTab(tab, _title)
         except Exception:
-            pass
+            self.logger.debug("Degraded fallback tab could not be shown", exc_info=True)
 
     def _health_check_file_ops(self) -> bool:
         """Return True if the File Operations tab can be safely initialized."""
@@ -2446,7 +2450,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 else "Could not open the File Operations tools. Please try again."
             )
             lbl = QLabel(_msg)
-            lbl.setAlignment(Qt.AlignCenter)
+            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(lbl)
             _title = (
                 _ui_strings.FileOperations.TITLE
@@ -2455,72 +2459,19 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             )
             self.tab_widget.addTab(tab, _title)
         except Exception:
-            pass
+            self.logger.debug("Degraded fallback tab could not be shown", exc_info=True)
 
     def open_size_analyzer(self):
-        """Open size analyzer tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.SizeAnalyzer.TITLE if _UI_STRINGS_AVAILABLE else "Size Analyzer"
-        )
-        try:
-            from src.tools.analysis.size_analyzer.size_analyzer import (
-                SizeAnalyzerGUI,
-            )
-
-            tool = SizeAnalyzerGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._size_analyzer_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Size Analyzer via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("size-analyzer")
 
     def open_empty_folders(self):
-        """Open empty folders finder (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.EmptyFolders.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Empty Folders Finder"
-        )
-        try:
-            from src.tools.analysis.empty_folders.empty_folders import (
-                EmptyFoldersGUI,
-            )
-
-            tool = EmptyFoldersGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._empty_folders_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Empty Folders via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("empty-folders")
 
     def open_checksum(self):
-        """Open checksum verification tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.Checksum.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Checksum Calculator"
-        )
-        try:
-            from src.tools.analysis.checksum.check_sum import ChecksumGUI
-
-            tool = ChecksumGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._checksum_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open File Checksum via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("file-checksum")
 
     def open_cmsd_logic(self):
         """Open Copy/Move/Sync/Delete tool."""
@@ -2528,90 +2479,20 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("CMSD Logic requested")
 
     def open_sync_backup(self):
-        """Open synchronization and backup tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.SynchronizationBackup.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Synchronization & Backup"
-        )
-        try:
-            from src.tools.file_management.synchronization_backup.sync import (
-                SyncWindow,
-            )
-
-            tool = SyncWindow(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._sync_backup_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Synchronize via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("synchronize")
 
     def open_advanced_folders(self):
-        """Open advanced folders tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.AdvancedFolders.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Advanced Folders"
-        )
-        try:
-            from src.tools.file_management.advanced_folders.ui.advanced_folders_widget import (
-                AdvancedFoldersGUI,
-            )
-
-            tool = AdvancedFoldersGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._advanced_folders_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Advanced Folders via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("advanced-folders")
 
     def open_organize_files(self):
-        """Open file organization tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.Organizer.TITLE if _UI_STRINGS_AVAILABLE else "File Organizer"
-        )
-        try:
-            from src.tools.file_management.organizer.organize import (
-                OrganizeWindow,
-            )
-
-            tool = OrganizeWindow(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._organize_files_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Organize Files via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("organize-files")
 
     def open_batch_rename(self):
-        """Open batch rename tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.BatchRename.TITLE if _UI_STRINGS_AVAILABLE else "Batch Rename"
-        )
-        try:
-            from src.tools.file_operations.rename.rename import RenameWindow
-
-            tool = RenameWindow()
-            window = UtilityWindow(self, tool, _title)
-            self._batch_rename_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Rename Files via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("rename-files")
 
     def open_exif_viewer(self):
         """Open EXIF data viewer."""
@@ -2634,9 +2515,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("Property Inspector requested")
 
     def open_connectivity_test(self):
-        """Open connectivity test."""
-        self._update_status_bar("Connectivity Test - Feature coming soon...")
-        self.logger.info("Connectivity Test requested")
+        """Open the Network Connectivity tool via the manifest-backed launcher."""
+        return self.launch_tool("network-connectivity")
 
     def open_bookmark_manager(self):
         """Open bookmark manager."""
@@ -2644,23 +2524,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("Bookmark Manager requested")
 
     def open_network_security(self):
-        """Open network tools (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.NetworkTools.TITLE if _UI_STRINGS_AVAILABLE else NETWORK_TOOLS_TITLE
-        )
-        try:
-            from src.tools.network.gui import NetworkToolsWindow
-
-            tool = NetworkToolsWindow(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._network_tools_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open the manifest-backed Network Connectivity tool family."""
+        return self.launch_tool("network-connectivity")
 
     def open_pdf_merger(self):
         """Open PDF merger."""
@@ -2693,23 +2558,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("PDF Optimizer requested")
 
     def open_privacy_cleaner(self):
-        """Open privacy tools hub (HUB-2: UtilityWindow-backed)."""
-        _title = _ui_strings.Privacy.TITLE if _UI_STRINGS_AVAILABLE else PRIVACY_TOOLS
-        try:
-            from src.tools.privacy.privacy_tools.gui.privacy_hub import (
-                PrivacyToolsHub,
-            )
-
-            tool = PrivacyToolsHub(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._privacy_tools_window = window
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open the manifest-backed Privacy Cleaner tool."""
+        return self.launch_tool("privacy-cleaner")
 
     def open_temp_cleanup(self):
         """Open temporary file cleanup."""
@@ -2737,27 +2587,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("Privacy Shield requested")
 
     def open_security_scan(self):
-        """Open security scanner tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.SecurityScanner.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Security Scanner"
-        )
-        try:
-            from src.tools.security.security_scanner.security_scanner import (
-                SimpleSecurityScannerGUI,
-            )
-
-            tool = SimpleSecurityScannerGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._security_scanner_window = window
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Security Scanner via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("security-scanner")
 
     def open_security_monitor(self):
         """Open security monitor."""
@@ -2770,25 +2601,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("Security Settings requested")
 
     def open_system_info(self):
-        """Open system information (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.SystemInfo.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "System Information"
-        )
-        try:
-            from src.tools.system.simple_system_info import SimpleSystemInfoGUI
-
-            tool = SimpleSystemInfoGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._system_info_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open System Information via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("system-information")
 
     def open_disk_analyzer(self):
         """Open disk usage analyzer."""
@@ -2796,181 +2610,58 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.logger.info("Disk Usage Analyzer requested")
 
     def open_process_monitor(self):
-        """Open process monitor (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.ProcessMonitor.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Process Monitor"
-        )
-        try:
-            from src.tools.system.process_monitor.process_monitor import (
-                ProcessMonitorGUI,
-            )
-
-            tool = ProcessMonitorGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._process_monitor_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open system monitor via the registered process-monitor launcher."""
+        return self.launch_tool("process-monitor")
 
     def open_system_cleanup(self):
-        """Open system cleanup (HUB-2: UtilityWindow-backed launcher)."""
-        _title = (
-            _ui_strings.SystemCleanup.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else SYSTEM_CLEANUP_TITLE
-        )
-        try:
-            from src.tools.system.system_cleanup.system_cleanup_gui import (
-                SystemCleanupGUI,
-            )
+        """Open System Cleanup via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("system-cleanup")
 
-            tool = SystemCleanupGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._system_cleanup_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+    def open_file_finder(self):
+        """Open File Finder via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("file-finder")
 
     def open_performance_monitor(self):
-        """Open performance monitor."""
-        self._update_status_bar("Performance Monitor - Feature coming soon...")
-        self.logger.info("Performance Monitor requested")
+        """Open performance monitoring (part of System Diagnostics)."""
+        return self.launch_tool("system-diagnostics")
 
     def open_system_settings(self):
         """Open system settings."""
         self._update_status_bar("System Settings - Feature coming soon...")
         self.logger.info("System Settings requested")
 
-    def open_file_finder(self):
-        """Open file finder tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.FileFinder.TITLE if _UI_STRINGS_AVAILABLE else "File Finder"
-        )
-        try:
-            from src.tools.file_management.finder.file_finder import (
-                FileFinderWindow,
-            )
-
-            tool = FileFinderWindow(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._file_finder_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
-
     def open_advanced_catalog(self):
-        """Open advanced catalog generator (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.AdvancedCatalog.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Advanced Catalog Generator"
-        )
-        try:
-            from src.tools.file_management.advanced_catalog.advanced_catalog_window import (
-                AdvancedCatalogWindow,
-            )
-
-            tool = AdvancedCatalogWindow(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._advanced_catalog_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open the Advanced Catalog Generator via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("advanced-catalog")
 
     def open_system_diagnostics(self):
-        """Open system diagnostics (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.SystemDiagnostics.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "System Diagnostics"
-        )
-        try:
-            from src.tools.system.system_diagnostics.system_diagnostics_gui import (
-                SystemDiagnosticsGUI,
-            )
-
-            tool = SystemDiagnosticsGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._system_diagnostics_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open System Diagnostics via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("system-diagnostics")
 
     def open_software_maintenance(self):
-        """Open software maintenance toolkit (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.SoftwareMaintenance.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Software Maintenance"
-        )
-        try:
-            from src.tools.system.software_maintenance.gui.maintenance_hub import (
-                SoftwareMaintenanceHub,
-            )
-
-            tool = SoftwareMaintenanceHub(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._software_maintenance_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Software Maintenance via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("software-maintenance")
 
     def open_preference_portability(self):
-        """Open preference portability (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.PreferencePortability.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Preference Portability"
-        )
-        try:
-            from src.tools.preferences.portability_launcher import (
-                PreferencePortabilityGUI,
-            )
-
-            tool = PreferencePortabilityGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._preference_portability_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Preference Portability via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("preference-portability")
 
     # Hub Integration Methods (from hub.py)
     def relaunch_tool_window(self, title: str) -> None:
         """Re-launch a named tool window (HUB-5c: called by HubErrorScreen retry button).
 
-        Dispatches to the appropriate open_* launcher based on the UtilityWindow
-        title.  Only tools whose launchers have been wired appear in the registry.
+        *title* is resolved through the tool manifest first (tool id, display
+        name or alias), so every registered tool can be relaunched.  Legacy
+        window titles from ``ui_strings`` that are not manifest names are still
+        honoured through the table below.
         """
+        from src.core.tool_manifest import ToolManifestRegistry
+
+        entry = ToolManifestRegistry.lookup(title)
+        if entry is not None:
+            self.launch_tool(entry.display_name)
+            return
+
         _launchers = {
             (
                 _ui_strings.SystemCleanup.TITLE
@@ -3100,6 +2791,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             self.logger.warning(
                 f"relaunch_tool_window: no launcher registered for '{title}'"
             )
+            self._update_status_bar(f"Cannot reopen '{title}': unknown tool")
 
     def register_tool(self, tool_name: str, tool_instance) -> bool:
         """Register a tool with the hub."""
@@ -3122,8 +2814,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             return True
 
         except Exception as e:
-            self._update_status_bar(f"Failed to register tool {tool_name}: {e}")
-            self.logger.error(f"Failed to register tool {tool_name}: {e}")
+            self._update_status_bar(f"Failed to register tool {tool_name}: {e!s}")
+            self.logger.exception("Failed to register tool %s", tool_name)
             return False
 
     def unregister_tool(self, tool_name: str) -> bool:
@@ -3151,8 +2843,8 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             return False
 
         except Exception as e:
-            self._update_status_bar(f"Failed to unregister tool {tool_name}: {e}")
-            self.logger.error(f"Failed to unregister tool {tool_name}: {e}")
+            self._update_status_bar(f"Failed to unregister tool {tool_name}: {e!s}")
+            self.logger.exception("Failed to unregister tool %s", tool_name)
             return False
 
     def update_tool_progress(self, tool_name: str, percentage: int, message: str = ""):
@@ -3177,9 +2869,24 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             else:
                 self._update_status_bar(f"{tool_name}: Completed")
 
+    def update_tool_status(self, tool_name: str, status: str):
+        """Update the shared lifecycle record and notify hub subscribers."""
+        record = self.tool_lifecycle.update_status(
+            tool_name, status,
+            actor=self._resolve_audit_actor(),
+            session_id=self._resolve_audit_session_id(),
+            metadata=self._build_audit_runtime_metadata(),
+        )
+        if record is None:
+            return
+        self.tool_status[tool_name] = record.as_dict()
+        if PYQT5_AVAILABLE:
+            self.tool_status_changed.emit(tool_name, status)
+        self._update_status_bar(f"{tool_name}: {status}")
+
     def _release_tool_resources(self, tool_name: str):
         """Release all resources allocated to a tool."""
-        for resource_type, resource_info in self.resource_manager.items():
+        for resource_info in self.resource_manager.values():
             if resource_info.get("allocated_to") == tool_name:
                 resource_info["available"] = True
                 resource_info["allocated_to"] = None
@@ -3193,23 +2900,23 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
     # Signal Handlers (from hub.py)
     def _on_tool_registered(self, tool_name: str, tool_instance):
         """Handle tool registration event."""
-        pass  # Additional processing if needed
+        return
 
     def _on_tool_unregistered(self, tool_name: str):
         """Handle tool unregistration event."""
-        pass  # Additional processing if needed
+        return
 
     def _on_tool_progress_updated(self, tool_name: str, percentage: int, message: str):
         """Handle tool progress update event."""
-        pass  # Additional processing if needed
+        return
 
     def _on_tool_status_changed(self, tool_name: str, status: str):
         """Handle tool status change event."""
-        pass  # Additional processing if needed
+        return
 
-    def _on_hub_event_broadcast(self, sender: str, event_type: str, data: Dict):
+    def _on_hub_event_broadcast(self, sender: str, event_type: str, data: dict[str, Any]):
         """Handle hub event broadcast."""
-        pass  # Additional processing if needed
+        return
 
     # Menu Callback Implementations
     def new_project(self):
@@ -3244,15 +2951,15 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
     def launch_tool(self, tool_name: str, *args, **kwargs):
         """Launch the matrix entry point and retain its window for reopening."""
-        from src.gui.tool_catalogue import launch_registered_tool
-        from src.rfu.localization import tr
+        from src.gui.tool_catalogue import launch_registered_tool, notify_tool_unavailable
         try:
-            return launch_registered_tool(self, tool_name)
+            launched = launch_registered_tool(self, tool_name)
         except Exception:
             self.logger.exception("Tool launch failed: %s", tool_name)
-            self._update_status_bar(tr("ToolCatalogue.UNAVAILABLE"))
-            QMessageBox.warning(self, tool_name, tr("ToolCatalogue.UNAVAILABLE"))
-            return False
+            launched = False
+        if not launched:
+            notify_tool_unavailable(self, tool_name)
+        return launched
 
     def get_available_tools(self):
         """Return exactly the governed built-in inventory."""
@@ -3296,7 +3003,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 parent=self,
             )
         except Exception as exc:
-            self.logger.warning("Unable to open preferences dialog: %s", exc)
+            self.logger.warning("Unable to open preferences dialog: %s", exc, exc_info=True)
             QMessageBox.warning(
                 self,
                 "Preferences",
@@ -3325,7 +3032,9 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
                 "Performance view is not yet implemented.",
             )
         except Exception as exc:
-            self.logger.debug("Unable to show performance stub dialog: %s", exc)
+            self.logger.debug(
+                "Unable to show performance stub dialog: %s", exc, exc_info=True
+            )
 
     def undo(self):
         """Undo last action."""
@@ -3357,7 +3066,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self._update_status_bar("Select All - Feature coming soon...")
         self.logger.info("Select All requested")
 
-    def find(self):
+    def find(self):  # type: ignore[override]  # legacy menu callback shadows static QWidget.find
         """Find text or items."""
         self._update_status_bar("Find - Feature coming soon...")
         self.logger.info("Find requested")
@@ -3406,7 +3115,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
     def show_about(self):
         """Show about dialog."""
-        self._update_status_bar("RFU Hub - File Processing and Utility Tools")
+        self._update_status_bar("coreinator Hub - File Processing and Utility Tools")
         self.logger.info("About dialog requested")
 
     # Tab Creation Methods
@@ -3416,17 +3125,17 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         layout = QtWidgets.QVBoxLayout(main_tab)
 
         # Welcome section
-        welcome_label = QtWidgets.QLabel("<h2>Welcome to RFU Hub</h2>")
-        welcome_label.setAlignment(QtCore.Qt.AlignCenter)
+        welcome_label = QtWidgets.QLabel("<h2>Welcome to coreinator Hub</h2>")
+        welcome_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(welcome_label)
 
         # Description
         desc_label = QtWidgets.QLabel(
-            "<p>RFU Hub is your comprehensive file processing and utility toolkit. "
+            "<p>coreinator Hub is your comprehensive file processing and utility toolkit. "
             "Use the tabs above to access various tools and utilities.</p>"
         )
         desc_label.setWordWrap(True)
-        desc_label.setAlignment(QtCore.Qt.AlignCenter)
+        desc_label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(desc_label)
 
         # Quick action buttons
@@ -3696,11 +3405,11 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         controls_layout.addWidget(refresh_btn)
 
         clear_btn = QtWidgets.QPushButton("🗑️ Clear Logs")
-        clear_btn.clicked.connect(self.clear_logs)
+        clear_btn.clicked.connect(self.clear_log_display)
         controls_layout.addWidget(clear_btn)
 
         save_btn = QtWidgets.QPushButton("💾 Save Logs")
-        save_btn.clicked.connect(self.save_logs)
+        save_btn.clicked.connect(self.export_logs)
         controls_layout.addWidget(save_btn)
 
         controls_layout.addStretch()
@@ -3716,239 +3425,48 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
     # Tool Opening Methods
     def open_file_catalog(self):
-        """Open file catalog tool."""
-        _title = (
-            _ui_strings.AdvancedCatalog.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "File Catalog"
-        )
-        try:
-            from src.tools.file_management.advanced_catalog.catalog_tool import (
-                CatalogWindow as FileCatalogGUI,
-            )
-
-            tool = FileCatalogGUI()
-            window = UtilityWindow(self, tool, _title)
-            self._file_catalog_window = window
-            window.show()
-            self.register_tool("File Catalog", tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info("File Catalog tool opened")
-            return tool
-        except Exception as e:
-            self._update_status_bar(f"Error opening File Catalog: {str(e)}")
-            self.logger.error(f"Error opening File Catalog: {str(e)}")
-            return None
+        """Open Catalog Files via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("catalog-files")
 
     def open_file_touch(self):
-        """Open file touch tool (HUB-2: UtilityWindow-backed)."""
-        _title = _ui_strings.FileTouch.TITLE if _UI_STRINGS_AVAILABLE else "File Touch"
-        try:
-            from src.tools.metadata.file_touch.file_touch import (
-                FileTouchWindow,
-            )
-
-            tool = FileTouchWindow(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._file_touch_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open File Touch via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("file-touch")
 
     def open_file_splitter(self):
-        """Open file splitter tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.FileSplitter.TITLE if _UI_STRINGS_AVAILABLE else "File Splitter"
-        )
-        try:
-            from src.tools.file_operations.file_splitter.gui import (
-                FileSplitJoinGUI,
-            )
-
-            tool = FileSplitJoinGUI()
-            window = UtilityWindow(self, tool, _title)
-            self._file_splitter_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-            return tool
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
-            return None
+        """Open Split/Join Files via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("split-join-files")
 
     def open_secure_delete(self):
-        """Open secure delete tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.SecureDelete.TITLE if _UI_STRINGS_AVAILABLE else "Secure Delete"
-        )
-        try:
-            from src.tools.file_operations.secure_delete.secure_delete import (
-                SecureDeleteGUI,
-            )
-
-            tool = SecureDeleteGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._secure_delete_window = window
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Secure Delete via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("secure-delete")
 
     def open_compression_tools(self):
-        """Open compression tools (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.CompressionTools.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Compression Tools"
-        )
-        try:
-            from src.tools.file_operations.compression.compress_decompress import (
-                CompressDecompressApp,
-            )
-
-            tool = CompressDecompressApp()
-            window = UtilityWindow(self, tool, _title)
-            self._compression_tools_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-            return tool
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
-            return None
+        """Open Compress/Decompress via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("compress-decompress")
 
     def open_duplicate_finder(self):
-        """Open duplicate finder tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.DuplicateFinder.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Duplicate Finder"
-        )
-        try:
-            from src.tools.analysis.duplicate_finder.find_duplicate_files import (
-                DuplicateFinderApp,
-            )
-
-            tool = DuplicateFinderApp(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._duplicate_finder_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Duplicate Finder via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("duplicate-finder")
 
     def open_image_metadata(self):
-        """Open image metadata editor (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.ImageMetadata.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Image Metadata Editor"
-        )
-        try:
-            from src.tools.metadata.image_metadata.gui import (
-                ImageMetadataEditorGUI,
-            )
-
-            tool = ImageMetadataEditorGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._image_metadata_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Edit Image Metadata via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("edit-image-metadata")
 
     def open_office_metadata(self):
-        """Open office metadata editor (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.OfficeMetadata.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Office Metadata Tools"
-        )
-        try:
-            from src.tools.metadata.office_metadata.office_metadata_gui import (
-                OfficeMetadataGUI,
-            )
-
-            tool = OfficeMetadataGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._office_metadata_window = window  # keep alive (prevent GC)
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open office metadata editor via the manifest-backed launcher."""
+        return self.launch_tool("office-metadata-editor")
 
     def open_pdf_tools(self):
-        """Open PDF tools (HUB-2: UtilityWindow-backed)."""
-        _title = _ui_strings.PDFTools.TITLE if _UI_STRINGS_AVAILABLE else "PDF Tools"
-        try:
-            from src.tools.pdf_tools.widgets.enhanced_pdf_tools_widget import (
-                EnhancedPDFToolsWidget,
-            )
-
-            tool = EnhancedPDFToolsWidget(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._pdf_tools_window = window
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open PDF Utilities via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("pdf-utilities")
 
     def open_network_transfer(self):
-        """Open network transfer tool."""
-        try:
-            from src.tools.network.transfer.network_transfer import (
-                NetworkTransferGUI,
-            )
-
-            tool = NetworkTransferGUI()
-            tool.show()
-            self.register_tool("Network Transfer", tool)
-            self._update_status_bar("Network Transfer opened")
-            self.logger.info("Network Transfer tool opened")
-            return tool
-        except Exception as e:
-            self._update_status_bar(f"Error opening Network Transfer: {str(e)}")
-            self.logger.error(f"Error opening Network Transfer: {str(e)}")
-            return None
+        """Open Network Transfer via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("network-transfer")
 
     def open_network_scan(self):
-        """Open network scan tool."""
-        try:
-            from ..tools.network.scanner.network_scanner import (
-                NetworkScannerGUI,
-            )
-
-            tool = NetworkScannerGUI()
-            tool.show()
-            self.register_tool("Network Scanner", tool)
-            self._update_status_bar("Network Scanner opened")
-            self.logger.info("Network Scanner tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Network Scanner: {str(e)}")
-            self.logger.error(f"Error opening Network Scanner: {str(e)}")
+        """Open Network Scanner via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("network-scanner")
 
     def open_network_tools(self):
         """Open general network tools."""
@@ -3967,256 +3485,79 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         self.tab_widget.setCurrentIndex(4)  # Switch to system tools tab
         self._update_status_bar("Switched to System Tools tab")
 
+    def _report_tool_open_error(self, tool_name: str, exc: Exception) -> None:
+        """Surface a tool-open failure in the status bar (callers log the traceback)."""
+        self._update_status_bar(f"Error opening {tool_name}: {exc!s}")
+
     # Additional tool opening methods for completeness
     def open_port_scanner(self):
-        """Open port scanner tool."""
-        try:
-            from ..utilities.network.port_scanner import PortScannerGUI
-
-            tool = PortScannerGUI()
-            tool.show()
-            self.register_tool("Port Scanner", tool)
-            self._update_status_bar("Port Scanner opened")
-            self.logger.info("Port Scanner tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Port Scanner: {str(e)}")
-            self.logger.error(f"Error opening Port Scanner: {str(e)}")
+        """Port scanning is provided by Network Scanner (legacy hub entry point)."""
+        return self.launch_tool("network-scanner")
 
     def open_network_monitor(self):
-        """Open network monitor tool."""
-        try:
-            from ..utilities.network.network_monitor import NetworkMonitorGUI
-
-            tool = NetworkMonitorGUI()
-            tool.show()
-            self.register_tool("Network Monitor", tool)
-            self._update_status_bar("Network Monitor opened")
-            self.logger.info("Network Monitor tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Network Monitor: {str(e)}")
-            self.logger.error(f"Error opening Network Monitor: {str(e)}")
+        """Network monitoring is provided by Network Connectivity (legacy hub entry point)."""
+        return self.launch_tool("network-connectivity")
 
     def open_bandwidth_test(self):
-        """Open bandwidth test tool."""
-        try:
-            from ..utilities.network.bandwidth_test import BandwidthTestGUI
-
-            tool = BandwidthTestGUI()
-            tool.show()
-            self.register_tool("Bandwidth Test", tool)
-            self._update_status_bar("Bandwidth Test opened")
-            self.logger.info("Bandwidth Test tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Bandwidth Test: {str(e)}")
-            self.logger.error(f"Error opening Bandwidth Test: {str(e)}")
+        """Bandwidth monitoring is provided by Network Connectivity (legacy hub entry point)."""
+        return self.launch_tool("network-connectivity")
 
     def open_wake_on_lan(self):
-        """Open Wake on LAN tool."""
-        try:
-            from ..utilities.network.wake_on_lan import WakeOnLANGUI
-
-            tool = WakeOnLANGUI()
-            tool.show()
-            self.register_tool("Wake on LAN", tool)
-            self._update_status_bar("Wake on LAN opened")
-            self.logger.info("Wake on LAN tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Wake on LAN: {str(e)}")
-            self.logger.error(f"Error opening Wake on LAN: {str(e)}")
+        """Open Wake-on-LAN (not implemented yet)."""
+        self._update_status_bar("Wake-on-LAN - Feature coming soon...")
+        self.logger.info("Wake-on-LAN requested")
 
     def open_encrypt_decrypt(self):
-        """Open encrypt/decrypt tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.Encryption.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Encrypt / Decrypt"
-        )
-        try:
-            from src.tools.security.encryption.en_and_decrypt import (
-                EnAndDecryptGUI,
-            )
-
-            tool = EnAndDecryptGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._encrypt_decrypt_window = window
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open Encrypt/Decrypt via the manifest launcher (legacy hub entry point)."""
+        return self.launch_tool("encrypt-decrypt")
 
     def open_hash_calculator(self):
-        """Open hash calculator tool."""
-        try:
-            from ..utilities.security.hash_calculator import HashCalculatorGUI
-
-            tool = HashCalculatorGUI()
-            tool.show()
-            self.register_tool("Hash Calculator", tool)
-            self._update_status_bar("Hash Calculator opened")
-            self.logger.info("Hash Calculator tool opened")
-            return tool
-        except Exception as e:
-            self._update_status_bar(f"Error opening Hash Calculator: {str(e)}")
-            self.logger.error(f"Error opening Hash Calculator: {str(e)}")
-            return None
+        """Hash calculation is provided by File Checksum (legacy hub entry point)."""
+        return self.launch_tool("file-checksum")
 
     def open_password_generator(self):
-        """Open password generator tool (HUB-2: UtilityWindow-backed)."""
-        _title = (
-            _ui_strings.PasswordGenerator.TITLE
-            if _UI_STRINGS_AVAILABLE
-            else "Password Generator"
-        )
-        try:
-            from src.tools.security.password_generator.password_generator import (
-                SimplePasswordGeneratorGUI,
-            )
-
-            tool = SimplePasswordGeneratorGUI(hub_instance=self)
-            window = UtilityWindow(self, tool, _title)
-            self._password_generator_window = window
-            window.show()
-            self.register_tool(_title, tool)
-            self._update_status_bar(f"{_title} opened")
-            self.logger.info(f"{_title} tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening {_title}: {str(e)}")
-            self.logger.error(f"Error opening {_title}: {str(e)}")
+        """Open password generator via the manifest-backed launcher."""
+        return self.launch_tool("password-generator")
 
     def open_security_preferences(self):
-        """Open security preferences tool."""
-        try:
-            from ..utilities.security.security_preferences import (
-                SecurityPreferencesGUI,
-            )
-
-            tool = SecurityPreferencesGUI()
-            tool.show()
-            self.register_tool("Security Preferences", tool)
-            self._update_status_bar("Security Preferences opened")
-            self.logger.info("Security Preferences tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Security Preferences: {str(e)}")
-            self.logger.error(f"Error opening Security Preferences: {str(e)}")
+        """Open security preferences via the manifest-backed launcher."""
+        return self.launch_tool("security-preferences")
 
     def open_key_manager(self):
-        """Open key manager tool."""
-        try:
-            from ..utilities.security.key_manager import KeyManagerGUI
-
-            tool = KeyManagerGUI()
-            tool.show()
-            self.register_tool("Key Manager", tool)
-            self._update_status_bar("Key Manager opened")
-            self.logger.info("Key Manager tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Key Manager: {str(e)}")
-            self.logger.error(f"Error opening Key Manager: {str(e)}")
+        """Open Key Manager (not implemented yet)."""
+        self._update_status_bar("Key Manager - Feature coming soon...")
+        self.logger.info("Key Manager requested")
 
     def open_secure_notes(self):
-        """Open secure notes tool."""
-        try:
-            from ..utilities.security.secure_notes import SecureNotesGUI
-
-            tool = SecureNotesGUI()
-            tool.show()
-            self.register_tool("Secure Notes", tool)
-            self._update_status_bar("Secure Notes opened")
-            self.logger.info("Secure Notes tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Secure Notes: {str(e)}")
-            self.logger.error(f"Error opening Secure Notes: {str(e)}")
+        """Open Secure Notes (not implemented yet)."""
+        self._update_status_bar("Secure Notes - Feature coming soon...")
+        self.logger.info("Secure Notes requested")
 
     def open_clipboard_manager(self):
-        """Open clipboard manager tool."""
-        try:
-            from ..utilities.system.clipboard_manager import (
-                ClipboardManagerGUI,
-            )
-
-            tool = ClipboardManagerGUI()
-            tool.show()
-            self.register_tool("Clipboard Manager", tool)
-            self._update_status_bar("Clipboard Manager opened")
-            self.logger.info("Clipboard Manager tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Clipboard Manager: {str(e)}")
-            self.logger.error(f"Error opening Clipboard Manager: {str(e)}")
+        """Clipboard management is provided by Enhanced Clipboard (legacy hub entry point)."""
+        return self.launch_tool("enhanced-clipboard")
 
     def open_system_monitor(self):
-        """Open system monitor tool."""
-        try:
-            from src.tools.system.system_monitor import SystemMonitorGUI
-
-            tool = SystemMonitorGUI()
-            tool.show()
-            self.register_tool("System Monitor", tool)
-            self._update_status_bar("System Monitor opened")
-            self.logger.info("System Monitor tool opened")
-            return tool
-        except Exception as e:
-            self._update_status_bar(f"Error opening System Monitor: {str(e)}")
-            self.logger.error(f"Error opening System Monitor: {str(e)}")
-            return None
+        """Open system monitor via the registered process-monitor launcher."""
+        return self.launch_tool("process-monitor")
 
     def open_registry_tools(self):
-        """Open registry tools."""
-        try:
-            from ..utilities.system.registry_tools import RegistryToolsGUI
-
-            tool = RegistryToolsGUI()
-            tool.show()
-            self.register_tool("Registry Tools", tool)
-            self._update_status_bar("Registry Tools opened")
-            self.logger.info("Registry Tools opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Registry Tools: {str(e)}")
-            self.logger.error(f"Error opening Registry Tools: {str(e)}")
+        """Open Registry Tools (not implemented yet)."""
+        self._update_status_bar("Registry Tools - Feature coming soon...")
+        self.logger.info("Registry Tools requested")
 
     def open_disk_tools(self):
-        """Open disk tools."""
-        try:
-            from ..utilities.system.disk_tools import DiskToolsGUI
-
-            tool = DiskToolsGUI()
-            tool.show()
-            self.register_tool("Disk Tools", tool)
-            self._update_status_bar("Disk Tools opened")
-            self.logger.info("Disk Tools opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Disk Tools: {str(e)}")
-            self.logger.error(f"Error opening Disk Tools: {str(e)}")
+        """Disk health tools are provided by System Diagnostics (legacy hub entry point)."""
+        return self.launch_tool("system-diagnostics")
 
     def open_process_manager(self):
-        """Open process manager tool."""
-        try:
-            from ..utilities.system.process_manager import ProcessManagerGUI
-
-            tool = ProcessManagerGUI()
-            tool.show()
-            self.register_tool("Process Manager", tool)
-            self._update_status_bar("Process Manager opened")
-            self.logger.info("Process Manager tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Process Manager: {str(e)}")
-            self.logger.error(f"Error opening Process Manager: {str(e)}")
+        """Process management is provided by Process Monitor (legacy hub entry point)."""
+        return self.launch_tool("process-monitor")
 
     def open_service_manager(self):
-        """Open service manager tool."""
-        try:
-            from ..utilities.system.service_manager import ServiceManagerGUI
-
-            tool = ServiceManagerGUI()
-            tool.show()
-            self.register_tool("Service Manager", tool)
-            self._update_status_bar("Service Manager opened")
-            self.logger.info("Service Manager tool opened")
-        except Exception as e:
-            self._update_status_bar(f"Error opening Service Manager: {str(e)}")
-            self.logger.error(f"Error opening Service Manager: {str(e)}")
+        """Open Service Manager (not implemented yet)."""
+        self._update_status_bar("Service Manager - Feature coming soon...")
+        self.logger.info("Service Manager requested")
 
     def closeEvent(self, event):
         """Ensure validator notifier is released before closing."""
@@ -4228,65 +3569,7 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
             try:
                 event.accept()
             except Exception:
-                pass
-
-    # Log management methods
-    def load_recent_logs(self):
-        """Load and display recent log entries."""
-        if hasattr(self, "log_display"):
-            try:
-                # Get recent log entries from the logger
-                log_entries = []
-                if hasattr(self.logger, "handlers"):
-                    for handler in self.logger.handlers:
-                        if hasattr(handler, "get_recent_logs"):
-                            log_entries.extend(handler.get_recent_logs())
-
-                if log_entries:
-                    self.log_display.clear()
-                    for entry in log_entries[-100:]:  # Show last 100 entries
-                        self.log_display.append(entry)
-                else:
-                    self.log_display.setText("No recent log entries found.")
-
-                self._update_status_bar("Logs refreshed")
-            except Exception as e:
-                self.log_display.setText(f"Error loading logs: {str(e)}")
-                self.logger.error(f"Error loading logs: {str(e)}")
-
-    def clear_logs(self):
-        """Clear the log display."""
-        if hasattr(self, "log_display"):
-            self.log_display.clear()
-            self._update_status_bar("Logs cleared")
-            self.logger.info("Log display cleared")
-
-    def save_logs(self):
-        """Save current logs to file."""
-        if hasattr(self, "log_display"):
-            try:
-                from PyQt5.QtWidgets import QFileDialog
-
-                filename, _ = QFileDialog.getSaveFileName(
-                    self,
-                    "Save Logs",
-                    f"rfu_hub_logs_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt",
-                    "Text Files (*.txt);;All Files (*)",
-                )
-
-                if filename:
-                    with open(filename, "w", encoding="utf-8") as f:
-                        f.write(self.log_display.toPlainText())
-                    self._update_status_bar(f"Logs saved to {filename}")
-                    self.logger.info(f"Logs saved to {filename}")
-            except Exception as e:
-                self._update_status_bar(f"Error saving logs: {str(e)}")
-                self.logger.error(f"Error saving logs: {str(e)}")
-
-    def _update_status_bar(self, message: str):
-        """Update the status bar with a message."""
-        if hasattr(self, "status_bar"):
-            self.status_bar.showMessage(message, 5000)  # Show for 5 seconds
+                logger.debug("Fallback close event could not be accepted", exc_info=True)
 
     # T036 — Appearance tab (FR-025)
     def _create_appearance_tab(self) -> None:
@@ -4294,16 +3577,20 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
         from PyQt5.QtWidgets import QLabel, QVBoxLayout, QWidget
 
         try:
+            from PyQt5.QtWidgets import QFrame, QScrollArea
+
             from src.gui.widgets.uap_appearance_widget import (
                 UAPAppearanceWidget,
             )
 
-            tab = QWidget()
-            layout = QVBoxLayout(tab)
-            layout.addWidget(UAPAppearanceWidget())
+            # Scroll instead of squeezing the groups together at 800x600.
+            tab = QScrollArea()
+            tab.setWidgetResizable(True)
+            tab.setFrameShape(QFrame.NoFrame)
+            tab.setWidget(UAPAppearanceWidget())
             self.tab_widget.addTab(tab, "Appearance")
-        except Exception as exc:
-            self.logger.error("Failed to create Appearance tab: %s", exc)
+        except Exception:
+            self.logger.exception("Failed to create Appearance tab")
             tab = QWidget()
             layout = QVBoxLayout(tab)
             layout.addWidget(QLabel("Appearance settings unavailable."))
@@ -4311,13 +3598,16 @@ class RFUHub(QMainWindow if PYQT5_AVAILABLE else QObject):
 
 
 def main():
-    """Main function to run the RFU Hub."""
-    import sys
+    """Main function to run the coreinator Hub."""
 
     # Create QApplication if it doesn't exist
     app = QtWidgets.QApplication.instance()
     if app is None:
         app = QtWidgets.QApplication(sys.argv)
+
+    from src.core.error_handler import install_exception_hook
+
+    install_exception_hook()
 
     # Create and show the hub
     hub = RFUHub()

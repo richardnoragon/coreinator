@@ -117,7 +117,7 @@ def generate_execution_summary(project_root, exit_code):
         },
         "test_files": {
             "test_file": "test_metrics_service_2025-08-30.py",
-            "target_module": "metrics_service.py",
+            "target_module": "src.tools.network.network_connectivity_complex.core.metrics_service.py",
             "html_report": "result_metrics_service_2025-08-30.html",
             "json_report": "result_metrics_service_2025-08-30.json",
             "coverage_html": "result_metrics_service_coverage_2025-08-30/",

@@ -84,7 +84,7 @@ def test_ui_file_loading():
         # Create QApplication if it doesn't exist
         app = QApplication.instance()
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
 
         ui_file = Path("file_utilities_1/file_touch.ui")
         if ui_file.exists():
@@ -145,14 +145,14 @@ def test_class_instantiation():
 
 
 def test_rfuhub_integration():
-    """Test that RFU Hub can import and use the migrated file_touch."""
-    print("\nTesting RFU Hub integration...")
+    """Test that coreinator Hub can import and use the migrated file_touch."""
+    print("\nTesting coreinator Hub integration...")
 
     try:
-        # Test the import that RFU Hub uses
+        # Test the import that coreinator Hub uses
         from file_utilities_1 import FileTouchWindow
 
-        print("✅ RFU Hub import path works")
+        print("✅ coreinator Hub import path works")
 
         # Verify the class has the expected interface
         window_class = FileTouchWindow
@@ -165,7 +165,7 @@ def test_rfuhub_integration():
         return True
 
     except Exception as e:
-        print(f"❌ RFU Hub integration test failed: {e}")
+        print(f"❌ coreinator Hub integration test failed: {e}")
         traceback.print_exc()
         return False
 
@@ -252,7 +252,7 @@ def run_comprehensive_test():
         ("File Structure", test_file_structure),
         ("UI File Loading", test_ui_file_loading),
         ("Class Instantiation", test_class_instantiation),
-        ("RFU Hub Integration", test_rfuhub_integration),
+        ("coreinator Hub Integration", test_rfuhub_integration),
         ("Configuration Compatibility", test_configuration_compatibility),
         ("Dependency Resolution", test_dependency_resolution),
         ("Backup Integrity", test_backup_integrity),

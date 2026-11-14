@@ -4,7 +4,7 @@
 > **Persona Fit**: All Users | **Complexity**: Intermediate | **Time**: 15-30 minutes
 > **Prerequisites**: Completed [Quick Wins](../01_foundation/QUICK_WINS.md), familiar with [Hub Overview](../01_foundation/HUB_OVERVIEW.md)
 
-This guide covers the four core file management workflows that form the foundation of professional file operations in RFU. These workflows build on the Quick Wins scenarios to handle more complex, real-world file management challenges.
+This guide covers the four core file management workflows that form the foundation of professional file operations in Core-inator. These workflows build on the Quick Wins scenarios to handle more complex, real-world file management challenges.
 
 ## File Management Tool Overview
 

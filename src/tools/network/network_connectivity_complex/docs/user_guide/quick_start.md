@@ -36,8 +36,8 @@ This guide will get you up and running with the Network Connectivity Toolkit in 
 python -m network_connectivity.gui.hub
 ```
 
-Or from the main RFU interface:
-1. Open Richard's File Utilities
+Or from the main coreinator interface:
+1. Open coreinator
 2. Navigate to **Network Tools**
 3. Click **Network Connectivity Hub**
 

@@ -11,7 +11,7 @@ def create_simple_checksum_gui():
     """Create a simple checksum GUI that works."""
     content = '''#!/usr/bin/env python3
 """
-Simple Checksum GUI for Richard's File Utilities
+Simple Checksum GUI for Core-inator
 """
 
 import sys
@@ -33,7 +33,7 @@ class ChecksumGUI(QMainWindow):
         
     def init_ui(self):
         """Initialize the user interface."""
-        self.setWindowTitle("Checksum Calculator - Richard's File Utilities")
+        self.setWindowTitle("Checksum Calculator - Core-inator")
         self.setGeometry(100, 100, 800, 600)
         
         # Create central widget and layout
@@ -130,7 +130,7 @@ def create_simple_duplicate_finder():
     """Create a simple duplicate finder GUI."""
     content = '''#!/usr/bin/env python3
 """
-Simple Duplicate Finder GUI for Richard's File Utilities
+Simple Duplicate Finder GUI for Core-inator
 """
 
 import sys
@@ -152,7 +152,7 @@ class DuplicateFinderApp(QMainWindow):
         
     def init_ui(self):
         """Initialize the user interface."""
-        self.setWindowTitle("Duplicate Finder - Richard's File Utilities")
+        self.setWindowTitle("Duplicate Finder - Core-inator")
         self.setGeometry(100, 100, 800, 600)
         
         # Create central widget and layout
@@ -271,7 +271,7 @@ def create_simple_permissions_editor():
     """Create a simple permissions editor GUI."""
     content = '''#!/usr/bin/env python3
 """
-Simple Permissions Editor GUI for Richard's File Utilities
+Simple Permissions Editor GUI for Core-inator
 """
 
 import sys
@@ -293,7 +293,7 @@ class PermissionsEditorGUI(QMainWindow):
         
     def init_ui(self):
         """Initialize the user interface."""
-        self.setWindowTitle("Permissions Editor - Richard's File Utilities")
+        self.setWindowTitle("Permissions Editor - Core-inator")
         self.setGeometry(100, 100, 800, 600)
         
         # Create central widget and layout
@@ -455,7 +455,7 @@ def main():
     
     app = QApplication(sys.argv)
     window = DataAnonymizerGUI()
-    window.setWindowTitle("Data Anonymizer - Richard's File Utilities")
+    window.setWindowTitle("Data Anonymizer - Core-inator")
     window.show()
     sys.exit(app.exec_())
 

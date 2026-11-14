@@ -3,7 +3,7 @@
 import logging
 import threading
 import time
-from typing import Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 from datetime import datetime
 from dataclasses import dataclass
 from enum import Enum
@@ -343,7 +343,7 @@ class ConnectionManager:
             # One-time update
             self._update_connections()
 
-    def get_connection_summary(self) -> Dict[str, any]:
+    def get_connection_summary(self) -> Dict[str, Any]:
         """Get summary of connection status.
 
         Returns:

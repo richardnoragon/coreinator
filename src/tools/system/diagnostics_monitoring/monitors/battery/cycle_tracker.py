@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from ...core.platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class ChargingPhase(Enum):
@@ -483,7 +483,7 @@ class ChargeCycleTracker:
 
             # Simple estimation - in a real implementation, this would
             # analyze stored data points during the cycle period
-            return last_percent
+            return float(last_percent) if last_percent is not None else None
 
         except Exception as e:
             self.logger.error(f"Error getting minimum charge in cycle: {e}")
@@ -506,6 +506,7 @@ class ChargeCycleTracker:
                     if (
                         session.start_time >= cycle.start_time
                         and session.end_time
+                        and cycle.end_time is not None
                         and session.end_time <= cycle.end_time
                     ):
                         relevant_sessions.append(session)
@@ -689,7 +690,7 @@ class ChargeCycleTracker:
                 return {}
 
             # Session type distribution
-            session_types = {}
+            session_types: Dict[str, Any] = {}
             charging_rates = []
             peak_temperatures = []
 
@@ -1093,7 +1094,7 @@ class ChargeCycleTracker:
         """Save cycle data to disk."""
         try:
             # Prepare data for JSON serialization
-            cycles_data = {}
+            cycles_data: Dict[str, Any] = {}
             for battery_id, cycles in self._cycles.items():
                 cycles_data[battery_id] = []
                 for cycle in cycles:
@@ -1115,7 +1116,7 @@ class ChargeCycleTracker:
                     }
                     cycles_data[battery_id].append(cycle_data)
 
-            sessions_data = {}
+            sessions_data: Dict[str, Any] = {}
             for battery_id, sessions in self._charging_sessions.items():
                 sessions_data[battery_id] = []
                 for session in sessions:

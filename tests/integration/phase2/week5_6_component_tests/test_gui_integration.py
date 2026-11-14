@@ -1,6 +1,6 @@
 """
 GUI Component Integration Tests - Phase 2 Week 5-6
-Comprehensive GUI component integration testing for RFU system
+Comprehensive GUI component integration testing for coreinator system
 
 Test Categories:
 - User interface element interactions
@@ -21,7 +21,7 @@ from tkinter import ttk
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 
 try:
@@ -31,7 +31,7 @@ try:
     from gui.dialogs.settings_dialog import SettingsDialog
     from gui.main_window import MainWindow
 except ImportError as e:
-    print(f"Warning: Could not import RFU GUI components: {e}")
+    print(f"Warning: Could not import coreinator GUI components: {e}")
     
     # Create mock GUI components for testing
     class MainWindow:
@@ -79,7 +79,7 @@ class GUIIntegrationTestSuite:
             # Create root window for testing
             self.root = tk.Tk()
             self.root.withdraw()  # Hide window during testing
-            self.root.title("RFU Test GUI")
+            self.root.title("coreinator Test GUI")
             self.root.geometry("800x600")
             return self.root
         except tk.TclError:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-System Cleanup GUI for Richard's File Utilities
+System Cleanup GUI for coreinator
 
 This module provides a comprehensive system cleanup interface that inherits
 from SystemDiagnosticsGUI and integrates all available cleanup tools with
@@ -13,250 +13,74 @@ from typing import Any, Dict
 
 SYSTEM_CLEANUP_LOGGER_NAME = "RFU.SystemCleanup"
 
-try:
-    from PyQt5.QtCore import QObject, QThread, pyqtSignal
-    from PyQt5.QtWidgets import (
-        QCheckBox,
-        QDialog,
-        QFileDialog,
-        QFrame,
-        QGridLayout,
-        QGroupBox,
-        QHBoxLayout,
-        QLabel,
-        QMainWindow,
-        QMessageBox,
-        QProgressBar,
-        QPushButton,
-        QScrollArea,
-        QSpinBox,
-        QTabWidget,
-        QTextEdit,
-        QVBoxLayout,
-        QWidget,
-    )
+from PyQt5.QtCore import QObject, QThread, pyqtSignal
+from PyQt5.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QFileDialog,
+    QFrame,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QTabWidget,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
-    from src.gui.components.buttons import (
-        DestructiveButton,
-        PrimaryButton,
-        SecondaryButton,
-    )
-    from src.gui.components.loading_indicator import LoadingIndicator
-    from src.gui.components.modal import ConfirmationModal, Modal
-    from src.gui.components.toast import ToastNotification
-    from src.gui.themes import ThemeManager, token
+from src.gui.components.buttons import (
+    DestructiveButton,
+    PrimaryButton,
+    SecondaryButton,
+)
+from src.gui.components.loading_indicator import LoadingIndicator
+from src.gui.components.modal import ConfirmationModal, Modal
+from src.gui.components.toast import ToastNotification
+from src.gui.themes import ThemeManager, token
 
-    PYQT5_AVAILABLE = True
-except ImportError:
-    PYQT5_AVAILABLE = False
-    # Create dummy classes for when PyQt5 is not available
-    QMainWindow = type("QMainWindow", (), {})
-    QObject = type("QObject", (), {})
-    pyqtSignal = type("pyqtSignal", (), {"__init__": lambda self, *args: None})
-    QWidget = type("QWidget", (), {})
-    QVBoxLayout = type("QVBoxLayout", (), {})
-    QHBoxLayout = type("QHBoxLayout", (), {})
-    QTabWidget = type("QTabWidget", (), {})
-    QLabel = type("QLabel", (), {})
-    QPushButton = type("QPushButton", (), {})
-    PrimaryButton = QPushButton
-    SecondaryButton = QPushButton
-    DestructiveButton = QPushButton
-    ConfirmationModal = None
-    Modal = None
-    LoadingIndicator = None
-    ToastNotification = None
-    QGroupBox = type("QGroupBox", (), {})
-    QGridLayout = type("QGridLayout", (), {})
-    QProgressBar = type("QProgressBar", (), {})
-    QTextEdit = type("QTextEdit", (), {})
-    QFrame = type("QFrame", (), {})
-    QCheckBox = type("QCheckBox", (), {})
-    QSpinBox = type("QSpinBox", (), {})
-    QScrollArea = type("QScrollArea", (), {})
-    QMessageBox = type("QMessageBox", (), {})
-    QFileDialog = type("QFileDialog", (), {})
+PYQT5_AVAILABLE = True
 
 # Import the comprehensive SystemDiagnosticsGUI as base class
-try:
-    from src.tools.system.diagnostics_monitoring.system_diagnostics_gui import (  # noqa: E501
-        SystemDiagnosticsGUI,
-    )
+from src.tools.system.diagnostics_monitoring.system_diagnostics_gui import (  # noqa: E501
+    SystemDiagnosticsGUI,
+)
 
-    DIAGNOSTICS_GUI_AVAILABLE = True
-except ImportError:
-    DIAGNOSTICS_GUI_AVAILABLE = False
-    SystemDiagnosticsGUI = QMainWindow
+DIAGNOSTICS_GUI_AVAILABLE = True
 
 # Import cleanup tools
-try:
-    from src.tools.system.system_cleanup.core.cleanup_base import (
-        CleanupOperationResult,
-    )
-    from src.tools.system.system_cleanup.core.safety_manager import (
-        SafetyManager,
-    )
-    from src.tools.system.system_cleanup.core.windows_utils import WindowsUtils
-    from src.tools.system.system_cleanup.tools.temp_cleaner import (
-        TempFilesCleaner,
-    )
+from src.tools.system.system_cleanup.core.cleanup_base import (
+    CleanupOperationResult,
+)
+from src.tools.system.system_cleanup.core.safety_manager import (
+    SafetyManager,
+)
+from src.tools.system.system_cleanup.core.windows_utils import WindowsUtils
+from src.tools.system.system_cleanup.tools.temp_cleaner import (
+    TempFilesCleaner,
+)
 
-    CLEANUP_TOOLS_AVAILABLE = True
-except ImportError:
-    CLEANUP_TOOLS_AVAILABLE = False
-    TempFilesCleaner = None
-    CleanupOperationResult = None
-    SafetyManager = None
-    WindowsUtils = None
+CLEANUP_TOOLS_AVAILABLE = True
 
-try:
-    from src.rfu.ui_strings import SystemCleanup as _SystemCleanupStrings
-except ImportError:
-
-    class _SystemCleanupStrings:
-        TITLE = "System Cleanup"
-        LOADING = "Loading System Cleanup…"
-        DRY_RUN_LABEL = "Dry Run (Preview Only)"
-        ESTIMATE_LABEL = "Estimate Space to Free"
-        PREVIEW_LABEL = "Preview Temp Files Cleanup"
-        WINDOW_TITLE = "System Cleanup - Richard's File Utilities"
-        TAB_QUICK_CLEANUP = "Quick Cleanup"
-        TAB_ADVANCED_TOOLS = "Advanced Tools"
-        TAB_SAFETY_BACKUPS = "Safety & Backups"
-        TAB_RESULTS_REPORTS = "Results & Reports"
-        GROUP_QUICK_CLEANUP = "Quick Cleanup"
-        GROUP_QUICK_CONTROLS = "Quick Cleanup Controls"
-        GROUP_CLEANUP_ESTIMATE = "Cleanup Estimate"
-        GROUP_ADDITIONAL_TOOLS = "Additional Cleanup Tools"
-        GROUP_TEMP_ADVANCED = "Temporary Files - Advanced Options"
-        GROUP_SAFETY_SETTINGS = "Safety Settings"
-        GROUP_BACKUP_MGMT = "Backup Management"
-        GROUP_SYSTEM_INFO = "System Information"
-        GROUP_OP_STATUS = "Current Operation Status"
-        GROUP_CLEANUP_RESULTS = "Cleanup Results"
-        CHK_TEMP_FILES = "Clean Temporary Files"
-        CHK_CACHE = "Clear Application Caches"
-        CHK_LOGS = "Clean Windows Logs"
-        CHK_TEMP_SYSTEM = "Include system temp directories"
-        CHK_TEMP_BACKUP = "Create backup before deletion"
-        CHK_TEMP_SECURE = "Secure deletion (overwrite data)"
-        CHK_RESTORE_POINT = "Create system restore point before cleanup"
-        CHK_BACKUP_FILES = "Backup important files before deletion"
-        CHK_CONFIRM_OPS = "Show confirmation dialogs for destructive operations"
-        BTN_RUN_QUICK_CLEANUP = "Run Quick Cleanup"
-        BTN_EXECUTE_TEMP_CLEANUP = "Execute Temp Files Cleanup"
-        BTN_VIEW_BACKUPS = "View Backups"
-        BTN_CLEANUP_OLD_BACKUPS = "Cleanup Old Backups"
-        BTN_RESTORE_ALL_BACKUPS = "Restore All Backups"
-        BTN_STOP_OPERATION = "Stop Current Operation"
-        BTN_EXPORT_RESULTS = "Export Results Report"
-        LABEL_AGE_FILTER = "Delete files older than (days):"
-        LABEL_SIZE_FILTER = "Minimum file size (MB):"
-        LABEL_BACKUP_LOCATION = "Backup Location:"
-        LABEL_BACKUP_NOT_INITIALIZED = "Not initialized"
-        LABEL_TOOLS_UNAVAILABLE = "Advanced Tools are temporarily unavailable."
-        LABEL_SAFETY_UNAVAILABLE = (
-            "Safety & Backup settings are temporarily unavailable."
-        )
-        LABEL_NO_OPERATION = "No cleanup operation in progress"
-        LABEL_ADDITIONAL_TOOLS_COMING = (
-            "Additional cleanup tools will be available in future updates:"
-        )
-        LABEL_TOOLS_LIST = "\u2022 Registry Cleaner\n\u2022 Cache Cleaner\n\u2022 Log Files Cleaner\n\u2022 Restore Points Manager\n\u2022 Memory Dumps Cleaner"  # noqa: E501
-        TEXT_ESTIMATE_PROMPT = (
-            "Click 'Estimate Space to Free' to see potential cleanup results."
-        )
-        TEXT_NO_RESULTS = "No cleanup operations performed yet.\n\nSelect a cleanup operation from the Quick Cleanup or Advanced Tools tabs to begin."  # noqa: E501
-        LOADING_INDICATOR_MSG = "Cleanup in progress..."
-        STATUS_UNABLE_TO_START = "Unable to start cleanup. Please try again."
-        STATUS_CLEANUP_COMPLETED = "Cleanup completed"
-        STATUS_CLEANUP_FAILED = "Cleanup failed"
-        STATUS_ESTIMATING = "Estimating cleanup size\u2026"
-        STATUS_ESTIMATE_ERROR = "Unable to estimate cleanup size. Please try again."
-        STATUS_ESTIMATE_DISPLAY_ERROR = (
-            "Unable to display estimate results. Please try again."
-        )
-        MODAL_NO_TOOLS_TITLE = "No Tools Selected"
-        MODAL_NO_TOOLS_MSG = "Please select at least one cleanup option to proceed."
-        MODAL_TOOL_NA_TITLE = "Tool Not Available"
-        MODAL_TOOL_NA_MSG = "Temporary files cleanup tool is not available."
-        MODAL_PREVIEW_ERR_TITLE = "Preview Error"
-        MODAL_PREVIEW_ERR_MSG = "Unable to generate preview. Please try again."
-        MODAL_PREVIEW_DISPLAY_ERR_MSG = "Unable to display preview. Please try again."
-        MODAL_QUICK_ERR_TITLE = "Quick Cleanup Error"
-        MODAL_QUICK_ERR_MSG = "Quick cleanup could not be started. Please try again or check the application logs."  # noqa: E501
-        MODAL_CLEANUP_ERR_TITLE = "Cleanup Error"
-        MODAL_CLEANUP_ERR_MSG_START = (
-            "Failed to start the cleanup operation. Please try again."
-        )
-        MODAL_CLEANUP_ERR_MSG_WORKER = (
-            "Cleanup failed. Please try again or check the application logs."
-        )
-        MODAL_CLEANUP_ERR_MSG_UNABLE = "Unable to start cleanup. Please try again or check the application logs."  # noqa: E501
-        MODAL_CLEANUP_COMPLETE_TITLE = "Cleanup Complete"
-        MODAL_CLEANUP_WARNING_TITLE = "Cleanup Warning"
-        MODAL_OP_IN_PROGRESS_TITLE = "Operation In Progress"
-        MODAL_OP_IN_PROGRESS_MSG = "Another cleanup operation is currently running. Please wait for it to complete."  # noqa: E501
-        MODAL_EXPORT_TITLE = "Export Results"
-        MODAL_EXPORT_MSG = "Export functionality will be available in a future update.\n\nYou can select and copy the results text manually."  # noqa: E501
-        MODAL_BACKUPS_NA_TITLE = "Backups Unavailable"
-        MODAL_BACKUPS_NO_DIR_MSG = (
-            "Safety manager is not initialised; no backup directory available."
-        )
-        MODAL_BACKUPS_NA_MSG = "Safety manager is not initialised."
-        MODAL_BACKUPS_RESTORE_NA_MSG = (
-            "Safety manager is not initialised; cannot restore backups."
-        )
-        MODAL_CANT_OPEN_DIR_TITLE = "Cannot Open Directory"
-        MODAL_CANT_OPEN_DIR_MSG = "Unable to open the backup directory. Please check the path and try again."  # noqa: E501
-        MODAL_BACKUPS_CLEANED_TITLE = "Backups Cleaned"
-        MODAL_BACKUPS_CLEANED_MSG = "Old backups removed successfully."
-        MODAL_BACKUPS_FAILED_TITLE = "Cleanup Failed"
-        MODAL_BACKUPS_FAILED_MSG = "Failed to remove old backups."
-        MODAL_RESTORE_COMPLETE_TITLE = "Restore Complete"
-        MODAL_RESTORE_COMPLETE_MSG = "All backups restored successfully."
-        MODAL_RESTORE_FAILED_TITLE = "Restore Failed"
-        MODAL_RESTORE_FAILED_MSG = "Failed to restore all backups."
-        CONFIRM_BACKUP_CLEANUP_TITLE = "Confirm Backup Cleanup"
-        CONFIRM_BACKUP_CLEANUP_MSG = (
-            "Delete all backups older than 7 days? This cannot be undone."
-        )
-        CONFIRM_BACKUP_CLEANUP_YES = "Delete Backups"
-        CONFIRM_RESTORE_ALL_TITLE = "Restore All Backups"
-        CONFIRM_RESTORE_ALL_MSG = "Restore ALL session backups? This will overwrite current files and cannot be undone."  # noqa: E501
-        CONFIRM_RESTORE_ALL_YES = "Restore"
-        CONFIRM_QUICK_CLEANUP_TITLE = "Confirm Quick Cleanup"
-        CONFIRM_TEMP_CLEANUP_TITLE = "Confirm Temp Files Cleanup"
-        CONFIRM_TEMP_CLEANUP_MSG = "Are you sure you want to clean temporary files?\n\nThis operation may delete files permanently."  # noqa: E501
-        CONFIRM_YES = "Yes"
-        CONFIRM_CANCEL = "Cancel"
+from src.rfu.ui_strings import SystemCleanup as _SystemCleanupStrings
 
 
 # GRD-1a: ComponentGuardian registration (P1-C03/P1-C04 resolved April 2026)
-try:
-    from src.core.guardian import register_gui_component
+from src.core.guardian import register_gui_component
 
-    COMPONENT_GUARDIAN_AVAILABLE = True
-except ImportError:
-    COMPONENT_GUARDIAN_AVAILABLE = False
-
-    def register_gui_component(
-        _widget, _component_type=None, _recovery_callback=None
-    ):
-        """No-op stub used when ComponentGuardian is unavailable."""
-        return ""
+COMPONENT_GUARDIAN_AVAILABLE = True
 
 
 # TEL-1/2/3/4: UI telemetry (spec §9.3)
-try:
-    from src.gui.telemetry import emit_telemetry as _emit_telemetry
+from src.gui.telemetry import emit_telemetry as _emit_telemetry
 
-    _TELEMETRY_AVAILABLE = True
-except ImportError:
-    _TELEMETRY_AVAILABLE = False
-
-    def _emit_telemetry(event_type: str, *, tool_id: str, **kwargs) -> None:
-        """No-op stub used when ui_telemetry module is unavailable."""
+_TELEMETRY_AVAILABLE = True
 
 
 class CleanupWorker(QObject):
@@ -415,6 +239,11 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
         self.safety_manager = None
         self.current_worker = None
         self.current_thread = None
+        self.worker_thread: QThread | None = None
+        self._estimate_worker: EstimateWorker | None = None
+        self._estimate_thread: QThread | None = None
+        self._preview_worker: PreviewWorker | None = None
+        self._preview_thread: QThread | None = None
         self._loading_indicator = None
 
         # Initialize cleanup tools
@@ -431,7 +260,7 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
         if PYQT5_AVAILABLE:
             ThemeManager.add_theme_changed_callback(self._on_theme_changed)
         self._toast = (
-            ToastNotification(self, role="info") if ToastNotification else None
+            ToastNotification(self, role="info")
         )
         # GRD-1b/c: Register with ComponentGuardian before widget is shown
         self._guardian_component_id = register_gui_component(
@@ -465,11 +294,11 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
         try:
             if CLEANUP_TOOLS_AVAILABLE:
                 # Initialize safety manager
-                if SafetyManager:
+                if self.safety_manager is None:
                     self.safety_manager = SafetyManager()
 
                 # Initialize cleanup tools
-                if TempFilesCleaner:
+                if "temp_files" not in self.cleanup_tools:
                     self.cleanup_tools["temp_files"] = TempFilesCleaner()
 
                 # Additional cleanup tools can be added here as they become available.
@@ -521,7 +350,8 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
                             # Update title and description
                             header_layout = header_widget.layout()
                             if header_layout:
-                                title_layout = header_layout.itemAt(0)
+                                title_item = header_layout.itemAt(0)
+                                title_layout = title_item.layout() if title_item else None
                                 if title_layout:
                                     title_widget = title_layout.itemAt(0)
                                     if title_widget:
@@ -934,7 +764,7 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
             status_layout.addWidget(self.stop_cleanup_button)
 
             # Loading indicator (spec §8.1, CP-6b / CP-7b/c)
-            if LoadingIndicator:
+            if self._loading_indicator is None:
                 self._loading_indicator = LoadingIndicator(
                     status_group,
                     cancellable=True,
@@ -1167,7 +997,7 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
             # Restore point created inside the worker thread (PERF-1d): pass
             # the description so CleanupWorker.run() calls it off the UI thread.  # noqa: E501
             restore_desc = (
-                "RFU System Cleanup - Quick Cleanup"
+                "coreinator System Cleanup - Quick Cleanup"
                 if self.restore_point_checkbox.isChecked()
                 else ""
             )
@@ -1382,11 +1212,12 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
 
     def _format_size(self, size_bytes: int) -> str:
         """Format a byte count into a human-readable string."""
+        size = float(size_bytes)
         for unit in ("B", "KB", "MB", "GB", "TB"):
-            if abs(size_bytes) < 1024.0:
-                return f"{size_bytes:.1f} {unit}"
-            size_bytes /= 1024.0
-        return f"{size_bytes:.1f} PB"
+            if abs(size) < 1024.0:
+                return f"{size:.1f} {unit}"
+            size /= 1024.0
+        return f"{size:.1f} PB"
 
     def execute_temp_cleanup(self):
         """Execute temporary files cleanup operation."""
@@ -1415,7 +1246,7 @@ class SystemCleanupGUI(SystemDiagnosticsGUI):
 
             # Restore point created inside the worker thread (PERF-1d).
             restore_desc = (
-                "RFU System Cleanup - Temp Files"
+                "coreinator System Cleanup - Temp Files"
                 if self.restore_point_checkbox.isChecked()
                 else ""
             )

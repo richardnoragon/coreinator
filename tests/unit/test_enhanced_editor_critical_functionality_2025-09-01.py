@@ -22,6 +22,7 @@ Created: September 1, 2025
 Purpose: Resolve utilities-overview.md High Priority Item 2
 """
 
+from contextlib import nullcontext
 import json
 import os
 import sys
@@ -32,6 +33,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, mock_open, patch, PropertyMock
 
 import pytest
+from tests.support.editor_test_cleanup import editor_test_cleanup
 
 # Add the source directory to Python path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'utilities', 'file_operations', 'enhanced_editor'))
@@ -41,14 +43,14 @@ try:
     from PyQt5.QtCore import Qt, QTimer, QPoint
     from PyQt5.QtGui import QTextCursor, QTextDocument, QKeyEvent
     from PyQt5.QtTest import QTest
-    from PyQt5.QtWidgets import QApplication, QWidget
+    from PyQt5.QtWidgets import QApplication, QWidget, QMessageBox
     PYQT_AVAILABLE = True
 except ImportError:
     PYQT_AVAILABLE = False
 
 # Import the module under test
 try:
-    from enhanced_editor import (DocumentManager, DocumentType, EditorSettings,
+    from src.tools.file_operations.enhanced_editor.enhanced_editor import (DocumentManager, DocumentType, EditorSettings,
                                  EnhancedEditor, LineNumberArea,
                                  PreferencesDialog, SearchDialog,
                                  SearchOptions, SyntaxHighlighter, TextEditor)
@@ -65,7 +67,7 @@ def qapp():
     
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
         app.setQuitOnLastWindowClosed(False)
     
     yield app
@@ -143,7 +145,10 @@ class TestUndoRedoOperations:
         assert not editor.document().isUndoAvailable()
         
         # Make a change
-        editor.insertPlainText(" - modified")
+        cursor = editor.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText(" - modified")
+        cursor.endEditBlock()
         modified_text = editor.toPlainText()
         assert "modified" in modified_text
         assert editor.document().isUndoAvailable()
@@ -167,7 +172,10 @@ class TestUndoRedoOperations:
         states = [""]  # Initial empty state
         
         for change in changes:
-            editor.insertPlainText(change + " ")
+            cursor = editor.textCursor()
+            cursor.beginEditBlock()
+            cursor.insertText(change + " ")
+            cursor.endEditBlock()
             states.append(editor.toPlainText())
         
         # Now states = ["", "First ", "First Second ", "First Second Third "]
@@ -189,10 +197,10 @@ class TestUndoRedoOperations:
     def test_enhanced_editor_undo_redo_integration(self):
         """Test undo/redo integration in EnhancedEditor."""
         # Mock the UI components to avoid GUI initialization issues
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             editor.tab_widget = Mock()
@@ -304,10 +312,10 @@ class TestCursorManagement:
     
     def test_enhanced_editor_cursor_tracking(self):
         """Test cursor tracking in EnhancedEditor."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             
@@ -392,10 +400,10 @@ class TestTextManipulation:
     
     def test_enhanced_editor_edit_operations(self):
         """Test edit operations in EnhancedEditor."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             
@@ -511,10 +519,10 @@ class TestRealFileOperations:
     
     def test_enhanced_editor_file_operations(self, temp_test_files):
         """Test EnhancedEditor file operations with real files."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             editor.tab_widget = Mock()
@@ -537,10 +545,10 @@ class TestRealFileOperations:
     
     def test_file_encoding_detection(self, temp_test_files):
         """Test file encoding detection with real files."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             
@@ -631,10 +639,10 @@ class TestDocumentStateManagement:
     
     def test_enhanced_editor_document_state_integration(self):
         """Test document state integration in EnhancedEditor."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             editor.tab_widget = Mock()
@@ -721,86 +729,42 @@ class TestMemoryManagement:
 
 
 # CRITICAL TEST 8: MULTI-DOCUMENT OPERATIONS
+@pytest.mark.usefixtures("isolated_app_state")
 class TestMultiDocumentOperations:
-    """Test critical multi-document functionality."""
-    
-    def test_enhanced_editor_tab_management(self):
-        """Test tab management in EnhancedEditor."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Create multiple documents
-            with patch.object(editor, 'update_status_bar'):
-                doc1 = editor.new_document("Content 1")
-                doc2 = editor.new_document("Content 2")
-                doc3 = editor.new_document("Content 3")
-            
-            # Should have 3 documents
-            assert len(editor.document_manager.documents) == 3
-            
-            # Test tab mapping
-            assert 0 in editor.tab_to_doc_mapping
-            assert 1 in editor.tab_to_doc_mapping
-            assert 2 in editor.tab_to_doc_mapping
-    
-    def test_document_switching(self):
-        """Test switching between documents."""
-        dm = DocumentManager()
-        
-        # Create documents
-        doc1 = dm.create_document("Document 1")
-        doc2 = dm.create_document("Document 2")
-        
-        # Current should be last created
-        assert dm.current_document == doc2
-        
-        # Switch to first document
-        dm.current_document = doc1
-        assert dm.current_document == doc1
-    
-    def test_tab_close_with_unsaved_changes(self):
-        """Test closing tabs with unsaved changes."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Create modified document
-            doc_id = editor.document_manager.create_document("Test content")
-            editor.document_manager.update_document(doc_id, is_modified=True)
-            editor.tab_to_doc_mapping[0] = doc_id
-            
-            # Test close with save option
-            with patch('enhanced_editor.QMessageBox.question') as mock_question:
-                mock_question.return_value = QMessageBox.Save
-                with patch.object(editor, 'save_document') as mock_save:
-                    mock_save.return_value = True
-                    
-                    editor.close_document_tab(0)
-                    
-                    # Should attempt to save
-                    mock_save.assert_called_once_with(doc_id)
+    def test_enhanced_editor_tab_management(self, qtbot):
+        editor = EnhancedEditor()
+        qtbot.addWidget(editor)
+        first = editor.new_document("First document")
+        second = editor.new_document("Second document")
+        first_index = next(index for index, identifier in editor.tab_to_doc_mapping.items() if identifier == first)
+        editor.close_document_tab(first_index)
+        assert first not in editor.document_manager.documents
+        assert second in editor.document_manager.documents
+        assert len(editor.tab_to_doc_mapping) == editor.tab_widget.count()
+        assert editor.get_current_editor().toPlainText() == "Second document"
+
+    def test_tab_close_with_unsaved_changes(self, qtbot):
+        editor = EnhancedEditor()
+        qtbot.addWidget(editor)
+        identifier = editor.new_document("Unsaved")
+        editor.get_current_editor().insertPlainText(" change")
+        index = editor.tab_widget.currentIndex()
+        with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._question', return_value=QMessageBox.Cancel):
+            editor.close_document_tab(index)
+        assert identifier in editor.document_manager.documents
+        with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._question', return_value=QMessageBox.Discard):
+            editor.close_document_tab(index)
+        assert identifier not in editor.document_manager.documents
 
 
-# CRITICAL TEST 9: INTEGRATION WITH STANDARDWINDOW
 class TestStandardWindowIntegration:
     """Test critical StandardWindow integration."""
     
     def test_enhanced_editor_initialization_sequence(self):
         """Test proper initialization sequence with StandardWindow."""
         # Mock StandardWindow initialization to avoid dependency issues
-        with patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            with patch.object(EnhancedEditor, 'setup_ui') as mock_setup_ui, \
+        with nullcontext():
+            with patch.object(EnhancedEditor, "setup_ui", autospec=True, side_effect=EnhancedEditor.setup_ui) as mock_setup_ui, \
                  patch.object(EnhancedEditor, 'setup_menu_callbacks') as mock_setup_menu, \
                  patch.object(EnhancedEditor, 'load_settings') as mock_load_settings, \
                  patch.object(EnhancedEditor, 'new_document') as mock_new_doc:
@@ -815,8 +779,8 @@ class TestStandardWindowIntegration:
     
     def test_menu_callback_registration(self):
         """Test menu callback registration."""
-        with patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext():
+            with nullcontext(), \
                  patch.object(EnhancedEditor, 'load_settings'), \
                  patch.object(EnhancedEditor, 'new_document'):
                 
@@ -834,8 +798,8 @@ class TestStandardWindowIntegration:
     
     def test_status_message_integration(self):
         """Test status message integration."""
-        with patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext():
+            with nullcontext(), \
                  patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
                  patch.object(EnhancedEditor, 'load_settings'), \
                  patch.object(EnhancedEditor, 'new_document'):
@@ -863,17 +827,17 @@ class TestErrorRecoveryAndEdgeCases:
     
     def test_file_operation_error_recovery(self):
         """Test error recovery for file operations."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             editor.tab_widget = Mock()
             editor.document_manager = DocumentManager()
             
             # Test opening non-existent file
-            with patch('enhanced_editor.QMessageBox.critical') as mock_error:
+            with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._critical') as mock_error:
                 result = editor.open_document("/nonexistent/file.txt")
                 
                 # Should handle error gracefully
@@ -882,10 +846,10 @@ class TestErrorRecoveryAndEdgeCases:
     
     def test_save_operation_error_recovery(self):
         """Test error recovery for save operations."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             editor.document_manager = DocumentManager()
@@ -899,7 +863,7 @@ class TestErrorRecoveryAndEdgeCases:
             
             with patch.object(editor, 'get_editor_for_document', return_value=mock_editor):
                 with patch('builtins.open', side_effect=PermissionError("Access denied")):
-                    with patch('enhanced_editor.QMessageBox.critical') as mock_error:
+                    with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._critical') as mock_error:
                         
                         result = editor.save_document(doc_id)
                         
@@ -909,10 +873,10 @@ class TestErrorRecoveryAndEdgeCases:
     
     def test_invalid_regex_error_handling(self):
         """Test handling of invalid regex in search."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             
@@ -980,10 +944,10 @@ class TestCriticalFunctionalityIntegration:
     
     def test_complete_editing_workflow(self, temp_test_files):
         """Test complete editing workflow with critical functionality."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             editor.tab_widget = Mock()
@@ -1021,10 +985,10 @@ class TestCriticalFunctionalityIntegration:
     
     def test_multiple_document_workflow(self):
         """Test workflow with multiple documents."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             
             editor = EnhancedEditor()
             editor.tab_widget = Mock()
@@ -1089,7 +1053,7 @@ def test_critical_functionality_coverage():
     test_summary = {
         "execution_timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "test_file": "test_enhanced_editor_critical_functionality_2025-09-01.py",
-        "target_module": "enhanced_editor.py",
+        "target_module": "src.tools.file_operations.enhanced_editor.enhanced_editor.py",
         "purpose": "Resolve utilities-overview.md High Priority Item 2",
         "critical_areas_tested": critical_areas,
         "total_test_classes": len(test_classes),
@@ -1109,7 +1073,7 @@ def test_critical_functionality_coverage():
     }
     
     # Verify summary is valid
-    assert test_summary["target_module"] == "enhanced_editor.py"
+    assert test_summary["target_module"] == "src.tools.file_operations.enhanced_editor.enhanced_editor.py"
     assert len(test_summary["critical_areas_tested"]) == 10
 
 

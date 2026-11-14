@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""
-Test script for comprehensive menu bar system integration
-Tests all four tools: Compress/Decompress, Office Metadata Editor, def test_image_metadata():
-    """Test Image Metadata Editor tool menu integration."""
-    print("🖼️ Testing Image Metadata Editor Tool...")
-    try:
-        from src.utilities.metadata.image_metadata import ImageMetadataEditorGUI
-        
-        app = QApplication.instance()
-        if app is None:
-            app = QApplication(sys.argv)h, Image Metadata Editor
+"""Test script for comprehensive menu bar system integration.
+
+This script validates menu wiring for the primary tool families used by the
+development demos.
 """
 
 import sys
@@ -216,7 +209,7 @@ def test_menu_structure():
     print("📋 Testing Menu Structure Consistency...")
     try:
         # Import menu manager to verify structure
-        from gui.menu_manager import MenuManager
+        from src.gui.menu_manager import MenuManager
         from PyQt5.QtWidgets import QMainWindow
         
         # Create a test window

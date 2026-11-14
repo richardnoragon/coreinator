@@ -1,4 +1,4 @@
-# RFU — Packaging Style Guide
+# Core-inator — Packaging Style Guide
 
 **Version**: 1.0.0
 **Date**: 2026-03-11

@@ -1,5 +1,5 @@
 """
-Directory Permission Manager for RFU Hub
+Directory Permission Manager for coreinator Hub
 
 Manages directory access permissions with role-based access control
 and authorization for directory preferences.
@@ -9,13 +9,15 @@ Date: 2024
 Version: 1.0.0
 """
 
+import ast
 import logging
-from typing import Dict, List, Optional, Set
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
-from datetime import datetime, timedelta
 
+from ..clock import utc_now_naive
 from ..database.database_manager import DatabaseManager
+from ._db_compat import execute_write, fetch_all, fetch_one
 
 
 class PermissionLevel(Enum):
@@ -44,9 +46,9 @@ class PermissionCheckResult:
 
     authorized: bool
     permission_level: PermissionLevel
-    reason: Optional[str] = None
-    role: Optional[DirectoryRole] = None
-    restrictions: Optional[List[str]] = None
+    reason: str | None = None
+    role: DirectoryRole | None = None
+    restrictions: list[str] | None = None
 
 
 @dataclass
@@ -59,8 +61,8 @@ class DirectoryPermission:
     role: DirectoryRole
     granted_by: str
     granted_at: datetime
-    expires_at: Optional[datetime] = None
-    restrictions: Optional[Dict] = None
+    expires_at: datetime | None = None
+    restrictions: dict | None = None
 
 
 class DirectoryPermissionManager:
@@ -141,19 +143,19 @@ class DirectoryPermissionManager:
             # Check explicit permissions first
             if user_permissions:
                 for permission in user_permissions:
-                    if self._is_permission_valid(permission):
-                        if (
-                            permission.permission_level.value
-                            >= required_permission.value
-                        ):
-                            return PermissionCheckResult(
-                                authorized=True,
-                                permission_level=permission.permission_level,
-                                role=permission.role,
-                                restrictions=self._get_permission_restrictions(
-                                    permission
-                                ),
-                            )
+                    if (
+                        self._is_permission_valid(permission)
+                        and permission.permission_level.value
+                        >= required_permission.value
+                    ):
+                        return PermissionCheckResult(
+                            authorized=True,
+                            permission_level=permission.permission_level,
+                            role=permission.role,
+                            restrictions=self._get_permission_restrictions(
+                                permission
+                            ),
+                        )
 
             # Check role-based permissions
             role_permission = self._check_role_permission(
@@ -163,15 +165,17 @@ class DirectoryPermissionManager:
                 return role_permission
 
             # Check if user is accessing their own data
-            if self._is_user_own_data(user_id, resource_path):
-                # Users can always read/write their own directory preferences
-                if required_permission.value <= PermissionLevel.WRITE.value:
-                    return PermissionCheckResult(
-                        authorized=True,
-                        permission_level=PermissionLevel.WRITE,
-                        role=user_role,
-                        reason="Own data access",
-                    )
+            # Users can always read/write their own directory preferences
+            if (
+                self._is_user_own_data(user_id, resource_path)
+                and required_permission.value <= PermissionLevel.WRITE.value
+            ):
+                return PermissionCheckResult(
+                    authorized=True,
+                    permission_level=PermissionLevel.WRITE,
+                    role=user_role,
+                    reason="Own data access",
+                )
 
             # Default deny
             return PermissionCheckResult(
@@ -182,7 +186,7 @@ class DirectoryPermissionManager:
             )
 
         except Exception as e:
-            self.logger.error(f"Permission check failed: {e}")
+            self.logger.exception('Permission check failed')
             return PermissionCheckResult(
                 authorized=False,
                 permission_level=PermissionLevel.NONE,
@@ -195,8 +199,8 @@ class DirectoryPermissionManager:
         resource_path: str,
         permission_level: PermissionLevel,
         granted_by: str,
-        expires_at: Optional[datetime] = None,
-        restrictions: Optional[Dict] = None,
+        expires_at: datetime | None = None,
+        restrictions: dict | None = None,
     ) -> bool:
         """
         Grant directory permission to user
@@ -246,8 +250,8 @@ class DirectoryPermissionManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Permission grant failed: {e}")
+        except Exception:
+            self.logger.exception('Permission grant failed')
             return False
 
     def revoke_directory_permission(
@@ -287,8 +291,8 @@ class DirectoryPermissionManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Permission revocation failed: {e}")
+        except Exception:
+            self.logger.exception('Permission revocation failed')
             return False
 
     def set_user_role(
@@ -324,11 +328,11 @@ class DirectoryPermissionManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Role assignment failed: {e}")
+        except Exception:
+            self.logger.exception('Role assignment failed')
             return False
 
-    def get_user_permissions(self, user_id: str) -> List[DirectoryPermission]:
+    def get_user_permissions(self, user_id: str) -> list[DirectoryPermission]:
         """
         Get all permissions for a user
 
@@ -341,8 +345,8 @@ class DirectoryPermissionManager:
         try:
             return self._get_all_user_permissions(user_id)
 
-        except Exception as e:
-            self.logger.error(f"Failed to get user permissions: {e}")
+        except Exception:
+            self.logger.exception('Failed to get user permissions')
             return []
 
     def cleanup_expired_permissions(self) -> int:
@@ -358,8 +362,8 @@ class DirectoryPermissionManager:
                 self.logger.info(f"Cleaned up {count} expired permissions")
             return count
 
-        except Exception as e:
-            self.logger.error(f"Permission cleanup failed: {e}")
+        except Exception:
+            self.logger.exception('Permission cleanup failed')
             return 0
 
     def _get_user_role(self, user_id: str) -> DirectoryRole:
@@ -369,7 +373,7 @@ class DirectoryPermissionManager:
             SELECT role FROM directory_user_roles 
             WHERE user_id = ? AND active = 1
             """
-            result = self.db_manager.fetch_one(query, (user_id,))
+            result = fetch_one(self.db_manager, query, (user_id,))
 
             if result:
                 return DirectoryRole(result[0])
@@ -378,12 +382,13 @@ class DirectoryPermissionManager:
                 return DirectoryRole.USER
 
         except Exception:
-            # Fallback to guest role on error
+            # Fallback to guest role on error (least privilege)
+            self.logger.warning("Failed to resolve directory role", exc_info=True)
             return DirectoryRole.GUEST
 
     def _get_user_permissions(
         self, user_id: str, resource_path: str
-    ) -> List[DirectoryPermission]:
+    ) -> list[DirectoryPermission]:
         """Get user's explicit permissions for resource"""
         try:
             query = """
@@ -393,7 +398,7 @@ class DirectoryPermissionManager:
             WHERE user_id = ? AND (resource_path = ? OR resource_path = '*')
             AND active = 1
             """
-            results = self.db_manager.fetch_all(
+            results = fetch_all(self.db_manager, 
                 query, (user_id, resource_path)
             )
 
@@ -411,14 +416,14 @@ class DirectoryPermissionManager:
                         if result[6]
                         else None
                     ),
-                    restrictions=eval(result[7]) if result[7] else None,
+                    restrictions=ast.literal_eval(result[7]) if result[7] else None,
                 )
                 permissions.append(permission)
 
             return permissions
 
-        except Exception as e:
-            self.logger.error(f"Failed to get user permissions: {e}")
+        except Exception:
+            self.logger.exception('Failed to get user permissions')
             return []
 
     def _check_role_permission(
@@ -449,7 +454,7 @@ class DirectoryPermissionManager:
         """Check if permission is still valid"""
 
         # Check if permission has expired
-        if permission.expires_at and datetime.utcnow() > permission.expires_at:
+        if permission.expires_at and utc_now_naive() > permission.expires_at:
             return False
 
         # Check restrictions
@@ -467,11 +472,12 @@ class DirectoryPermissionManager:
             SELECT COUNT(*) FROM secure_directories 
             WHERE user_id = ? AND path_hash = ?
             """
-            result = self.db_manager.fetch_one(query, (user_id, resource_path))
+            result = fetch_one(self.db_manager, query, (user_id, resource_path))
 
-            return result and result[0] > 0
+            return bool(result and result[0] > 0)
 
         except Exception:
+            self.logger.warning("Failed to check directory ownership", exc_info=True)
             return False
 
     def _is_system_admin(self, user_id: str) -> bool:
@@ -486,8 +492,8 @@ class DirectoryPermissionManager:
         permission_level: PermissionLevel,
         role: DirectoryRole,
         granted_by: str,
-        expires_at: Optional[datetime],
-        restrictions: Optional[Dict],
+        expires_at: datetime | None,
+        restrictions: dict | None,
     ) -> bool:
         """Store permission in database"""
         try:
@@ -504,16 +510,16 @@ class DirectoryPermissionManager:
                 permission_level.value,
                 role.value,
                 granted_by,
-                datetime.utcnow().isoformat(),
+                utc_now_naive().isoformat(),
                 expires_at.isoformat() if expires_at else None,
                 str(restrictions) if restrictions else None,
             )
 
-            self.db_manager.execute_query(query, params)
+            execute_write(self.db_manager, query, params)
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to store permission: {e}")
+        except Exception:
+            self.logger.exception('Failed to store permission')
             return False
 
     def _remove_permission(self, user_id: str, resource_path: str) -> bool:
@@ -525,13 +531,13 @@ class DirectoryPermissionManager:
             WHERE user_id = ? AND resource_path = ?
             """
 
-            self.db_manager.execute_query(
-                query, (datetime.utcnow().isoformat(), user_id, resource_path)
+            execute_write(self.db_manager, 
+                query, (utc_now_naive().isoformat(), user_id, resource_path)
             )
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to remove permission: {e}")
+        except Exception:
+            self.logger.exception('Failed to remove permission')
             return False
 
     def _store_user_role(
@@ -545,7 +551,7 @@ class DirectoryPermissionManager:
             SET active = 0 
             WHERE user_id = ?
             """
-            self.db_manager.execute_query(deactivate_query, (user_id,))
+            execute_write(self.db_manager, deactivate_query, (user_id,))
 
             # Insert new role
             insert_query = """
@@ -554,24 +560,24 @@ class DirectoryPermissionManager:
             VALUES (?, ?, ?, ?, 1)
             """
 
-            self.db_manager.execute_query(
+            execute_write(self.db_manager, 
                 insert_query,
                 (
                     user_id,
                     role.value,
                     assigned_by,
-                    datetime.utcnow().isoformat(),
+                    utc_now_naive().isoformat(),
                 ),
             )
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to store user role: {e}")
+        except Exception:
+            self.logger.exception('Failed to store user role')
             return False
 
     def _get_all_user_permissions(
         self, user_id: str
-    ) -> List[DirectoryPermission]:
+    ) -> list[DirectoryPermission]:
         """Get all permissions for a user"""
         try:
             query = """
@@ -581,7 +587,7 @@ class DirectoryPermissionManager:
             WHERE user_id = ? AND active = 1
             ORDER BY granted_at DESC
             """
-            results = self.db_manager.fetch_all(query, (user_id,))
+            results = fetch_all(self.db_manager, query, (user_id,))
 
             permissions = []
             for result in results:
@@ -597,14 +603,14 @@ class DirectoryPermissionManager:
                         if result[6]
                         else None
                     ),
-                    restrictions=eval(result[7]) if result[7] else None,
+                    restrictions=ast.literal_eval(result[7]) if result[7] else None,
                 )
                 permissions.append(permission)
 
             return permissions
 
-        except Exception as e:
-            self.logger.error(f"Failed to get all user permissions: {e}")
+        except Exception:
+            self.logger.exception('Failed to get all user permissions')
             return []
 
     def _remove_expired_permissions(self) -> int:
@@ -616,19 +622,19 @@ class DirectoryPermissionManager:
             WHERE expires_at < ? AND active = 1
             """
 
-            now = datetime.utcnow().isoformat()
-            result = self.db_manager.execute_query(query, (now, now))
+            now = utc_now_naive().isoformat()
+            result = execute_write(self.db_manager, query, (now, now))
 
             # Return number of affected rows
-            return result.rowcount if hasattr(result, "rowcount") else 0
+            return result
 
-        except Exception as e:
-            self.logger.error(f"Failed to remove expired permissions: {e}")
+        except Exception:
+            self.logger.exception('Failed to remove expired permissions')
             return 0
 
     def _get_permission_restrictions(
         self, permission: DirectoryPermission
-    ) -> List[str]:
+    ) -> list[str]:
         """Get list of restrictions for permission"""
         restrictions = []
 

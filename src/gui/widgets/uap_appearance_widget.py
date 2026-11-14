@@ -6,9 +6,9 @@ tabbed hub (T036).
 
 from __future__ import annotations
 
-from typing import Optional
+import logging
+from typing import TYPE_CHECKING
 
-from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFontDatabase
 from PyQt5.QtWidgets import (
     QCheckBox,
@@ -17,7 +17,6 @@ from PyQt5.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
@@ -27,18 +26,23 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+if TYPE_CHECKING:
+    from src.core.preferences.uap.service import UAPService
+
+logger = logging.getLogger(__name__)
+
 
 class UAPAppearanceWidget(QWidget):
     """Widget that exposes the full Unified Appearance Profile UI."""
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._svc = None  # lazy-loaded
+        self._svc: UAPService | None = None  # lazy-loaded
         self._build_ui()
         self._connect_signals()
         self._load()
 
-    def _get_svc(self):
+    def _get_svc(self) -> UAPService:
         if self._svc is None:
             from src.core.preferences.uap.service import UAPService
 
@@ -197,7 +201,7 @@ class UAPAppearanceWidget(QWidget):
             )
             self._refresh_profile_combo()
         except Exception:
-            pass
+            logger.debug("UAP settings could not be loaded into the panel", exc_info=True)
 
     def _refresh_profile_combo(self) -> None:
         self.profile_combo.clear()
@@ -206,7 +210,7 @@ class UAPAppearanceWidget(QWidget):
             for p in svc.list_profiles():
                 self.profile_combo.addItem(p.profile_name, p.profile_id)
         except Exception:
-            pass
+            logger.debug("UAP profiles could not be listed", exc_info=True)
 
     def _on_apply(self) -> None:
         svc = self._get_svc()

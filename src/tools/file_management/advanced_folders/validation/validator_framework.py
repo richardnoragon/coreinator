@@ -10,7 +10,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 class ValidationSeverity(Enum):
@@ -28,7 +28,7 @@ class ValidationError:
 
     message: str
     code: str
-    context: Optional[Dict[str, Any]] = None
+    context: dict[str, Any] | None = None
 
     def __post_init__(self):
         """Initialize default context."""
@@ -42,8 +42,8 @@ class ValidationResult:
 
     is_valid: bool
     field: str = ""
-    errors: Optional[List[ValidationError]] = None
-    warnings: Optional[List[ValidationError]] = None
+    errors: list[ValidationError] | None = None
+    warnings: list[ValidationError] | None = None
 
     def __post_init__(self):
         """Initialize default lists."""
@@ -53,7 +53,7 @@ class ValidationResult:
             self.warnings = []
 
     def add_error(
-        self, message: str, code: str, context: Optional[Dict[str, Any]] = None
+        self, message: str, code: str, context: dict[str, Any] | None = None
     ):
         """Add an error to the result."""
         if self.errors is None:
@@ -62,7 +62,7 @@ class ValidationResult:
         self.is_valid = False
 
     def add_warning(
-        self, message: str, code: str, context: Optional[Dict[str, Any]] = None
+        self, message: str, code: str, context: dict[str, Any] | None = None
     ):
         """Add a warning to the result."""
         if self.warnings is None:
@@ -73,7 +73,7 @@ class ValidationResult:
 class BaseValidator(ABC):
     """Abstract base class for all validators."""
 
-    def __init__(self, name: str, message: Optional[str] = None):
+    def __init__(self, name: str, message: str | None = None):
         """
         Initialize validator.
 
@@ -86,7 +86,7 @@ class BaseValidator(ABC):
 
     @abstractmethod
     def validate(
-        self, value: Any, field_name: Optional[str] = None
+        self, value: Any, field_name: str | None = None
     ) -> ValidationResult:
         """
         Validate a value.
@@ -98,10 +98,9 @@ class BaseValidator(ABC):
         Returns:
             ValidationResult with validation outcome
         """
-        pass
 
     def __call__(
-        self, value: Any, field_name: Optional[str] = None
+        self, value: Any, field_name: str | None = None
     ) -> ValidationResult:
         """Allow validator to be called as a function."""
         return self.validate(value, field_name)
@@ -110,11 +109,11 @@ class BaseValidator(ABC):
 class RequiredValidator(BaseValidator):
     """Validator for required fields."""
 
-    def __init__(self, message: Optional[str] = None):
+    def __init__(self, message: str | None = None):
         super().__init__("required", message or "This field is required")
 
     def validate(
-        self, value: Any, field_name: Optional[str] = None
+        self, value: Any, field_name: str | None = None
     ) -> ValidationResult:
         """Check if value is provided and not empty."""
         is_valid = value is not None and (
@@ -140,7 +139,7 @@ class PathValidator(BaseValidator):
         must_exist: bool = False,
         must_be_file: bool = False,
         must_be_directory: bool = False,
-        message: Optional[str] = None,
+        message: str | None = None,
     ):
         """
         Initialize path validator.
@@ -158,7 +157,7 @@ class PathValidator(BaseValidator):
         super().__init__("path", message or "Invalid path")
 
     def validate(
-        self, value: Any, field_name: Optional[str] = None
+        self, value: Any, field_name: str | None = None
     ) -> ValidationResult:
         """Validate file system path."""
         result = ValidationResult(is_valid=True, field=field_name or "")
@@ -217,8 +216,8 @@ EXISTING_DIRECTORY = PathValidator(must_exist=True, must_be_directory=True)
 
 
 def validate_data_structure(
-    data: Dict[str, Any], validators: Dict[str, BaseValidator]
-) -> Dict[str, ValidationResult]:
+    data: dict[str, Any], validators: dict[str, BaseValidator]
+) -> dict[str, ValidationResult]:
     """
     Validate an entire data structure.
 
@@ -238,7 +237,7 @@ def validate_data_structure(
     return results
 
 
-def has_validation_errors(results: Dict[str, ValidationResult]) -> bool:
+def has_validation_errors(results: dict[str, ValidationResult]) -> bool:
     """
     Check if any validation results contain errors.
 
@@ -252,8 +251,8 @@ def has_validation_errors(results: Dict[str, ValidationResult]) -> bool:
 
 
 def get_all_errors(
-    results: Dict[str, ValidationResult],
-) -> List[ValidationError]:
+    results: dict[str, ValidationResult],
+) -> list[ValidationError]:
     """
     Get all errors from validation results.
 
@@ -281,11 +280,11 @@ class ValidationFramework:
         """Add a validator for a specific field."""
         self.validators[field_name] = validator
 
-    def validate(self, data: Dict[str, Any]) -> Dict[str, ValidationResult]:
+    def validate(self, data: dict[str, Any]) -> dict[str, ValidationResult]:
         """Validate data using registered validators."""
         return validate_data_structure(data, self.validators)
 
-    def is_valid(self, data: Dict[str, Any]) -> bool:
+    def is_valid(self, data: dict[str, Any]) -> bool:
         """Check if data is valid."""
         results = self.validate(data)
         return not has_validation_errors(results)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Simple PyVisualizer Demo for RFU Integration
+Simple PyVisualizer Demo for Core-inator Integration
 ============================================
 
 A simplified demonstration of PyVisualizer integration.
@@ -28,9 +28,9 @@ except ImportError:
 
 
 def create_rfu_demo_data():
-    """Create sample data for RFU operations."""
+    """Create sample data for Core-inator operations."""
 
-    print("📊 Creating sample RFU operations data...")
+    print("📊 Creating sample Core-inator operations data...")
 
     # Create 365 days of sample data
     np.random.seed(42)
@@ -111,9 +111,9 @@ def demo_pyvisualizer_with_rfu_data():
 
 
 def show_integration_guide():
-    """Show how to integrate PyVisualizer with RFU project."""
+    """Show how to integrate PyVisualizer with Core-inator project."""
 
-    print("\n🔧 RFU Integration Guide")
+    print("\n🔧 Core-inator Integration Guide")
     print("=" * 25)
 
     print("1. 📋 Add to requirements.txt:")
@@ -122,7 +122,7 @@ def show_integration_guide():
     print("\n2. 🏗️  Create analytics module:")
     print("   src/analytics/pyvisualizer_integration.py")
 
-    print("\n3. 📊 Add logging to RFU tools:")
+    print("\n3. 📊 Add logging to Core-inator tools:")
     print("   - Log file operations (copy, move, delete)")
     print("   - Track duplicate detection results")
     print("   - Monitor tool usage statistics")
@@ -135,7 +135,7 @@ def show_integration_guide():
 
     print("\n5. 📈 Sample integration code:")
     integration_code = """
-# In your RFU tool classes:
+# In your Core-inator tool classes:
 from src.analytics.pyvisualizer_integration import RFUAnalyticsLogger
 
 class FileOperationTool:
@@ -161,7 +161,7 @@ class FileOperationTool:
 def main():
     """Main function."""
 
-    print("🚀 PyVisualizer + RFU Integration Demo")
+    print("🚀 PyVisualizer + Core-inator Integration Demo")
     print("=" * 40)
 
     # Check if PyVisualizer is properly set up

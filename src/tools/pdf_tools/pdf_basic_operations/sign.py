@@ -1,16 +1,17 @@
 # Import Libraries
-import sys
-import OpenSSL
-import os
-import time
 import argparse
+import os
+import sys
+import time
+
+import fitz
+import OpenSSL
 import pikepdf
 from PIL import Image
-from typing import Tuple, Optional
 from PyQt5 import QtWidgets, uic
 from PyQt5.QtWidgets import QFileDialog, QMessageBox
-import fitz
-from log_config import setup_logger
+
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
@@ -41,7 +42,7 @@ def create_self_signed_cert(pKey):
     # Not After (Expire after 10 years)
     cert.gmtime_adj_notAfter(10 * 365 * 24 * 60 * 60)
     # Identify issue
-    cert.set_issuer((cert.get_subject()))
+    cert.set_issuer(cert.get_subject())
     cert.set_pubkey(pKey)
     cert.sign(pKey, "md5")  # or cert.sign(pKey, 'sha256')
     return cert
@@ -49,7 +50,7 @@ def create_self_signed_cert(pKey):
 
 def load():
     """Generate the certificate"""
-    summary = {}
+    summary: dict[str, str | bytes] = {}
     summary["OpenSSL Version"] = OpenSSL.__version__
 
     # Create static directory if it doesn't exist
@@ -87,16 +88,22 @@ def load():
         summary["Public Key"] = pub_key_str
 
     # Generate PKCS12 container
-    p12 = OpenSSL.crypto.PKCS12()
-    p12.set_privatekey(key)
-    p12.set_certificate(cert)
+    from cryptography.hazmat.primitives.serialization import NoEncryption, pkcs12
+
+    container = pkcs12.serialize_key_and_certificates(
+        name=None,
+        key=key.to_cryptography_key(),
+        cert=cert.to_cryptography(),
+        cas=None,
+        encryption_algorithm=NoEncryption(),
+    )
     with open(os.path.join(static_dir, "container.pfx"), "wb") as f:
-        f.write(p12.export())
+        f.write(container)
 
     print(
         "## Initialization Summary ##################################################"
     )
-    print("\n".join("{}:{}".format(i, j) for i, j in summary.items()))
+    print("\n".join(f"{i}:{j.decode("utf-8") if isinstance(j, bytes) else j}" for i, j in summary.items()))
     print(
         "############################################################################"
     )
@@ -108,8 +115,8 @@ def sign_file(
     signatureID: str,
     x_coordinate: int,
     y_coordinate: int,
-    pages: Tuple = None,
-    output_file: Optional[str] = None,
+    pages: tuple | None = None,
+    output_file: str | None = None,
 ):
     """Sign a PDF file"""
     if not output_file:
@@ -127,7 +134,9 @@ def sign_file(
 
     # Load signature image
     if os.path.exists(sign_filename):
-        sign_img = Image.open(sign_filename)
+        # Validate that the signature file is a readable image
+        with Image.open(sign_filename):
+            pass
 
         # Add signature to specified pages
         page_numbers = (
@@ -160,7 +169,7 @@ def sign_file(
     print(
         "## Summary ########################################################"
     )
-    print("\n".join("{}:{}".format(i, j) for i, j in summary.items()))
+    print("\n".join(f"{i}:{j.decode("utf-8") if isinstance(j, bytes) else j}" for i, j in summary.items()))
     print(
         "###################################################################"
     )
@@ -170,10 +179,10 @@ def sign_file(
 def sign_folder(**kwargs):
     """Sign all PDF Files within a specified path"""
     input_folder = kwargs.get("input_folder")
-    signatureID = kwargs.get("signatureID")
+    signatureID: str = kwargs["signatureID"]
     pages = kwargs.get("pages")
-    x_coordinate = int(kwargs.get("x_coordinate"))
-    y_coordinate = int(kwargs.get("y_coordinate"))
+    x_coordinate = int(kwargs["x_coordinate"])
+    y_coordinate = int(kwargs["y_coordinate"])
     # Run in recursive mode
     recursive = kwargs.get("recursive")
     # Loop though the files within the input folder.
@@ -201,10 +210,8 @@ def sign_folder(**kwargs):
 def is_valid_path(path):
     """Validates the path inputted and checks whether it is a file path or a folder path"""
     if not path:
-        raise ValueError(f"Invalid Path")
-    if os.path.isfile(path):
-        return path
-    elif os.path.isdir(path):
+        raise ValueError("Invalid Path")
+    if os.path.isfile(path) or os.path.isdir(path):
         return path
     else:
         raise ValueError(f"Invalid Path {path}")
@@ -278,7 +285,7 @@ def parse_args():
     print(
         "## Command Arguments #################################################"
     )
-    print("\n".join("{}:{}".format(i, j) for i, j in args.items()))
+    print("\n".join(f"{i}:{j}" for i, j in args.items()))
     print(
         "######################################################################"
     )
@@ -288,8 +295,8 @@ def parse_args():
 def apply_signature(
     input_file: str,
     signature_file: str,
-    pages: tuple = None,
-    position: tuple = None,
+    pages: tuple | None = None,
+    position: tuple | None = None,
 ) -> bool:
     """Apply signature to PDF file"""
     try:
@@ -316,10 +323,9 @@ def apply_signature(
         pdf = fitz.open(input_file)
 
         # Get pages to process
-        if pages:
-            page_list = list(pages)
-        else:
-            page_list = range(len(pdf))
+        page_list: list[int] = (
+            list(pages) if pages else list(range(len(pdf)))
+        )
 
         logger.info("Processing %d pages", len(page_list))
 
@@ -355,9 +361,9 @@ def apply_signature(
                     filename=signature_file,
                 )
 
-            except Exception as e:
-                logger.error(
-                    "Error processing page %d: %s", page_num + 1, str(e)
+            except Exception:
+                logger.exception(
+                    "Error processing page %d", page_num + 1
                 )
                 continue
 
@@ -378,7 +384,7 @@ def apply_signature(
 class SignUI(QtWidgets.QMainWindow):
     def __init__(self):
         try:
-            super(SignUI, self).__init__()
+            super().__init__()
             uic.loadUi("sign.ui", self)
 
             # Connect signals
@@ -402,9 +408,9 @@ class SignUI(QtWidgets.QMainWindow):
                 logger.info("Selected input file: %s", filename)
                 self.pdfFileEdit.setText(filename)
         except Exception as e:
-            logger.error("Error browsing for PDF: %s", str(e))
+            logger.exception('Error browsing for PDF')
             QMessageBox.critical(
-                self, "Error", f"Error selecting PDF: {str(e)}"
+                self, "Error", f"Error selecting PDF: {e!s}"
             )
 
     def browse_signature(self):
@@ -419,9 +425,9 @@ class SignUI(QtWidgets.QMainWindow):
                 logger.info("Selected signature file: %s", filename)
                 self.signatureFileEdit.setText(filename)
         except Exception as e:
-            logger.error("Error browsing for signature: %s", str(e))
+            logger.exception('Error browsing for signature')
             QMessageBox.critical(
-                self, "Error", f"Error selecting signature: {str(e)}"
+                self, "Error", f"Error selecting signature: {e!s}"
             )
 
     def sign_document(self):
@@ -485,26 +491,26 @@ class SignUI(QtWidgets.QMainWindow):
                     )
 
             except Exception as e:
-                logger.error("Error during signing: %s", str(e))
+                logger.exception('Error during signing')
                 QMessageBox.critical(
-                    self, "Error", f"Error during signing: {str(e)}"
+                    self, "Error", f"Error during signing: {e!s}"
                 )
 
         except Exception as e:
-            logger.error("Error in sign operation: %s", str(e))
+            logger.exception('Error in sign operation')
             QMessageBox.critical(
-                self, "Error", f"Error in sign operation: {str(e)}"
+                self, "Error", f"Error in sign operation: {e!s}"
             )
 
 
 def main():
     try:
         app = QtWidgets.QApplication(sys.argv)
-        window = SignUI()
+        _window = SignUI()  # keep a reference so the window is not garbage-collected
         logger.info("Application started")
         sys.exit(app.exec_())
     except Exception as e:
-        logger.critical("Application failed to start: %s", str(e))
+        logger.critical("Application failed to start: %s", str(e), exc_info=True)
         sys.exit(1)
 
 

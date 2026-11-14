@@ -12,9 +12,10 @@ import secrets
 import sqlite3
 import string
 import uuid
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List
+from typing import Any, cast
 
 from argon2.low_level import Type, hash_secret
 
@@ -104,7 +105,7 @@ class AdminIdentityActions:
         ).fetchone()
         if row is None:
             raise ValueError(f"User {username!r} does not exist in user_accounts")
-        return row
+        return cast(sqlite3.Row, row)  # connections use sqlite3.Row factory
 
     def _store_preferences(
         self,
@@ -283,7 +284,7 @@ class AdminIdentityActions:
         actor_username: str | None,
         target_username: str | None,
         attempted_action: str,
-        metadata: Dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         if not actor_username:
             return
@@ -327,7 +328,7 @@ class AdminIdentityActions:
         role: str = "standard",
         preferences_template: str = "default",
         actor_username: str | None = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         actor: str
         with self._connect() as conn:
             user_row = self._fetch_user(conn, username)
@@ -394,13 +395,13 @@ class AdminIdentityActions:
         delivery: str,
         justification: str,
         actor_username: str | None = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         if delivery not in DEFAULT_RESET_DELIVERY_CHANNELS:
             raise ValueError(
-                (
+                
                     "delivery must be one of "
                     f"{sorted(DEFAULT_RESET_DELIVERY_CHANNELS)}"
-                )
+                
             )
         justification_value = (justification or "").strip()
         if not justification_value:
@@ -487,7 +488,7 @@ class AdminIdentityActions:
         username: str,
         justification: str,
         actor_username: str | None = None,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         justification_value = self._normalize_justification(justification)
         actor: str
         with self._connect() as conn:
@@ -541,7 +542,7 @@ class AdminIdentityActions:
             "login_attempts": 0,
         }
 
-    def list_pending_users(self, *, limit: int = 25) -> List[Dict[str, Any]]:
+    def list_pending_users(self, *, limit: int = 25) -> list[dict[str, Any]]:
         pending_limit = max(1, int(limit))
         with self._connect() as conn:
             rows = conn.execute(
@@ -574,7 +575,7 @@ class AdminIdentityActions:
         limit: int = 500,
         actor_username: str | None = None,
         target_username: str | None = None,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         window_days = max(1, int(days))
         since_timestamp = (
             datetime.now(timezone.utc) - timedelta(days=window_days)
@@ -593,7 +594,7 @@ class AdminIdentityActions:
             WHERE created_at >= ?
             """
         ]
-        params: List[Any] = [since_timestamp.isoformat()]
+        params: list[Any] = [since_timestamp.isoformat()]
         if actor_username:
             query.append("AND actor_username = ?")
             params.append(actor_username)
@@ -605,7 +606,7 @@ class AdminIdentityActions:
 
         with self._connect() as conn:
             rows = conn.execute("\n".join(query), params).fetchall()
-        results: List[Dict[str, Any]] = []
+        results: list[dict[str, Any]] = []
         for row in rows:
             details_text = row["details"] or "{}"
             try:
@@ -631,7 +632,7 @@ class AdminIdentityActions:
         actor_username: str,
         target_username: str | None,
         action_type: AdminActionType,
-        details: Dict[str, Any],
+        details: dict[str, Any],
     ) -> None:
         correlation_id = self._build_correlation_id(
             action_type=action_type,
@@ -659,4 +660,4 @@ class AdminIdentityActions:
         return f"admin-action-{action_type.value}-{token}"
 
 
-__all__ = ["AdminIdentityActions", "DEFAULT_RESET_DELIVERY_CHANNELS"]
+__all__ = ["DEFAULT_RESET_DELIVERY_CHANNELS", "AdminIdentityActions"]

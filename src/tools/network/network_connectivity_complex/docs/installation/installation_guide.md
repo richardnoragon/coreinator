@@ -34,9 +34,9 @@ This guide provides comprehensive installation instructions for the Network Conn
 
 ### Method 1: Integrated Installation (Recommended)
 
-If you already have Richard's File Utilities (RFU) installed:
+If you already have coreinator installed:
 
-1. **Update RFU to latest version**
+1. **Update coreinator to latest version**
 2. **Enable Network Connectivity module:**
    ```bash
    python -m rfu --enable-module network_connectivity
@@ -48,7 +48,7 @@ If you already have Richard's File Utilities (RFU) installed:
 
 ### Method 2: Standalone Installation
 
-For standalone installation without RFU:
+For standalone installation without coreinator:
 
 1. **Download the toolkit:**
    ```bash

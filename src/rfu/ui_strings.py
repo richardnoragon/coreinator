@@ -6,7 +6,7 @@ Phase 3 will populate tool-specific copy; Phase 1 provides skeleton constants.
 
 Usage:
     from src.rfu.ui_strings import Hub
-    print(Hub.TITLE)   # -> "RFU Hub"
+    print(Hub.TITLE)   # -> "coreinator Hub"
 """
 
 # ---------------------------------------------------------------------------
@@ -15,7 +15,7 @@ Usage:
 
 
 class Hub:
-    TITLE = "RFU Hub"
+    TITLE = "coreinator Hub"
     LOADING = "Loading Hub…"
 
 
@@ -27,7 +27,7 @@ class Hub:
 
 class FileFinder:
     TITLE = "File Finder"
-    WINDOW_TITLE = "File Finder — RFU"
+    WINDOW_TITLE = "File Finder — coreinator"
     LOADING = "Loading File Finder…"
     MODAL_ERROR_TITLE = "File Finder"
     ERR_INIT_FAILED = (
@@ -93,7 +93,7 @@ class QuickMover:
 
 class SizeAnalyzer:
     TITLE = "Size Analyzer"
-    WINDOW_TITLE = "Size Analyzer — RFU"
+    WINDOW_TITLE = "Size Analyzer — coreinator"
     LOADING = "Loading Size Analyzer…"
     MODAL_ERROR_TITLE = "Size Analyzer"
     ERR_INIT_FAILED = (
@@ -115,7 +115,7 @@ class SizeAnalyzer:
 
 class DuplicateFinder:
     TITLE = "Duplicate Finder"
-    WINDOW_TITLE = "Duplicate Finder — RFU"
+    WINDOW_TITLE = "Duplicate Finder — coreinator"
     LOADING = "Loading Duplicate Finder…"
     ERR_INIT_FAILED = (
         "Could not start Duplicate Finder. "
@@ -146,6 +146,12 @@ class PDFTools:
     TITLE = "PDF Tools"
     LOADING = "Loading PDF Tools…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
+    WINDOW_TITLE = "PDF Tools — coreinator"
+    ERR_INIT_FAILED = (
+        "Could not start PDF Tools. " "Please try again or restart the application."
+    )
+    ERR_NO_FILE = "No PDF file selected."
+    ERR_LOAD_FAILED = "Failed to load the selected PDF file."
 
 
 class PDFEditor:
@@ -198,6 +204,15 @@ class SecureDelete:
     TITLE = "Secure Delete"
     LOADING = "Loading Secure Delete…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
+    WINDOW_TITLE = "Secure Delete — coreinator"
+    ERR_INIT_FAILED = (
+        "Could not start Secure Delete. " "Please try again or restart the application."
+    )
+    ERR_DELETE_FAILED = (
+        "Secure deletion failed. "
+        "Check that you have permission to delete the selected files."
+    )
+    ERR_NO_FILES = "No files selected for deletion."
 
 
 class PermissionsEditor:
@@ -224,7 +239,7 @@ class SynchronizationBackup:
     TITLE = "Synchronization & Backup"
     LOADING = "Loading Synchronization & Backup…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
-    WINDOW_TITLE = "Synchronize - Richard's File Utilities"
+    WINDOW_TITLE = "Synchronize - coreinator"
     # Labels
     LABEL_NO_DIR_SELECTED = "No directory selected"
     # Status messages
@@ -254,7 +269,7 @@ class SynchronizationBackup:
 
 class Organizer:
     TITLE = "File Organizer"
-    WINDOW_TITLE = "File Organizer — RFU"
+    WINDOW_TITLE = "File Organizer — coreinator"
     LOADING = "Loading File Organizer…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Error"
@@ -296,7 +311,7 @@ class AdvancedFolders:
     TITLE = "Advanced Folders"
     LOADING = "Loading Advanced Folders…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
-    WINDOW_TITLE = "Advanced Folders - Richard's File Utilities"
+    WINDOW_TITLE = "Advanced Folders - coreinator"
     # Buttons
     BTN_NEW_FOLDER = "📁 New Folder"
     BTN_EDIT_FOLDER = "✏️ Edit"
@@ -357,7 +372,7 @@ class SystemCleanup:
     ESTIMATE_LABEL = "Estimate Space to Free"
     PREVIEW_LABEL = "Preview Temp Files Cleanup"
     # Window
-    WINDOW_TITLE = "System Cleanup - Richard's File Utilities"
+    WINDOW_TITLE = "System Cleanup - coreinator"
     # Tabs
     TAB_QUICK_CLEANUP = "Quick Cleanup"
     TAB_ADVANCED_TOOLS = "Advanced Tools"
@@ -484,7 +499,7 @@ class SystemCleanup:
 
 class SoftwareMaintenance:
     TITLE = "Software Maintenance"
-    WINDOW_TITLE = "Software Maintenance — RFU"
+    WINDOW_TITLE = "Software Maintenance — coreinator"
     LOADING = "Loading Software Maintenance…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Software Maintenance"
@@ -506,7 +521,7 @@ class SoftwareMaintenance:
 
 class NetworkTools:
     TITLE = "Network Tools"
-    WINDOW_TITLE = "Network Tools — RFU"
+    WINDOW_TITLE = "Network Tools — coreinator"
     LOADING = "Loading Network Tools…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Network Error"
@@ -537,7 +552,7 @@ class NetworkTools:
 
 class FileOperations:
     TITLE = "File Operations"
-    WINDOW_TITLE = "File Operations — RFU"
+    WINDOW_TITLE = "File Operations — coreinator"
     LOADING = "Loading File Operations…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     HEADER = "File Operations"
@@ -547,7 +562,7 @@ class FileOperations:
 
 class Logs:
     TITLE = "Logs"
-    WINDOW_TITLE = "Application Logs — RFU"
+    WINDOW_TITLE = "Application Logs — coreinator"
     LOADING = "Loading Logs…"
     HEADER = "Application Logs"
     DESC = "Real-time application logs and system monitoring"
@@ -560,7 +575,7 @@ class Logs:
 
 class FileSplitter:
     TITLE = "File Splitter"
-    WINDOW_TITLE = "File Splitter — RFU"
+    WINDOW_TITLE = "File Splitter — coreinator"
     LOADING = "Loading File Splitter…"
     ERR_INIT_FAILED = (
         "Could not start File Splitter. " "Please try again or restart the application."
@@ -569,7 +584,7 @@ class FileSplitter:
 
 class BatchRename:
     TITLE = "Batch Rename"
-    WINDOW_TITLE = "Batch Rename — RFU"
+    WINDOW_TITLE = "Batch Rename — coreinator"
     LOADING = "Loading Batch Rename…"
     ERR_INIT_FAILED = (
         "Could not start Batch Rename. " "Please try again or restart the application."
@@ -578,7 +593,7 @@ class BatchRename:
 
 class CompressionTools:
     TITLE = "Compression Tools"
-    WINDOW_TITLE = "Compression Tools — RFU"
+    WINDOW_TITLE = "Compression Tools — coreinator"
     LOADING = "Loading Compression Tools…"
     ERR_INIT_FAILED = (
         "Could not start Compression Tools. "
@@ -595,6 +610,19 @@ class Privacy:
     TITLE = "Privacy Tools"
     LOADING = "Loading Privacy Tools…"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
+    WINDOW_TITLE = "Privacy Tools — coreinator"
+    MODAL_ERROR_TITLE = "Privacy Tools"
+    ERR_INIT_FAILED = (
+        "Could not start Privacy Tools. " "Please try again or restart the application."
+    )
+    ERR_CLEAN_FAILED = (
+        "Privacy clean operation failed. "
+        "Check that you have the required permissions."
+    )
+    ERR_PREVIEW_FAILED = (
+        "Could not preview the operation. "
+        "Check that you have the required permissions."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -604,7 +632,7 @@ class Privacy:
 
 class Checksum:
     TITLE = "Checksum Calculator"
-    WINDOW_TITLE = "Checksum Calculator — RFU"
+    WINDOW_TITLE = "Checksum Calculator — coreinator"
     LOADING = "Loading Checksum Calculator…"
     ERR_INIT_FAILED = (
         "Could not start Checksum Calculator. "
@@ -618,7 +646,7 @@ class Checksum:
 
 class EmptyFolders:
     TITLE = "Empty Folders Finder"
-    WINDOW_TITLE = "Empty Folders Finder — RFU"
+    WINDOW_TITLE = "Empty Folders Finder — coreinator"
     LOADING = "Loading Empty Folders Finder…"
     ERR_INIT_FAILED = (
         "Could not start Empty Folders Finder. "
@@ -635,7 +663,7 @@ class EmptyFolders:
 
 class AdvancedCatalog:
     TITLE = "Advanced File Catalog"
-    WINDOW_TITLE = "Advanced File Catalog — RFU"
+    WINDOW_TITLE = "Advanced File Catalog — coreinator"
     LOADING = "Loading Advanced File Catalog…"
     ERR_INIT_FAILED = (
         "Could not start Advanced File Catalog. "
@@ -653,7 +681,7 @@ class AdvancedCatalog:
 
 class SystemDiagnostics:
     TITLE = "System Diagnostics"
-    WINDOW_TITLE = "System Diagnostics — RFU"
+    WINDOW_TITLE = "System Diagnostics — coreinator"
     LOADING = "Loading System Diagnostics…"
     ERR_INIT_FAILED = (
         "Could not start System Diagnostics. "
@@ -664,7 +692,7 @@ class SystemDiagnostics:
 
 class ProcessMonitor:
     TITLE = "Process Monitor"
-    WINDOW_TITLE = "Process Monitor — RFU"
+    WINDOW_TITLE = "Process Monitor — coreinator"
     LOADING = "Loading Process Monitor…"
     ERR_INIT_FAILED = (
         "Could not start Process Monitor. "
@@ -678,7 +706,7 @@ class ProcessMonitor:
 
 class SystemInfo:
     TITLE = "System Information"
-    WINDOW_TITLE = "System Information — RFU"
+    WINDOW_TITLE = "System Information — coreinator"
     LOADING = "Loading System Information…"
     MODAL_ERROR_TITLE = "System Information"
     ERR_INIT_FAILED = (
@@ -691,7 +719,7 @@ class SystemInfo:
 
 class PreferencePortability:
     TITLE = "Preference Portability"
-    WINDOW_TITLE = "Preference Portability — RFU"
+    WINDOW_TITLE = "Preference Portability — coreinator"
     LOADING = "Loading Preference Portability…"
     MODAL_ERROR_TITLE = "Preference Portability"
     ERR_INIT_FAILED = (
@@ -710,7 +738,7 @@ class PreferencePortability:
 
 class ImageMetadata:
     TITLE = "Image Metadata Editor"
-    WINDOW_TITLE = "Image Metadata Editor — RFU"
+    WINDOW_TITLE = "Image Metadata Editor — coreinator"
     LOADING = "Loading Image Metadata Editor…"
     MODAL_ERROR_TITLE = "Image Metadata Editor"
     ERR_INIT_FAILED = (
@@ -729,7 +757,7 @@ class ImageMetadata:
 
 class OfficeMetadata:
     TITLE = "Office Metadata Tools"
-    WINDOW_TITLE = "Office Metadata Tools — RFU"
+    WINDOW_TITLE = "Office Metadata Tools — coreinator"
     LOADING = "Loading Office Metadata Tools…"
     ERR_INIT_FAILED = (
         "Could not start Office Metadata Tools. "
@@ -747,7 +775,7 @@ class OfficeMetadata:
 
 class FileTouch:
     TITLE = "File Touch"
-    WINDOW_TITLE = "File Touch — RFU"
+    WINDOW_TITLE = "File Touch — coreinator"
     LOADING = "Loading File Touch…"
     MODAL_ERROR_TITLE = "File Touch"
     ERR_INIT_FAILED = (
@@ -763,23 +791,11 @@ class FileTouch:
     )
 
 
-class SecureDelete:
-    TITLE = "Secure Delete"
-    WINDOW_TITLE = "Secure Delete — RFU"
-    LOADING = "Loading Secure Delete…"
-    ERR_INIT_FAILED = (
-        "Could not start Secure Delete. " "Please try again or restart the application."
-    )
-    ERR_DELETE_FAILED = (
-        "Secure deletion failed. "
-        "Check that you have permission to delete the selected files."
-    )
-    ERR_NO_FILES = "No files selected for deletion."
 
 
 class Encryption:
     TITLE = "Encrypt / Decrypt"
-    WINDOW_TITLE = "Encrypt / Decrypt — RFU"
+    WINDOW_TITLE = "Encrypt / Decrypt — coreinator"
     LOADING = "Loading Encrypt / Decrypt…"
     ERR_INIT_FAILED = (
         "Could not start Encrypt / Decrypt. "
@@ -794,7 +810,7 @@ class Encryption:
 
 class SecurityScanner:
     TITLE = "Security Scanner"
-    WINDOW_TITLE = "Security Scanner — RFU"
+    WINDOW_TITLE = "Security Scanner — coreinator"
     LOADING = "Loading Security Scanner…"
     ERR_INIT_FAILED = (
         "Could not start Security Scanner. "
@@ -808,7 +824,7 @@ class SecurityScanner:
 
 class PasswordGenerator:
     TITLE = "Password Generator"
-    WINDOW_TITLE = "Password Generator — RFU"
+    WINDOW_TITLE = "Password Generator — coreinator"
     LOADING = "Loading Password Generator…"
     ERR_INIT_FAILED = (
         "Could not start Password Generator. "
@@ -816,115 +832,20 @@ class PasswordGenerator:
     )
 
 
-class PDFTools:
-    TITLE = "PDF Tools"
-    WINDOW_TITLE = "PDF Tools — RFU"
-    LOADING = "Loading PDF Tools…"
-    ERR_INIT_FAILED = (
-        "Could not start PDF Tools. " "Please try again or restart the application."
-    )
-    ERR_NO_FILE = "No PDF file selected."
-    ERR_LOAD_FAILED = "Failed to load the selected PDF file."
 
 
-class Privacy:
-    TITLE = "Privacy Tools"
-    WINDOW_TITLE = "Privacy Tools — RFU"
-    LOADING = "Loading Privacy Tools…"
-    MODAL_ERROR_TITLE = "Privacy Tools"
-    ERR_INIT_FAILED = (
-        "Could not start Privacy Tools. " "Please try again or restart the application."
-    )
-    ERR_CLEAN_FAILED = (
-        "Privacy clean operation failed. "
-        "Check that you have the required permissions."
-    )
-    ERR_PREVIEW_FAILED = (
-        "Could not preview the operation. "
-        "Check that you have the required permissions."
-    )
 
 
-class SecureDelete:
-    TITLE = "Secure Delete"
-    WINDOW_TITLE = "Secure Delete — RFU"
-    LOADING = "Loading Secure Delete…"
-    ERR_INIT_FAILED = (
-        "Could not start Secure Delete. " "Please try again or restart the application."
-    )
-    ERR_DELETE_FAILED = (
-        "Secure deletion failed. "
-        "Check that you have permission to delete the selected files."
-    )
-    ERR_NO_FILES = "No files selected for deletion."
 
 
-class Encryption:
-    TITLE = "Encrypt / Decrypt"
-    WINDOW_TITLE = "Encrypt / Decrypt — RFU"
-    LOADING = "Loading Encrypt / Decrypt…"
-    ERR_INIT_FAILED = (
-        "Could not start Encrypt / Decrypt. "
-        "Please try again or restart the application."
-    )
-    ERR_OPERATION_FAILED = (
-        "Encryption/decryption operation failed. "
-        "Check your password and file permissions."
-    )
-    ERR_NO_FILES = "No files selected for the operation."
 
 
-class SecurityScanner:
-    TITLE = "Security Scanner"
-    WINDOW_TITLE = "Security Scanner — RFU"
-    LOADING = "Loading Security Scanner…"
-    ERR_INIT_FAILED = (
-        "Could not start Security Scanner. "
-        "Please try again or restart the application."
-    )
-    ERR_SCAN_FAILED = (
-        "Security scan failed. "
-        "Some scan modules may not be available on this system."
-    )
 
 
-class PasswordGenerator:
-    TITLE = "Password Generator"
-    WINDOW_TITLE = "Password Generator — RFU"
-    LOADING = "Loading Password Generator…"
-    ERR_INIT_FAILED = (
-        "Could not start Password Generator. "
-        "Please try again or restart the application."
-    )
 
 
-class PDFTools:
-    TITLE = "PDF Tools"
-    WINDOW_TITLE = "PDF Tools — RFU"
-    LOADING = "Loading PDF Tools…"
-    ERR_INIT_FAILED = (
-        "Could not start PDF Tools. " "Please try again or restart the application."
-    )
-    ERR_NO_FILE = "No PDF file selected."
-    ERR_LOAD_FAILED = "Failed to load the selected PDF file."
 
 
-class Privacy:
-    TITLE = "Privacy Tools"
-    WINDOW_TITLE = "Privacy Tools — RFU"
-    LOADING = "Loading Privacy Tools…"
-    MODAL_ERROR_TITLE = "Privacy Tools"
-    ERR_INIT_FAILED = (
-        "Could not start Privacy Tools. " "Please try again or restart the application."
-    )
-    ERR_CLEAN_FAILED = (
-        "Privacy clean operation failed. "
-        "Check that you have the required permissions."
-    )
-    ERR_PREVIEW_FAILED = (
-        "Could not preview the operation. "
-        "Check that you have the required permissions."
-    )
 
 # ---------------------------------------------------------------------------
 # Phase 2 — Menu token additions (resolves TODO(UI_STRINGS_MENU_TOKENS))
@@ -1024,7 +945,7 @@ class EnhancedEditor:
     """Enhanced text/file editor (matrix id: enhanced-editor)."""
 
     TITLE = "Enhanced Editor"
-    WINDOW_TITLE = "Enhanced Editor \u2014 RFU"
+    WINDOW_TITLE = "Enhanced Editor \u2014 coreinator"
     LOADING = "Loading Enhanced Editor\u2026"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Enhanced Editor"
@@ -1056,7 +977,7 @@ class SecurityPreferences:
     """Security preferences panel (matrix id: security-preferences)."""
 
     TITLE = "Security Preferences"
-    WINDOW_TITLE = "Security Preferences \u2014 RFU"
+    WINDOW_TITLE = "Security Preferences \u2014 coreinator"
     LOADING = "Loading Security Preferences\u2026"
     MODAL_ERROR_TITLE = "Security Preferences"
     ERR_INIT_FAILED = (
@@ -1087,7 +1008,7 @@ class PDFExtractLinks:
     """PDF link extraction tool (matrix id: pdf-extract-links)."""
 
     TITLE = "Extract Links"
-    WINDOW_TITLE = "Extract Links \u2014 RFU"
+    WINDOW_TITLE = "Extract Links \u2014 coreinator"
     LOADING = "Loading Extract Links\u2026"
     MODAL_ERROR_TITLE = "Extract Links"
     ERR_INIT_FAILED = (
@@ -1118,7 +1039,7 @@ class PDFPageAdministration:
     """PDF page management tool (matrix id: pdf-page-administration)."""
 
     TITLE = "Page Administration"
-    WINDOW_TITLE = "Page Administration \u2014 RFU"
+    WINDOW_TITLE = "Page Administration \u2014 coreinator"
     LOADING = "Loading Page Administration\u2026"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Page Administration"
@@ -1153,7 +1074,7 @@ class NetworkTransfer:
     """Network file transfer tool (matrix id: network-transfer)."""
 
     TITLE = "Network Transfer"
-    WINDOW_TITLE = "Network Transfer \u2014 RFU"
+    WINDOW_TITLE = "Network Transfer \u2014 coreinator"
     LOADING = "Loading Network Transfer\u2026"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Network Transfer"
@@ -1187,7 +1108,7 @@ class BookmarkManager:
     """Network/path bookmark manager (matrix id: bookmark-manager)."""
 
     TITLE = "Bookmark Manager"
-    WINDOW_TITLE = "Bookmark Manager \u2014 RFU"
+    WINDOW_TITLE = "Bookmark Manager \u2014 coreinator"
     LOADING = "Loading Bookmark Manager\u2026"
     MODAL_ERROR_TITLE = "Bookmark Manager"
     ERR_INIT_FAILED = (
@@ -1226,7 +1147,7 @@ class PrivacyCleaner:
     """Privacy data cleaner (matrix id: privacy-cleaner)."""
 
     TITLE = "Privacy Cleaner"
-    WINDOW_TITLE = "Privacy Cleaner \u2014 RFU"
+    WINDOW_TITLE = "Privacy Cleaner \u2014 coreinator"
     LOADING = "Loading Privacy Cleaner\u2026"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Privacy Cleaner"
@@ -1264,7 +1185,7 @@ class DataAnonymizer:
     """Data anonymization tool (matrix id: data-anonymizer)."""
 
     TITLE = "Data Anonymizer"
-    WINDOW_TITLE = "Data Anonymizer \u2014 RFU"
+    WINDOW_TITLE = "Data Anonymizer \u2014 coreinator"
     LOADING = "Loading Data Anonymizer\u2026"
     DRY_RUN_LABEL = "Dry Run (Preview Only)"
     MODAL_ERROR_TITLE = "Data Anonymizer"
@@ -1296,7 +1217,7 @@ class EnhancedClipboard:
     """Enhanced clipboard manager (matrix id: enhanced-clipboard)."""
 
     TITLE = "Enhanced Clipboard"
-    WINDOW_TITLE = "Enhanced Clipboard \u2014 RFU"
+    WINDOW_TITLE = "Enhanced Clipboard \u2014 coreinator"
     LOADING = "Loading Enhanced Clipboard\u2026"
     MODAL_ERROR_TITLE = "Enhanced Clipboard"
     ERR_INIT_FAILED = (

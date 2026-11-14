@@ -4,7 +4,8 @@ This module manages color assignment and accessibility features for file
 categorization with support for multiple color schemes.
 """
 
-from typing import Dict, List, Optional
+
+from typing import Any, ClassVar
 
 from src.gui.themes import token
 
@@ -24,7 +25,7 @@ class ColorCodingEngine:
     """Manages color assignment and accessibility features."""
 
     # Default color scheme definitions
-    DEFAULT_COLORS = {
+    DEFAULT_COLORS: ClassVar[dict[str, dict[str, ColorInfo]]] = {
         # Size-based colors
         "size": {
             SizeCategory.SMALL.value: ColorInfo(
@@ -200,7 +201,7 @@ class ColorCodingEngine:
     }
 
     # High contrast color scheme
-    HIGH_CONTRAST_COLORS = {
+    HIGH_CONTRAST_COLORS: ClassVar[dict[str, dict[str, ColorInfo]]] = {
         "size": {
             SizeCategory.SMALL.value: ColorInfo(
                 color_hex="#FFFFFF",  # noqa: TH-1  data-palette constant; not a UI theme colour
@@ -234,10 +235,10 @@ class ColorCodingEngine:
         self.scheme = scheme
         self.accessibility_mode = False
         self.high_contrast_mode = False
-        self.custom_colors = {}
+        self.custom_colors: dict[str, Any] = {}
 
     def assign_colors(
-        self, entries: List[FileEntry], sort_criteria: SortCriteria
+        self, entries: list[FileEntry], sort_criteria: SortCriteria
     ) -> None:
         """Assign colors to entries based on sort criteria."""
         color_map = self._get_color_map_for_criteria(sort_criteria)
@@ -265,7 +266,7 @@ class ColorCodingEngine:
 
     def _get_color_map_for_criteria(
         self, criteria: SortCriteria
-    ) -> Dict[str, ColorInfo]:
+    ) -> dict[str, ColorInfo]:
         """Get color map for the specified criteria."""
         if self.scheme == ColorScheme.HIGH_CONTRAST:
             colors = self.HIGH_CONTRAST_COLORS
@@ -285,14 +286,14 @@ class ColorCodingEngine:
 
     def get_color_for_category(
         self, category: str, criteria: SortCriteria
-    ) -> Optional[ColorInfo]:
+    ) -> ColorInfo | None:
         """Get color information for a specific category."""
         color_map = self._get_color_map_for_criteria(criteria)
         return color_map.get(category)
 
     def generate_legend(
         self, sort_criteria: SortCriteria
-    ) -> Dict[str, List[ColorInfo]]:
+    ) -> dict[str, list[ColorInfo]]:
         """Generate color legend for the current sort criteria."""
         color_map = self._get_color_map_for_criteria(sort_criteria)
 
@@ -387,29 +388,30 @@ class ColorCodingEngine:
         }
         return patterns.get(pattern_type, "")
 
-    def set_custom_color_scheme(self, custom_colors: Dict) -> None:
+    def set_custom_color_scheme(self, custom_colors: dict) -> None:
         """Set a custom color scheme."""
         self.custom_colors = custom_colors
         self.scheme = ColorScheme.CUSTOM
 
-    def get_available_schemes(self) -> List[ColorScheme]:
+    def get_available_schemes(self) -> list[ColorScheme]:
         """Get list of available color schemes."""
         return list(ColorScheme)
 
-    def export_color_scheme(self, sort_criteria: SortCriteria) -> Dict:
+    def export_color_scheme(self, sort_criteria: SortCriteria) -> dict:
         """Export current color scheme as JSON-serializable dict."""
         color_map = self._get_color_map_for_criteria(sort_criteria)
 
-        export_data = {
+        colors: dict[str, dict[str, Any]] = {}
+        export_data: dict[str, Any] = {
             "scheme_name": self.scheme.value,
             "criteria": sort_criteria.value,
             "accessibility_mode": self.accessibility_mode,
             "high_contrast_mode": self.high_contrast_mode,
-            "colors": {},
+            "colors": colors,
         }
 
         for category, color_info in color_map.items():
-            export_data["colors"][category] = {
+            colors[category] = {
                 "color_hex": color_info.color_hex,
                 "color_rgb": color_info.color_rgb,
                 "pattern_type": color_info.pattern_type,

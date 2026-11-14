@@ -1,4 +1,4 @@
-"""Richard's File Utilities - Privacy Tools."""
+"""coreinator - Privacy Tools."""
 
 from .anonymizer.data_anonymizer import (
     DataAnonymizerGUI,
@@ -14,10 +14,10 @@ from .privacy_cleaner import main as privacy_cleaner_main
 main = data_anonymizer_main
 
 __all__ = [
+    "PRIVACY_CLEANER_TEXT",
     "DataAnonymizerGUI",
     "PrivacyCleanerGUI",
-    "PRIVACY_CLEANER_TEXT",
     "data_anonymizer_main",
-    "privacy_cleaner_main",
     "main",
+    "privacy_cleaner_main",
 ]

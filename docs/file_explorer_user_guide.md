@@ -1,8 +1,8 @@
-# RFU Multi-Pane File Explorer - User Guide
+# Core-inator Multi-Pane File Explorer - User Guide
 
 ## Overview
 
-The RFU Multi-Pane File Explorer is a comprehensive, enterprise-grade file management application built with Python and PyQt5/PyQt6. It provides advanced features for efficient file organization, cross-platform compatibility, and extensible architecture.
+The Core-inator Multi-Pane File Explorer is a comprehensive, enterprise-grade file management application built with Python and PyQt5/PyQt6. It provides advanced features for efficient file organization, cross-platform compatibility, and extensible architecture.
 
 ## Table of Contents
 
@@ -45,7 +45,7 @@ pip install psutil
 
 ### Installation Steps
 
-1. Clone or download the RFU File Explorer source code
+1. Clone or download the Core-inator File Explorer source code
 2. Install dependencies using pip:
    ```bash
    pip install -r requirements.txt

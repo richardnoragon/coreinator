@@ -1,4 +1,4 @@
-"""Idle timeout enforcement helpers for RFU sessions.
+"""Idle timeout enforcement helpers for coreinator sessions.
 
 The integration tests expect an ``enforce_idle_timeouts`` callable that inspects
 ``session_tokens`` rows, revokes any sessions exceeding the configured idle
@@ -10,7 +10,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from src.log_manager import get_log_manager
 
@@ -75,7 +75,7 @@ def enforce_idle_timeouts(
     *,
     database_path: str | Path,
     idle_minutes: int = 10,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Revoke sessions that exceeded the idle window.
 
     Args:
@@ -117,7 +117,7 @@ def enforce_idle_timeouts(
             conn.commit()
             revoked_count = len(stale_handles)
 
-        summary: Dict[str, Any] = {
+        summary: dict[str, Any] = {
             "timestamp": now_iso,
             "threshold": cutoff_iso,
             "idle_minutes": idle_minutes,

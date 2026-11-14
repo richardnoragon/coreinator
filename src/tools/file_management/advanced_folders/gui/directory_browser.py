@@ -16,109 +16,44 @@ Features:
 Author: RFU Development Team
 Version: 1.0.0
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
-import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
 
-try:
-    from PyQt5.QtCore import (
-        QAbstractItemModel,
-        QDir,
-        QFileSystemWatcher,
-        QItemSelectionModel,
-        QModelIndex,
-        Qt,
-        QTimer,
-        pyqtSignal,
-    )
-    from PyQt5.QtGui import (
-        QFileSystemModel,
-        QFont,
-        QIcon,
-        QPalette,
-        QPixmap,
-        QStandardItem,
-        QStandardItemModel,
-    )
-    from PyQt5.QtWidgets import (
-        QAbstractItemView,
-        QAction,
-        QApplication,
-        QCheckBox,
-        QComboBox,
-        QDialog,
-        QFileDialog,
-        QFrame,
-        QGroupBox,
-        QHBoxLayout,
-        QHeaderView,
-        QLabel,
-        QLineEdit,
-        QListWidget,
-        QListWidgetItem,
-        QMenu,
-        QMessageBox,
-        QProgressBar,
-        QPushButton,
-        QSplitter,
-        QTreeView,
-        QVBoxLayout,
-        QWidget,
-    )
+from PyQt5.QtCore import (
+    QDir,
+    Qt,
+    QTimer,
+    pyqtSignal,
+)
+from PyQt5.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QDialog,
+    QFileDialog,
+    QFileSystemModel,
+    QFrame,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QSplitter,
+    QTreeView,
+    QVBoxLayout,
+    QWidget,
+)
 
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.inputs import TextInput
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.inputs import TextInput
+from src.gui.components.modal import Modal
+from src.gui.components.toast import ToastNotification
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
-    PYQT5_AVAILABLE = True
-except ImportError:
-    PYQT5_AVAILABLE = False
-    QWidget = object
-    pyqtSignal = None
-    PrimaryButton = None
-    SecondaryButton = None
+from .constants import Colors, Fonts, Icons, Layout
 
-try:
-    from src.gui.components.modal import Modal
-except ImportError:
-    Modal = None
-
-try:
-    from src.gui.components.toast import ToastNotification
-except ImportError:
-    ToastNotification = None
-
-# Import constants and styling
-try:
-    from .constants import (
-        Accessibility,
-        Colors,
-        Fonts,
-        Icons,
-        Layout,
-        Styles,
-        Validation,
-    )
-except ImportError:
-    # Fallback constants
-    class Colors:
-        PRIMARY_BLUE = "#3498db"
-        BACKGROUND_MAIN = "#ffffff"
-        TEXT_PRIMARY = "#2c3e50"
-        TEXT_ERROR = "#e74c3c"
-
-    class Layout:
-        CONTENT_MARGIN = 20
-        SECTION_SPACING = 15
-
-    class Icons:
-        ADD = "+"
-        REMOVE = "-"
-        FOLDER_OPEN = "📁"
-
+PYQT5_AVAILABLE = True
 
 # Import logging
 try:
@@ -163,26 +98,26 @@ class DirectoryBrowserWidget(QWidget):
         # Configuration
         self.mode = mode
         self.is_read_only = False
-        self.max_directories = Validation.MAX_DIRECTORY_PATHS
+        self.max_directories = 100
 
         # Internal state
-        self.selected_directories: Set[str] = set()
+        self.selected_directories: set[str] = set()
         self.file_system_watcher = None
-        self.validation_timer = None
+        self.validation_timer: QTimer
 
         # UI components
-        self.directory_tree = None
-        self.selected_list = None
-        self.path_edit = None
-        self.add_button = None
-        self.remove_button = None
-        self.browse_button = None
-        self.validate_button = None
-        self.status_label = None
+        self.directory_tree: QTreeView
+        self.selected_list: QListWidget
+        self.path_edit: TextInput
+        self.add_button: PrimaryButton
+        self.remove_button: SecondaryButton
+        self.browse_button: SecondaryButton
+        self.validate_button: SecondaryButton
+        self.status_label: QLabel
         self._toast = None
 
         # File system model
-        self.fs_model = None
+        self.fs_model: QFileSystemModel
 
         # Initialize the widget
         self._setup_ui()
@@ -205,7 +140,7 @@ class DirectoryBrowserWidget(QWidget):
         # Main layout
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(Layout.SECTION_SPACING)
+        main_layout.setSpacing(Layout.SPACING_LARGE)
 
         # Create header section
         header_widget = self._create_header()
@@ -222,12 +157,11 @@ class DirectoryBrowserWidget(QWidget):
     def _create_header(self):
         """Create the header section with path input and controls."""
         header_group = _ui_widget(QGroupBox, 'Legacy.s30d2d5574cce5ea3', 'setTitle')
-        header_group.setStyleSheet(Styles.GROUP_BOX_STYLE)
         header_group.setMaximumHeight(120)
 
         layout = QVBoxLayout(header_group)
         layout.setContentsMargins(15, 20, 15, 15)
-        layout.setSpacing(Layout.ITEM_SPACING)
+        layout.setSpacing(Layout.SPACING_NORMAL)
 
         # Path input section  (CP-9b)
         self.path_edit = TextInput(
@@ -245,7 +179,7 @@ class DirectoryBrowserWidget(QWidget):
         # Control buttons
         buttons_layout = QHBoxLayout()
 
-        self.browse_button = SecondaryButton(f"{Icons.FOLDER_OPEN} Browse")
+        self.browse_button = SecondaryButton("Browse")
         self.browse_button.clicked.connect(self._browse_directory)
         buttons_layout.addWidget(self.browse_button)
 
@@ -255,6 +189,7 @@ class DirectoryBrowserWidget(QWidget):
 
         self.add_button = PrimaryButton(f"{Icons.ADD} Add Directory")
         self.add_button.clicked.connect(self._add_current_directory)
+        self.add_button.setMinimumHeight(Layout.BUTTON_HEIGHT)
         self.add_button.setEnabled(False)
         buttons_layout.addWidget(self.add_button)
 
@@ -265,7 +200,7 @@ class DirectoryBrowserWidget(QWidget):
 
     def _create_content_area(self):
         """Create the main content area with directory tree and selected list."""
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
 
         # Directory tree browser
@@ -286,7 +221,6 @@ class DirectoryBrowserWidget(QWidget):
     def _create_tree_browser(self):
         """Create the directory tree browser."""
         tree_group = _ui_widget(QGroupBox, 'Legacy.s1858f6ccbc7787e8', 'setTitle')
-        tree_group.setStyleSheet(Styles.GROUP_BOX_STYLE)
 
         layout = QVBoxLayout(tree_group)
         layout.setContentsMargins(10, 15, 10, 10)
@@ -335,15 +269,13 @@ class DirectoryBrowserWidget(QWidget):
     def _create_selected_list(self):
         """Create the selected directories list."""
         list_group = _ui_widget(QGroupBox, 'Legacy.s6af7276c46eaf5c8', 'setTitle')
-        list_group.setStyleSheet(Styles.GROUP_BOX_STYLE)
 
         layout = QVBoxLayout(list_group)
         layout.setContentsMargins(10, 15, 10, 10)
-        layout.setSpacing(Layout.ITEM_SPACING)
+        layout.setSpacing(Layout.SPACING_NORMAL)
 
         # Selected directories list
         self.selected_list = QListWidget()
-        self.selected_list.setStyleSheet(Styles.LIST_WIDGET_STYLE)
         self.selected_list.setSelectionMode(QListWidget.ExtendedSelection)
         self.selected_list.setMinimumHeight(200)
         _ui_bind(self.selected_list, 'setAccessibleName', 'Legacy.s8137428a9969234f')
@@ -386,12 +318,10 @@ class DirectoryBrowserWidget(QWidget):
 
         # Status label
         self.status_label = _ui_widget(QLabel, 'Legacy.s9e75dadea64f4b77', 'setText')
-        self.status_label.setFont(Fonts.label_font())
+        self.status_label.setFont(Fonts.get_font())
         self.status_label.setStyleSheet(f"color: {Colors.TEXT_SECONDARY};")
         self.status_label.setVisible(False)  # replaced by ToastNotification
-        self._toast = (
-            ToastNotification(self, role="info") if ToastNotification else None
-        )
+        self._toast = ToastNotification(self, role="info")
 
         layout.addWidget(self.status_label)
         layout.addStretch()
@@ -404,7 +334,7 @@ class DirectoryBrowserWidget(QWidget):
             return
 
         try:
-            self.fs_model = QFileSystemModel()
+            self.fs_model = QFileSystemModel(self)
             self.fs_model.setRootPath(QDir.rootPath())
             self.fs_model.setFilter(QDir.Dirs | QDir.NoDotAndDotDot)
 
@@ -427,10 +357,18 @@ class DirectoryBrowserWidget(QWidget):
             logger.debug("File system model setup completed")
 
         except Exception as e:
-            logger.error(f"Error setting up file system model: {str(e)}")
+            logger.exception('Error setting up file system model')
             self._update_status(
-                f"Error initializing directory browser: {str(e)}", is_error=True
+                f"Error initializing directory browser: {e!s}", is_error=True
             )
+
+    def _set_root_directory(self, directory_path: str):
+        """Show an existing directory as the browser root."""
+        path = Path(directory_path)
+        if not path.is_dir():
+            raise ValueError(f"Directory does not exist: {directory_path}")
+        index = self.fs_model.setRootPath(str(path.resolve()))
+        self.directory_tree.setRootIndex(index)
 
     def _setup_connections(self):
         """Setup signal connections."""
@@ -438,8 +376,9 @@ class DirectoryBrowserWidget(QWidget):
             return
 
         # Tree selection change
-        if self.directory_tree and self.directory_tree.selectionModel():
-            self.directory_tree.selectionModel().selectionChanged.connect(
+        selection_model = self.directory_tree.selectionModel()
+        if selection_model is not None:
+            selection_model.selectionChanged.connect(
                 self._on_tree_selection_changed
             )
 
@@ -456,7 +395,7 @@ class DirectoryBrowserWidget(QWidget):
     def _setup_validation(self):
         """Setup path validation system."""
         # Create validation timer for debounced validation
-        self.validation_timer = QTimer()
+        self.validation_timer = QTimer(self)
         self.validation_timer.setSingleShot(True)
         self.validation_timer.timeout.connect(self._validate_current_path)
 
@@ -546,17 +485,17 @@ class DirectoryBrowserWidget(QWidget):
             return
 
         # Confirm removal if multiple items
-        if len(selected_items) > 1:
-            if (
-                Modal(
-                    "Remove Directories",
-                    f"Remove {len(selected_items)} selected directories?",
-                    ["Yes", "No"],
-                    self,
-                ).exec_()
-                != QDialog.Accepted
-            ):
-                return
+        if (
+            len(selected_items) > 1
+            and Modal(
+                "Remove Directories",
+                f"Remove {len(selected_items)} selected directories?",
+                ["Yes", "No"],
+                self,
+            ).exec_()
+            != QDialog.Accepted
+        ):
+            return
 
         # Remove directories
         for item in selected_items:
@@ -645,10 +584,10 @@ class DirectoryBrowserWidget(QWidget):
 
         except Exception as e:
             self.add_button.setEnabled(False)
-            error_msg = f"Path validation error: {str(e)}"
+            error_msg = f"Path validation error: {e!s}"
             self._update_status(error_msg, is_error=True)
             self.path_validated.emit(current_path, False)
-            logger.error(error_msg)
+            logger.exception(error_msg)
 
     def _update_selected_list(self):
         """Update the selected directories list widget."""
@@ -658,7 +597,7 @@ class DirectoryBrowserWidget(QWidget):
             item = QListWidgetItem(directory)
             item.setToolTip(directory)
             # Add icon based on directory type
-            item.setText(f"{Icons.FOLDER_OPEN} {directory}")
+            item.setText(directory)
             self.selected_list.addItem(item)
 
         # Update count label
@@ -672,6 +611,7 @@ class DirectoryBrowserWidget(QWidget):
 
     def _update_status(self, message, is_error=False):
         """Update the status label."""
+        self.status_label.setText(message)
         if self._toast:
             self._toast.show_message(message, "error" if is_error else "info")
 
@@ -725,11 +665,11 @@ class DirectoryBrowserWidget(QWidget):
 
     # Public interface methods
 
-    def get_directories(self) -> List[str]:
+    def get_directories(self) -> list[str]:
         """Get the list of selected directories."""
         return list(self.selected_directories)
 
-    def set_directories(self, directories: List[str]):
+    def set_directories(self, directories: list[str]):
         """Set the selected directories list."""
         self.selected_directories.clear()
 
@@ -741,8 +681,8 @@ class DirectoryBrowserWidget(QWidget):
                     self.selected_directories.add(normalized_path)
                 else:
                     logger.warning(f"Invalid directory skipped: {directory}")
-            except Exception as e:
-                logger.error(f"Error processing directory {directory}: {str(e)}")
+            except Exception:
+                logger.exception(f'Error processing directory {directory}')
 
         self._update_selected_list()
         self.directories_changed.emit(list(self.selected_directories))
@@ -756,17 +696,19 @@ class DirectoryBrowserWidget(QWidget):
                 return False
 
             normalized_path = str(path.resolve())
-            if normalized_path not in self.selected_directories:
-                if len(self.selected_directories) < self.max_directories:
-                    self.selected_directories.add(normalized_path)
-                    self._update_selected_list()
-                    self.directories_changed.emit(list(self.selected_directories))
-                    return True
+            if (
+                normalized_path not in self.selected_directories
+                and len(self.selected_directories) < self.max_directories
+            ):
+                self.selected_directories.add(normalized_path)
+                self._update_selected_list()
+                self.directories_changed.emit(list(self.selected_directories))
+                return True
 
             return False
 
-        except Exception as e:
-            logger.error(f"Error adding directory {directory_path}: {str(e)}")
+        except Exception:
+            logger.exception(f'Error adding directory {directory_path}')
             return False
 
     def remove_directory(self, directory_path: str) -> bool:
@@ -783,8 +725,8 @@ class DirectoryBrowserWidget(QWidget):
 
             return False
 
-        except Exception as e:
-            logger.error(f"Error removing directory {directory_path}: {str(e)}")
+        except Exception:
+            logger.exception(f'Error removing directory {directory_path}')
             return False
 
     def clear_directories(self):
@@ -822,7 +764,7 @@ class DirectoryBrowserWidget(QWidget):
         """Get the current number of selected directories."""
         return len(self.selected_directories)
 
-    def validate_directories(self) -> List[str]:
+    def validate_directories(self) -> list[str]:
         """Validate all selected directories and return any errors."""
         errors = []
 
@@ -839,8 +781,8 @@ class DirectoryBrowserWidget(QWidget):
                     errors.append(f"Path is not a directory: {directory}")
                 # Additional validation can be added here
 
-            except Exception as e:
-                errors.append(f"Error validating {directory}: {str(e)}")
+            except (OSError, ValueError) as e:
+                errors.append(f"Error validating {directory}: {e!s}")
 
         return errors
 

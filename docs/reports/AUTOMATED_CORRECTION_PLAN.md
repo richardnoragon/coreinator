@@ -1,9 +1,9 @@
 # Automated Tool Correction Implementation Plan
-## Richard's File Utilities - Sequential Tool Processing System
+## Core-inator - Sequential Tool Processing System
 
 ### 📋 **Executive Summary**
 
-This document outlines the implementation plan for an automated tool correction system that will systematically process and repair all remaining non-functional tools in the Richard's File Utilities application. The system includes sequential processing, validation checks, error handling, and rollback capabilities.
+This document outlines the implementation plan for an automated tool correction system that will systematically process and repair all remaining non-functional tools in the Core-inator application. The system includes sequential processing, validation checks, error handling, and rollback capabilities.
 
 ---
 
@@ -162,7 +162,7 @@ TOOL_TEMPLATES = {
 ```python
 #!/usr/bin/env python3
 """
-{TOOL_NAME} - Richard's File Utilities
+{TOOL_NAME} - Core-inator
 
 {TOOL_DESCRIPTION}
 """
@@ -191,7 +191,7 @@ class {CLASS_NAME}(QMainWindow):
         
     def init_ui(self):
         """Initialize the user interface."""
-        self.setWindowTitle("{TOOL_NAME} - Richard's File Utilities")
+        self.setWindowTitle("{TOOL_NAME} - Core-inator")
         self.setGeometry(100, 100, 800, 600)
         
         # Create central widget and layout

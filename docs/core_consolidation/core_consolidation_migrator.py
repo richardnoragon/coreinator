@@ -4,7 +4,7 @@ Core Consolidation Migration Executor
 Automates the migration from src/core_rfu to src/core
 
 Date: September 17, 2025
-Project: Richard's File Utilities (RFU)
+Project: Core-inator
 Purpose: Consolidate core_rfu into core with zero functionality loss
 """
 
@@ -251,7 +251,7 @@ class CoreConsolidationMigrator:
         
         self.log_message(f"✅ Conflict analysis complete:")
         self.log_message(f"  - Core files: {conflicts['stats']['core_files']}")
-        self.log_message(f"  - Core RFU files: {conflicts['stats']['core_rfu_files']}")
+        self.log_message(f"  - Core Core-inator files: {conflicts['stats']['core_rfu_files']}")
         self.log_message(f"  - Conflicts: {conflicts['stats']['conflicting_files']}")
         self.log_message(f"  - Unique to core_rfu: {conflicts['stats']['unique_to_core_rfu']}")
         
@@ -268,7 +268,7 @@ class CoreConsolidationMigrator:
         core_init = self.core_path / "__init__.py"
         core_rfu_init = self.core_rfu_path / "__init__.py"
         
-        merged_content = '''"""Core functionality for Richard's File Utilities - Consolidated Module.
+        merged_content = '''"""Core functionality for Core-inator - Consolidated Module.
 
 This module consolidates all core functionality from both src/core and src/core_rfu
 providing a unified interface for error handling, configuration, logging, and more.
@@ -467,7 +467,7 @@ __all__ = [
             # Test constants import
             try:
                 from core.constants import APP_NAME, SECURITY_HIGH
-                assert APP_NAME == "Richard's File Utilities"
+                assert APP_NAME == "Core-inator"
                 self.log_message("✅ Constants import and validation successful")
             except Exception as e:
                 self.log_message(f"ERROR: Constants import/validation failed: {e}", "ERROR")

@@ -1,8 +1,8 @@
-# RFU Multi-Pane File Explorer - Developer Guide
+# Core-inator Multi-Pane File Explorer - Developer Guide
 
 ## Overview
 
-This guide provides comprehensive information for developers who want to contribute to, extend, or integrate with the RFU Multi-Pane File Explorer. It covers the codebase structure, development setup, coding standards, and extension mechanisms.
+This guide provides comprehensive information for developers who want to contribute to, extend, or integrate with the Core-inator Multi-Pane File Explorer. It covers the codebase structure, development setup, coding standards, and extension mechanisms.
 
 ## Table of Contents
 

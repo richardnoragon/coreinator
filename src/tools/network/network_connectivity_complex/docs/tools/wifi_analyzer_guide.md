@@ -13,7 +13,7 @@ The Wi-Fi Analyzer is a comprehensive wireless network analysis tool that provid
 ### Quick Launch
 1. **From GUI Hub:** Click the "Wi-Fi Analyzer" card
 2. **From Command Line:** `python -m network_connectivity.tools.wifi_analyzer`
-3. **From RFU:** Navigate to Network Tools → Wi-Fi Analyzer
+3. **From coreinator:** Navigate to Network Tools → Wi-Fi Analyzer
 
 ### First-Time Setup
 1. **Select Wi-Fi Adapter:** Choose wireless network interface

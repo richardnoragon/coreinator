@@ -1,7 +1,7 @@
 """Test error handling and GUI functionality."""
 import pytest
 from PyQt5.QtWidgets import QApplication, QWidget
-from core.error_handler import get_error_handler
+from src.core.error_handler import get_error_handler
 
 def test_error_handler_instance():
     """Test that error handler singleton works correctly."""

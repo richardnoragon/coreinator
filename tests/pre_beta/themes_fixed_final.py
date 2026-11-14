@@ -1,5 +1,5 @@
 """
-Centralized theme system for Richard's File Utilities.
+Centralized theme system for coreinator.
 
 This module provides consistent styling and appearance across all utilities.
 """

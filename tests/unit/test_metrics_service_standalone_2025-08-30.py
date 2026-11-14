@@ -45,12 +45,12 @@ def mock_get_network_logging_manager():
 # Mock the logging integration module
 mock_logging_module = Mock()
 mock_logging_module.get_network_logging_manager = mock_get_network_logging_manager
-sys.modules['logging_integration'] = mock_logging_module
+# Canonical service imports its real logging dependency; no global module stub.
 
 # Now import the metrics service with the mock in place
 try:
-    import metrics_service
-    from metrics_service import (Metric, MetricAggregator, MetricAlert,
+    from src.tools.network.network_connectivity_complex.core import metrics_service
+    from src.tools.network.network_connectivity_complex.core.metrics_service import (Metric, MetricAggregator, MetricAlert,
                                  MetricCollector, MetricsService, MetricType,
                                  MetricUnit, MetricValue,
                                  NetworkToolMetricsCollector,

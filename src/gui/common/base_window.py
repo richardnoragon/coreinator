@@ -1,43 +1,47 @@
 """Base window class for consistent GUI behavior across the application."""
 
-from typing import Union
+import logging
 from pathlib import Path
+from typing import Any
+
+uic: Any = None
 
 try:
+    from PyQt5 import uic as _uic
+    from PyQt5.QtCore import QSize, Qt
     from PyQt5.QtWidgets import (
-        QMainWindow,
-        QWidget,
-        QStatusBar,
-        QProgressBar,
-        QMenu,
         QAction,
+        QMainWindow,
+        QMenu,
         QMenuBar,
+        QProgressBar,
+        QStatusBar,
+        QWidget,
     )
-    from PyQt5.QtCore import Qt, QSize
-    from PyQt5 import uic
+
+    uic = _uic
 
     PYQT5_AVAILABLE = True
 except ImportError:
     # Fallback for when PyQt5 is not available
     PYQT5_AVAILABLE = False
-    QMainWindow = object
-    QWidget = object
-    QStatusBar = object
-    QProgressBar = object
-    QMenu = object
-    QAction = object
-    QMenuBar = object
-    Qt = None
-    QSize = None
+    QMainWindow = object  # type: ignore[misc,assignment]
+    QWidget = object  # type: ignore[misc,assignment]
+    QStatusBar = object  # type: ignore[misc,assignment]
+    QProgressBar = object  # type: ignore[misc,assignment]
+    QMenu = object  # type: ignore[misc,assignment]
+    QAction = object  # type: ignore[misc,assignment]
+    QMenuBar = object  # type: ignore[misc,assignment]
+    Qt = None  # type: ignore[misc,assignment]
+    QSize = None  # type: ignore[misc,assignment]
     uic = None
 
-try:
-    from core.error_handler import error_handler
-except ImportError:  # pragma: no cover - legacy fallback
-    from src.core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 from .settings import AppearanceSettings
 from .styles import get_base_styles
+
+logger = logging.getLogger(__name__)
 
 
 class BaseWindow(QMainWindow):
@@ -50,14 +54,19 @@ class BaseWindow(QMainWindow):
     - Window state management
     """
 
-    def __init__(self, ui_file: Union[str, Path, None] = None):
+    def __init__(self, ui_file: Any = None, title: str | None = None):
         """Initialize the window.
 
         Args:
             ui_file: Path to the .ui file for this window
         """
         super().__init__()
-        self._ui_file = Path(ui_file) if ui_file else None
+        if isinstance(ui_file, (str, Path)) or ui_file is None:
+            self._ui_file = Path(ui_file) if ui_file else None
+        else:
+            self._ui_file = None
+        if title:
+            self.setWindowTitle(title)
         self._load_ui()
         self.setup_window_properties()
         self._apply_shared_appearance()
@@ -86,7 +95,7 @@ class BaseWindow(QMainWindow):
 
     def _sync_accessibility_name(self) -> None:
         title = (self.windowTitle() or "").strip()
-        self.setAccessibleName(title or "RFU Window")
+        self.setAccessibleName(title or "coreinator Window")
 
     def setWindowTitle(self, title):
         super().setWindowTitle(title)
@@ -98,6 +107,7 @@ class BaseWindow(QMainWindow):
             try:
                 uic.loadUi(self._ui_file, self)
             except Exception as e:
+                logger.debug("UI file %s failed to load", self._ui_file, exc_info=True)
                 error_handler.handle_error(
                     e,
                     f"loading UI file {self._ui_file}",
@@ -109,29 +119,32 @@ class BaseWindow(QMainWindow):
         # Center the window on screen
         self.center_on_screen()
         # Set window flags for consistent behavior
-        self.setWindowFlags(
-            Qt.Window  # type: ignore
-            | Qt.WindowCloseButtonHint  # type: ignore
-            | Qt.WindowMinimizeButtonHint  # type: ignore
-            | Qt.WindowMaximizeButtonHint  # type: ignore
-        )
+        window_flags = Qt.WindowFlags()
+        window_flags |= Qt.WindowType.Window
+        window_flags |= Qt.WindowType.WindowCloseButtonHint
+        window_flags |= Qt.WindowType.WindowMinimizeButtonHint
+        window_flags |= Qt.WindowType.WindowMaximizeButtonHint
+        self.setWindowFlags(window_flags)
 
     def setup_menus(self):
         """Set up the application menus."""
         # Create menu bar if it doesn't exist
-        if not self.menuBar():
+        menu_bar = self.menuBar()
+        if menu_bar is None:
             self.setMenuBar(QMenuBar())
+            menu_bar = self.menuBar()
 
         # Find or create View menu
         view_menu = None
-        for action in self.menuBar().actions():
+        assert menu_bar is not None
+        for action in menu_bar.actions():
             if action.text() == "View":
                 view_menu = action.menu()
                 break
 
         if not view_menu:
             view_menu = QMenu("View", self)
-            self.menuBar().addMenu(view_menu)
+            menu_bar.addMenu(view_menu)
 
         # Add appearance settings action
         appearance_action = QAction("Appearance Settings...", self)
@@ -141,12 +154,13 @@ class BaseWindow(QMainWindow):
 
     def _connect_signals(self):
         """Connect any common signals. Override in subclasses."""
-        pass
 
     def center_on_screen(self):
         """Center the window on the screen."""
         frame_geometry = self.frameGeometry()
         screen = self.screen()
+        if screen is None:
+            return
         center_point = screen.availableGeometry().center()
         frame_geometry.moveCenter(center_point)
         self.move(frame_geometry.topLeft())
@@ -168,7 +182,9 @@ class BaseWindow(QMainWindow):
         """
         if not hasattr(self, "statusBar"):
             self.setStatusBar(QStatusBar())
-        self.statusBar().showMessage(message)
+        status_bar = self.statusBar()
+        assert status_bar is not None
+        status_bar.showMessage(message)
 
     def set_progress(self, value: int, maximum: int = 100):
         """Set progress in status bar.
@@ -179,7 +195,9 @@ class BaseWindow(QMainWindow):
         """
         if not hasattr(self, "_progress_bar"):
             self._progress_bar = QProgressBar()
-            self.statusBar().addPermanentWidget(self._progress_bar)
+            status_bar = self.statusBar()
+            assert status_bar is not None
+            status_bar.addPermanentWidget(self._progress_bar)
         self._progress_bar.setMaximum(maximum)
         self._progress_bar.setValue(value)
 
@@ -213,10 +231,13 @@ class BaseWindow(QMainWindow):
     def showEvent(self, event):
         """Ensure children have predictable tab-focus behavior."""
 
+        no_focus = getattr(Qt, "NoFocus", None)
+        strong_focus = getattr(Qt, "StrongFocus", None)
         for widget in self.findChildren(QWidget):
-            if widget.focusPolicy() == Qt.NoFocus:  # type: ignore[union-attr]
+            if widget.focusPolicy() == no_focus:
                 continue
-            widget.setFocusPolicy(Qt.StrongFocus)  # type: ignore[union-attr]
+            if strong_focus is not None:
+                widget.setFocusPolicy(strong_focus)
         super().showEvent(event)
 
     def show_appearance_settings(self) -> None:
@@ -230,6 +251,7 @@ class BaseWindow(QMainWindow):
                 "Appearance settings will be available in a future update.",
             )
         except Exception as e:
+            logger.debug("Appearance settings placeholder failed", exc_info=True)
             error_handler.handle_error(
                 e,
                 "showing appearance settings",

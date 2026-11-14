@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This document provides comprehensive documentation for the unit testing project targeting `launch_main.py` in the RFU (Richard's File Utilities) application.
+This document provides comprehensive documentation for the unit testing project targeting `launch_main.py` in the Core-inator (Core-inator) application.
 
 ### Project Details
 - **Creation Date**: 2025-08-28
@@ -236,4 +236,4 @@ The launch_main.py unit testing project provides comprehensive test coverage wit
 
 ---
 
-*Generated on 2025-08-28 by the RFU Testing Framework*
+*Generated on 2025-08-28 by the Core-inator Testing Framework*

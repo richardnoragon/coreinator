@@ -269,7 +269,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run RFU Static Analysis
+      - name: Run Core-inator Static Analysis
         run: python scripts/ci/static_analysis.py --rules TH,DR,CP,A11Y,ERR,STR,MEN,FNT,LYT,WRD
 
   schema-validation:

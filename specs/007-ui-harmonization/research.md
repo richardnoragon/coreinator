@@ -155,7 +155,7 @@ Sentinel value `(-1, -1)` means "use center/cascade default". `UAPService.apply(
 **Decision (C)**: When `scripts/check_dependencies.py` encounters a platform-conditional line (e.g., `; sys_platform=="win32"`) and the condition evaluates to `False` on the current machine, the script MUST **exit with code 1** (fail) unless the `--platform <target>` flag is explicitly passed. Passing `--platform win32` on a Linux machine causes the audit to evaluate all conditions as if running on Windows. This ensures cross-platform correctness is verifiable in CI.
 
 ### Q10 — Tool Version: Independent Per-Tool __version__
-**Decision (B)**: Each tool module SHOULD define a module-level `__version__ = "x.y.z"` string. If not defined, the About dialog falls back to the RFU suite version for that tool. The About dialog displays both the suite version (from `src/__version__.py`) and the tool-specific version (from the tool module's `__version__`, or "same as suite" if absent).
+**Decision (B)**: Each tool module SHOULD define a module-level `__version__ = "x.y.z"` string. If not defined, the About dialog falls back to the Core-inator suite version for that tool. The About dialog displays both the suite version (from `src/__version__.py`) and the tool-specific version (from the tool module's `__version__`, or "same as suite" if absent).
 
 ### Q11 — Hub Appearance Settings Location: Dedicated Tab
 **Decision (A)**: The hub's tabbed interface MUST include a dedicated **"Appearance" tab** alongside the tool category tabs (File Management, Analysis, etc.). This tab provides the full UAP controls: profile selector, mode toggle, window size/position inputs, font picker, working directory field, and profile management (create/rename/duplicate/delete).

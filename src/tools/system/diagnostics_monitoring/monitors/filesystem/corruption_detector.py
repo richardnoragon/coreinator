@@ -9,7 +9,7 @@ from enum import Enum
 from pathlib import Path
 
 from ...core.platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class CorruptionSeverity(Enum):
@@ -64,7 +64,7 @@ class CorruptionDetector:
         }
 
         # Known corruption patterns
-        self.corruption_patterns = {
+        self.corruption_patterns: Dict[str, Dict[str, Any]] = {
             "zero_byte_files": {
                 "description": "Files that should not be zero bytes",
                 "extensions": [
@@ -823,7 +823,7 @@ class CorruptionDetector:
 
         # Find most common corruption type
         if corruptions:
-            type_counts = {}
+            type_counts: Dict[str, Any] = {}
             for corruption in corruptions:
                 corruption_type = corruption["type"]
                 type_counts[corruption_type] = (
@@ -884,8 +884,8 @@ class CorruptionDetector:
         corruptions = analysis.get("corruptions", [])
 
         # Group by type
-        type_stats = {}
-        severity_stats = {}
+        type_stats: Dict[str, Any] = {}
+        severity_stats: Dict[str, Any] = {}
 
         for corruption in corruptions:
             corruption_type = corruption["type"]

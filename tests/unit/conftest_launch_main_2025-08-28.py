@@ -58,7 +58,7 @@ def mock_launch_main_file():
     """Create a mock launch_main.py file content."""
     return '''#!/usr/bin/env python3
 """
-Simple launcher for RFU from the rfu directory
+Simple launcher for coreinator from the rfu directory
 """
 import sys
 import os

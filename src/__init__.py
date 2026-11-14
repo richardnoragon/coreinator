@@ -1,8 +1,8 @@
-"""Richard's File Utilities - Source Code Package."""
+"""coreinator - Source Code Package."""
 
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 # Ensure the src directory is discoverable
 src_dir = Path(__file__).parent
@@ -22,6 +22,14 @@ def safe_import_package(package_name: str):
         print(f"Warning: Could not import package {package_name}: {exc}")
         return None
 
+
+# Legacy bare names (``core.*``, ``rfu.*``) must resolve to the same module
+# objects as ``src.core.*`` / ``src.rfu.*``; otherwise each file is executed
+# twice and shared services get duplicate singletons.  See
+# docs/compatibility/COMPATIBILITY_INVENTORY.md.
+from src.core.legacy_imports import install_legacy_import_aliases
+
+install_legacy_import_aliases()
 
 # Import main packages (only import existing packages)
 rfu = safe_import_package("rfu")
@@ -43,20 +51,20 @@ _LAZY_EXPORTS = {
 }
 
 __all__ = [
-    "rfu",
     "APP_NAME",
     "APP_ORGANIZATION",
     "APP_VERSION",
     "ErrorHandler",
+    "ObservabilityService",
     "error_handler",
     "get_error_handler",
     "handle_gui_error",
+    "rfu",
     "safe_execute",
-    "ObservabilityService",
 ]
 
 
-def get_package_info() -> Dict[str, Any]:
+def get_package_info() -> dict[str, Any]:
     """Return information about available packages."""
     return {
         "rfu": rfu is not None,

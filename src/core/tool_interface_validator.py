@@ -1,6 +1,6 @@
 """Utilities for validating tool window classes.
 
-This module centralizes interface validation logic for RFU tools to ensure
+This module centralizes interface validation logic for coreinator tools to ensure
 consistent behavior across the application. Validation occurs both at
 application runtime and within automated tests to prevent regressions.
 """
@@ -9,15 +9,15 @@ import importlib
 import inspect
 import logging
 import pkgutil
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from types import ModuleType
-from typing import Iterable, List, Optional, Sequence, Tuple, Type
 
 from PyQt5.QtWidgets import QMainWindow
 
 logger = logging.getLogger(__name__)
 
-REQUIRED_TOOL_ATTRIBUTES: Tuple[str, ...] = ("ensure_exit_action_reference",)
+REQUIRED_TOOL_ATTRIBUTES: tuple[str, ...] = ("ensure_exit_action_reference",)
 
 
 class ToolInterfaceError(RuntimeError):
@@ -39,11 +39,11 @@ class ToolAuditIssue:
 
     severity: str
     module_name: str
-    class_name: Optional[str]
+    class_name: str | None
     message: str
 
 
-def _issubclass_safe(candidate: Type[object], target: Type[object]) -> bool:
+def _issubclass_safe(candidate: type[object], target: type[object]) -> bool:
     """Safely determine subclass relationships."""
 
     try:
@@ -64,7 +64,7 @@ def _iter_tool_modules() -> Iterable[ModuleType]:
     namespace = getattr(tools_pkg, "__path__", None)
     if namespace is None:
         logger.warning("Tools package has no __path__; no modules to audit")
-        return []
+        return
 
     for finder, name, ispkg in pkgutil.walk_packages(
         namespace, tools_pkg.__name__ + "."
@@ -72,8 +72,8 @@ def _iter_tool_modules() -> Iterable[ModuleType]:
         try:
             yield importlib.import_module(name)
         except Exception as exc:  # pragma: no cover - import errors reported
-            logger.warning("Failed to import tool module %s: %s", name, exc)
-            yield ToolImportErrorModule(name, exc)  # type: ignore[misc]
+            logger.warning("Failed to import tool module %s: %s", name, exc, exc_info=True)
+            yield ToolImportErrorModule(name, exc)
 
 
 class ToolImportErrorModule(ModuleType):
@@ -84,16 +84,16 @@ class ToolImportErrorModule(ModuleType):
         self.__import_error__ = error
 
 
-def _iter_tool_classes(module: ModuleType) -> Iterable[Type[QMainWindow]]:
+def _iter_tool_classes(module: ModuleType) -> Iterable[type[QMainWindow]]:
     """Yield concrete QMainWindow subclasses defined in *module*."""
 
     if hasattr(module, "__import_error__"):
-        return []
+        return
 
     for _, cls in inspect.getmembers(module, inspect.isclass):
         if cls.__module__ != module.__name__:
             continue
-        if not _issubclass_safe(cls, QMainWindow):
+        if not issubclass(cls, QMainWindow):
             continue
         if inspect.isabstract(cls):
             continue
@@ -101,7 +101,7 @@ def _iter_tool_classes(module: ModuleType) -> Iterable[Type[QMainWindow]]:
 
 
 def validate_tool_class(
-    tool_class: Type[QMainWindow],
+    tool_class: type[QMainWindow],
     required_attributes: Sequence[str] = REQUIRED_TOOL_ATTRIBUTES,
 ) -> None:
     """Validate a single tool class.
@@ -117,14 +117,14 @@ def validate_tool_class(
 
 def audit_tool_classes(
     required_attributes: Sequence[str] = REQUIRED_TOOL_ATTRIBUTES,
-) -> List[ToolAuditIssue]:
+) -> list[ToolAuditIssue]:
     """Perform an audit of all tool classes.
 
     Returns a list of issues that should be investigated.
     An empty list indicates the audit succeeded.
     """
 
-    issues: List[ToolAuditIssue] = []
+    issues: list[ToolAuditIssue] = []
 
     try:
         modules = list(_iter_tool_modules())
@@ -141,7 +141,7 @@ def audit_tool_classes(
 
     for module in modules:
         if hasattr(module, "__import_error__"):
-            error: Exception = getattr(module, "__import_error__")
+            error: Exception = module.__import_error__
             issues.append(
                 ToolAuditIssue(
                     severity="error",
@@ -168,9 +168,9 @@ def audit_tool_classes(
 
 
 __all__ = [
-    "ToolInterfaceError",
-    "ToolAuditIssue",
     "REQUIRED_TOOL_ATTRIBUTES",
+    "ToolAuditIssue",
+    "ToolInterfaceError",
     "audit_tool_classes",
     "validate_tool_class",
 ]

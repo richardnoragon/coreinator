@@ -9,7 +9,7 @@ DO NOT add new code here.  Update callers to import from
 ``src.core.guardian.component_guardian`` or ``src.core.guardian`` directly.
 """
 
-from src.core.guardian.component_guardian import (  # noqa: F401
+from src.core.guardian.component_guardian import (
     ComponentDegradationError,
     ComponentError,
     ComponentGuardian,

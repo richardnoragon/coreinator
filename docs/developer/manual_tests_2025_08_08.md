@@ -68,7 +68,7 @@ all enhance tools missing tool bar
 all convert tools missing tool bar
 view and miner missing tool bar
 
-Richard's File Utilities v3.0.0
+Core-inator v3.0.0
 ├── 📁 File Management Tools
 │   ├── 🔍 File Finder
 │   │   ├── Advanced Search Criteria
@@ -244,4 +244,4 @@ Here are a few new tool ideas that could expand your suite without bloating it:
 🧾 Document Converter
 - Convert between DOCX, PDF, TXT, Markdown
 - Batch support with format detection
- see file RFU einhancmet roadmap 2025 08 o7.md and Usage_Analytics_Dashboard_Implementation_Plan.md
+ see file Core-inator einhancmet roadmap 2025 08 o7.md and Usage_Analytics_Dashboard_Implementation_Plan.md

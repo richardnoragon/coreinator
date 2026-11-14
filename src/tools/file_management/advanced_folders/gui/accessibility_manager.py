@@ -18,11 +18,13 @@ Features:
 """
 
 import logging
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 
 from PyQt5.QtCore import QObject, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QPalette
 from PyQt5.QtWidgets import QApplication, QWidget
+
+from src.core.clock import local_now
 
 
 class AccessibilityLevel:
@@ -40,7 +42,7 @@ class AccessibilityAnnouncement:
         self,
         message: str,
         priority: str = "polite",
-        context: Optional[str] = None,
+        context: str | None = None,
     ):
         """Initialize accessibility announcement.
 
@@ -75,7 +77,7 @@ class AccessibilityManager(QObject):
     auditCompleted = pyqtSignal(dict)  # audit_results
 
     def __init__(
-        self, application: QApplication, parent: Optional[QWidget] = None
+        self, application: QApplication, parent: QWidget | None = None
     ):
         """Initialize accessibility manager.
 
@@ -100,22 +102,22 @@ class AccessibilityManager(QObject):
         self.focus_indicators_enabled = True
 
         # Focus management
-        self.focus_history: List[QWidget] = []
-        self.focus_trap_stack: List[QWidget] = []
-        self.current_focus_widget: Optional[QWidget] = None
+        self.focus_history: list[QWidget] = []
+        self.focus_trap_stack: list[QWidget] = []
+        self.current_focus_widget: QWidget | None = None
 
         # Announcement system
-        self.announcement_queue: List[AccessibilityAnnouncement] = []
+        self.announcement_queue: list[AccessibilityAnnouncement] = []
         self.announcement_timer = QTimer()
         self.announcement_timer.timeout.connect(self._process_announcements)
         self.announcement_timer.setSingleShot(True)
 
         # Registered components for auditing
-        self.registered_components: Set[QWidget] = set()
+        self.registered_components: set[QWidget] = set()
 
         # Color schemes
-        self.standard_palette: Optional[QPalette] = None
-        self.high_contrast_palette: Optional[QPalette] = None
+        self.standard_palette: QPalette | None = None
+        self.high_contrast_palette: QPalette | None = None
 
         # Initialize accessibility features
         self._detect_screen_reader()
@@ -176,8 +178,8 @@ class AccessibilityManager(QObject):
             self.logger.warning(
                 "psutil not available for screen reader detection"
             )
-        except Exception as e:
-            self.logger.error(f"Error detecting screen reader: {e}")
+        except Exception:
+            self.logger.exception('Error detecting screen reader')
 
     def _setup_color_schemes(self):
         """Setup standard and high contrast color schemes."""
@@ -219,7 +221,7 @@ class AccessibilityManager(QObject):
         """Setup application-wide accessibility features."""
         # Set application accessibility attributes
         self.application.setAttribute(
-            Qt.AA_SynthesizeMouseForUnhandledTabletEvents, True
+            Qt.ApplicationAttribute.AA_SynthesizeMouseForUnhandledTabletEvents, True
         )
 
         # Set application properties for screen readers
@@ -232,9 +234,9 @@ class AccessibilityManager(QObject):
     def register_component(
         self,
         widget: QWidget,
-        accessibility_name: Optional[str] = None,
-        accessibility_description: Optional[str] = None,
-        role: Optional[str] = None,
+        accessibility_name: str | None = None,
+        accessibility_description: str | None = None,
+        role: str | None = None,
     ) -> bool:
         """Register a component for accessibility management.
 
@@ -267,15 +269,15 @@ class AccessibilityManager(QObject):
 
             # Ensure widget is focusable if interactive
             if self._is_interactive_widget(widget):
-                widget.setFocusPolicy(Qt.TabFocus)
+                widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
             self.logger.debug(
                 f"Registered accessibility component: {widget.__class__.__name__}"
             )
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to register component: {e}")
+        except Exception:
+            self.logger.exception('Failed to register component')
             return False
 
     def unregister_component(self, widget: QWidget) -> bool:
@@ -296,15 +298,15 @@ class AccessibilityManager(QObject):
                 return True
             return False
 
-        except Exception as e:
-            self.logger.error(f"Failed to unregister component: {e}")
+        except Exception:
+            self.logger.exception('Failed to unregister component')
             return False
 
     def announce(
         self,
         message: str,
         priority: str = "polite",
-        context: Optional[str] = None,
+        context: str | None = None,
         delay: int = 100,
     ):
         """Make an accessibility announcement.
@@ -437,7 +439,7 @@ class AccessibilityManager(QObject):
 
         try:
             # Set focus
-            widget.setFocus(Qt.OtherFocusReason)
+            widget.setFocus(Qt.FocusReason.OtherFocusReason)
 
             # Announce focus change if accessibility enabled
             if self.accessibility_enabled:
@@ -452,8 +454,8 @@ class AccessibilityManager(QObject):
                 f"Focus set to {widget.__class__.__name__}: {reason}"
             )
 
-        except Exception as e:
-            self.logger.error(f"Failed to set focus: {e}")
+        except Exception:
+            self.logger.exception('Failed to set focus')
 
     def _handle_focus_changed(self, old_widget: QWidget, new_widget: QWidget):
         """Handle application focus changes.
@@ -509,8 +511,8 @@ class AccessibilityManager(QObject):
             )
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to create focus trap: {e}")
+        except Exception:
+            self.logger.exception('Failed to create focus trap')
             return False
 
     def release_focus_trap(self) -> bool:
@@ -541,11 +543,11 @@ class AccessibilityManager(QObject):
             )
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to release focus trap: {e}")
+        except Exception:
+            self.logger.exception('Failed to release focus trap')
             return False
 
-    def _get_focusable_children(self, widget: QWidget) -> List[QWidget]:
+    def _get_focusable_children(self, widget: QWidget) -> list[QWidget]:
         """Get all focusable children of a widget.
 
         Args:
@@ -558,7 +560,7 @@ class AccessibilityManager(QObject):
 
         def traverse(w):
             if (
-                w.focusPolicy() != Qt.NoFocus
+                w.focusPolicy() != Qt.FocusPolicy.NoFocus
                 and w.isVisible()
                 and w.isEnabled()
             ):
@@ -601,7 +603,9 @@ class AccessibilityManager(QObject):
 
         return widget.__class__.__name__ in interactive_types
 
-    def audit_accessibility(self, widget: QWidget = None) -> Dict[str, Any]:
+    def audit_accessibility(
+        self, widget: QWidget | None = None
+    ) -> dict[str, Any]:
         """Perform accessibility audit on widget or all registered components.
 
         Args:
@@ -610,7 +614,7 @@ class AccessibilityManager(QObject):
         Returns:
             Audit results dictionary
         """
-        audit_results = {
+        audit_results: dict[str, Any] = {
             "timestamp": self._get_timestamp(),
             "total_components": 0,
             "issues": [],
@@ -655,7 +659,7 @@ class AccessibilityManager(QObject):
             )
 
         except Exception as e:
-            self.logger.error(f"Accessibility audit failed: {e}")
+            self.logger.exception('Accessibility audit failed')
             audit_results["issues"].append(
                 {
                     "widget": "Audit System",
@@ -667,7 +671,7 @@ class AccessibilityManager(QObject):
 
         return audit_results
 
-    def _audit_widget(self, widget: QWidget) -> List[Dict[str, Any]]:
+    def _audit_widget(self, widget: QWidget) -> list[dict[str, Any]]:
         """Audit a specific widget for accessibility issues.
 
         Args:
@@ -707,7 +711,7 @@ class AccessibilityManager(QObject):
         # Check focus policy for interactive widgets
         if (
             self._is_interactive_widget(widget)
-            and widget.focusPolicy() == Qt.NoFocus
+            and widget.focusPolicy() == Qt.FocusPolicy.NoFocus
         ):
             issues.append(
                 {
@@ -747,11 +751,9 @@ class AccessibilityManager(QObject):
         Returns:
             Timestamp string
         """
-        from datetime import datetime
+        return local_now().isoformat()
 
-        return datetime.now().isoformat()
-
-    def get_accessibility_report(self) -> Dict[str, Any]:
+    def get_accessibility_report(self) -> dict[str, Any]:
         """Get comprehensive accessibility status report.
 
         Returns:

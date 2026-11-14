@@ -35,7 +35,7 @@ This document provides the detailed implementation specification for automated d
 ```python
 """
 Daily Core Functionality Performance Regression Tests
-Validates that all RFU tools meet baseline performance requirements
+Validates that all Core-inator tools meet baseline performance requirements
 """
 
 class DailyCorePerformanceValidator:

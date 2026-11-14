@@ -4,7 +4,7 @@
 ## 1. Purpose
 
 This document is the canonical specification for Time-Based One-Time Password
-(TOTP) MFA in RFU. It prescribes the mandatory interoperability profile,
+(TOTP) MFA in Core-inator. It prescribes the mandatory interoperability profile,
 enrollment and verification requirements, backup code rules, export/import
 behaviour, and CI enforcement criteria.
 

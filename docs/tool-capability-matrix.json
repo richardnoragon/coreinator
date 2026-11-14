@@ -2,7 +2,7 @@
   "_meta": {
     "schema_version": "1.0",
     "generated_by": "constitution v1.37.0",
-    "tool_count": 36,
+    "tool_count": 40,
     "note": "Canonical machine-readable tool registry per \u00a712.3. Update on every PR that adds, removes, or renames a tool. All capability compliance fields are boolean: true=compliant, false=non-compliant, null=not-applicable.",
     "inventory_authority": "Capability matrix inventory; Storage Monitor added at user request.",
     "shipping_locales": [
@@ -249,6 +249,44 @@
       "aliases": [
         "Synchronization & Backup",
         "synchronization-backup"
+      ]
+    },
+    {
+      "id": "advanced-catalog",
+      "display_name": "Advanced Catalog Generator",
+      "category": "File Management",
+      "module_path": "src.tools.file_management.advanced_catalog.advanced_catalog_window",
+      "class_name": "AdvancedCatalogWindow",
+      "owner": null,
+      "last_reviewed": null,
+      "reviewer": null,
+      "phase_gate_status": "Phase 2 - not started",
+      "critical_engine": false,
+      "compliance": {
+        "TH": false,
+        "DR": false,
+        "CP": false,
+        "A11Y": false,
+        "PERF": false,
+        "ERR": false,
+        "GRD": false,
+        "TEL": false,
+        "STR": false,
+        "CE": null,
+        "HUB": false,
+        "MEN": false,
+        "NOM": false,
+        "FNT": false,
+        "LYT": false,
+        "WRD": false,
+        "INT": false,
+        "OPS": false,
+        "CI": false,
+        "L10N": false
+      },
+      "aliases": [
+        "Advanced Catalog",
+        "Advanced File Catalog"
       ]
     },
     {
@@ -579,6 +617,44 @@
       "aliases": []
     },
     {
+      "id": "password-generator",
+      "display_name": "Password Generator",
+      "category": "Security",
+      "module_path": "src.tools.security.password_generator.password_generator",
+      "class_name": "SimplePasswordGeneratorGUI",
+      "owner": null,
+      "last_reviewed": null,
+      "reviewer": null,
+      "phase_gate_status": "Phase 2 - not started",
+      "critical_engine": false,
+      "compliance": {
+        "TH": false,
+        "DR": false,
+        "CP": false,
+        "A11Y": false,
+        "PERF": false,
+        "ERR": false,
+        "GRD": false,
+        "TEL": false,
+        "STR": false,
+        "CE": null,
+        "HUB": false,
+        "MEN": false,
+        "NOM": false,
+        "FNT": false,
+        "LYT": false,
+        "WRD": false,
+        "INT": false,
+        "OPS": false,
+        "CI": false,
+        "L10N": false
+      },
+      "aliases": [
+        "Password Gen",
+        "password-gen"
+      ]
+    },
+    {
       "id": "encrypt-decrypt",
       "display_name": "Encrypt/Decrypt",
       "category": "Security",
@@ -649,6 +725,44 @@
         "L10N": false
       },
       "aliases": []
+    },
+    {
+      "id": "security-scanner",
+      "display_name": "Security Scanner",
+      "category": "Security",
+      "module_path": "src.tools.security.security_scanner.security_scanner",
+      "class_name": "SimpleSecurityScannerGUI",
+      "owner": null,
+      "last_reviewed": null,
+      "reviewer": null,
+      "phase_gate_status": "Phase 2 - not started",
+      "critical_engine": false,
+      "compliance": {
+        "TH": false,
+        "DR": false,
+        "CP": false,
+        "A11Y": false,
+        "PERF": false,
+        "ERR": false,
+        "GRD": false,
+        "TEL": false,
+        "STR": false,
+        "CE": null,
+        "HUB": false,
+        "MEN": false,
+        "NOM": false,
+        "FNT": false,
+        "LYT": false,
+        "WRD": false,
+        "INT": false,
+        "OPS": false,
+        "CI": false,
+        "L10N": false
+      },
+      "aliases": [
+        "Security Scan",
+        "security-scan"
+      ]
     },
     {
       "id": "edit-image-metadata",
@@ -1330,6 +1444,44 @@
       "aliases": [
         "Drive Monitor",
         "Disk Activity Monitor"
+      ]
+    },
+    {
+      "id": "system-information",
+      "display_name": "System Information",
+      "category": "System",
+      "module_path": "src.tools.system.simple_system_info",
+      "class_name": "SimpleSystemInfoGUI",
+      "owner": null,
+      "last_reviewed": null,
+      "reviewer": null,
+      "phase_gate_status": "Phase 2 - not started",
+      "critical_engine": false,
+      "compliance": {
+        "TH": false,
+        "DR": false,
+        "CP": false,
+        "A11Y": false,
+        "PERF": false,
+        "ERR": false,
+        "GRD": false,
+        "TEL": false,
+        "STR": false,
+        "CE": null,
+        "HUB": false,
+        "MEN": false,
+        "NOM": false,
+        "FNT": false,
+        "LYT": false,
+        "WRD": false,
+        "INT": false,
+        "OPS": false,
+        "CI": false,
+        "L10N": false
+      },
+      "aliases": [
+        "System Info",
+        "system-info"
       ]
     }
   ]

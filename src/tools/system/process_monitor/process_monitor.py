@@ -1,9 +1,10 @@
 from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
+from src.gui.scroll_layout import make_central_widget_scrollable
 from src.rfu import font_tokens
 from src.gui.themes import ThemeManager, Typography, token
 
 """
-Process Monitor Tool for Richard's File Utilities
+Process Monitor Tool for coreinator
 
 A real-time process monitor with CPU and memory usage tracking.
 """
@@ -37,6 +38,8 @@ except ImportError:
 
 AUTO_REFRESH_LABEL = "▶️ Auto Refresh"
 STOP_AUTO_LABEL = "⏹️ Stop Auto"
+# Rows shown when no filter is active; filtering always searches every process.
+MAX_UNFILTERED_ROWS = 100
 AUTO_REFRESH_STATUS = "Auto-refresh enabled (3 seconds)"
 
 
@@ -75,7 +78,7 @@ except ImportError:
 
     class _ProcMonStrings:  # type: ignore[no-redef]
         TITLE = "Process Monitor"
-        WINDOW_TITLE = "Process Monitor — RFU"
+        WINDOW_TITLE = "Process Monitor — coreinator"
         LOADING = "Loading Process Monitor…"
         ERR_INIT_FAILED = (
             "Could not start Process Monitor. "
@@ -159,7 +162,7 @@ class ProcessMonitorWorker(QThread):
             elif self.sort_by == "pid":
                 processes.sort(key=lambda x: x["pid"])
 
-            self.processes_ready.emit(processes[:100])  # Top 100 processes
+            self.processes_ready.emit(processes)
 
         except Exception as e:  # ERR: non-fatal — logged only; monitoring loop exits
             logging.getLogger("ProcessMonitorWorker").error(
@@ -236,6 +239,7 @@ class ProcessMonitorGUI(QMainWindow):
             self, tool_id="process_monitor", recovery_callback=self.degraded_fallback
         )
         _emit_telemetry("ui_view_load", tool_id="process_monitor")
+        make_central_widget_scrollable(self)
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
@@ -286,40 +290,42 @@ class ProcessMonitorGUI(QMainWindow):
         self.auto_refresh_btn.setCheckable(True)
         control_layout.addWidget(self.auto_refresh_btn)
 
+        # Filter (same row as refresh; sorting gets its own row so the
+        # controls fit the 800px default window width)
+        control_layout.addWidget(_ui_widget(QLabel, 'Legacy.se1146f006ab341fd', 'setText'))
+        self.filter_input = TextInput("Filter", "Enter process name to filter...")
+        _ui_bind(self.filter_input, 'setAccessibleName', 'Legacy.s28be9e922121e88d')
+        self.filter_input.textChanged.connect(self._filter_processes)
+        control_layout.addWidget(self.filter_input, 1)
+        layout.addLayout(control_layout)
+
         # Sorting controls
-        control_layout.addWidget(_ui_widget(QLabel, 'Legacy.s27ab0062ef43bf40', 'setText'))
+        sort_layout = QHBoxLayout()
+        sort_layout.addWidget(_ui_widget(QLabel, 'Legacy.s27ab0062ef43bf40', 'setText'))
 
         _SB2 = SecondaryButton if SecondaryButton else QPushButton
         self.sort_cpu_btn = _SB2("CPU")
         self.sort_cpu_btn.clicked.connect(lambda: self._set_sort("cpu"))
         self.sort_cpu_btn.setCheckable(True)
         self.sort_cpu_btn.setChecked(True)
-        control_layout.addWidget(self.sort_cpu_btn)
+        sort_layout.addWidget(self.sort_cpu_btn)
 
         self.sort_memory_btn = _SB2("Memory")
         self.sort_memory_btn.clicked.connect(lambda: self._set_sort("memory"))
         self.sort_memory_btn.setCheckable(True)
-        control_layout.addWidget(self.sort_memory_btn)
+        sort_layout.addWidget(self.sort_memory_btn)
 
         self.sort_name_btn = _SB2("Name")
         self.sort_name_btn.clicked.connect(lambda: self._set_sort("name"))
         self.sort_name_btn.setCheckable(True)
-        control_layout.addWidget(self.sort_name_btn)
+        sort_layout.addWidget(self.sort_name_btn)
 
         self.sort_pid_btn = _SB2("PID")
         self.sort_pid_btn.clicked.connect(lambda: self._set_sort("pid"))
         self.sort_pid_btn.setCheckable(True)
-        control_layout.addWidget(self.sort_pid_btn)
-
-        # Filter
-        control_layout.addWidget(_ui_widget(QLabel, 'Legacy.se1146f006ab341fd', 'setText'))
-        self.filter_input = TextInput("Filter", "Enter process name to filter...")
-        _ui_bind(self.filter_input, 'setAccessibleName', 'Legacy.s28be9e922121e88d')
-        self.filter_input.textChanged.connect(self._filter_processes)
-        control_layout.addWidget(self.filter_input)
-
-        control_layout.addStretch()
-        layout.addLayout(control_layout)
+        sort_layout.addWidget(self.sort_pid_btn)
+        sort_layout.addStretch()
+        layout.addLayout(sort_layout)
 
         # Loading indicator for process fetch (CP-6)
         if LoadingIndicator:
@@ -398,7 +404,7 @@ class ProcessMonitorGUI(QMainWindow):
                 if filter_text in proc["name"].lower()
             ]
         else:
-            filtered_processes = self.all_processes
+            filtered_processes = self.all_processes[:MAX_UNFILTERED_ROWS]
 
         # Update table
         self.process_table.setRowCount(len(filtered_processes))
@@ -452,6 +458,10 @@ class ProcessMonitorGUI(QMainWindow):
         if filter_text:
             self.status_bar.showMessage(
                 f"Showing {process_count} of {total_count} processes " "(filtered)"
+            )
+        elif process_count < total_count:
+            self.status_bar.showMessage(
+                f"Showing top {process_count} of {total_count} processes"
             )
         else:
             self.status_bar.showMessage(f"Showing {process_count} processes")

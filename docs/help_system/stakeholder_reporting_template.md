@@ -1,8 +1,8 @@
-# RFU Qt Help System - Stakeholder Reporting Template
+# Core-inator Qt Help System - Stakeholder Reporting Template
 
 **Document Version:** 1.0.0  
 **Last Updated:** September 6, 2025  
-**Project:** Richard's File Utilities Help Documentation System  
+**Project:** Core-inator Help Documentation System  
 **Reporting Period:** Weekly/Monthly/Quarterly Reports  
 
 ---
@@ -518,4 +518,4 @@ Historical reports available for: [Retention Period]
 
 ---
 
-*This report is confidential and intended for stakeholders of the RFU Qt Help System project. Distribution outside the authorized recipient list requires prior approval.*
+*This report is confidential and intended for stakeholders of the Core-inator Qt Help System project. Distribution outside the authorized recipient list requires prior approval.*

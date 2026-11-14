@@ -1,5 +1,5 @@
 """
-Enterprise Test Suite for RFU Multi-Pane File Explorer
+Enterprise Test Suite for coreinator Multi-Pane File Explorer
 
 NOTE: The src.file_explorer module has been REMOVED due to stability issues.
 
@@ -15,7 +15,7 @@ Original Test Framework Architecture:
 - Cross-platform compatibility validation (Windows, macOS, Linux)
 - Performance benchmarking and regression testing
 - Security validation and vulnerability assessment
-- Integration testing with existing RFU ecosystem
+- Integration testing with existing coreinator ecosystem
 
 Created: September 13, 2025
 Deprecated: December 4, 2025

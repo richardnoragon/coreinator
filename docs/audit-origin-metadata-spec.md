@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-Every audit event in RFU MUST carry "origin metadata" — the contextual
+Every audit event in Core-inator MUST carry "origin metadata" — the contextual
 fields that attribute the event to a specific actor, session, device, and
 (where applicable) network origin. This specification defines the minimum
 required field set, additional requirements for network-originating events,
@@ -108,7 +108,7 @@ Assessment (DPIA).
 
 ## 5. Field Consistency Requirements
 
-All audit events across all RFU modules MUST:
+All audit events across all Core-inator modules MUST:
 
 - Use **identical field names** for origin metadata (no module-by-module
   variation, e.g., `actor_user` vs `actor_username`)

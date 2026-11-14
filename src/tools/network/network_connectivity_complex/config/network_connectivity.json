@@ -70,6 +70,9 @@
             "max_cpu_usage_percent": 25,
             "enable_background_operations": true,
             "thread_pool_size": "auto"
+        },
+        "testtool": {
+            "new_key": "new_value"
         }
     },
     "validation": {

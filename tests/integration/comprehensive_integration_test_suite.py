@@ -1,5 +1,5 @@
 """
-RFU Multi-Pane File Explorer - Section 8.2 Integration Testing Suite
+coreinator Multi-Pane File Explorer - Section 8.2 Integration Testing Suite
 Enterprise-Grade Comprehensive Integration Testing Framework
 
 AUTHORITATIVE REFERENCE: RFU_Multi_Pane_File_Explorer_Development_Plan.md Section 8.2
@@ -62,7 +62,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
 try:
     # Core file explorer components
-    # RFU core components
+    # coreinator core components
     from src.config.config_manager import ConfigManager
     from src.file_explorer.core.pane_manager import PaneManager
     from src.file_explorer.database.migrations import DatabaseMigrator
@@ -177,7 +177,7 @@ class ToolIntegrationVerificationTests:
     """
     Comprehensive tool integration verification testing.
 
-    Tests all RFU tools integration with multi-pane file explorer:
+    Tests all coreinator tools integration with multi-pane file explorer:
     - Tool launcher functionality
     - File context passing
     - Cross-platform tool execution
@@ -1327,7 +1327,7 @@ class ComprehensiveIntegrationTestSuite:
         self.logger.info("=" * 80)
         self.logger.info("STARTING COMPREHENSIVE INTEGRATION TESTING SUITE")
         self.logger.info(
-            "RFU Multi-Pane File Explorer - Section 8.2 Implementation"
+            "coreinator Multi-Pane File Explorer - Section 8.2 Implementation"
         )
         self.logger.info("NO-COMPROMISE Enterprise Standards Applied")
         self.logger.info("=" * 80)
@@ -1508,7 +1508,7 @@ class ComprehensiveIntegrationTestSuite:
 def main():
     """Main execution entry point for integration testing suite."""
     print(
-        "RFU Multi-Pane File Explorer - Comprehensive Integration Testing Suite"
+        "coreinator Multi-Pane File Explorer - Comprehensive Integration Testing Suite"
     )
     print("Enterprise-Grade NO-COMPROMISE Testing Framework")
     print("=" * 80)

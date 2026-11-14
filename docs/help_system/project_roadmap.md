@@ -1,15 +1,15 @@
-# RFU Qt Help System - Project Roadmap
+# Core-inator Qt Help System - Project Roadmap
 
 **Document Version:** 1.0.0  
 **Last Updated:** September 6, 2025  
-**Project:** Richard's File Utilities Help Documentation System  
+**Project:** Core-inator Help Documentation System  
 **Implementation Approach:** Sphinx + qthelp Builder Integration  
 
 ---
 
 ## Executive Summary
 
-This roadmap outlines the comprehensive implementation plan for the RFU Qt Help System, structured in four milestone-based phases with defined deliverables, timelines, and success criteria.
+This roadmap outlines the comprehensive implementation plan for the Core-inator Qt Help System, structured in four milestone-based phases with defined deliverables, timelines, and success criteria.
 
 ### Project Objectives
 
@@ -24,7 +24,7 @@ This roadmap outlines the comprehensive implementation plan for the RFU Qt Help 
 
 ```mermaid
 gantt
-    title RFU Qt Help System Implementation Timeline
+    title Core-inator Qt Help System Implementation Timeline
     dateFormat YYYY-MM-DD
     section Phase 1: Foundation
     Infrastructure Setup       :phase1a, 2025-09-06, 2w
@@ -424,7 +424,7 @@ Related tools and documentation
 
 | Role | Responsibility | Time Allocation | Skills Required |
 |------|---------------|----------------|----------------|
-| **Technical Lead** | Architecture, integration, QA | 40 hours/week | Python, Qt, Sphinx, RFU architecture |
+| **Technical Lead** | Architecture, integration, QA | 40 hours/week | Python, Qt, Sphinx, Core-inator architecture |
 | **Content Developer** | Documentation migration, writing | 30 hours/week | Technical writing, reStructuredText |
 | **QA Engineer** | Testing, validation, automation | 20 hours/week | Test automation, quality processes |
 | **UX Designer** | Help system design, usability | 10 hours/week | UI/UX design, accessibility |
@@ -435,7 +435,7 @@ Related tools and documentation
 |------------|--------|------------|
 | Qt Help tools availability | High | Bundle tools, provide alternatives |
 | Sphinx ecosystem stability | Medium | Pin versions, maintain compatibility |
-| RFU architecture changes | Low | Regular sync with development team |
+| Core-inator architecture changes | Low | Regular sync with development team |
 | User feedback availability | Low | Recruit beta testers early |
 
 ---
@@ -568,6 +568,6 @@ Weekly progress reviews will assess:
 
 ## Conclusion
 
-This roadmap provides a comprehensive, milestone-driven approach to implementing the RFU Qt Help System. With clear deliverables, success criteria, and risk management strategies, the project is positioned for successful completion within the 13-week timeline while maintaining high quality standards and ensuring seamless integration with the existing RFU architecture.
+This roadmap provides a comprehensive, milestone-driven approach to implementing the Core-inator Qt Help System. With clear deliverables, success criteria, and risk management strategies, the project is positioned for successful completion within the 13-week timeline while maintaining high quality standards and ensuring seamless integration with the existing Core-inator architecture.
 
-Regular milestone reviews and continuous stakeholder communication will ensure the project remains on track and delivers maximum value to RFU users.
+Regular milestone reviews and continuous stakeholder communication will ensure the project remains on track and delivers maximum value to Core-inator users.

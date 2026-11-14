@@ -1,8 +1,8 @@
-# RFU Qt Help System - Corrected Progress Tracking Matrix
+# Core-inator Qt Help System - Corrected Progress Tracking Matrix
 
 **Document Version:** 2.0.0 (REALITY-BASED REVISION)  
 **Last Updated:** September 6, 2025  
-**Project:** Richard's File Utilities Help Documentation System  
+**Project:** Core-inator Help Documentation System  
 **Status:** 🔍 **REALITY-BASED TRACKING** - Correcting Documentation vs. Implementation Gap  
 
 ---
@@ -139,7 +139,7 @@ This corrected Progress Tracking Matrix reflects the actual implementation statu
 | **RST Converter** | ✅ Architecture Defined | ❌ **Not Built** | 150-200 lines | Medium |
 | **Template Engine** | ✅ Jinja2 Framework | ❌ **Not Built** | 300-400 lines | High |
 | **Quality Validator** | ✅ WCAG Framework | ❌ **Not Built** | 250-300 lines | High |
-| **Integration Tester** | ✅ RFU Compatibility | ❌ **Not Built** | 200-250 lines | Medium |
+| **Integration Tester** | ✅ Core-inator Compatibility | ❌ **Not Built** | 200-250 lines | Medium |
 
 #### Content Extraction Implementation Required
 
@@ -164,11 +164,11 @@ This corrected Progress Tracking Matrix reflects the actual implementation statu
 
 ---
 
-## CORRECTED Phase 3: RFU Integration (MAJOR IMPLEMENTATION REQUIRED)
+## CORRECTED Phase 3: Core-inator Integration (MAJOR IMPLEMENTATION REQUIRED)
 
-### Integration Analysis - CURRENT RFU ARCHITECTURE
+### Integration Analysis - CURRENT Core-inator ARCHITECTURE
 
-#### Existing RFU Integration Points ✅ **WELL-DESIGNED**
+#### Existing Core-inator Integration Points ✅ **WELL-DESIGNED**
 
 **Main Application Structure:**
 
@@ -275,7 +275,7 @@ def show_context_help(self):
 |-------|------------------|-------------------|-----------------|
 | **Phase 1** | "Complete" | **4-5 weeks** | Full infrastructure implementation |
 | **Phase 2** | "5 weeks" | **6-8 weeks** | Content extraction + migration |
-| **Phase 3** | "Not Started" | **3-4 weeks** | RFU integration development |
+| **Phase 3** | "Not Started" | **3-4 weeks** | Core-inator integration development |
 | **Phase 4** | "Not Planned" | **2 weeks** | Testing + deployment |
 | **TOTAL** | **5 weeks** | **15-19 weeks** | **3-4x longer required** |
 
@@ -299,7 +299,7 @@ def show_context_help(self):
 |---------|------------------|-------------------|---------------------|-------------------|
 | **R001** | Infrastructure Complexity | "Mitigated" | 🔴 **HIGH** | Complete infrastructure development |
 | **R002** | Content Migration | "Planned" | 🟡 **MEDIUM** | Preserve existing content quality |
-| **R003** | RFU Integration | "96% Compatible" | 🟡 **MEDIUM** | Careful integration with existing systems |
+| **R003** | Core-inator Integration | "96% Compatible" | 🟡 **MEDIUM** | Careful integration with existing systems |
 | **R004** | Timeline Pressure | "No Issues" | 🔴 **HIGH** | Reset stakeholder expectations |
 | **R005** | Resource Shortage | "Adequate" | 🔴 **HIGH** | Request additional resources |
 
@@ -319,7 +319,7 @@ def show_context_help(self):
 
 #### Risk N003: Integration Complexity Underestimation 🟡 **MEDIUM**
 
-- **Problem:** RFU has sophisticated architecture that may complicate integration
+- **Problem:** Core-inator has sophisticated architecture that may complicate integration
 - **Impact:** Extended development time, potential architectural conflicts
 - **Mitigation:** Incremental integration approach with extensive testing
 
@@ -334,7 +334,7 @@ def show_context_help(self):
 - [ ] **Infrastructure Validation:** Sphinx builds generate valid Qt Help files
 - [ ] **Performance Validation:** Build completes in <30 seconds
 - [ ] **Quality Validation:** QA framework operational with automated checks
-- [ ] **Integration Preparation:** RFU integration points identified and tested
+- [ ] **Integration Preparation:** Core-inator integration points identified and tested
 
 #### Phase 2 Success Criteria (DEPENDENT ON PHASE 1)
 
@@ -345,10 +345,10 @@ def show_context_help(self):
 
 #### Phase 3 Success Criteria (DEPENDENT ON PHASE 2)
 
-- [ ] **Help Manager Integration:** Seamless RFU application integration
+- [ ] **Help Manager Integration:** Seamless Core-inator application integration
 - [ ] **Context Accuracy:** >95% F1 key accuracy for context help
 - [ ] **Performance Achievement:** <2s help access, <1s search response
-- [ ] **No Regression:** Existing RFU functionality preserved
+- [ ] **No Regression:** Existing Core-inator functionality preserved
 
 #### Phase 4 Success Criteria (DEPENDENT ON PHASE 3)
 
@@ -390,7 +390,7 @@ def show_context_help(self):
 | **Build System** | ✅ "Complete" | ❌ **Not Started** | No build scripts exist |
 | **Qt Help Integration** | ✅ "Complete" | ❌ **Not Started** | No .qhp files exist |
 | **Content Migration** | ✅ "Ready" | 🚫 **Blocked** | No infrastructure to migrate to |
-| **RFU Integration** | ✅ "Validated" | ❌ **Not Started** | No help manager exists |
+| **Core-inator Integration** | ✅ "Validated" | ❌ **Not Started** | No help manager exists |
 
 ---
 
@@ -470,7 +470,7 @@ def show_context_help(self):
 | **M1.2: Build System Operational** | "Sept 13" | **Oct 18** | ❌ Not Started | Infrastructure complete |
 | **M2.1: Content Framework Ready** | "Sept 20" | **Nov 8** | ❌ Not Started | Build system complete |
 | **M2.2: Tool Documentation Complete** | "Oct 4" | **Dec 6** | ❌ Not Started | Content framework ready |
-| **M3.1: RFU Integration Complete** | "Not Planned" | **Dec 20** | ❌ Not Started | Documentation complete |
+| **M3.1: Core-inator Integration Complete** | "Not Planned" | **Dec 20** | ❌ Not Started | Documentation complete |
 | **M4.1: Production Deployment** | "Not Planned" | **Jan 10** | ❌ Not Started | Integration complete |
 
 ---
@@ -484,7 +484,7 @@ def show_context_help(self):
 - **Planning Quality:** ⭐⭐⭐⭐⭐ Exceptional - Professional enterprise-grade specifications
 - **Implementation Status:** ❌ Zero actual code or infrastructure exists
 - **Content Assets:** ✅ High-quality existing help content in 18 tools
-- **Technical Foundation:** ✅ RFU architecture supports help integration
+- **Technical Foundation:** ✅ Core-inator architecture supports help integration
 - **Resource Requirements:** 🔴 Significantly underestimated (2.6x more effort required)
 
 ### Strategic Recommendations
@@ -516,7 +516,7 @@ def show_context_help(self):
 
 - ✅ Exceptional planning foundation provides clear roadmap
 - ✅ Existing help content provides valuable starting point
-- ✅ RFU architecture designed for extensibility
+- ✅ Core-inator architecture designed for extensibility
 - ✅ Team has demonstrated capability with proper resources
 
 ---

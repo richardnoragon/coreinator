@@ -65,8 +65,9 @@ class Metric:
     def __post_init__(self):
         if self.tags is None:
             self.tags = {}
-        if not isinstance(self.values, deque):
-            self.values = deque(maxlen=self.max_values)
+        if not isinstance(self.values, deque) or self.values.maxlen != self.max_values:
+            # Enforce the max_values bound even for a caller-supplied deque.
+            self.values = deque(self.values or (), maxlen=self.max_values)
 
 
 @dataclass
@@ -318,8 +319,8 @@ class NetworkToolMetricsCollector(MetricCollector):
         if not self._tool_instance:
             return {}
 
+        metrics = {}
         try:
-            metrics = {}
 
             # Basic tool metrics
             if hasattr(self._tool_instance, "is_running"):
@@ -348,7 +349,7 @@ class NetworkToolMetricsCollector(MetricCollector):
 
         except Exception as e:
             self.logger.error(f"Error collecting tool metrics: {e}")
-            return {}
+            return metrics
 
 
 class MetricsService:
@@ -947,24 +948,28 @@ class MetricsService:
 
     def shutdown(self):
         """Shutdown the metrics service."""
+        # Do not hold self._lock while joining: the background and collector
+        # threads take the lock (record_value, cleanup, alert checks), so
+        # joining under it deadlocked until each join timed out.
+        self._stop_event.set()
+
+        if self._cleanup_thread and self._cleanup_thread.is_alive():
+            self._cleanup_thread.join(timeout=5.0)
+
+        if self._alert_thread and self._alert_thread.is_alive():
+            self._alert_thread.join(timeout=5.0)
+
         with self._lock:
-            # Stop background threads
-            self._stop_event.set()
+            collectors = list(self._collectors.values())
 
-            if self._cleanup_thread and self._cleanup_thread.is_alive():
-                self._cleanup_thread.join(timeout=5.0)
+        # Stop collectors
+        for collector in collectors:
+            try:
+                collector.stop()
+            except Exception as e:
+                self.logger.error(f"Error stopping collector: {e}")
 
-            if self._alert_thread and self._alert_thread.is_alive():
-                self._alert_thread.join(timeout=5.0)
-
-            # Stop collectors
-            for collector in self._collectors.values():
-                try:
-                    collector.stop()
-                except Exception as e:
-                    self.logger.error(f"Error stopping collector: {e}")
-
-            self.logger.info("Metrics service shutdown complete")
+        self.logger.info("Metrics service shutdown complete")
 
 
 # Global instance for easy access

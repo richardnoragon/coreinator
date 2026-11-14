@@ -1,5 +1,5 @@
-"""Finder tools package for advanced file discovery utilities."""
+"""Canonical File Finder tool entry points."""
 
-from .file_finder import FileFinder, FileFinderLogic, FileFinderWindow, main
+from .file_finder import FileFinderWindow, main
 
-__all__ = ["FileFinderWindow", "FileFinder", "FileFinderLogic", "main"]
+__all__ = ["FileFinderWindow", "main"]

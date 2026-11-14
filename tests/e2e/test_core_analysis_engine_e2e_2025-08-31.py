@@ -267,9 +267,9 @@ class TestCompleteAnalysisWorkflows:
         assert normal_result is not None
 
         # Test 2: Simulate permission errors on some files
+        original_getsize = os.path.getsize
         with patch("os.path.getsize") as mock_getsize:
             # Make some files throw permission errors
-            original_getsize = os.path.getsize
 
             def selective_error(path):
                 if "debug.log" in path:
@@ -285,10 +285,11 @@ class TestCompleteAnalysisWorkflows:
             assert partial_result["file_count"] >= 0
 
         # Test 3: Simulate file system errors
+        original_walk = os.walk
         with patch("os.walk") as mock_walk:
             # Make os.walk partially fail
             def partial_walk(path):
-                for i, (root, dirs, files) in enumerate(os.walk(path)):
+                for i, (root, dirs, files) in enumerate(original_walk(path)):
                     if i > 3:  # Fail after processing some directories
                         raise OSError("File system error")
                     yield root, dirs, files
@@ -318,7 +319,7 @@ class TestCompleteAnalysisWorkflows:
         # Test cancellation during analysis
         def cancel_after_delay():
             time.sleep(0.2)  # Let analysis start
-            analyzer.cancel_analysis()
+            analyzer.cancel_operation()
 
         cancel_thread = threading.Thread(target=cancel_after_delay)
         cancel_thread.start()
@@ -569,7 +570,7 @@ if __name__ == "__main__":
 
         app = QApplication.instance()
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
     except ImportError:
         pass
 

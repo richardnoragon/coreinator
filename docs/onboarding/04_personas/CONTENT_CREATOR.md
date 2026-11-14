@@ -1,10 +1,10 @@
-# Content Creator's Guide to RFU
+# Content Creator's Guide to Core-inator
 
 > **Navigation**: [Main Hub](../01_foundation/README.md) → **Content Creator Journey**
 > **Persona Fit**: Individual Content Creators | **Complexity**: Beginner to Intermediate | **Time**: 30-45 minutes
-> **Prerequisites**: RFU installed, completed [Getting Started](../01_foundation/GETTING_STARTED.md)
+> **Prerequisites**: Core-inator installed, completed [Getting Started](../01_foundation/GETTING_STARTED.md)
 
-Welcome, fellow creator! Whether you're a photographer, videographer, graphic designer, or content producer, this guide is tailored specifically for your creative workflows. RFU's powerful file management capabilities can transform how you organize, manage, and deliver your creative work.
+Welcome, fellow creator! Whether you're a photographer, videographer, graphic designer, or content producer, this guide is tailored specifically for your creative workflows. Core-inator's powerful file management capabilities can transform how you organize, manage, and deliver your creative work.
 
 ## Your Creative Workflow Challenges
 
@@ -38,15 +38,15 @@ As a content creator, you face unique file management challenges:
 - **Asset Repurposing**: Finding and reusing existing content
 - **Performance Tracking**: Organizing by engagement metrics
 
-## RFU Solution Framework for Creators
+## Core-inator Solution Framework for Creators
 
-RFU addresses these challenges through specialized workflows designed for creative professionals:
+Core-inator addresses these challenges through specialized workflows designed for creative professionals:
 
 [SCREENSHOT: creator_workflow_overview - Dashboard view showing content creator-specific workspace with project folders (Photography, Video Projects, Design Work, Content Campaigns), recent activity panel, and quick access to most-used tools (File Finder, Organization, Catalog)]
 
 ## Creator's Quick Start: Photography Project
 
-Let's walk through a complete photography project workflow to demonstrate RFU's creative power.
+Let's walk through a complete photography project workflow to demonstrate Core-inator's creative power.
 
 **Scenario**: Wedding photography project from import to client delivery
 
@@ -192,7 +192,7 @@ After editing is complete, organize final deliverables:
    - File organization structure
    - Client contact information
 
-**Complete Workflow Result**: Professional wedding photography project from import to delivery in 45 minutes of RFU usage, with organized archives and professional client deliverables.
+**Complete Workflow Result**: Professional wedding photography project from import to delivery in 45 minutes of Core-inator usage, with organized archives and professional client deliverables.
 
 ## Specialized Creative Workflows
 
@@ -393,7 +393,7 @@ Ensure professional delivery every time:
 
 #### Finding Inspiration and Reusable Assets
 
-Use RFU's powerful search to rediscover your creative work:
+Use Core-inator's powerful search to rediscover your creative work:
 
 ```
 Creative Search Examples:
@@ -562,4 +562,4 @@ Minimize administrative overhead:
 
 ---
 
-*Transform your creative workflow with RFU's powerful file management capabilities. Focus on creating, let RFU handle the organization.*
+*Transform your creative workflow with Core-inator's powerful file management capabilities. Focus on creating, let Core-inator handle the organization.*

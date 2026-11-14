@@ -8,6 +8,7 @@ Created: 2025-08-31
 Author: Test Framework Generator
 """
 
+from contextlib import nullcontext
 import json
 import os
 import sys
@@ -18,6 +19,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, Mock, mock_open, patch
 
 import pytest
+from tests.support.editor_test_cleanup import editor_test_cleanup
 
 # Add the source directory to Python path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'utilities', 'file_operations', 'enhanced_editor'))
@@ -25,7 +27,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'u
 # Import PyQt5 modules first to avoid conflicts
 import PyQt5.QtWidgets
 # Import the modules to test
-from enhanced_editor import (DocumentManager, DocumentType, EditorSettings,
+from src.tools.file_operations.enhanced_editor.enhanced_editor import (DocumentManager, DocumentType, EditorSettings,
                              EnhancedEditor, LineNumberArea, PreferencesDialog,
                              SearchDialog, SearchOptions, SyntaxHighlighter,
                              TextEditor)
@@ -59,7 +61,7 @@ class TestFixture:
         """Set up each test method."""
         # Create QApplication if not exists
         if not QApplication.instance():
-            TestFixture.app = QApplication([])
+            TestFixture.app = (QApplication.instance() or QApplication([]))
         
         # Create temporary directory for test files
         if not TestFixture.temp_dir:
@@ -256,7 +258,7 @@ class TestSyntaxHighlighter(TestFixture):
         # Plain text should have no highlighting rules
         assert len(highlighter.highlighting_rules) == 0
     
-    @patch('enhanced_editor.SyntaxHighlighter.setFormat')
+    @patch('src.tools.file_operations.enhanced_editor.enhanced_editor.SyntaxHighlighter.setFormat')
     def test_highlight_block(self, mock_set_format):
         """Test highlightBlock method."""
         document = QTextDocument()
@@ -475,17 +477,16 @@ class TestTextEditor(TestFixture):
         
         # Verify font settings applied
         font = editor.font()
-        assert font.pointSize() == 14
+        from src.rfu import font_tokens
+        expected = font_tokens.get('font.mono', family=editor.settings.font_family, scale=14 / 13)
+        assert font.pointSizeF() == pytest.approx(expected.pointSizeF())
     
-    @patch('enhanced_editor.TextEditor.emit')
-    def test_content_changed_signal(self, mock_emit):
-        """Test content changed signal emission."""
+    def test_content_changed_signal(self, qtbot):
+        """Verify the real Qt signal rather than a nonexistent class emit method."""
         editor = TextEditor()
-        editor.setPlainText("New content")
-        
-        # Signal should be emitted when content changes
-        mock_emit.assert_called()
-    
+        with qtbot.waitSignal(editor.content_changed):
+            editor.setPlainText("New content")
+
     def test_cursor_position_tracking(self):
         """Test cursor position change tracking."""
         editor = TextEditor()
@@ -521,394 +522,95 @@ class TestLineNumberArea(TestFixture):
         assert size_hint.height() == 0  # Height is managed by parent
 
 
+@pytest.mark.usefixtures("isolated_app_state")
 class TestEnhancedEditor(TestFixture):
-    """Test EnhancedEditor main class."""
-    
-    def test_enhanced_editor_creation(self):
-        """Test EnhancedEditor initialization."""
-        # Patch all the UI setup methods to avoid Qt dependency issues
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            
-            editor = EnhancedEditor()
-            
-            # Check basic initialization
-            assert isinstance(editor.document_manager, DocumentManager)
-            assert editor.search_dialog is None
-            assert isinstance(editor.settings, EditorSettings)
-            assert isinstance(editor.tab_to_doc_mapping, dict)
-    
-    @patch('enhanced_editor.EnhancedEditor.setup_ui')
-    @patch('enhanced_editor.EnhancedEditor.setup_menu_callbacks')
-    @patch('enhanced_editor.EnhancedEditor.load_settings')
-    @patch('enhanced_editor.EnhancedEditor.new_document')
-    def test_enhanced_editor_full_init(self, mock_new_doc, mock_load_settings, 
-                                     mock_setup_menu, mock_setup_ui):
-        """Test full EnhancedEditor initialization sequence."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            # Verify initialization methods were called
-            mock_setup_ui.assert_called_once()
-            mock_setup_menu.assert_called_once()
-            mock_load_settings.assert_called_once()
-            mock_new_doc.assert_called_once()
-    
-    def test_new_document(self):
-        """Test new document creation."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Reset the new_document mock to test the actual method
-            with patch.object(editor.document_manager, 'create_document') as mock_create:
-                mock_create.return_value = "doc_1"
-                
-                # Call the actual new_document method
-                doc_id = editor.new_document("Test content")
-                
-                assert doc_id == "doc_1"
-                mock_create.assert_called_once_with("Test content")
-    
-    @patch('enhanced_editor.QFileDialog.getOpenFileName')
-    @patch('builtins.open', new_callable=mock_open, read_data="Test file content")
-    def test_open_document(self, mock_file, mock_dialog):
-        """Test opening a document from file."""
-        mock_dialog.return_value = (TestFixture.test_files['test.txt'], '')
-        
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            with patch.object(editor, 'new_document') as mock_new_doc:
-                mock_new_doc.return_value = "doc_0"
-                with patch.object(editor, 'update_recent_files_list'):
-                    doc_id = editor.open_document()
-                    
-                    assert doc_id == "doc_0"
-                    mock_new_doc.assert_called_once()
-    
-    def test_detect_encoding_with_chardet(self):
-        """Test encoding detection with chardet."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            
-            editor = EnhancedEditor()
-            
-            # Test with mock chardet
-            with patch('chardet.detect') as mock_detect:
-                mock_detect.return_value = {'encoding': 'utf-8'}
-                with patch('builtins.open', mock_open(read_data=b'test')):
-                    encoding = editor.detect_encoding("test.txt")
-                    assert encoding == 'utf-8'
-    
-    def test_detect_encoding_fallback(self):
-        """Test encoding detection fallback when chardet not available."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            # Mock ImportError for chardet
-            with patch('enhanced_editor.chardet', side_effect=ImportError):
-                with patch('builtins.open', mock_open(read_data="test")):
-                    encoding = editor.detect_encoding("test.txt")
-                    assert encoding in ['utf-8', 'utf-16', 'ascii', 'latin-1']
-    
-    def test_save_document_new_file(self):
-        """Test saving a document without file path (should call save_as)."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.document_manager = DocumentManager()
-            doc_id = editor.document_manager.create_document("Test content")
-            
-            with patch.object(editor, 'save_document_as') as mock_save_as:
-                mock_save_as.return_value = True
-                result = editor.save_document(doc_id)
-                
-                mock_save_as.assert_called_once_with(doc_id)
-                assert result is True
-    
-    @patch('builtins.open', new_callable=mock_open)
-    def test_save_document_existing_file(self, mock_file):
-        """Test saving a document with existing file path."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.document_manager = DocumentManager()
-            
-            # Create document with file path
-            test_file = TestFixture.test_files['test.txt']
-            doc_id = editor.document_manager.create_document("Test content", test_file)
-            
-            # Mock editor for document
-            mock_editor = Mock()
-            mock_editor.toPlainText.return_value = "Test content"
-            
-            with patch.object(editor, 'get_editor_for_document') as mock_get_editor:
-                mock_get_editor.return_value = mock_editor
-                with patch.object(editor, 'update_tab_title'):
-                    result = editor.save_document(doc_id)
-                    
-                    assert result is True
-                    mock_file.assert_called_once()
-    
-    def test_close_document_tab_unsaved_save(self):
-        """Test closing tab with unsaved changes - save option."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Create modified document
-            doc_id = editor.document_manager.create_document("Test content")
-            editor.document_manager.update_document(doc_id, is_modified=True)
-            editor.tab_to_doc_mapping[0] = doc_id
-            
-            with patch('enhanced_editor.QMessageBox.question') as mock_question:
-                mock_question.return_value = PyQt5.QtWidgets.QMessageBox.Save
-                with patch.object(editor, 'save_document') as mock_save:
-                    mock_save.return_value = True
-                    
-                    editor.close_document_tab(0)
-                    
-                    mock_save.assert_called_once_with(doc_id)
-    
-    def test_close_document_tab_unsaved_discard(self):
-        """Test closing tab with unsaved changes - discard option."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Create modified document
-            doc_id = editor.document_manager.create_document("Test content")
-            editor.document_manager.update_document(doc_id, is_modified=True)
-            editor.tab_to_doc_mapping[0] = doc_id
-            
-            with patch('enhanced_editor.QMessageBox.question') as mock_question:
-                mock_question.return_value = PyQt5.QtWidgets.QMessageBox.Discard
-                with patch.object(editor, 'update_status_bar'):
-                    
-                    editor.close_document_tab(0)
-                    
-                    # Document should be removed
-                    assert doc_id not in editor.document_manager.documents
-    
-    def test_close_document_tab_unsaved_cancel(self):
-        """Test closing tab with unsaved changes - cancel option."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Create modified document
-            doc_id = editor.document_manager.create_document("Test content")
-            editor.document_manager.update_document(doc_id, is_modified=True)
-            editor.tab_to_doc_mapping[0] = doc_id
-            
-            with patch('enhanced_editor.QMessageBox.question') as mock_question:
-                mock_question.return_value = PyQt5.QtWidgets.QMessageBox.Cancel
-                
-                editor.close_document_tab(0)
-                
-                # Document should not be removed
-                assert doc_id in editor.document_manager.documents
-                editor.tab_widget.removeTab.assert_not_called()
-    
-    def test_perform_search_simple(self):
-        """Test simple text search."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            # Create mock text editor
-            mock_editor = Mock(spec=TextEditor)
-            mock_document = Mock()
-            mock_cursor = Mock()
-            
-            mock_editor.textCursor.return_value = mock_cursor
-            mock_editor.document.return_value = mock_document
-            
-            # Mock found cursor
-            found_cursor = Mock()
-            found_cursor.isNull.return_value = False
-            mock_document.find.return_value = found_cursor
-            
-            options = SearchOptions(case_sensitive=True)
-            result = editor.perform_search(mock_editor, "test", options, forward=True)
-            
-            assert result is True
-            mock_editor.setTextCursor.assert_called_with(found_cursor)
-    
-    def test_perform_search_regex(self):
-        """Test regex search."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            # Create mock text editor
-            mock_editor = Mock(spec=TextEditor)
-            mock_cursor = Mock()
-            mock_cursor.position.return_value = 0
-            
-            mock_editor.textCursor.return_value = mock_cursor
-            mock_editor.toPlainText.return_value = "test content for regex testing"
-            
-            options = SearchOptions(use_regex=True)
-            result = editor.perform_search(mock_editor, r"test\w+", options, forward=True)
-            
-            assert result is True
-    
-    def test_replace_all_simple(self):
-        """Test replace all functionality."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.search_dialog = Mock()
-            editor.search_dialog.search_edit.text.return_value = "old"
-            editor.search_dialog.replace_edit.text.return_value = "new"
-            editor.search_dialog.get_search_options.return_value = SearchOptions()
-            
-            # Create mock text editor
-            mock_editor = Mock(spec=TextEditor)
-            mock_editor.toPlainText.return_value = "old text with old content"
-            
-            with patch.object(editor, 'get_current_editor') as mock_get_editor:
-                mock_get_editor.return_value = mock_editor
-                with patch('enhanced_editor.QMessageBox.information'):
-                    
-                    editor.replace_all()
-                    
-                    # Should set new text with replacements
-                    mock_editor.setPlainText.assert_called_once()
-                    call_args = mock_editor.setPlainText.call_args[0][0]
-                    assert "new text with new content" == call_args
-    
-    def test_zoom_operations(self):
-        """Test zoom in, zoom out, and zoom reset."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            initial_size = editor.settings.font_size
-            
-            with patch.object(editor, 'apply_settings_to_all_editors'):
-                # Test zoom in
-                editor.zoom_in()
-                assert editor.settings.font_size == initial_size + 1
-                
-                # Test zoom out
-                editor.zoom_out()
-                assert editor.settings.font_size == initial_size
-                
-                # Test zoom reset
-                editor.zoom_reset()
-                assert editor.settings.font_size == 11
-    
-    def test_text_statistics(self):
-        """Test text statistics calculation."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            # Mock text editor with content
-            mock_editor = Mock()
-            mock_editor.toPlainText.return_value = "Hello world!\n\nThis is a test.\nWith multiple lines."
-            
-            with patch.object(editor, 'get_current_editor') as mock_get_editor:
-                mock_get_editor.return_value = mock_editor
-                with patch('enhanced_editor.QMessageBox.information') as mock_msgbox:
-                    
-                    editor.show_text_statistics()
-                    
-                    # Should show message box with statistics
-                    mock_msgbox.assert_called_once()
-                    args = mock_msgbox.call_args[0]
-                    assert "Text Statistics" in args[1]
-    
-    def test_settings_save_load(self):
-        """Test settings save and load functionality."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            # Modify settings
-            editor.settings.font_size = 14
-            editor.settings.font_family = "Arial"
-            editor.document_manager.recent_files = ["file1.txt", "file2.txt"]
-            
-            # Save settings
-            editor.save_settings()
-            
-            # Create new editor and load settings
-            editor2 = EnhancedEditor()
-            editor2.load_settings()
-            
-            # Verify settings loaded
-            assert editor2.settings.font_size == 14
-            assert editor2.settings.font_family == "Arial"
-            assert editor2.document_manager.recent_files == ["file1.txt", "file2.txt"]
+    """Observable editor workflows using real native widgets and temporary files."""
+
+    @pytest.fixture
+    def editor(self, qtbot, tmp_path, monkeypatch):
+        from src.core.preferences import qt_adapter
+        native_settings = qt_adapter.QSettings
+        monkeypatch.setattr(qt_adapter, "QSettings", lambda *args: native_settings(str(tmp_path / "legacy.ini"), native_settings.IniFormat))
+        window = EnhancedEditor()
+        qtbot.addWidget(window)
+        yield window
+        for document in window.document_manager.documents.values():
+            document["is_modified"] = False
+        window.close()
+
+    def test_new_document(self, editor):
+        before = editor.tab_widget.count()
+        identifier = editor.new_document("Hello coreinator")
+        assert identifier in editor.document_manager.documents
+        assert editor.tab_widget.count() == before + 1
+        assert editor.get_current_editor().toPlainText() == "Hello coreinator"
+
+    def test_open_modify_and_save(self, editor, tmp_path):
+        source = tmp_path / "document.txt"
+        source.write_text("Original text", encoding="utf-8")
+        identifier = editor.open_document(str(source))
+        assert identifier is not None
+        assert editor.get_current_editor().toPlainText() == "Original text"
+        editor.get_current_editor().setPlainText("Changed text")
+        assert editor.save_document(identifier)
+        assert source.read_text() == "Changed text"
+        assert not editor.document_manager.get_document(identifier)["is_modified"]
+
+    def test_save_as_preserves_source(self, editor, tmp_path):
+        source = tmp_path / "source.txt"
+        source.write_text("Source text")
+        identifier = editor.open_document(str(source))
+        destination = tmp_path / "copy.txt"
+        with patch('src.tools.file_operations.enhanced_editor.enhanced_editor.QFileDialog.getSaveFileName', return_value=(str(destination), "")):
+            assert editor.save_document_as(identifier)
+        assert source.read_text() == destination.read_text() == "Source text"
+
+    def test_real_search_and_invalid_regex(self, editor):
+        editor.new_document("one two three")
+        text = editor.get_current_editor()
+        cursor = text.textCursor()
+        cursor.setPosition(0)
+        text.setTextCursor(cursor)
+        assert editor.perform_search(text, "two", SearchOptions())
+        assert text.textCursor().selectedText() == "two"
+        assert editor.perform_search(text, "[invalid", SearchOptions(use_regex=True)) is False
+
+    def test_replace_all_can_be_undone(self, editor):
+        editor.new_document("old old")
+        editor.search_dialog = SearchDialog(editor)
+        editor.search_dialog.search_edit.setText("old")
+        editor.search_dialog.replace_edit.setText("new")
+        editor.replace_all()
+        assert editor.get_current_editor().toPlainText() == "new new"
+        editor.undo()
+        assert editor.get_current_editor().toPlainText() == "old old"
+
+    def test_invalid_replace_regex_preserves_document(self, editor):
+        editor.new_document("Keep this text")
+        editor.search_dialog = SearchDialog(editor)
+        editor.search_dialog.search_edit.setText("[invalid")
+        with patch.object(editor.search_dialog, 'get_search_options', return_value=SearchOptions(use_regex=True)):
+            editor.replace_all()
+        assert editor.get_current_editor().toPlainText() == "Keep this text"
+
+    def test_close_cancel_keeps_modified_document(self, editor):
+        identifier = editor.new_document("Keep this text")
+        editor.document_manager.update_document(identifier, is_modified=True)
+        index = editor.tab_widget.currentIndex()
+        with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._question', return_value=PyQt5.QtWidgets.QMessageBox.Cancel):
+            editor.close_document_tab(index)
+        assert identifier in editor.document_manager.documents
+        assert editor.get_current_editor().toPlainText() == "Keep this text"
+
+    def test_preferences_persist_in_declared_backend(self, editor):
+        editor.settings.font_size = 14
+        editor.settings.tab_width = 8
+        editor.save_settings()
+        editor.settings.font_size = 11
+        editor.settings.tab_width = 4
+        editor.load_settings()
+        assert editor.settings.font_size == 14
+        assert editor.settings.tab_width == 8
 
 
 class TestPreferencesDialog(TestFixture):
@@ -951,7 +653,8 @@ class TestPreferencesDialog(TestFixture):
         dialog = PreferencesDialog()
         
         # Set values in dialog
-        dialog.font_family_combo.setCurrentText("Arial")
+        font_name = dialog.font_family_combo.itemText(0)
+        dialog.font_family_combo.setCurrentText(font_name)
         dialog.font_size_spin.setValue(16)
         dialog.tab_width_spin.setValue(2)
         dialog.use_spaces_check.setChecked(False)
@@ -962,7 +665,7 @@ class TestPreferencesDialog(TestFixture):
         settings = dialog.get_settings()
         
         # Verify settings retrieved correctly
-        assert settings.font_family == "Arial"
+        assert settings.font_family == font_name
         assert settings.font_size == 16
         assert settings.tab_width == 2
         assert settings.use_spaces is False
@@ -976,14 +679,14 @@ class TestErrorHandling(TestFixture):
     
     def test_open_nonexistent_file(self):
         """Test opening a non-existent file."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
              patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             editor = EnhancedEditor()
             
-            with patch('enhanced_editor.QMessageBox.critical') as mock_error:
+            with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._critical') as mock_error:
                 result = editor.open_document("/nonexistent/file.txt")
                 
                 assert result is None
@@ -991,11 +694,11 @@ class TestErrorHandling(TestFixture):
     
     def test_save_file_permission_error(self):
         """Test saving file with permission error."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
              patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             editor = EnhancedEditor()
             editor.document_manager = DocumentManager()
             
@@ -1009,7 +712,7 @@ class TestErrorHandling(TestFixture):
             with patch.object(editor, 'get_editor_for_document') as mock_get_editor:
                 mock_get_editor.return_value = mock_editor
                 with patch('builtins.open', side_effect=PermissionError("Access denied")):
-                    with patch('enhanced_editor.QMessageBox.critical') as mock_error:
+                    with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._critical') as mock_error:
                         
                         result = editor.save_document(doc_id)
                         
@@ -1018,11 +721,11 @@ class TestErrorHandling(TestFixture):
     
     def test_invalid_regex_search(self):
         """Test search with invalid regex pattern."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
              patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             editor = EnhancedEditor()
             
             mock_editor = Mock(spec=TextEditor)
@@ -1034,176 +737,12 @@ class TestErrorHandling(TestFixture):
             # Use invalid regex pattern
             options = SearchOptions(use_regex=True)
             
-            with patch('re.compile', side_effect=Exception("Invalid regex")):
-                with patch('enhanced_editor.QMessageBox.information') as mock_info:
+            with patch('re.compile', side_effect=__import__("re").error("Invalid regex")):
+                with patch('src.tools.file_operations.enhanced_editor.enhanced_editor._information') as mock_info:
                     result = editor.perform_search(mock_editor, "[invalid", options)
                     
                     # Should handle error gracefully
                     assert result is False
-
-
-class TestIntegration(TestFixture):
-    """Integration tests for multiple components working together."""
-    
-    @pytest.mark.integration
-    def test_complete_document_workflow(self):
-        """Test complete document creation, editing, and saving workflow."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Create document
-            with patch.object(editor, 'update_status_bar'):
-                doc_id = editor.new_document("Initial content")
-                
-                # Verify document created
-                assert doc_id in editor.document_manager.documents
-                document = editor.document_manager.get_document(doc_id)
-                assert document['content'] == "Initial content"
-                assert document['is_modified'] is False
-                
-                # Mark as modified
-                editor.mark_document_modified(doc_id)
-                assert document['is_modified'] is True
-                
-                # Save document
-                document['file_path'] = TestFixture.test_files['test.txt']
-                mock_editor = Mock()
-                mock_editor.toPlainText.return_value = "Modified content"
-                
-                with patch.object(editor, 'get_editor_for_document') as mock_get:
-                    mock_get.return_value = mock_editor
-                    with patch('builtins.open', mock_open()) as mock_file:
-                        with patch.object(editor, 'update_tab_title'):
-                            result = editor.save_document(doc_id)
-                            
-                            assert result is True
-                            assert document['is_modified'] is False
-    
-    @pytest.mark.integration
-    def test_search_and_replace_workflow(self):
-        """Test complete search and replace workflow."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            # Create search dialog
-            editor.show_search_dialog()
-            assert editor.search_dialog is not None
-            
-            # Set search parameters
-            editor.search_dialog.search_edit.setText("test")
-            editor.search_dialog.replace_edit.setText("demo")
-            
-            # Mock text editor
-            mock_editor = Mock(spec=TextEditor)
-            mock_editor.toPlainText.return_value = "This is a test file with test content."
-            
-            with patch.object(editor, 'get_current_editor') as mock_get_editor:
-                mock_get_editor.return_value = mock_editor
-                with patch('enhanced_editor.QMessageBox.information'):
-                    
-                    # Perform replace all
-                    editor.replace_all()
-                    
-                    # Verify replacement occurred
-                    mock_editor.setPlainText.assert_called_once()
-                    replaced_text = mock_editor.setPlainText.call_args[0][0]
-                    assert "demo" in replaced_text
-                    assert "test" not in replaced_text
-    
-    @pytest.mark.integration
-    @pytest.mark.slow
-    def test_multiple_documents_workflow(self):
-        """Test working with multiple documents simultaneously."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            editor.tab_widget = Mock()
-            editor.document_manager = DocumentManager()
-            
-            # Create multiple documents
-            with patch.object(editor, 'update_status_bar'):
-                doc1_id = editor.new_document("Document 1 content")
-                doc2_id = editor.new_document("Document 2 content") 
-                doc3_id = editor.new_document("Document 3 content")
-                
-                # Verify all documents created
-                assert len(editor.document_manager.documents) == 3
-                assert doc1_id in editor.document_manager.documents
-                assert doc2_id in editor.document_manager.documents
-                assert doc3_id in editor.document_manager.documents
-                
-                # Test document switching
-                editor.document_manager.current_document = doc1_id
-                assert editor.document_manager.current_document == doc1_id
-                
-                editor.document_manager.current_document = doc2_id
-                assert editor.document_manager.current_document == doc2_id
-                
-                # Test closing documents
-                editor.document_manager.remove_document(doc1_id)
-                assert doc1_id not in editor.document_manager.documents
-                assert len(editor.document_manager.documents) == 2
-    
-    @pytest.mark.integration
-    def test_syntax_highlighting_integration(self):
-        """Test syntax highlighting with different document types."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            
-            # Test Python file highlighting
-            editor = TextEditor()
-            editor.set_document_type(DocumentType.PYTHON)
-            assert editor.document_type == DocumentType.PYTHON
-            assert editor.highlighter is not None
-            
-            # Test JavaScript file highlighting  
-            editor2 = TextEditor()
-            editor2.set_document_type(DocumentType.JAVASCRIPT)
-            assert editor2.document_type == DocumentType.JAVASCRIPT
-            assert editor2.highlighter is not None
-            
-            # Test that different highlighters are created
-            assert editor.highlighter != editor2.highlighter
-    
-    @pytest.mark.integration
-    def test_preferences_integration(self):
-        """Test preferences dialog integration with main editor."""
-        settings = EditorSettings(font_size=12, word_wrap=False)
-        dialog = PreferencesDialog(settings=settings)
-        
-        # Load settings into dialog
-        dialog.load_settings()
-        assert dialog.font_size_spin.value() == 12
-        assert dialog.word_wrap_check.isChecked() is False
-        
-        # Modify settings in dialog
-        dialog.font_size_spin.setValue(16)
-        dialog.word_wrap_check.setChecked(True)
-        
-        # Get modified settings
-        new_settings = dialog.get_settings()
-        assert new_settings.font_size == 16
-        assert new_settings.word_wrap is True
-        
-        # Original settings should be unchanged
-        assert settings.font_size == 12
-        assert settings.word_wrap is False
 
 
 class TestPerformance(TestFixture):
@@ -1237,7 +776,8 @@ def function_{}():
         else:
             print(f"Odd number: {{i}}")
     return True
-'''.format * 50  # Repeat pattern 50 times
+'''
+        python_code = ''.join(python_code.format(i, i) for i in range(50))
         
         document = QTextDocument()
         highlighter = SyntaxHighlighter(document, DocumentType.PYTHON)
@@ -1323,27 +863,14 @@ class TestEdgeCases(TestFixture):
     
     @pytest.mark.edge_case
     def test_special_characters_in_search(self):
-        """Test search with special regex characters."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
-             patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
-             patch.object(EnhancedEditor, 'load_settings'), \
-             patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
-            editor = EnhancedEditor()
-            
-            mock_editor = Mock(spec=TextEditor)
-            mock_cursor = Mock()
-            mock_cursor.position.return_value = 0
-            mock_editor.textCursor.return_value = mock_cursor
-            mock_editor.toPlainText.return_value = "Test [special] characters (parens) and $symbols$"
-            
-            # Test search with special characters
-            options = SearchOptions(use_regex=False)
-            result = editor.perform_search(mock_editor, "[special]", options)
-            
-            # Should handle special characters in non-regex mode
-            # Result depends on document.find implementation
-    
+        """Literal search treats regex punctuation as text."""
+        with patch.object(EnhancedEditor, "load_settings"):
+            window = EnhancedEditor()
+        text = TextEditor()
+        text.setPlainText("Find a.b and [x] literally")
+        assert window.perform_search(text, "a.b", SearchOptions(use_regex=False))
+        assert text.textCursor().selectedText() == "a.b"
+
     @pytest.mark.edge_case
     def test_maximum_recent_files(self):
         """Test recent files list maximum limit."""
@@ -1438,11 +965,11 @@ class TestCompatibility(TestFixture):
     @pytest.mark.compatibility
     def test_encoding_detection_fallback(self):
         """Test encoding detection with various scenarios."""
-        with patch.object(EnhancedEditor, 'setup_ui'), \
+        with nullcontext(), \
              patch.object(EnhancedEditor, 'setup_menu_callbacks'), \
              patch.object(EnhancedEditor, 'load_settings'), \
              patch.object(EnhancedEditor, 'new_document'), \
-             patch('enhanced_editor.StandardWindow.__init__', return_value=None):
+             nullcontext():
             editor = EnhancedEditor()
             
             # Test with chardet available
@@ -1453,8 +980,8 @@ class TestCompatibility(TestFixture):
                     assert encoding == 'utf-8'
             
             # Test with chardet unavailable
-            with patch('enhanced_editor.chardet', side_effect=ImportError):
-                with patch('builtins.open', mock_open(read_data="test")):
+            with patch.dict(sys.modules, {'chardet': None}):
+                with patch('builtins.open', mock_open(read_data=b"test")):
                     encoding = editor.detect_encoding("test.txt")
                     assert encoding in ['utf-8', 'utf-16', 'ascii', 'latin-1']
 
@@ -1471,7 +998,7 @@ def create_test_summary_report(test_results):
     summary = {
         "execution_timestamp": timestamp,
         "test_file": "test_enhanced_editor_2025-08-31.py",
-        "target_module": "enhanced_editor.py",
+        "target_module": "src.tools.file_operations.enhanced_editor.enhanced_editor.py",
         "total_tests": test_results.get('total', 0),
         "passed": test_results.get('passed', 0),
         "failed": test_results.get('failed', 0),

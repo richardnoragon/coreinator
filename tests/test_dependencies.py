@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-RFU Multi-Pane File Explorer Dependency Validation Test Suite
+coreinator Multi-Pane File Explorer Dependency Validation Test Suite
 Enterprise Principal Engineer Implementation - Section 7 Testing Protocol
 
 Comprehensive test suite for validating dependency integration, version
@@ -398,7 +398,7 @@ class DependencyTestSuite:
             # Create application instance
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
 
             # Create a simple widget
             widget = QWidget()
@@ -834,7 +834,7 @@ class DependencyTestSuite:
             app_start = time.time()
             app = QApplication.instance()
             if app is None:
-                app = QApplication([])
+                app = (QApplication.instance() or QApplication([]))
             app_startup_time = time.time() - app_start
 
             execution_time = time.time() - start_time
@@ -1162,7 +1162,7 @@ def main():
         # Print summary
         summary = results["summary"]
         print(f"\n{'='*60}")
-        print("RFU Multi-Pane File Explorer Dependency Test Summary")
+        print("coreinator Multi-Pane File Explorer Dependency Test Summary")
         print(f"{'='*60}")
         print(f"Total Tests: {summary['total_tests']}")
         print(f"Passed: {summary['passed_tests']}")

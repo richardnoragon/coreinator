@@ -14,7 +14,7 @@ Based on FE-03.1 value assessment and FR-01.2 high-value test identification, th
 
 **Selection Criteria:**
 
--   Business criticality to RFU core functionality
+-   Business criticality to Core-inator core functionality
 -   Coverage gap filling potential
 -   Modernization effort (lower = higher priority)
 -   No duplication with existing 859-test baseline

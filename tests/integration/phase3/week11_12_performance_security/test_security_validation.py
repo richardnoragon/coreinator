@@ -1,6 +1,6 @@
 """
 Security Validation Tests - Phase 3 Week 11-12
-Comprehensive security validation testing for RFU system
+Comprehensive security validation testing for coreinator system
 
 Test Categories:
 - Authentication mechanism validation (if implemented)
@@ -20,13 +20,13 @@ from unittest.mock import Mock
 
 import pytest
 
-# Import RFU system components
+# Import coreinator system components
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
 try:
     from tabbed_hub import RFUHub
 except ImportError as e:
-    print(f"Warning: Could not import RFU components: {e}")
+    print(f"Warning: Could not import coreinator components: {e}")
 
     # Mock implementation for security testing
     class MockSecurityTool:
@@ -205,7 +205,7 @@ class TestAuthenticationMechanisms:
         """Test basic authentication mechanisms"""
         start_time = time.time()
 
-        # Note: RFU Hub may not have authentication implemented
+        # Note: coreinator Hub may not have authentication implemented
         # This test validates the framework for when it is added
 
         auth_scenarios = [

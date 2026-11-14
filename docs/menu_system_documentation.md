@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the comprehensive menu bar system implemented for Richard's File Utilities, providing standardized menu functionality across all tools with consistent keyboard shortcuts, styling, and behavior.
+This document describes the comprehensive menu bar system implemented for Core-inator, providing standardized menu functionality across all tools with consistent keyboard shortcuts, styling, and behavior.
 
 ## Architecture
 
@@ -168,7 +168,7 @@ Tools inherit from StandardWindow:
 class ToolGUI(StandardWindow):
     def __init__(self):
         super().__init__(
-            title="Tool Name - Richard's File Utilities",
+            title="Tool Name - Core-inator",
             window_type="utility"
         )
         self.init_ui()
@@ -304,6 +304,6 @@ Menus automatically enable/disable based on context:
 
 ## Conclusion
 
-The comprehensive menu bar system provides a professional, consistent interface across all Richard's File Utilities tools. The standardized approach ensures users have a familiar experience while providing powerful functionality through well-organized menus and keyboard shortcuts.
+The comprehensive menu bar system provides a professional, consistent interface across all Core-inator tools. The standardized approach ensures users have a familiar experience while providing powerful functionality through well-organized menus and keyboard shortcuts.
 
 For additional support or questions about the menu system implementation, refer to the source code documentation or contact the development team.

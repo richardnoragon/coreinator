@@ -18,7 +18,7 @@ from src.database.database_manager import DatabaseManager
 
 def test_migration_system():
     """Test the migration system integration."""
-    print("=== RFU Hub Migration System Integration Test ===\n")
+    print("=== Core-inator Hub Migration System Integration Test ===\n")
 
     try:
         # Initialize database manager

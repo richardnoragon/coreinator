@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Monitoring and Alerting System for RFU Integration Testing
+Monitoring and Alerting System for coreinator Integration Testing
 Phase 1: Foundation Setup - Comprehensive System Monitoring
 
 This script provides real-time monitoring of test environments, performance metrics,
@@ -28,7 +28,7 @@ import yaml
 
 
 class SystemMonitor:
-    """Comprehensive system monitoring for RFU integration testing."""
+    """Comprehensive system monitoring for coreinator integration testing."""
 
     def __init__(self, config_path: str = None):
         self.base_path = Path(__file__).parent.parent
@@ -586,10 +586,10 @@ class SystemMonitor:
             return
 
         # Create message
-        subject = f"RFU Monitoring Alert: {alert['severity'].upper()} - {alert['metric']}"
+        subject = f"coreinator Monitoring Alert: {alert['severity'].upper()} - {alert['metric']}"
 
         body = f"""
-RFU Integration Testing Monitoring Alert
+coreinator Integration Testing Monitoring Alert
 
 Alert Details:
 - Type: {alert['type']}
@@ -602,7 +602,7 @@ Environment: {alert.get('environment', 'System')}
 Value: {alert.get('value', 'N/A')}
 Threshold: {alert.get('threshold', 'N/A')}
 
-This is an automated alert from the RFU Integration Testing monitoring system.
+This is an automated alert from the coreinator Integration Testing monitoring system.
         """
 
         msg = MimeMultipart()
@@ -723,7 +723,7 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(
-        description="RFU Integration Test System Monitor"
+        description="coreinator Integration Test System Monitor"
     )
     parser.add_argument(
         "action",

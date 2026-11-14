@@ -5,7 +5,7 @@
 
 ## Summary
 
-Deliver a Unified Appearance Profile (UAP) system that gives every RFU tool window the same geometry, font, and working directory; enforce a verified menu contract across all tools; lock all package dependencies to declared versions in `requirements.txt`; and publish architecture documents describing frameworks, dependencies, and packaging style.
+Deliver a Unified Appearance Profile (UAP) system that gives every Core-inator tool window the same geometry, font, and working directory; enforce a verified menu contract across all tools; lock all package dependencies to declared versions in `requirements.txt`; and publish architecture documents describing frameworks, dependencies, and packaging style.
 
 **Scope boundary** (clarified 2026-04-25): This plan covers **Phase 1 only** — the four original harmonization areas above. Phases 2–4 (UI Interaction Contract §10, Command Surface §8, Operational Guarantees §13.2, CI Enforcement §11–§12) are governed by their own constitutional sections and spec documents. This plan does NOT incorporate Phase 2–4 implementation tasks.
 

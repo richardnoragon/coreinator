@@ -305,11 +305,11 @@ class NetworkTransferTestDataFactory:
 
 #### test_custom_protocol_workflow()
 
-**Purpose:** Validate RFU custom transfer protocol implementation  
+**Purpose:** Validate Core-inator custom transfer protocol implementation  
 **Target Time:** < 20 seconds  
 **Test Steps:**
 
-1. Configure RFU custom protocol parameters
+1. Configure Core-inator custom protocol parameters
 2. Test custom protocol message validation
 3. Execute custom protocol file transfer operations
 4. Validate protocol security and integrity features
@@ -502,11 +502,11 @@ class NetworkTransferTestDataFactory:
 
 #### test_transfer_hub_coordination()
 
-**Purpose:** Validate integration with RFU Hub for resource management  
+**Purpose:** Validate integration with Core-inator Hub for resource management  
 **Target Time:** < 15 seconds  
 **Test Steps:**
 
-1. Register Network Transfer tool with RFU Hub
+1. Register Network Transfer tool with Core-inator Hub
 2. Test resource allocation coordination with other tools
 3. Validate transfer status reporting to hub
 4. Test hub-mediated transfer cancellation and control
@@ -523,7 +523,7 @@ class NetworkTransferTestDataFactory:
 
 #### test_cross_tool_workflow_integration()
 
-**Purpose:** Validate workflow integration with other RFU tools  
+**Purpose:** Validate workflow integration with other Core-inator tools  
 **Target Time:** < 25 seconds  
 **Test Steps:**
 

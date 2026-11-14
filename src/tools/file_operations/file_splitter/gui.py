@@ -1,45 +1,40 @@
-"""Graphical interface for RFU file splitter and joiner.
+"""Graphical interface for coreinator file splitter and joiner.
 
 Provides the enhanced Qt-based interface for splitting large files into
 manageable chunks and joining them back together while integrating with the
 shared StandardWindow framework, logging, and configuration helpers.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import contextlib
+import logging
 import math
 import os
 import sys
-from typing import Optional
+from collections.abc import Callable
 
-try:
-    from PyQt5.QtCore import QThread, pyqtSignal
-    from PyQt5.QtWidgets import (
-        QApplication,
-        QFileDialog,
-        QGridLayout,
-        QGroupBox,
-        QLabel,
-        QLineEdit,
-        QMessageBox,
-        QProgressBar,
-        QPushButton,
-        QSpinBox,
-        QTextEdit,
-        QVBoxLayout,
-        QWidget,
-    )
-except ImportError:
-    print("PyQt5 not available. Please install PyQt5.")
-    sys.exit(1)
+from PyQt5.QtCore import QThread, pyqtBoundSignal, pyqtSignal
+from PyQt5.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QFrame,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
-try:
-    from src.gui.themes import token
-except ImportError:
-
-    def token(key: str) -> str:
-        return ""
-
+from src.gui.standard_window import StandardWindow
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 # Add parent directories to path for imports
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -50,19 +45,14 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 # Import enhanced file splitter logic
-from .file_splitter_logic import (  # noqa: E402
+from src.gui.themes import token
+
+from .file_splitter_logic import (
     FileSplitterError,
     FileSplitterLogic,
 )
 
-# Import GUI framework
-try:
-    from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-    from PyQt5.QtWidgets import QMainWindow
-
-    StandardWindow = QMainWindow
+logger = logging.getLogger(__name__)
 
 
 class SplitterWorkerThread(QThread):
@@ -80,30 +70,65 @@ class SplitterWorkerThread(QThread):
 
     def run(self):
         """Execute the file operation in background thread."""
+        errors: list[str] = []
+        completions: list[str] = []
+        connections: list[tuple[pyqtBoundSignal, Callable[..., None]]] = [
+            (self.logic.progress_updated, self._on_logic_progress),
+            (self.logic.error_occurred, errors.append),
+            (self.logic.operation_complete, completions.append),
+            (self.logic.operation_complete, self._status_callback),
+        ]
+        for signal, slot in connections:
+            signal.connect(slot)
         try:
             if self.operation == "split":
-                self.logic.split_file(
-                    input_file=self.kwargs["input_file"],
-                    chunk_size_mb=self.kwargs["chunk_size"],
-                    output_dir=self.kwargs.get("output_dir"),
-                    progress_callback=self._progress_callback,
-                    status_callback=self._status_callback,
+                input_file = self.kwargs["input_file"]
+                output_dir = self.kwargs.get("output_dir") or os.path.dirname(
+                    os.path.abspath(input_file)
                 )
-                self.finished.emit(True, "File split successfully")
+                self.logic.split_file(
+                    input_filepath=input_file,
+                    output_dir=output_dir,
+                    split_mode="size",
+                    value=self.kwargs["chunk_size"],
+                    unit_multiplier=1024 * 1024,
+                )
+                success_message = "File split successfully"
 
             elif self.operation == "join":
+                first_part = self.kwargs["first_part"]
+                output_file = self.kwargs.get("output_file") or os.path.splitext(
+                    first_part
+                )[0]
                 self.logic.join_files(
-                    first_part_file=self.kwargs["first_part"],
-                    output_file=self.kwargs.get("output_file"),
-                    progress_callback=self._progress_callback,
-                    status_callback=self._status_callback,
+                    first_chunk_path=first_part,
+                    output_filepath=output_file,
                 )
-                self.finished.emit(True, "Files joined successfully")
+                success_message = "Files joined successfully"
+            else:
+                return
+
+            if errors and not completions:
+                self.finished.emit(False, f"Operation failed: {errors[-1]}")
+            else:
+                self.finished.emit(True, success_message)
 
         except FileSplitterError as e:
-            self.finished.emit(False, f"Operation failed: {str(e)}")
+            self.finished.emit(False, f"Operation failed: {e!s}")
         except Exception as e:
-            self.finished.emit(False, f"Unexpected error: {str(e)}")
+            logger.exception("File splitter worker failed")
+            self.finished.emit(False, f"Unexpected error: {e!s}")
+        finally:
+            for signal, slot in connections:
+                with contextlib.suppress(TypeError, RuntimeError):
+                    signal.disconnect(slot)
+
+    def _on_logic_progress(self, current: int, total: int, message: str) -> None:
+        """Translate logic progress (current/total/message) into worker signals."""
+        if total > 0:
+            self._progress_callback(int(current * 100 / total))
+        if message:
+            self._status_callback(message)
 
     def _progress_callback(self, progress: int):
         """Emit progress signal."""
@@ -125,15 +150,15 @@ class FileSplitJoinGUI(StandardWindow):
     def __init__(self):
         try:
             super().__init__(
-                title="File Splitter/Joiner - Richard's File Utilities",
+                title="File Splitter/Joiner - coreinator",
                 window_type="file_operations",
             )
         except TypeError:
             super().__init__()
-            title = "File Splitter/Joiner - Richard's File Utilities"
+            title = "File Splitter/Joiner - coreinator"
             self.setWindowTitle(title)
 
-        self.worker_thread: Optional[SplitterWorkerThread] = None
+        self.worker_thread: SplitterWorkerThread | None = None
         self.init_ui()
         self._setup_menu_callbacks()
 
@@ -156,11 +181,23 @@ class FileSplitJoinGUI(StandardWindow):
             self.setCentralWidget(central_widget)
             layout = QVBoxLayout(central_widget)
 
+        # All sections live in a scroll area so nothing overlaps or gets
+        # clipped when the window is at its default/minimum size.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        content = QWidget()
+        outer_layout = layout
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(0, 0, 0, 0)
+        scroll.setWidget(content)
+        outer_layout.addWidget(scroll)
+
         # Create header
         header_label = _ui_widget(QLabel, 'Legacy.s437ccb48e73d7cdc', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -168,7 +205,7 @@ class FileSplitJoinGUI(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 5px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -229,7 +266,11 @@ class FileSplitJoinGUI(StandardWindow):
         self.preview_split_button.setMinimumHeight(44)
         self.preview_split_button.clicked.connect(self.preview_split)
         _ui_bind(self.preview_split_button, 'setToolTip', 'Legacy.s70d8b635813eb754')
-        split_layout.addWidget(self.preview_split_button, 3, 0, 1, 3)
+        # Preview and Split each get their own position in one action row so
+        # the dry-run button can never be covered by the real Split button.
+        split_actions = QHBoxLayout()
+        split_actions.addWidget(self.preview_split_button)
+        split_layout.addLayout(split_actions, 3, 0, 1, 3)
 
         # Split button
         self.split_button = _ui_widget(QPushButton, 'Legacy.s620ce9fb1020a2da', 'setText')
@@ -237,24 +278,24 @@ class FileSplitJoinGUI(StandardWindow):
         self.split_button.setMinimumHeight(44)
         self.split_button.clicked.connect(self.split_file)
         self.split_button.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('accent')};
                 color: white;
                 border: none;
                 padding: 8px 16px;
                 border-radius: 4px;
                 font-weight: bold;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('button_primary_hover')};
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:disabled {{
                 background-color: {token('text_disabled')};
-            }
+            }}
         """
         )
-        split_layout.addWidget(self.split_button, 3, 0, 1, 3)
+        split_actions.addWidget(self.split_button)
 
         parent_layout.addWidget(split_group)
 
@@ -295,21 +336,21 @@ class FileSplitJoinGUI(StandardWindow):
         self.join_button.setMinimumHeight(44)
         self.join_button.clicked.connect(self.join_files)
         self.join_button.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('semantic_success')};
                 color: white;
                 border: none;
                 padding: 8px 16px;
                 border-radius: 4px;
                 font-weight: bold;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('semantic_success')};
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:disabled {{
                 background-color: {token('text_disabled')};
-            }
+            }}
         """
         )
         join_layout.addWidget(self.join_button, 2, 0, 1, 3)
@@ -470,6 +511,10 @@ class FileSplitJoinGUI(StandardWindow):
             QMessageBox.warning(self, "Error", message)
             self.status_text.append(f"✗ {message}")
 
+        if self.worker_thread is not None:
+            # ``finished`` is emitted from inside run(); join the thread before
+            # dropping the last reference, or Qt aborts the process.
+            self.worker_thread.wait()
         self.worker_thread = None
 
     def _set_ui_enabled(self, enabled: bool):

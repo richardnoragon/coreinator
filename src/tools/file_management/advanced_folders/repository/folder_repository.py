@@ -9,14 +9,14 @@ import json
 import sqlite3
 import threading
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any
 
 from ..exceptions import RepositoryException, ValidationException
 from ..models.folder_configuration import FolderConfiguration
-from ..models.search_parameters import SearchParameters
 from ..validation.validator_framework import ValidationFramework
 
 
@@ -28,7 +28,7 @@ class DatabaseConnectionManager:
     concurrent access handling.
     """
 
-    def __init__(self, db_path: Union[str, Path], pool_size: int = 5):
+    def __init__(self, db_path: str | Path, pool_size: int = 5):
         """
         Initialize connection manager.
 
@@ -38,7 +38,7 @@ class DatabaseConnectionManager:
         """
         self.db_path = Path(db_path)
         self.pool_size = pool_size
-        self._connections = []
+        self._connections: list[sqlite3.Connection] = []
         self._lock = threading.Lock()
         self._local = threading.local()
 
@@ -53,8 +53,9 @@ class DatabaseConnectionManager:
             SQLite connection instance
         """
         # Check if current thread already has a connection
-        if hasattr(self._local, "connection"):
-            return self._local.connection
+        connection = getattr(self._local, "connection", None)
+        if isinstance(connection, sqlite3.Connection):
+            return connection
 
         with self._lock:
             # Try to reuse connection from pool
@@ -95,7 +96,7 @@ class DatabaseConnectionManager:
                 conn.close()
 
     @contextmanager
-    def get_transaction(self):
+    def get_transaction(self) -> Iterator[sqlite3.Connection]:
         """
         Context manager for database transactions.
 
@@ -146,12 +147,10 @@ class BaseRepository(ABC):
     @abstractmethod
     def create_tables(self) -> None:
         """Create required database tables."""
-        pass
 
     @abstractmethod
     def get_table_name(self) -> str:
         """Get primary table name for this repository."""
-        pass
 
     def ensure_initialized(self) -> None:
         """Ensure repository is initialized."""
@@ -162,7 +161,7 @@ class BaseRepository(ABC):
     def execute_query(
         self,
         query: str,
-        params: Optional[tuple] = None,
+        params: tuple | None = None,
         fetch_one: bool = False,
         fetch_all: bool = True,
     ) -> Any:
@@ -191,7 +190,7 @@ class BaseRepository(ABC):
 
         except sqlite3.Error as e:
             raise RepositoryException(
-                f"Database query failed: {str(e)}",
+                f"Database query failed: {e!s}",
                 operation="SELECT" if "SELECT" in query.upper() else "UNKNOWN",
                 table_name=self.get_table_name(),
                 query=query,
@@ -199,13 +198,13 @@ class BaseRepository(ABC):
             )
         except Exception as e:
             raise RepositoryException(
-                f"Unexpected error during query execution: {str(e)}",
+                f"Unexpected error during query execution: {e!s}",
                 query=query,
                 cause=e,
-            )
+            ) from e
 
     def execute_update(
-        self, query: str, params: Optional[tuple] = None
+        self, query: str, params: tuple | None = None
     ) -> int:
         """
         Execute an update/insert/delete query.
@@ -230,7 +229,7 @@ class BaseRepository(ABC):
 
         except sqlite3.IntegrityError as e:
             raise RepositoryException(
-                f"Data integrity violation: {str(e)}",
+                f"Data integrity violation: {e!s}",
                 operation=operation,
                 table_name=self.get_table_name(),
                 query=query,
@@ -238,7 +237,7 @@ class BaseRepository(ABC):
             )
         except sqlite3.Error as e:
             raise RepositoryException(
-                f"Database {operation.lower()} failed: {str(e)}",
+                f"Database {operation.lower()} failed: {e!s}",
                 operation=operation,
                 table_name=self.get_table_name(),
                 query=query,
@@ -246,11 +245,11 @@ class BaseRepository(ABC):
             )
         except Exception as e:
             raise RepositoryException(
-                f"Unexpected error during {operation.lower()}: {str(e)}",
+                f"Unexpected error during {operation.lower()}: {e!s}",
                 operation=operation,
                 query=query,
                 cause=e,
-            )
+            ) from e
 
     def table_exists(self, table_name: str) -> bool:
         """
@@ -369,10 +368,10 @@ class FolderRepository(BaseRepository):
 
         except Exception as e:
             raise RepositoryException(
-                f"Failed to create folder configuration tables: {str(e)}",
+                f"Failed to create folder configuration tables: {e!s}",
                 operation="CREATE",
                 cause=e,
-            )
+            ) from e
 
     def create(
         self, folder_config: FolderConfiguration
@@ -472,20 +471,20 @@ class FolderRepository(BaseRepository):
                 )
             else:
                 raise RepositoryException(
-                    f"Data integrity violation while creating folder: {str(e)}",
+                    f"Data integrity violation while creating folder: {e!s}",
                     operation="INSERT",
                     table_name=self.TABLE_NAME,
                     cause=e,
                 )
         except Exception as e:
             raise RepositoryException(
-                f"Failed to create folder configuration: {str(e)}",
+                f"Failed to create folder configuration: {e!s}",
                 operation="INSERT",
                 table_name=self.TABLE_NAME,
                 cause=e,
-            )
+            ) from e
 
-    def get_by_id(self, folder_id: str) -> Optional[FolderConfiguration]:
+    def get_by_id(self, folder_id: str) -> FolderConfiguration | None:
         """
         Get folder configuration by ID.
 
@@ -502,7 +501,7 @@ class FolderRepository(BaseRepository):
             return self._row_to_folder_config(row)
         return None
 
-    def get_by_name(self, name: str) -> Optional[FolderConfiguration]:
+    def get_by_name(self, name: str) -> FolderConfiguration | None:
         """
         Get folder configuration by name.
 
@@ -519,7 +518,7 @@ class FolderRepository(BaseRepository):
             return self._row_to_folder_config(row)
         return None
 
-    def get_all(self, active_only: bool = True) -> List[FolderConfiguration]:
+    def get_all(self, active_only: bool = True) -> list[FolderConfiguration]:
         """
         Get all folder configurations.
 
@@ -537,7 +536,7 @@ class FolderRepository(BaseRepository):
         rows = self.execute_query(query)
         return [self._row_to_folder_config(row) for row in rows]
 
-    def get_by_type(self, folder_type: str) -> List[FolderConfiguration]:
+    def get_by_type(self, folder_type: str) -> list[FolderConfiguration]:
         """
         Get folder configurations by type.
 
@@ -667,18 +666,18 @@ class FolderRepository(BaseRepository):
                 )
             else:
                 raise RepositoryException(
-                    f"Data integrity violation while updating folder: {str(e)}",
+                    f"Data integrity violation while updating folder: {e!s}",
                     operation="UPDATE",
                     table_name=self.TABLE_NAME,
                     cause=e,
                 )
         except Exception as e:
             raise RepositoryException(
-                f"Failed to update folder configuration: {str(e)}",
+                f"Failed to update folder configuration: {e!s}",
                 operation="UPDATE",
                 table_name=self.TABLE_NAME,
                 cause=e,
-            )
+            ) from e
 
     def delete(self, folder_id: str) -> bool:
         """
@@ -710,11 +709,11 @@ class FolderRepository(BaseRepository):
 
         except Exception as e:
             raise RepositoryException(
-                f"Failed to delete folder configuration: {str(e)}",
+                f"Failed to delete folder configuration: {e!s}",
                 operation="DELETE",
                 table_name=self.TABLE_NAME,
                 cause=e,
-            )
+            ) from e
 
     def exists(self, folder_id: str) -> bool:
         """
@@ -730,7 +729,7 @@ class FolderRepository(BaseRepository):
         result = self.execute_query(query, (folder_id,), fetch_one=True)
         return result is not None
 
-    def name_exists(self, name: str, exclude_id: Optional[str] = None) -> bool:
+    def name_exists(self, name: str, exclude_id: str | None = None) -> bool:
         """
         Check if folder name exists.
 
@@ -752,7 +751,7 @@ class FolderRepository(BaseRepository):
 
         return result is not None
 
-    def get_statistics(self) -> Dict[str, Any]:
+    def get_statistics(self) -> dict[str, Any]:
         """
         Get repository statistics.
 
@@ -855,8 +854,8 @@ class FolderRepository(BaseRepository):
 
         except Exception as e:
             raise RepositoryException(
-                f"Failed to convert database row to folder configuration: {str(e)}",
+                f"Failed to convert database row to folder configuration: {e!s}",
                 operation="SELECT",
                 table_name=self.TABLE_NAME,
                 cause=e,
-            )
+            ) from e

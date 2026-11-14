@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 try:
-    from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
+    from PyQt5.QtCore import Qt, QThread as _QThread, QTimer, pyqtSignal as _pyqtSignal
     from PyQt5.QtGui import QColor, QFont, QPalette
     from PyQt5.QtWidgets import (
         QCheckBox,
@@ -30,7 +30,7 @@ try:
         QTreeWidget,
         QTreeWidgetItem,
         QVBoxLayout,
-        QWidget,
+        QWidget as _QWidget,
     )
 
     from src.gui.components.buttons import PrimaryButton, SecondaryButton
@@ -41,11 +41,11 @@ except ImportError:
     PYQT_AVAILABLE = False
 
     # Create dummy classes for when PyQt5 is not available
-    class QWidget:
+    class _DummyQWidget:
         def __init__(self, parent=None):
             self.parent = parent
 
-    class pyqtSignal:
+    class _DummyPyqtSignal:
         def __init__(self, *args):
             self.connected_functions = []
 
@@ -62,11 +62,19 @@ except ImportError:
             if callable(func):
                 self.connected_functions.append(func)
 
-    class QThread:
+    class _DummyQThread:
         pass
 
+    _QWidget = _DummyQWidget  # type: ignore[misc, assignment]
+    _pyqtSignal = _DummyPyqtSignal  # type: ignore[misc, assignment]
+    _QThread = _DummyQThread  # type: ignore[misc, assignment]
 
-from core.error_handler import error_handler
+QWidget = _QWidget
+pyqtSignal = _pyqtSignal
+QThread = _QThread
+
+
+from src.core.error_handler import error_handler
 
 from ..core.platform_detector import get_platform_detector
 from ..monitors.filesystem.integrity_monitor import IntegrityMonitor, ScanType
@@ -426,6 +434,7 @@ class FilesystemIntegrityWidget(QWidget):
         # Make table sortable and resizable
         self.results_table.setSortingEnabled(True)
         header = self.results_table.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(QHeaderView.Interactive)
         header.setStretchLastSection(True)
 
@@ -480,6 +489,7 @@ class FilesystemIntegrityWidget(QWidget):
         )
 
         header = self.corruption_table.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(QHeaderView.Interactive)
         header.setStretchLastSection(True)
 
@@ -512,6 +522,7 @@ class FilesystemIntegrityWidget(QWidget):
         )
 
         header = self.recommendations_table.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(QHeaderView.Interactive)
         header.setStretchLastSection(True)
 
@@ -561,6 +572,7 @@ class FilesystemIntegrityWidget(QWidget):
         )
 
         header = self.history_table.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(QHeaderView.Interactive)
         header.setStretchLastSection(True)
 

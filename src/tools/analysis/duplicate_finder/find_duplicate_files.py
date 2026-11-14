@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """
-Simple Duplicate Finder GUI for Richard's File Utilities
+Simple Duplicate Finder GUI for coreinator
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
+import contextlib
 import hashlib
 import logging
 import os
@@ -17,102 +15,34 @@ from PyQt5.QtWidgets import (
     QGroupBox,
     QLabel,
     QListWidget,
-    QMainWindow,
-    QMessageBox,
     QVBoxLayout,
     QWidget,
 )
 
+from src.core.guardian import register_gui_component
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.loading_indicator import LoadingIndicator
+from src.gui.components.modal import Modal
+
+# SafeStandardWindow provides reliable menu integration
+from src.gui.safe_standard_window import SafeStandardWindow as StandardWindow
+from src.gui.telemetry import emit_telemetry
 from src.gui.themes import ThemeManager, token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import DuplicateFinder as _DupFinderStrings
 
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.loading_indicator import LoadingIndicator
-    from src.gui.components.modal import Modal
+# Legacy availability flags (kept for compatibility; dependencies always ship).
+_COMPONENTS_AVAILABLE = True
+STANDARD_WINDOW_AVAILABLE = True
 
-    _COMPONENTS_AVAILABLE = True
-except ImportError:
-    from PyQt5.QtWidgets import QPushButton as PrimaryButton
-    from PyQt5.QtWidgets import QPushButton as SecondaryButton
-
-    LoadingIndicator = None
-    Modal = None
-    _COMPONENTS_AVAILABLE = False
-
-# Import SafeStandardWindow for reliable menu integration
-try:
-    # Add the correct path for imports
-    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-    from src.gui.safe_standard_window import (
-        SafeStandardWindow as StandardWindow,
-    )
-
-    STANDARD_WINDOW_AVAILABLE = True
-except ImportError as e:
-    print(f"SafeStandardWindow not available: {e}")
-    # Try original StandardWindow as fallback
-    try:
-        from src.gui.standard_window import StandardWindow
-
-        STANDARD_WINDOW_AVAILABLE = True
-    except ImportError:
-        # Final fallback - minimal implementation
-        class StandardWindow(QMainWindow):
-            def __init__(self, title="Window", window_type="utility", parent=None):
-                super().__init__(parent)
-                self.setWindowTitle(title)
-
-            def ensure_menu_bar(self):
-                pass  # No-op for fallback
-
-        STANDARD_WINDOW_AVAILABLE = False
+logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# GRD-1a: Guardian registration (graceful no-op when guardian absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
-
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# TEL: Telemetry helpers (graceful no-op when telemetry absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
-
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# STR: Centralised string constants with fallback (P1-C15 / STR-1)
-# ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import DuplicateFinder as _DupFinderStrings
-except ImportError:
-
-    class _DupFinderStrings:  # type: ignore[no-redef]
-        TITLE = "Duplicate Finder"
-        WINDOW_TITLE = "Duplicate Finder — RFU"
-        LOADING = "Loading Duplicate Finder…"
-        ERR_INIT_FAILED = (
-            "Could not start Duplicate Finder. "
-            "Please try again or restart the application."
-        )
-        ERR_SCAN_FAILED = (
-            "Duplicate scan could not be completed. "
-            "Check that the folder is accessible and try again."
-        )
+def _emit_telemetry(event_type, **kw):
+    """TEL: forward telemetry events to the shared emitter."""
+    emit_telemetry(event_type, **kw)
 
 
 class DuplicateScanWorker(QObject):
@@ -141,6 +71,7 @@ class DuplicateScanWorker(QObject):
                             file_hashes[file_hash] = file_path
             self.finished.emit(duplicates)
         except Exception as e:
+            logger.exception("Duplicate scan worker failed")
             self.error.emit(str(e))
 
     @staticmethod
@@ -149,7 +80,7 @@ class DuplicateScanWorker(QObject):
         try:
             with open(file_path, "rb") as f:
                 return hashlib.md5(f.read()).hexdigest()
-        except Exception:  # ERR: non-fatal — file skipped
+        except OSError:  # ERR: non-fatal — file skipped
             return None
 
 
@@ -169,6 +100,7 @@ class DuplicateFinderApp(StandardWindow):
 
             self._logger = get_log_manager().get_logger("DuplicateFinderApp")
         except Exception:
+            logger.debug("Log manager unavailable; using std logging", exc_info=True)
             self._logger = logging.getLogger("DuplicateFinderApp")
         self.setGeometry(100, 100, 800, 600)
 
@@ -182,31 +114,34 @@ class DuplicateFinderApp(StandardWindow):
         # Ensure menu bar exists (safe to call in both modes)
         self.ensure_menu_bar()
         register_gui_component(
-            self, tool_id="duplicate_finder", recovery_callback=self.degraded_fallback
+            self, tool_id="duplicate_finder", recovery_callback=self._degraded_recovery
         )
         _emit_telemetry("ui_view_load", tool_id="duplicate_finder")
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
+        # stylesheets applied at init; live re-apply pending TH-4c/4d
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return hasattr(self, "results_list") and self.results_list is not None
-        except Exception:
+        except (AttributeError, RuntimeError):
             return False
 
     def degraded_fallback(self) -> None:
         """Enter degraded / read-only state (GRD-3b)."""
-        try:
+        with contextlib.suppress(AttributeError):
             self._logger.warning("DuplicateFinderApp entering degraded mode")
-        except Exception:
-            pass
         _emit_telemetry(
             "ui_error_event", tool_id="duplicate_finder", error_type="degraded"
         )
+
+    def _degraded_recovery(self) -> bool:
+        """Guardian recovery hook: enter degraded mode, report not recovered."""
+        self.degraded_fallback()
+        return False
 
     def _setup_menu_callbacks(self):
         """Setup tool-specific menu callbacks."""
@@ -270,10 +205,7 @@ class DuplicateFinderApp(StandardWindow):
         </ul>
         """
 
-        if Modal:
-            Modal("Duplicate Finder Help", help_text, parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Duplicate Finder Help", help_text)
+        Modal("Duplicate Finder Help", help_text, parent=self).exec_()
 
     def show_preferences(self):
         """Show Duplicate Finder preferences."""
@@ -285,10 +217,7 @@ class DuplicateFinderApp(StandardWindow):
             "• Checksum algorithm options\n\n"
             "Advanced preferences coming soon!"
         )
-        if Modal:
-            Modal("Duplicate Finder Preferences", msg, parent=self).exec_()
-        else:
-            QMessageBox.information(self, "Duplicate Finder Preferences", msg)
+        Modal("Duplicate Finder Preferences", msg, parent=self).exec_()
 
     def refresh_view(self):
         """Refresh/clear the current scan results."""
@@ -347,13 +276,10 @@ class DuplicateFinderApp(StandardWindow):
         layout.addWidget(self.results_list)
 
         # Loading indicator (PERF-3a/3b)
-        if LoadingIndicator:
-            self._loading_indicator = LoadingIndicator(
-                parent=self, message="Scanning for duplicates…"
-            )
-            layout.addWidget(self._loading_indicator)
-        else:
-            self._loading_indicator = None
+        self._loading_indicator = LoadingIndicator(
+            parent=self, message="Scanning for duplicates…"
+        )
+        layout.addWidget(self._loading_indicator)
 
         self.selected_directory = None
 
@@ -367,12 +293,9 @@ class DuplicateFinderApp(StandardWindow):
     def find_duplicates(self):
         """Start duplicate scan in a background thread (PERF-1d)."""
         if not self.selected_directory:
-            if Modal:
-                Modal(
-                    "Warning", "Please select a directory first.", parent=self
-                ).exec_()
-            else:
-                QMessageBox.warning(self, "Warning", "Please select a directory first.")
+            Modal(
+                "Warning", "Please select a directory first.", parent=self
+            ).exec_()
             return
 
         if self._thread and self._thread.isRunning():
@@ -403,13 +326,15 @@ class DuplicateFinderApp(StandardWindow):
             self._loading_indicator.stop()
         if self._thread:
             self._thread.quit()
+            # Join before dropping the last reference: destroying a running
+            # QThread aborts the whole process.
+            self._thread.wait()
             self._thread = None
         self._worker = None
 
     def _on_scan_error(self, message: str) -> None:  # ERR: non-fatal
-        self._logger.error(f"Duplicate scan error: {message}", exc_info=True)
-        if Modal:
-            Modal("Error", _DupFinderStrings.ERR_SCAN_FAILED, ["OK"], self).exec_()
+        self._logger.error("Duplicate scan error: %s", message)
+        Modal("Error", _DupFinderStrings.ERR_SCAN_FAILED, ["OK"], self).exec_()
 
     def _display_results(self, duplicates: list) -> None:
         """Display scan results in the list widget."""

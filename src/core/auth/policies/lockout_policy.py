@@ -9,12 +9,16 @@ for coordinated cooldown triggering.
 
 from __future__ import annotations
 
+import logging
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Callable, Deque, Dict, Optional, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from src.core.auth.models import AccountStatus, UserAccount
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from src.core.auth.services.lockout_prevention_service import (
@@ -26,7 +30,7 @@ class LockoutPreventionServiceProtocol(Protocol):
     """Protocol for lockout prevention service integration."""
 
     def trigger_cooldown(
-        self, username: str, now: Optional[datetime] = None
+        self, *, username: str, now: datetime | None = None
     ) -> datetime:
         """Trigger cooldown for an always-available account."""
         ...
@@ -69,9 +73,7 @@ class LockoutPolicy:
         alert_window: timedelta | None = timedelta(minutes=5),
         cooldown_minutes: int = DEFAULT_COOLDOWN_MINUTES,
         clock: Callable[[], datetime] | None = None,
-        lockout_prevention_service: Optional[
-            "LockoutPreventionService | LockoutPreventionServiceProtocol"
-        ] = None,
+        lockout_prevention_service: LockoutPreventionService | LockoutPreventionServiceProtocol | None = None,
     ) -> None:
         if max_attempts <= 0:
             raise ValueError("max_attempts must be positive")
@@ -82,7 +84,7 @@ class LockoutPolicy:
         self._alert_window = alert_window
         self._cooldown_minutes = cooldown_minutes
         self._clock = clock or (lambda: datetime.now(timezone.utc))
-        self._history: Dict[str, Deque[datetime]] = {}
+        self._history: dict[str, deque[datetime]] = {}
         # T052: Optional service integration for persisting cooldown state
         self._lockout_prevention_service = lockout_prevention_service
 
@@ -128,7 +130,7 @@ class LockoutPolicy:
                     # Service may return a different unblock time based on config
                     service_unblock_at = (
                         self._lockout_prevention_service.trigger_cooldown(
-                            account.username, now=moment
+                            username=account.username, now=moment
                         )
                     )
                     if service_unblock_at is not None:
@@ -137,7 +139,7 @@ class LockoutPolicy:
                 except Exception:
                     # Log error but continue - policy can still return decision
                     # Caller should handle service persistence separately
-                    pass
+                    logger.warning("Lockout cooldown trigger failed", exc_info=True)
 
         history = self._history.setdefault(account.username, deque())
         history.append(moment)
@@ -242,7 +244,7 @@ class LockoutPolicy:
     # ------------------------------------------------------------------
     def _prune_history(
         self,
-        history: Deque[datetime],
+        history: deque[datetime],
         moment: datetime,
     ) -> None:
         if not self._alert_window:

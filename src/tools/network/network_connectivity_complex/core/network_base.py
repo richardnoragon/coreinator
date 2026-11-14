@@ -2,34 +2,43 @@
 
 import logging
 import threading
-from abc import ABC, abstractmethod
+from abc import ABC, ABCMeta, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
-try:
+if TYPE_CHECKING:
     from PyQt5.QtCore import QObject, pyqtSignal
-except Exception:  # pragma: no cover - compatibility fallback for mocked test envs
-    class QObject:  # type: ignore[no-redef]
-        pass
+else:
+    try:
+        from PyQt5.QtCore import QObject, pyqtSignal
+    except Exception:  # pragma: no cover - compatibility fallback for mocked test envs
+        class QObject:
+            pass
 
-    def pyqtSignal(*args, **kwargs):
-        def _signal_decorator(func=None):
-            return func
+        def pyqtSignal(*args, **kwargs):
+            def _signal_decorator(func=None):
+                return func
 
-        return _signal_decorator
+            return _signal_decorator
 
 from .config_manager import ConfigManager
 
 # Note: Using a simplified error handler for network complex modules
-# to avoid dependency on the main RFU core modules
+# to avoid dependency on the main coreinator core modules
 
 
 QObjectBase = QObject if isinstance(QObject, type) else object
 
+if TYPE_CHECKING:
+    # The PyQt5 stubs declare no custom metaclass for QObject.
+    _QObjectMeta = type
+else:
+    _QObjectMeta = type(QObjectBase)
 
-class ABCQObjectMeta(ABC.__class__, type(QObjectBase)):
+
+class ABCQObjectMeta(ABCMeta, _QObjectMeta):
     """Metaclass that combines abc.ABCMeta with the Qt QObject metaclass.
 
     This avoids the Python 3.12 metaclass conflict while preserving Qt behavior
@@ -79,7 +88,7 @@ class NetworkToolBase(QObject, ABC, metaclass=ABCQObjectMeta):
     """Base class for all network connectivity tools.
 
     Provides common functionality for network operations, progress tracking,
-    error handling, and integration with the RFU framework.
+    error handling, and integration with the coreinator framework.
     """
 
     # PyQt signals for GUI communication
@@ -250,15 +259,18 @@ class NetworkToolBase(QObject, ABC, metaclass=ABCQObjectMeta):
                     name=f"{self.tool_name}Operation",
                     daemon=True,
                 )
-                self._operation_thread.start()
-
+                # Mark the operation running *before* the thread starts: a fast
+                # operation could otherwise finish first and have its COMPLETED
+                # / ERROR status overwritten with RUNNING (and then reset to IDLE).
                 self._is_running = True
                 self.status = NetworkOperationStatus.RUNNING
+                self._operation_thread.start()
                 self.status_changed.emit(f"Started {operation_type}")
                 self.logger.info(f"Started {operation_type} operation")
                 return True
 
             except Exception as e:
+                self._is_running = False
                 self.status = NetworkOperationStatus.ERROR
                 error_msg = f"Failed to start {operation_type}: {e}"
                 self.logger.error(error_msg, exc_info=True)
@@ -275,33 +287,35 @@ class NetworkToolBase(QObject, ABC, metaclass=ABCQObjectMeta):
             if not self._is_running:
                 self.logger.warning("No operation is running")
                 return True
+            self.status = NetworkOperationStatus.STOPPING
+            self._should_stop = True
+            self._stop_event.set()
+            thread = self._operation_thread
 
-            try:
-                self.status = NetworkOperationStatus.STOPPING
-                self._should_stop = True
-                self._stop_event.set()
+        try:
+            # Join *without* holding the lock: the operation wrapper takes the
+            # lock in its ``finally`` block, so joining under the lock deadlocks
+            # until the join timeout expires.
+            if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+                thread.join(timeout=10.0)
+                if thread.is_alive():
+                    self.logger.warning("Operation thread did not stop gracefully")
 
-                # Wait for operation thread to finish
-                if self._operation_thread and self._operation_thread.is_alive():
-                    self._operation_thread.join(timeout=10.0)
-
-                    if self._operation_thread.is_alive():
-                        self.logger.warning("Operation thread did not stop gracefully")
-
+            with self._lock:
                 self._is_running = False
                 self._should_stop = False
                 self._current_operation = None
                 self.status = NetworkOperationStatus.IDLE
-                self.status_changed.emit("Operation stopped")
-                self.logger.info("Stopped network operation")
-                return True
+            self.status_changed.emit("Operation stopped")
+            self.logger.info("Stopped network operation")
+            return True
 
-            except Exception as e:
-                self.status = NetworkOperationStatus.ERROR
-                error_msg = f"Failed to stop operation: {e}"
-                self.logger.error(error_msg, exc_info=True)
-                self.error_occurred.emit(error_msg)
-                return False
+        except Exception as e:
+            self.status = NetworkOperationStatus.ERROR
+            error_msg = f"Failed to stop operation: {e}"
+            self.logger.error(error_msg, exc_info=True)
+            self.error_occurred.emit(error_msg)
+            return False
 
     def _operation_wrapper(self, operation_type: str, kwargs: Dict[str, Any]):
         """Wrapper for operation execution with error handling."""
@@ -466,7 +480,11 @@ class NetworkToolBase(QObject, ABC, metaclass=ABCQObjectMeta):
             filtered_data = []
             for item in data:
                 if "timestamp" in item:
-                    timestamp = datetime.fromisoformat(item["timestamp"])
+                    try:
+                        timestamp = datetime.fromisoformat(item["timestamp"])
+                    except (TypeError, ValueError):
+                        self.logger.warning("Skipping history entry with bad timestamp")
+                        continue
 
                     if start_time and timestamp < start_time:
                         continue

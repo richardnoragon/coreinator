@@ -1,13 +1,12 @@
 """
-Standard base window class for all RFU utilities.
+Standard base window class for all coreinator utilities.
 
 This provides consistent styling, layout, and behavior across all GUI windows.
 """
 
+import logging
 from unittest.mock import Mock
 
-from PyQt5.QtCore import Qt, QTimer
-from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -19,14 +18,16 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from core.error_handler import error_handler
-from gui.themes import Colors, Dimensions, Fonts, Spacing, ThemeManager
+from src.core.error_handler import error_handler
+from src.gui.themes import Dimensions, Spacing, ThemeManager
+
+logger = logging.getLogger(__name__)
 
 
 class StandardWindow(QMainWindow):
-    """Standard base window for all RFU utilities."""
+    """Standard base window for all coreinator utilities."""
 
-    def __init__(self, title="RFU Utility", is_main_window=False):
+    def __init__(self, title="coreinator Utility", is_main_window=False):
         """Initialize the standard window.
 
         Args:
@@ -38,6 +39,7 @@ class StandardWindow(QMainWindow):
             try:
                 QApplication([])
             except Exception:
+                logger.debug("QApplication unavailable; using compat mode", exc_info=True)
                 self._qt_compat_mode = True
                 self.is_main_window = is_main_window
                 self.title = title
@@ -51,6 +53,7 @@ class StandardWindow(QMainWindow):
         try:
             super().__init__()
         except Exception:
+            logger.debug("QMainWindow init failed; using compat mode", exc_info=True)
             self._qt_compat_mode = True
             self.is_main_window = is_main_window
             self.title = title
@@ -117,10 +120,14 @@ class StandardWindow(QMainWindow):
         self.close_button.setAccessibleName("Close window")
         self.close_button.setMinimumHeight(44)
         ThemeManager.style_secondary_button(self.close_button)
-        self.close_button.clicked.connect(self.close)
+        self.close_button.clicked.connect(self._close_from_button)
         self.footer_layout.addWidget(self.close_button)
 
         self.main_layout.addWidget(self.footer_widget)
+
+    def _close_from_button(self) -> None:
+        """Close the window from the footer button (slots must return None)."""
+        self.close()
 
     def _create_status_bar(self):
         """Create standard status bar."""
@@ -229,8 +236,9 @@ class StandardWindow(QMainWindow):
         # Clear existing content
         while self.content_layout.count():
             child = self.content_layout.takeAt(0)
-            if child.widget():
-                child.widget().deleteLater()
+            child_widget = child.widget() if child is not None else None
+            if child_widget is not None:
+                child_widget.deleteLater()
 
         self.content_layout.addWidget(widget)
 
@@ -239,7 +247,7 @@ class StandardWindow(QMainWindow):
         from PyQt5.QtCore import Qt
         from PyQt5.QtGui import QCursor
 
-        QApplication.setOverrideCursor(QCursor(Qt.WaitCursor))
+        QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
 
     def hide_busy_cursor(self):
         """Hide busy cursor."""
@@ -269,7 +277,7 @@ class StandardWindow(QMainWindow):
 class StandardDialog(StandardWindow):
     """Standard dialog window for utilities."""
 
-    def __init__(self, title="RFU Dialog"):
+    def __init__(self, title="coreinator Dialog"):
         """Initialize standard dialog.
 
         Args:

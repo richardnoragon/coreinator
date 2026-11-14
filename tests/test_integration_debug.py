@@ -18,7 +18,7 @@ def test_integration():
             print("✗ PDF components missing - integration will fail")
         
         # Test creating the widget
-        app = QApplication(sys.argv)
+        app = (QApplication.instance() or QApplication(sys.argv))
         from enhanced_pdf_tools_widget import EnhancedPDFToolsWidget
         
         widget = EnhancedPDFToolsWidget()

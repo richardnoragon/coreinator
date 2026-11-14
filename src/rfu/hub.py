@@ -1,11 +1,12 @@
-"""RFU hub utilities for coordinating centralized integrations."""
+"""coreinator hub utilities for coordinating centralized integrations."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from threading import RLock
-from typing import Any, Callable, Dict, Optional, Protocol
+from typing import Any, Protocol
 
 from src.core.auth.watchdogs import enforce_idle_timeouts
 from src.file_validator.models import ValidationResult
@@ -30,10 +31,10 @@ class ValidatorNotifier(Protocol):
 
 _logger = get_log_manager().get_logger("rfu.validator_notifications")
 _lock = RLock()
-_registered_notifier: Optional[ValidatorNotifier] = None
-_idle_watcher_config: Optional["IdleWatcherConfig"] = None
-_idle_watcher_last_summary: Optional[Dict[str, Any]] = None
-_idle_watcher_observers: set[Callable[[Dict[str, Any]], None]] = set()
+_registered_notifier: ValidatorNotifier | None = None
+_idle_watcher_config: IdleWatcherConfig | None = None
+_idle_watcher_last_summary: dict[str, Any] | None = None
+_idle_watcher_observers: set[Callable[[dict[str, Any]], None]] = set()
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ def configure_idle_timeout_watcher(
     return config
 
 
-def get_idle_timeout_watcher_config() -> Optional[IdleWatcherConfig]:
+def get_idle_timeout_watcher_config() -> IdleWatcherConfig | None:
     with _lock:
         return _idle_watcher_config
 
@@ -71,19 +72,19 @@ def has_idle_timeout_watcher() -> bool:
         return _idle_watcher_config is not None
 
 
-def register_idle_timeout_observer(callback: Callable[[Dict[str, Any]], None]) -> None:
+def register_idle_timeout_observer(callback: Callable[[dict[str, Any]], None]) -> None:
     with _lock:
         _idle_watcher_observers.add(callback)
 
 
 def unregister_idle_timeout_observer(
-    callback: Callable[[Dict[str, Any]], None],
+    callback: Callable[[dict[str, Any]], None],
 ) -> None:
     with _lock:
         _idle_watcher_observers.discard(callback)
 
 
-def get_last_idle_timeout_summary() -> Optional[Dict[str, Any]]:
+def get_last_idle_timeout_summary() -> dict[str, Any] | None:
     with _lock:
         return _idle_watcher_last_summary
 
@@ -91,7 +92,7 @@ def get_last_idle_timeout_summary() -> Optional[Dict[str, Any]]:
 def run_idle_timeout_watcher(
     *,
     raise_on_missing_config: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     with _lock:
         config = _idle_watcher_config
     if config is None:
@@ -103,7 +104,7 @@ def run_idle_timeout_watcher(
         database_path=config.database_path,
         idle_minutes=config.idle_minutes,
     )
-    observers: list[Callable[[Dict[str, Any]], None]]
+    observers: list[Callable[[dict[str, Any]], None]]
     with _lock:
         global _idle_watcher_last_summary
         _idle_watcher_last_summary = summary
@@ -112,8 +113,8 @@ def run_idle_timeout_watcher(
     for observer in observers:
         try:
             observer(summary)
-        except Exception as exc:  # pragma: no cover - observer safety
-            _logger.error("Idle timeout observer failed: %s", exc, exc_info=True)
+        except Exception:  # pragma: no cover - observer safety
+            _logger.exception('Idle timeout observer failed')
     return summary
 
 
@@ -129,7 +130,7 @@ def register_validator_notifier(notifier: ValidatorNotifier) -> None:
 
 
 def unregister_validator_notifier(
-    notifier: Optional[ValidatorNotifier] | None = None,
+    notifier: ValidatorNotifier | None = None,
 ) -> None:
     """
     Unregister the active GUI notifier if it matches the supplied instance.
@@ -141,7 +142,7 @@ def unregister_validator_notifier(
             _registered_notifier = None
 
 
-def get_validator_notifier() -> Optional[ValidatorNotifier]:
+def get_validator_notifier() -> ValidatorNotifier | None:
     """Return the currently registered validator notifier, if any."""
     with _lock:
         return _registered_notifier
@@ -151,7 +152,7 @@ def dispatch_validator_result(
     validation: ValidationResult,
     *,
     workflow: str | None = None,
-    notifier: Optional[ValidatorNotifier] = None,
+    notifier: ValidatorNotifier | None = None,
 ) -> None:
     """Dispatch a validator result to the GUI notifier if registered."""
     policy = _resolve_policy(workflow)
@@ -178,13 +179,8 @@ def dispatch_validator_result(
             target,
             workflow=effective_workflow,
         )
-    except Exception as exc:  # pragma: no cover - defensive logging
-        _logger.error(
-            "Validator notification dispatch failed for workflow %s: %s",
-            effective_workflow,
-            exc,
-            exc_info=True,
-        )
+    except Exception:  # pragma: no cover - defensive logging
+        _logger.exception('Validator notification dispatch failed for workflow %s', effective_workflow)
         _log_fallback(validation, effective_workflow, policy)
 
 
@@ -230,10 +226,10 @@ def _should_dispatch(
     return action != "accept"
 
 
-def _resolve_policy(workflow: Optional[str]) -> ValidatorPolicy:
+def _resolve_policy(workflow: str | None) -> ValidatorPolicy:
     try:
         return resolve_validator_policy(workflow)
-    except Exception as exc:  # pragma: no cover - defensive logging
+    except Exception:  # pragma: no cover - defensive logging
         fallback = ValidatorPolicy(
             name="default",
             workflow=workflow or "unknown",
@@ -241,10 +237,5 @@ def _resolve_policy(workflow: Optional[str]) -> ValidatorPolicy:
             allowed_types=(),
             notify="on-mismatch",
         )
-        _logger.error(
-            "Failed to resolve validator policy for workflow %s: %s",
-            workflow,
-            exc,
-            exc_info=True,
-        )
+        _logger.exception('Failed to resolve validator policy for workflow %s', workflow)
         return fallback

@@ -4,27 +4,18 @@ from __future__ import annotations
 
 import json
 import tempfile
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING,
     Any,
-    Callable,
-    Dict,
-    Iterable,
-    List,
-    Optional,
-    Tuple,
 )
 
 try:  # pragma: no cover - optional dependency
-    import pyAesCrypt  # type: ignore[import-not-found]
+    import pyAesCrypt
 except ImportError:  # pragma: no cover - optional dependency
-    pyAesCrypt = None  # type: ignore[assignment]
-
-if TYPE_CHECKING:  # pragma: no cover
-    import pyAesCrypt  # type: ignore  # noqa: F401
+    pyAesCrypt = None
 
 from src.core.preferences.store import VALID_TYPES, PreferencesStore
 from src.log_manager import get_log_manager
@@ -60,18 +51,18 @@ class PreferenceEntry:
     value: Any
     value_type: str
     is_encrypted: bool
-    source: Optional[str]
-    schema_version: Optional[int]
+    source: str | None
+    schema_version: int | None
 
 
 def export_preferences(
     user_id: str,
     *,
-    destination: Optional[Path] = None,
-    categories: Optional[Iterable[str]] = None,
+    destination: Path | None = None,
+    categories: Iterable[str] | None = None,
     include_encrypted: bool = True,
-    passphrase: Optional[str] = None,
-    store: Optional[PreferencesStore] = None,
+    passphrase: str | None = None,
+    store: PreferencesStore | None = None,
 ) -> Path:
     """Export preferences for a user into a JSON (optionally AES) payload."""
 
@@ -136,11 +127,11 @@ def export_preferences(
 def import_preferences(
     source: Path,
     *,
-    passphrase: Optional[str] = None,
-    target_user_id: Optional[str] = None,
+    passphrase: str | None = None,
+    target_user_id: str | None = None,
     allow_overwrite: bool = False,
-    store: Optional[PreferencesStore] = None,
-) -> Dict[str, Any]:
+    store: PreferencesStore | None = None,
+) -> dict[str, Any]:
     """Import preferences from an export payload."""
 
     payload = _load_payload(Path(source), passphrase)
@@ -232,16 +223,16 @@ def import_preferences(
 def _collect_entries(
     store: PreferencesStore,
     user_id: str,
-    categories: Optional[Iterable[str]],
+    categories: Iterable[str] | None,
     *,
     include_encrypted: bool,
-) -> List[PreferenceEntry]:
+) -> list[PreferenceEntry]:
     if categories is None:
         category_list = list(store.list_categories(user_id))
     else:
         category_list = sorted({str(cat) for cat in categories})
 
-    entries: List[PreferenceEntry] = []
+    entries: list[PreferenceEntry] = []
     for category in category_list:
         rows = store.db.execute_query(
             """
@@ -288,7 +279,7 @@ def _deserialize(value: str, value_type: str) -> Any:
         if value_type == "float":
             return float(value)
         return value
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise InvalidExportError(
             "Unable to deserialize preference value",
         ) from exc
@@ -327,7 +318,7 @@ def _coerce_numeric(
 ) -> Any:
     try:
         return caster(value)
-    except (TypeError, ValueError) as exc:  # noqa: BLE001
+    except (TypeError, ValueError) as exc:
         raise InvalidExportError(f"Cannot coerce value to {label}") from exc
 
 
@@ -349,7 +340,7 @@ def _exists(
     return bool(rows)
 
 
-def _load_payload(source: Path, passphrase: Optional[str]) -> Dict[str, Any]:
+def _load_payload(source: Path, passphrase: str | None) -> dict[str, Any]:
     if not source.exists():
         raise FileNotFoundError(source)
 
@@ -384,14 +375,17 @@ def _load_payload(source: Path, passphrase: Optional[str]) -> Dict[str, Any]:
         data = source.read_text(encoding="utf-8")
 
     try:
-        return json.loads(data)
-    except json.JSONDecodeError as exc:  # noqa: BLE001
+        payload = json.loads(data)
+    except json.JSONDecodeError as exc:
         raise InvalidExportError("Export payload is not valid JSON") from exc
+    if not isinstance(payload, dict):
+        raise InvalidExportError("Export payload must be a JSON object")
+    return payload
 
 
 def _prepare_entry(
     entry: Any,
-) -> Tuple[str, str, str, Any, bool, Optional[int]]:
+) -> tuple[str, str, str, Any, bool, int | None]:
     if not isinstance(entry, dict):
         raise InvalidExportError("Preference entry must be a JSON object")
 
@@ -419,11 +413,11 @@ def _ensure_aes_support() -> None:
 
 
 __all__ = [
-    "PreferencePortabilityError",
-    "InvalidExportError",
-    "DecryptionRequiredError",
-    "PreferenceEntry",
     "AES_AVAILABLE",
+    "DecryptionRequiredError",
+    "InvalidExportError",
+    "PreferenceEntry",
+    "PreferencePortabilityError",
     "export_preferences",
     "import_preferences",
 ]

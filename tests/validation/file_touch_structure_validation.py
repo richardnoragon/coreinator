@@ -132,7 +132,7 @@ def validate_backup_integrity():
 
 def validate_rfuhub_update():
     """Validate that rfuhub.py has been updated."""
-    print("\nValidating RFU Hub updates...")
+    print("\nValidating coreinator Hub updates...")
 
     rfuhub_file = "rfuhub.py"
     if not os.path.exists(rfuhub_file):
@@ -163,7 +163,7 @@ def check_original_files_status():
     """Check if original files still exist (should be removed after validation)."""
     print("\nChecking original file status...")
 
-    original_files = ["file_touch.py", "file_touch.ui"]
+    original_files = ["src.tools.metadata.file_touch.file_touch.py", "src.tools.metadata.file_touch.file_touch.ui"]
 
     files_exist = []
     for file_path in original_files:
@@ -187,7 +187,7 @@ def run_validation():
         ("__init__.py Updates", validate_init_file),
         ("Python Syntax", validate_python_syntax),
         ("Backup Integrity", validate_backup_integrity),
-        ("RFU Hub Updates", validate_rfuhub_update),
+        ("coreinator Hub Updates", validate_rfuhub_update),
     ]
 
     results = {}

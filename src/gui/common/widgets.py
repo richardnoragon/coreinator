@@ -1,27 +1,23 @@
 """Common widget utilities and custom widgets."""
 
 from pathlib import Path
-from typing import Callable, List, Optional, Union
 
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
-    QCheckBox,
-    QDoubleSpinBox,
-    QFileDialog,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QProgressBar,
     QPushButton,
-    QSizePolicy,
-    QSpacerItem,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from core.error_handler import error_handler
+from src.gui.common.dialogs import (
+    get_existing_directory,
+    get_open_file_name,
+    get_save_file_name,
+)
 
 
 class ProgressWidget(QWidget):
@@ -31,7 +27,7 @@ class ProgressWidget(QWidget):
 
     def __init__(
         self,
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
         show_cancel: bool = False,
         label_text: str = "",
     ):
@@ -53,13 +49,13 @@ class ProgressWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         self.label = QLabel(self.label_text, self)
-        self.label.setAlignment(Qt.AlignCenter)
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.label)
 
         h_layout = QHBoxLayout()
 
         self.progress_bar = QProgressBar(self)
-        self.progress_bar.setAlignment(Qt.AlignCenter)
+        self.progress_bar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         h_layout.addWidget(self.progress_bar)
 
         if self.show_cancel:
@@ -98,7 +94,7 @@ class FileSelectionWidget(QWidget):
 
     def __init__(
         self,
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
         mode: str = "file_open",
         label_text: str = "File:",
         file_filter: str = "All Files (*.*)",
@@ -144,9 +140,17 @@ class FileSelectionWidget(QWidget):
         if self.mode == "directory":
             path = get_existing_directory(self, "Select Directory")
         elif self.mode == "file_save":
-            path, _ = get_save_file_name(self, "Save File", filter=self.file_filter)
+            path = get_save_file_name(
+                caption="Save File",
+                file_filter=self.file_filter,
+                parent=self,
+            )
         else:  # file_open
-            path, _ = get_open_file_name(self, "Open File", filter=self.file_filter)
+            path = get_open_file_name(
+                caption="Open File",
+                file_filter=self.file_filter,
+                parent=self,
+            )
 
         if path:
             self.set_path(path)
@@ -159,7 +163,7 @@ class FileSelectionWidget(QWidget):
         """
         self.path_changed.emit(Path(text))
 
-    def get_path(self) -> Optional[Path]:
+    def get_path(self) -> Path | None:
         """Get the selected path.
 
         Returns:
@@ -168,7 +172,7 @@ class FileSelectionWidget(QWidget):
         text = self.path_edit.text().strip()
         return Path(text) if text else None
 
-    def set_path(self, path: Union[str, Path]):
+    def set_path(self, path: str | Path):
         """Set the path.
 
         Args:
@@ -183,7 +187,7 @@ class CollapsibleWidget(QWidget):
     def __init__(
         self,
         title: str,
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
         expanded: bool = False,
     ):
         """Initialize the widget.
@@ -239,7 +243,7 @@ class CollapsibleWidget(QWidget):
         """
         self.content_layout.addWidget(widget)
 
-    def add_layout(self, layout: Union[QVBoxLayout, QHBoxLayout]):
+    def add_layout(self, layout: QVBoxLayout | QHBoxLayout):
         """Add a layout to the content area.
 
         Args:
@@ -260,7 +264,7 @@ def set_widget_enabled(widget: QWidget, enabled: bool):
         child.setEnabled(enabled)
 
 
-def clear_layout(layout: Union[QVBoxLayout, QHBoxLayout]):
+def clear_layout(layout: QVBoxLayout | QHBoxLayout):
     """Clear all widgets from a layout.
 
     Args:
@@ -268,7 +272,11 @@ def clear_layout(layout: Union[QVBoxLayout, QHBoxLayout]):
     """
     while layout.count():
         item = layout.takeAt(0)
-        if item.widget():
-            item.widget().deleteLater()
-        elif item.layout():
-            clear_layout(item.layout())
+        widget = item.widget() if item is not None else None
+        if widget is not None:
+            widget.deleteLater()
+            continue
+
+        child_layout = item.layout() if item is not None else None
+        if isinstance(child_layout, (QVBoxLayout, QHBoxLayout)):
+            clear_layout(child_layout)

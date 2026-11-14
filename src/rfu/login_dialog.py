@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 try:
     from PyQt5.QtCore import Qt
     from PyQt5.QtWidgets import (
         QDialog,
-        QDialogButtonBox,
         QFrame,
         QGridLayout,
         QHBoxLayout,
@@ -51,14 +50,14 @@ if PYQT5_AVAILABLE:
             self,
             *,
             username: str,
-            parent: Optional[QWidget] = None,
+            parent: QWidget | None = None,
         ) -> None:
             super().__init__(parent)
             self.setWindowTitle("Break-Glass Access - Justification Required")
             self.setModal(True)
             self.setMinimumWidth(480)
             self._username = username
-            self.justification: Optional[str] = None
+            self.justification: str | None = None
             self._build_ui()
 
         def _build_ui(self) -> None:
@@ -68,7 +67,7 @@ if PYQT5_AVAILABLE:
 
             # Warning header
             warning = QLabel("⚠️ Break-Glass Emergency Access")
-            warning.setAlignment(Qt.AlignHCenter)
+            warning.setAlignment(Qt.AlignmentFlag.AlignHCenter)
             warning.setStyleSheet(
                 f"font-size: 16px; font-weight: bold; color: {token('semantic_error')};"
             )
@@ -169,14 +168,14 @@ if PYQT5_AVAILABLE:
             self,
             *,
             database_path: str | Path,
-            parent: Optional[QWidget] = None,
+            parent: QWidget | None = None,
             initial_username: str = "",
         ) -> None:
             super().__init__(parent)
-            self.setWindowTitle("Sign in to Richard's File Utilities")
+            self.setWindowTitle("Sign in to coreinator")
             self.setModal(True)
             self.database_path = Path(database_path)
-            self.login_result: Optional[Dict[str, Any]] = None
+            self.login_result: dict[str, Any] | None = None
             self._busy = False
             self._registration_busy = False
 
@@ -193,13 +192,13 @@ if PYQT5_AVAILABLE:
             layout.setSpacing(12)
 
             title = QLabel("Authenticate to continue")
-            title.setAlignment(Qt.AlignHCenter)
+            title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
             title.setStyleSheet(
                 f"font-size: 16px; font-weight: bold; color: {token('text_primary')};"
             )
             layout.addWidget(title)
 
-            subtitle = QLabel("Enter your RFU hub credentials. All logins are audited.")
+            subtitle = QLabel("Enter your coreinator hub credentials. All logins are audited.")
             subtitle.setWordWrap(True)
             layout.addWidget(subtitle)
 
@@ -242,7 +241,7 @@ if PYQT5_AVAILABLE:
             button_row.addWidget(cancel_button)
 
             self.login_button = QPushButton("Sign In")
-            self.login_button.setAccessibleName("Sign in to RFU hub")
+            self.login_button.setAccessibleName("Sign in to coreinator hub")
             self.login_button.setMinimumHeight(44)
             self.login_button.setDefault(True)
             self.login_button.clicked.connect(self._attempt_login)
@@ -272,7 +271,7 @@ if PYQT5_AVAILABLE:
         def _display_error(self, message: str) -> None:
             self.feedback_label.setText(message)
 
-        def _attempt_login(self, *, justification: Optional[str] = None) -> None:
+        def _attempt_login(self, *, justification: str | None = None) -> None:
             if self._busy:
                 return
 
@@ -296,7 +295,7 @@ if PYQT5_AVAILABLE:
                 self._handle_break_glass_justification(username, password)
                 return
             except Exception as exc:  # pragma: no cover - GUI event path
-                _LOGGER.warning("Login failed: %s", exc)
+                _LOGGER.warning("Login failed: %s", exc, exc_info=True)
                 self._display_error(str(exc))
                 self.password_input.selectAll()
                 self.password_input.setFocus()
@@ -338,7 +337,7 @@ if PYQT5_AVAILABLE:
                     justification=dialog.justification,
                 )
             except Exception as exc:  # pragma: no cover - GUI path
-                _LOGGER.warning("Break-glass login failed: %s", exc)
+                _LOGGER.warning("Break-glass login failed: %s", exc, exc_info=True)
                 self._display_error(str(exc))
                 self.password_input.selectAll()
                 self.password_input.setFocus()
@@ -493,7 +492,7 @@ if PYQT5_AVAILABLE:
                 self.registration_confirm_input.setFocus()
                 return
 
-            metadata: Dict[str, Any] = {}
+            metadata: dict[str, Any] = {}
             preference = self.registration_preference_input.text().strip()
             notes = self.registration_notes_input.text().strip()
             if preference:
@@ -513,6 +512,7 @@ if PYQT5_AVAILABLE:
                     channel="gui",
                 )
             except Exception as exc:  # pragma: no cover - GUI path
+                _LOGGER.debug("Registration request failed", exc_info=True)
                 message = str(exc)
                 if "exists" in message.lower():
                     message = (
@@ -538,9 +538,9 @@ if PYQT5_AVAILABLE:
     def prompt_for_login(
         *,
         database_path: str | Path,
-        parent: Optional[QWidget] = None,
+        parent: QWidget | None = None,
         initial_username: str = "",
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Show the dialog and return the session mapping on success."""
 
         dialog = HubLoginDialog(
@@ -555,20 +555,28 @@ if PYQT5_AVAILABLE:
 
 else:  # pragma: no cover - fallback definitions
 
-    class HubLoginDialog:  # type: ignore[override]
+    class _FallbackHubLoginDialog:
         def __init__(self, *_, **__) -> None:
             raise RuntimeError("PyQt5 is required for the hub login dialog")
 
-    class BreakGlassJustificationDialog:  # type: ignore[override]
+    class _FallbackBreakGlassJustificationDialog:
         def __init__(self, *_, **__) -> None:
             raise RuntimeError("PyQt5 is required for the justification dialog")
 
-    def prompt_for_login(*_, **__):  # type: ignore[override]
+    def prompt_for_login(
+        *,
+        database_path: str | Path,
+        parent: QWidget | None = None,
+        initial_username: str = "",
+    ) -> dict[str, Any] | None:
         raise RuntimeError("PyQt5 is required for the hub login dialog")
+
+    HubLoginDialog: Any = _FallbackHubLoginDialog  # type: ignore[no-redef]
+    BreakGlassJustificationDialog: Any = _FallbackBreakGlassJustificationDialog  # type: ignore[no-redef]
 
 
 __all__ = [
-    "HubLoginDialog",
     "BreakGlassJustificationDialog",
+    "HubLoginDialog",
     "prompt_for_login",
 ]

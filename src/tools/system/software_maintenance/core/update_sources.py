@@ -16,6 +16,13 @@ from datetime import datetime
 from abc import ABC, abstractmethod
 
 from .maintenance_base import MaintenanceToolBase
+from .package_commands import (
+    CommandNotApproved,
+    explain_failure,
+    format_argv,
+    run_argv,
+    update_argv,
+)
 
 
 @dataclass
@@ -70,9 +77,30 @@ class UpdateSource(ABC):
         pass
 
     @abstractmethod
-    def execute_update(self, software_name: str) -> bool:
-        """Execute update for specific software."""
+    def execute_update(self, software_name: str, approved=None) -> bool:
+        """Execute update for specific software (``approved`` = confirmed commands)."""
         pass
+
+
+def _run_confirmed_update(source, software_name: str, key: str, approved) -> bool:
+    """Run the update command for ``key`` only if its exact text was confirmed."""
+    source.last_error = ""
+    argv = update_argv(software_name, key)
+    if argv is None:
+        source.last_error = f"Cannot build a safe {key} update command for {software_name!r}"
+        return False
+    try:
+        result = run_argv(argv, approved)
+    except CommandNotApproved as exc:
+        source.last_error = str(exc)
+        return False
+    except (OSError, subprocess.SubprocessError) as exc:
+        source.last_error = f"{format_argv(argv)} could not run: {exc}"
+        return False
+    if result.returncode != 0:
+        source.last_error = explain_failure(argv, result)
+        return False
+    return True
 
 
 class ChocolateySource(UpdateSource):
@@ -134,21 +162,9 @@ class ChocolateySource(UpdateSource):
 
         return f"Changelog not available for {software_name}"
 
-    def execute_update(self, software_name: str) -> bool:
-        """Execute update using Chocolatey."""
-        try:
-            result = subprocess.run(
-                ["choco", "upgrade", software_name, "-y"],
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-
-            return result.returncode == 0
-
-        except Exception as e:
-            print(f"Error updating {software_name} with Chocolatey: {e}")
-            return False
+    def execute_update(self, software_name: str, approved=None) -> bool:
+        """Execute update using Chocolatey (only the exact confirmed command)."""
+        return _run_confirmed_update(self, software_name, "chocolatey", approved)
 
 
 class WingetSource(UpdateSource):
@@ -230,27 +246,9 @@ class WingetSource(UpdateSource):
 
         return f"Changelog not available for {software_name}"
 
-    def execute_update(self, software_name: str) -> bool:
-        """Execute update using Winget."""
-        try:
-            result = subprocess.run(
-                [
-                    "winget",
-                    "upgrade",
-                    software_name,
-                    "--accept-source-agreements",
-                    "--accept-package-agreements",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-
-            return result.returncode == 0
-
-        except Exception as e:
-            print(f"Error updating {software_name} with Winget: {e}")
-            return False
+    def execute_update(self, software_name: str, approved=None) -> bool:
+        """Execute update using Winget (only the exact confirmed command)."""
+        return _run_confirmed_update(self, software_name, "winget", approved)
 
 
 class HomebrewSource(UpdateSource):
@@ -326,21 +324,9 @@ class HomebrewSource(UpdateSource):
 
         return f"Changelog not available for {software_name}"
 
-    def execute_update(self, software_name: str) -> bool:
-        """Execute update using Homebrew."""
-        try:
-            result = subprocess.run(
-                ["brew", "upgrade", software_name],
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-
-            return result.returncode == 0
-
-        except Exception as e:
-            print(f"Error updating {software_name} with Homebrew: {e}")
-            return False
+    def execute_update(self, software_name: str, approved=None) -> bool:
+        """Execute update using Homebrew (only the exact confirmed command)."""
+        return _run_confirmed_update(self, software_name, "homebrew", approved)
 
 
 class AptSource(UpdateSource):
@@ -354,11 +340,9 @@ class AptSource(UpdateSource):
         updates = []
 
         try:
-            # Update package lists
-            subprocess.run(
-                ["sudo", "apt", "update"], capture_output=True, timeout=60
-            )
-
+            # Package lists are NOT refreshed here: that needs root ("sudo apt
+            # update") and this check never runs privileged commands.  Results
+            # reflect the lists from the last refresh.
             # Get upgradable packages
             result = subprocess.run(
                 ["apt", "list", "--upgradable"],
@@ -436,21 +420,9 @@ class AptSource(UpdateSource):
 
         return f"Changelog not available for {software_name}"
 
-    def execute_update(self, software_name: str) -> bool:
-        """Execute update using APT."""
-        try:
-            result = subprocess.run(
-                ["sudo", "apt", "upgrade", software_name, "-y"],
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-
-            return result.returncode == 0
-
-        except Exception as e:
-            print(f"Error updating {software_name} with APT: {e}")
-            return False
+    def execute_update(self, software_name: str, approved=None) -> bool:
+        """Execute update using APT (only the exact confirmed command)."""
+        return _run_confirmed_update(self, software_name, "apt", approved)
 
 
 class UpdateSourceManager(MaintenanceToolBase):
@@ -623,8 +595,8 @@ class UpdateSourceManager(MaintenanceToolBase):
 
         return f"Update source {source_name} not available"
 
-    def execute_update(self, software_name: str) -> bool:
-        """Execute update for specific software."""
+    def execute_update(self, software_name: str, approved=None) -> bool:
+        """Execute update for specific software with the confirmed command."""
         if software_name not in self.available_updates:
             self.log_error(f"No update available for {software_name}")
             return False
@@ -640,14 +612,19 @@ class UpdateSourceManager(MaintenanceToolBase):
 
         try:
             source = self.sources[source_name]
-            success = source.execute_update(software_name)
+            success = source.execute_update(
+                update_info.software_name or software_name, approved
+            )
 
             if success:
                 self.log_info(f"Successfully updated {software_name}")
                 # Remove from available updates
                 del self.available_updates[software_name]
             else:
-                self.log_error(f"Failed to update {software_name}")
+                reason = getattr(source, "last_error", "")
+                self.log_error(
+                    f"Failed to update {software_name}" + (f": {reason}" if reason else "")
+                )
 
             return success
 
@@ -656,7 +633,7 @@ class UpdateSourceManager(MaintenanceToolBase):
             return False
 
     def execute_batch_update(
-        self, software_list: List[str]
+        self, software_list: List[str], approved=None
     ) -> Dict[str, bool]:
         """Execute updates for multiple software packages."""
         results = {}
@@ -667,7 +644,7 @@ class UpdateSourceManager(MaintenanceToolBase):
             progress = int(((i + 1) / total_updates) * 100)
             self.update_progress(percentage=progress)
 
-            results[software_name] = self.execute_update(software_name)
+            results[software_name] = self.execute_update(software_name, approved)
 
         return results
 

@@ -1,4 +1,4 @@
-# RFU Qt Help System - Phase 2 Transition Documentation
+# Core-inator Qt Help System - Phase 2 Transition Documentation
 
 **Document Version:** 1.0.0  
 **Last Updated:** September 6, 2025  
@@ -33,7 +33,7 @@ Phase 1 has been successfully completed with all deliverables validated and appr
 #### WP 1.1: Infrastructure Setup ✅ **COMPLETE**
 
 - **Environment Setup:** Production-ready Sphinx configuration with 200+ lines
-- **Directory Structure:** 47-directory organization for all 33 RFU tools
+- **Directory Structure:** 47-directory organization for all 33 Core-inator tools
 - **Build System:** 300+ line automation framework with <25s performance target
 - **Quality Assurance:** Comprehensive QA framework with WCAG 2.1 AA compliance
 
@@ -64,7 +64,7 @@ Phase 1 has been successfully completed with all deliverables validated and appr
 
 **Duration:** 25 working days (5 weeks)  
 **Timeline:** September 9 - October 4, 2025  
-**Primary Objective:** Complete content migration and standardization for all 33 RFU tools  
+**Primary Objective:** Complete content migration and standardization for all 33 Core-inator tools  
 
 ### Phase 2 Work Packages
 
@@ -141,7 +141,7 @@ Phase 1 has been successfully completed with all deliverables validated and appr
 
 - Complete technical specifications for all Phase 1 components
 - Build automation system ready for content development
-- Integration points clearly defined with RFU architecture
+- Integration points clearly defined with Core-inator architecture
 - Performance optimization framework operational
 
 **Week 1 Priorities:**
@@ -239,7 +239,7 @@ python docs/tools/validate_environment.py --comprehensive
 
 **Available Templates:**
 
-1. **Tool Documentation Template** - Standardized structure for RFU tools
+1. **Tool Documentation Template** - Standardized structure for Core-inator tools
 2. **API Reference Template** - Automated API documentation integration
 3. **Troubleshooting Template** - Problem-solving guide format
 4. **Quick Reference Template** - Concise reference card format
@@ -572,7 +572,7 @@ If timeline pressure occurs:
 ### Phase 3 Overview: Qt Help Integration
 
 **Timeline:** Weeks 9-11 (October 7-25, 2025)  
-**Objective:** Integrate Qt Help system with RFU application  
+**Objective:** Integrate Qt Help system with Core-inator application  
 **Prerequisites:** Phase 2 content complete and validated  
 
 ### Phase 3 Preparation Requirements
@@ -715,7 +715,7 @@ If timeline pressure occurs:
 
 **✅ SUCCESS PROBABILITY VERY HIGH**
 
-- Strong foundation with 96% RFU compatibility
+- Strong foundation with 96% Core-inator compatibility
 - Proven team efficiency (75% resource utilization in Phase 1)
 - Comprehensive risk mitigation and contingency planning
 - Clear success metrics and validation framework
@@ -724,7 +724,7 @@ If timeline pressure occurs:
 
 **Phase 2 will deliver:**
 
-- **Complete Tool Documentation:** All 33 RFU tools professionally documented
+- **Complete Tool Documentation:** All 33 Core-inator tools professionally documented
 - **Professional Quality Standards:** WCAG 2.1 AA compliance and enterprise-grade presentation
 - **Consistent User Experience:** Standardized documentation structure and navigation
 - **Integration Readiness:** Content prepared for seamless Qt Help integration

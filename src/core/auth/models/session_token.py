@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
-from typing import Any, Dict, Mapping
+from typing import Any
 
 from .utils import bool_from_db, datetime_to_iso, parse_datetime
 
@@ -15,7 +16,7 @@ class SessionSurface(StrEnum):
     CLI = "cli"
 
     @classmethod
-    def coerce(cls, value: Any) -> "SessionSurface":
+    def coerce(cls, value: Any) -> SessionSurface:
         try:
             if isinstance(value, SessionSurface):
                 return value
@@ -51,7 +52,7 @@ class SessionToken:
         return str(self.usage_log_id) if self.usage_log_id else None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> "SessionToken":
+    def from_row(cls, row: Mapping[str, Any]) -> SessionToken:
         issued = parse_datetime(row.get("issued_at")) or datetime.now(timezone.utc)
         last_activity = parse_datetime(row.get("last_activity_at")) or issued
         expires = parse_datetime(row.get("expires_at")) or issued
@@ -75,9 +76,9 @@ class SessionToken:
         moment = as_of or datetime.now(timezone.utc)
         if self.revoked or moment > self.expires_at:
             return False
-        if self.idle_timeout_deadline and moment > self.idle_timeout_deadline:
-            return False
-        return True
+        return not (
+            self.idle_timeout_deadline and moment > self.idle_timeout_deadline
+        )
 
     def is_idle(self, *, as_of: datetime | None = None) -> bool:
         """Return True when the session exceeded its idle deadline."""
@@ -139,7 +140,7 @@ class SessionToken:
         remaining = (self.expires_at - moment).total_seconds()
         return int(remaining) if remaining > 0 else 0
 
-    def to_record(self) -> Dict[str, Any]:
+    def to_record(self) -> dict[str, Any]:
         return {
             "session_handle_hash": self.session_handle_hash,
             "user_id": self.user_id,
@@ -157,4 +158,4 @@ class SessionToken:
         }
 
 
-__all__ = ["SessionToken", "SessionSurface"]
+__all__ = ["SessionSurface", "SessionToken"]

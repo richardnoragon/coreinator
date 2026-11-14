@@ -68,7 +68,7 @@ from file_utilities_1 import FileFinderWindow
 from file_utilities_1 import FileFinderWindow
 ```
 **Verification:**
-- ✅ RFU Hub integration imports working
+- ✅ Core-inator Hub integration imports working
 - ✅ No circular import issues
 - ✅ Module dependency chain intact
 - ✅ Runtime import resolution functional
@@ -519,7 +519,7 @@ self.assertEqual(new_finder.search_dir.text(), self.test_dir)
 #### Test 5.5: Integration Compatibility
 **Status:** ✅ PASS  
 **Verification:**
-- ✅ RFU Hub integration working
+- ✅ Core-inator Hub integration working
 - ✅ Test framework integration preserved
 - ✅ Module dependencies intact
 - ✅ Cross-module communication functional
@@ -554,7 +554,7 @@ self.assertEqual(new_finder.search_dir.text(), self.test_dir)
 | Filter Tests | Type/size/date filtering | Same filtering logic | ✅ 100% |
 | Result Tests | Results display/selection | Same via synchronized wrapper | ✅ 100% |
 | Settings Tests | Save/load configuration | Same configuration system | ✅ 100% |
-| Integration Tests | RFU Hub integration | Updated import, same functionality | ✅ 100% |
+| Integration Tests | Core-inator Hub integration | Updated import, same functionality | ✅ 100% |
 
 ---
 

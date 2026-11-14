@@ -61,7 +61,7 @@ The following is a complete, filled-in example for the **File Finder** tool. It 
 **Priority:** Critical
 
 **Pre-conditions:**
-- RFU application is running and the File Finder tool is open.
+- Core-inator application is running and the File Finder tool is open.
 - A test directory exists at a known path that contains at least three `.log` files and two `.txt` files.
 - No mouse is used during this scenario (keyboard-only).
 

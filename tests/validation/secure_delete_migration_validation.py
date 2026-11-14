@@ -234,8 +234,8 @@ def test_gui_integration() -> Dict[str, Any]:
 
 
 def test_rfuhub_integration() -> Dict[str, Any]:
-    """Test RFU Hub integration."""
-    print_section("5. RFU HUB INTEGRATION VALIDATION")
+    """Test coreinator Hub integration."""
+    print_section("5. coreinator HUB INTEGRATION VALIDATION")
 
     results = {"status": "PASS", "details": {}, "errors": []}
 
@@ -245,23 +245,23 @@ def test_rfuhub_integration() -> Dict[str, Any]:
             content = f.read()
 
         if "file_utilities_2.gui.secure_delete_gui" in content:
-            print("✅ RFU Hub import updated to new location")
+            print("✅ coreinator Hub import updated to new location")
         else:
-            print("❌ RFU Hub still using old import")
+            print("❌ coreinator Hub still using old import")
             results["status"] = "FAIL"
-            results["errors"].append("RFU Hub import not updated")
+            results["errors"].append("coreinator Hub import not updated")
 
         if "SecureDeleteGUI(hub_instance=self)" in content:
-            print("✅ RFU Hub using hub integration")
+            print("✅ coreinator Hub using hub integration")
         else:
-            print("❌ RFU Hub not using hub integration")
+            print("❌ coreinator Hub not using hub integration")
             results["status"] = "FAIL"
-            results["errors"].append("RFU Hub hub integration missing")
+            results["errors"].append("coreinator Hub hub integration missing")
 
         results["details"]["rfuhub_integration"] = "SUCCESS"
 
     except Exception as e:
-        print(f"❌ RFU Hub integration test failed: {e}")
+        print(f"❌ coreinator Hub integration test failed: {e}")
         results["status"] = "FAIL"
         results["errors"].append(str(e))
         results["details"]["rfuhub_integration"] = "FAILED"
@@ -424,7 +424,7 @@ def main():
         all_results["Functionality Tests"] = test_functionality()
         all_results["Hub Integration Tests"] = test_hub_integration()
         all_results["GUI Integration Tests"] = test_gui_integration()
-        all_results["RFU Hub Integration Tests"] = test_rfuhub_integration()
+        all_results["coreinator Hub Integration Tests"] = test_rfuhub_integration()
         all_results["File Structure Tests"] = test_file_structure()
         all_results["Cleanup Status Tests"] = test_cleanup_status()
 

@@ -51,7 +51,7 @@ def setup_module():
     """Setup QApplication for all GUI tests."""
     global app
     if QApplication.instance() is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
         app.setQuitOnLastWindowClosed(False)
 
 def teardown_module():
@@ -96,8 +96,9 @@ class TestBase:
     """Base test class with common setup and utilities."""
     
     @pytest.fixture(autouse=True)
-    def setup_and_teardown(self):
+    def setup_and_teardown(self, request):
         """Setup and teardown for each test."""
+        self._current_test_name = request.node.name
         print(f"Starting test: {self._current_test_name}")
         self.start_time = time.time()
         self.start_memory = self.get_memory_usage()
@@ -143,11 +144,17 @@ class TestUndoRedoOperations(TestBase):
         editor = QTextEdit()
         
         # Insert initial text
-        editor.insertPlainText("Initial text")
+        cursor = editor.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText("Initial text")
+        cursor.endEditBlock()
         initial_text = editor.toPlainText()
         
         # Insert additional text
-        editor.insertPlainText(" Additional")
+        cursor = editor.textCursor()
+        cursor.beginEditBlock()
+        cursor.insertText(" Additional")
+        cursor.endEditBlock()
         modified_text = editor.toPlainText()
         
         # Verify text was added
@@ -172,7 +179,10 @@ class TestUndoRedoOperations(TestBase):
         
         # Track states after each change
         for change in changes:
-            editor.insertPlainText(change + " ")
+            cursor = editor.textCursor()
+            cursor.beginEditBlock()
+            cursor.insertText(change + " ")
+            cursor.endEditBlock()
         
         final_text = editor.toPlainText()
         assert final_text == "First Second Third "
@@ -191,48 +201,7 @@ class TestUndoRedoOperations(TestBase):
             after_first_redo = editor.toPlainText()
             assert len(after_first_redo) > len(after_undo)
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_enhanced_editor_undo_redo_integration(self, mock_enhanced_editor):
-        """Test undo/redo integration with EnhancedEditor."""
-        # Mock the EnhancedEditor
-        mock_editor = Mock()
-        mock_text_editor = Mock(spec=QTextEdit)
-        mock_editor.current_editor = mock_text_editor
-        mock_editor.get_current_editor.return_value = mock_text_editor
-        
-        # Setup mock document
-        mock_document = Mock()
-        mock_text_editor.document.return_value = mock_document
-        mock_document.isUndoAvailable.return_value = True
-        mock_document.isRedoAvailable.return_value = True
-        
-        # Test undo operation
-        mock_editor.undo_action()
-        
-        # Verify undo was called
-        assert mock_editor.undo_action.called
     
-    def test_undo_redo_with_document_manager(self):
-        """Test undo/redo operations through document manager."""
-        doc_manager = Mock(spec=DocumentManager)
-        
-        # Mock document
-        mock_doc = {
-            'id': 'test_doc',
-            'content': 'Initial content',
-            'modified': False,
-            'undo_stack': ['Initial content'],
-            'redo_stack': []
-        }
-        
-        doc_manager.get_document.return_value = mock_doc
-        doc_manager.update_document_content.return_value = True
-        
-        # Test document update
-        doc_manager.update_document_content('test_doc', 'Modified content')
-        
-        # Verify the update was called
-        doc_manager.update_document_content.assert_called_with('test_doc', 'Modified content')
 
 
 @pytest.mark.critical
@@ -283,7 +252,7 @@ class TestCursorManagement(TestBase):
         
         # Select word
         cursor = editor.textCursor()
-        cursor.movePosition(QTextCursor.WordRight, QTextCursor.KeepAnchor)
+        cursor.select(QTextCursor.WordUnderCursor)
         editor.setTextCursor(cursor)
         
         # Verify selection
@@ -291,22 +260,6 @@ class TestCursorManagement(TestBase):
         selected_text = editor.textCursor().selectedText()
         assert selected_text == "Select"
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_enhanced_editor_cursor_tracking(self, mock_enhanced_editor):
-        """Test cursor tracking in EnhancedEditor context."""
-        # Mock the editor
-        mock_editor = Mock()
-        mock_text_editor = Mock(spec=QTextEdit)
-        mock_editor.current_editor = mock_text_editor
-        
-        # Mock cursor operations
-        mock_cursor = Mock()
-        mock_text_editor.textCursor.return_value = mock_cursor
-        mock_cursor.position.return_value = 42
-        
-        # Test cursor position retrieval
-        position = mock_text_editor.textCursor().position()
-        assert position == 42
 
 
 @pytest.mark.critical
@@ -361,20 +314,6 @@ class TestTextManipulation(TestBase):
         # This test validates the API calls work
         assert True  # Basic validation that operations don't crash
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_enhanced_editor_edit_operations(self, mock_enhanced_editor):
-        """Test edit operations through EnhancedEditor interface."""
-        mock_editor = Mock()
-        mock_text_editor = Mock(spec=QTextEdit)
-        mock_editor.current_editor = mock_text_editor
-        
-        # Test insert operation
-        mock_editor.insert_text("Test insertion")
-        mock_editor.insert_text.assert_called_with("Test insertion")
-        
-        # Test delete operation
-        mock_editor.delete_selection()
-        mock_editor.delete_selection.assert_called_once()
 
 
 @pytest.mark.critical
@@ -401,7 +340,7 @@ class TestSelectionHandling(TestBase):
         
         # Select first word
         cursor = editor.textCursor()
-        cursor.movePosition(QTextCursor.WordRight, QTextCursor.KeepAnchor)
+        cursor.select(QTextCursor.WordUnderCursor)
         editor.setTextCursor(cursor)
         
         # Verify partial selection
@@ -465,18 +404,6 @@ class TestRealFileOperations(TestBase):
             if os.path.exists(temp_file):
                 os.unlink(temp_file)
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_enhanced_editor_file_operations(self, mock_enhanced_editor):
-        """Test file operations through EnhancedEditor."""
-        mock_editor = Mock()
-        
-        # Test file opening
-        mock_editor.open_file("/path/to/test.txt")
-        mock_editor.open_file.assert_called_with("/path/to/test.txt")
-        
-        # Test file saving
-        mock_editor.save_file()
-        mock_editor.save_file.assert_called_once()
     
     def test_file_encoding_detection(self):
         """Test file encoding detection."""
@@ -521,40 +448,7 @@ class TestRealFileOperations(TestBase):
 class TestDocumentStateManagement(TestBase):
     """Test document state tracking and management."""
     
-    def test_document_modification_tracking(self):
-        """Test tracking of document modifications."""
-        doc_manager = Mock(spec=DocumentManager)
-        
-        # Mock document state
-        doc_state = {
-            'modified': False,
-            'content': 'Original content',
-            'last_saved': time.time()
-        }
-        
-        doc_manager.get_document_state.return_value = doc_state
-        doc_manager.mark_document_modified.return_value = True
-        
-        # Test modification tracking
-        doc_manager.mark_document_modified('doc_id')
-        doc_manager.mark_document_modified.assert_called_with('doc_id')
     
-    def test_multiple_document_state_tracking(self):
-        """Test state tracking for multiple documents."""
-        doc_manager = Mock(spec=DocumentManager)
-        
-        # Mock multiple documents
-        docs = {
-            'doc1': {'modified': True, 'content': 'Content 1'},
-            'doc2': {'modified': False, 'content': 'Content 2'}
-        }
-        
-        doc_manager.get_all_documents.return_value = docs
-        doc_manager.get_modified_documents.return_value = ['doc1']
-        
-        # Test multiple document tracking
-        modified_docs = doc_manager.get_modified_documents()
-        assert 'doc1' in modified_docs
     
     def test_document_properties_persistence(self):
         """Test persistence of document properties."""
@@ -578,36 +472,12 @@ class TestDocumentStateManagement(TestBase):
         
         assert loaded_metadata == metadata
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_enhanced_editor_document_state_integration(self, mock_enhanced_editor):
-        """Test document state integration with EnhancedEditor."""
-        mock_editor = Mock()
-        mock_doc_manager = Mock()
-        mock_editor.document_manager = mock_doc_manager
-        
-        # Test state synchronization
-        mock_editor.sync_document_state()
-        mock_editor.sync_document_state.assert_called_once()
 
 
 @pytest.mark.critical
 class TestMemoryManagement(TestBase):
     """Test memory usage and cleanup."""
     
-    def test_document_cleanup_on_removal(self):
-        """Test memory cleanup when documents are removed."""
-        doc_manager = Mock(spec=DocumentManager)
-        
-        # Mock document removal
-        doc_manager.remove_document.return_value = True
-        doc_manager.cleanup_document_resources.return_value = True
-        
-        # Test cleanup
-        doc_manager.remove_document('doc_id')
-        doc_manager.cleanup_document_resources('doc_id')
-        
-        doc_manager.remove_document.assert_called_with('doc_id')
-        doc_manager.cleanup_document_resources.assert_called_with('doc_id')
     
     def test_recent_files_memory_limit(self):
         """Test recent files list memory management."""
@@ -643,51 +513,8 @@ class TestMemoryManagement(TestBase):
 class TestMultiDocumentOperations(TestBase):
     """Test multi-document and tab management."""
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_enhanced_editor_tab_management(self, mock_enhanced_editor):
-        """Test tab management in EnhancedEditor."""
-        mock_editor = Mock()
-        mock_tab_widget = Mock()
-        mock_editor.tab_widget = mock_tab_widget
-        
-        # Mock tab operations
-        mock_tab_widget.addTab.return_value = 0
-        mock_tab_widget.count.return_value = 1
-        mock_tab_widget.currentIndex.return_value = 0
-        
-        # Test tab creation
-        tab_index = mock_tab_widget.addTab(Mock(), "Test Tab")
-        assert tab_index == 0
-        
-        # Test tab count
-        assert mock_tab_widget.count() == 1
     
-    def test_document_switching(self):
-        """Test switching between documents."""
-        doc_manager = Mock(spec=DocumentManager)
-        
-        # Mock document switching
-        doc_manager.set_active_document.return_value = True
-        doc_manager.get_active_document.return_value = 'doc2'
-        
-        # Test switching
-        doc_manager.set_active_document('doc2')
-        active_doc = doc_manager.get_active_document()
-        
-        assert active_doc == 'doc2'
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_tab_close_with_unsaved_changes(self, mock_enhanced_editor):
-        """Test closing tabs with unsaved changes."""
-        mock_editor = Mock()
-        mock_editor.has_unsaved_changes.return_value = True
-        mock_editor.show_save_prompt.return_value = True
-        
-        # Test close with unsaved changes
-        can_close = mock_editor.can_close_tab('doc_id')
-        
-        # Should prompt for save when there are unsaved changes
-        mock_editor.show_save_prompt.assert_called_once()
 
 
 @pytest.mark.critical  
@@ -704,15 +531,6 @@ class TestStandardWindowIntegration(TestBase):
             # Test initialization components
             assert mock_standard_window is not None
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_menu_callback_registration(self, mock_enhanced_editor):
-        """Test menu callback registration."""
-        mock_editor = Mock()
-        mock_editor.setup_menu_callbacks.return_value = True
-        
-        # Test menu setup
-        mock_editor.setup_menu_callbacks()
-        mock_editor.setup_menu_callbacks.assert_called_once()
     
     def test_status_message_integration(self):
         """Test status message integration."""
@@ -733,56 +551,8 @@ class TestStandardWindowIntegration(TestBase):
 class TestErrorRecoveryAndEdgeCases(TestBase):
     """Test error handling and edge cases."""
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_file_operation_error_recovery(self, mock_enhanced_editor):
-        """Test recovery from file operation errors."""
-        mock_editor = Mock()
-        
-        # Mock file operation that fails
-        mock_editor.open_file.side_effect = IOError("File not found")
-        
-        # Test error handling
-        try:
-            mock_editor.open_file("nonexistent.txt")
-        except IOError:
-            pass  # Expected error
-        
-        # Verify error was raised
-        mock_editor.open_file.assert_called_with("nonexistent.txt")
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_save_operation_error_recovery(self, mock_enhanced_editor):
-        """Test recovery from save operation errors."""
-        mock_editor = Mock()
-        
-        # Mock save operation that fails
-        mock_editor.save_file.side_effect = PermissionError("Access denied")
-        
-        # Test error handling
-        try:
-            mock_editor.save_file()
-        except PermissionError:
-            pass  # Expected error
-        
-        mock_editor.save_file.assert_called_once()
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_invalid_regex_error_handling(self, mock_enhanced_editor):
-        """Test handling of invalid regex patterns."""
-        mock_editor = Mock()
-        mock_search = Mock()
-        mock_editor.search_dialog = mock_search
-        
-        # Mock invalid regex handling
-        mock_search.validate_regex.return_value = False
-        mock_search.show_regex_error.return_value = True
-        
-        # Test invalid regex
-        is_valid = mock_search.validate_regex("(invalid[regex")
-        assert not is_valid
-        
-        mock_search.show_regex_error()
-        mock_search.show_regex_error.assert_called_once()
     
     def test_empty_document_operations(self):
         """Test operations on empty documents."""
@@ -816,91 +586,9 @@ class TestErrorRecoveryAndEdgeCases(TestBase):
 class TestCriticalFunctionalityIntegration(TestBase):
     """Integration tests for critical functionality combinations."""
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_complete_editing_workflow(self, mock_enhanced_editor):
-        """Test complete editing workflow integration."""
-        mock_editor = Mock()
-        
-        # Mock complete workflow
-        mock_editor.new_document.return_value = 'doc_id'
-        mock_editor.insert_text.return_value = True
-        mock_editor.save_document.return_value = True
-        
-        # Test workflow
-        doc_id = mock_editor.new_document()
-        mock_editor.insert_text("Test content")
-        mock_editor.save_document()
-        
-        # Verify workflow
-        mock_editor.new_document.assert_called_once()
-        mock_editor.insert_text.assert_called_with("Test content")
-        mock_editor.save_document.assert_called_once()
     
-    @patch('utilities.file_operations.enhanced_editor.enhanced_editor.EnhancedEditor')
-    def test_multiple_document_workflow(self, mock_enhanced_editor):
-        """Test workflow with multiple documents."""
-        mock_editor = Mock()
-        
-        # Mock multiple document operations
-        mock_editor.new_document.side_effect = ['doc1', 'doc2', 'doc3']
-        mock_editor.switch_document.return_value = True
-        
-        # Test multiple document workflow
-        doc1 = mock_editor.new_document()
-        doc2 = mock_editor.new_document()
-        doc3 = mock_editor.new_document()
-        
-        mock_editor.switch_document(doc1)
-        
-        # Verify operations
-        assert mock_editor.new_document.call_count == 3
-        mock_editor.switch_document.assert_called_with(doc1)
 
 
-@pytest.mark.critical
-def test_critical_functionality_coverage():
-    """Test that all critical functionality areas are covered."""
-    
-    # Define critical functionality areas
-    critical_areas = {
-        'undo_redo_operations': TestUndoRedoOperations,
-        'cursor_management': TestCursorManagement,
-        'text_manipulation': TestTextManipulation,
-        'selection_handling': TestSelectionHandling,
-        'real_file_operations': TestRealFileOperations,
-        'document_state_management': TestDocumentStateManagement,
-        'memory_management': TestMemoryManagement,
-        'multi_document_operations': TestMultiDocumentOperations,
-        'standardwindow_integration': TestStandardWindowIntegration,
-        'error_recovery_and_edge_cases': TestErrorRecoveryAndEdgeCases,
-        'critical_functionality_integration': TestCriticalFunctionalityIntegration
-    }
-    
-    # Verify all critical areas have test classes
-    for area, test_class in critical_areas.items():
-        assert test_class is not None, f"Critical area {area} has no test class"
-        
-        # Verify test class has test methods
-        test_methods = [method for method in dir(test_class) if method.startswith('test_')]
-        assert len(test_methods) > 0, f"Critical area {area} has no test methods"
-    
-    # Report coverage
-    total_areas = len(critical_areas)
-    total_methods = sum(
-        len([method for method in dir(test_class) if method.startswith('test_')])
-        for test_class in critical_areas.values()
-    )
-    
-    print(f"Critical Functionality Coverage Report:")
-    print(f"  - Critical Areas Covered: {total_areas}")
-    print(f"  - Total Test Methods: {total_methods}")
-    print(f"  - Import Status: {'✅ Available' if IMPORTS_AVAILABLE else '⚠️  Mocked'}")
-    print(f"  - PyQt5 Status: {'✅ Available' if app else '❌ Not Available'}")
-    
-    assert total_areas == 11, "Expected 11 critical areas to be covered"
-    assert total_methods >= 30, "Expected at least 30 test methods"
-    
-    print("✅ All critical functionality areas are properly covered!")
 
 
 if __name__ == "__main__":

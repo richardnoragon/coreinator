@@ -9,7 +9,8 @@ import os
 import sqlite3
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List, Dict, Optional, Callable, Any
+from contextlib import closing
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 from PyQt5.QtCore import QObject, pyqtSignal, QThread
 
 from .platform_utils import PlatformUtils
@@ -24,7 +25,7 @@ class PrivacyOperationResult:
         success: bool,
         message: str,
         items_processed: int = 0,
-        errors: List[str] = None,
+        errors: Optional[List[str]] = None,
     ):
         self.success = success
         self.message = message
@@ -106,6 +107,9 @@ class PrivacyToolBase(QObject):
     def _safe_delete_file(self, file_path: Path, secure: bool = False) -> bool:
         """Safely delete a file with optional secure deletion."""
         try:
+            if file_path.is_symlink():
+                file_path.unlink()  # remove the link, never its target
+                return True
             if not file_path.exists():
                 return True
 
@@ -122,31 +126,35 @@ class PrivacyToolBase(QObject):
     def _safe_delete_directory(
         self, dir_path: Path, secure: bool = False
     ) -> bool:
-        """Safely delete a directory and its contents."""
+        """Safely delete a directory and its contents.
+
+        Never follows symbolic links: a link inside the tree is removed
+        itself, and a *dir_path* that is a link is unlinked, not descended.
+        """
         try:
+            if dir_path.is_symlink():
+                dir_path.unlink()
+                return True
             if not dir_path.exists():
                 return True
 
-            # Delete all files in directory
-            for item in dir_path.rglob("*"):
-                if item.is_file():
-                    if not self._safe_delete_file(item, secure):
+            for root, dirs, files in os.walk(dir_path, topdown=False, followlinks=False):
+                root_path = Path(root)
+                for name in files:
+                    if self._check_should_stop():
                         return False
-                if self._check_should_stop():
-                    return False
-
-            # Remove empty directories
-            for item in sorted(dir_path.rglob("*"), reverse=True):
-                if item.is_dir() and not any(item.iterdir()):
-                    item.rmdir()
-
-            # Remove the main directory if empty
-            if not any(dir_path.iterdir()):
-                dir_path.rmdir()
-
+                    if not self._safe_delete_file(root_path / name, secure):
+                        return False
+                for name in dirs:
+                    child = root_path / name
+                    if child.is_symlink():
+                        child.unlink()
+                    else:
+                        child.rmdir()
+            dir_path.rmdir()
             return True
 
-        except Exception as e:
+        except OSError as e:
             self._emit_error(
                 f"Failed to delete directory {dir_path}: {str(e)}"
             )
@@ -181,60 +189,105 @@ class PrivacyToolBase(QObject):
             self._emit_error(f"Failed to backup {file_path}: {str(e)}")
             return None
 
+    def _backup_database(self, db_path: Path) -> Path:
+        """Snapshot a SQLite database next to it before it is modified.
+
+        Uses SQLite's online-backup API so pending ``-wal`` content is
+        included.  The backup lands in ``<db dir>/privacy_backup/`` and its
+        path is returned; any failure raises so callers can refuse to modify
+        a database they could not back up.
+        """
+        backup_dir = db_path.parent / "privacy_backup"
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        backup_path = backup_dir / f"{db_path.name}.backup"
+        counter = 1
+        while backup_path.exists():
+            backup_path = backup_dir / f"{db_path.name}.backup.{counter}"
+            counter += 1
+        with closing(sqlite3.connect(str(db_path), timeout=1.0)) as source:
+            with closing(sqlite3.connect(str(backup_path))) as target:
+                source.backup(target)
+        return backup_path
+
     def _execute_sql_on_database(
-        self, db_path: Path, sql_commands: List[str]
+        self,
+        db_path: Path,
+        sql_commands: Sequence[Union[str, Tuple[str, Sequence[Any]]]],
     ) -> bool:
-        """Execute SQL commands on a SQLite database."""
+        """Run SQL statements on a SQLite database in one transaction.
+
+        Each command is either a SQL string or a ``(sql, params)`` pair.
+        The database is modified in place (SQLite handles its own journal /
+        WAL files); on any error the transaction is rolled back, the error
+        is emitted and False is returned.
+        """
+        if not db_path.exists():
+            # Nothing to clean (the browser profile has no such database).
+            return True
         try:
-            if not db_path.exists():
-                return True
-
-            # Create a temporary copy to work with
-            import tempfile
-            import shutil
-
-            with tempfile.NamedTemporaryFile(
-                delete=False, suffix=".db"
-            ) as tmp:
-                temp_db_path = Path(tmp.name)
-
-            shutil.copy2(db_path, temp_db_path)
-
-            try:
-                with sqlite3.connect(str(temp_db_path)) as conn:
-                    cursor = conn.cursor()
-                    for command in sql_commands:
-                        cursor.execute(command)
-                    conn.commit()
-
-                # Replace original with modified copy
-                shutil.move(str(temp_db_path), str(db_path))
-                return True
-
-            except Exception as e:
-                # Clean up temp file on error
-                if temp_db_path.exists():
-                    temp_db_path.unlink()
-                raise e
-
-        except Exception as e:
-            self._emit_error(
-                f"Database operation failed on {db_path}: {str(e)}"
-            )
+            self._run_sql_transaction(db_path, sql_commands)
+            return True
+        except (sqlite3.Error, OSError) as e:
+            self._emit_error(f"Database operation failed on {db_path}: {str(e)}")
             return False
+
+    @staticmethod
+    def _run_sql_transaction(
+        db_path: Path,
+        sql_commands: Sequence[Union[str, Tuple[str, Sequence[Any]]]],
+    ) -> int:
+        """Execute statements atomically; return the total rows changed.
+
+        Raises ``sqlite3.Error`` (for example "database is locked" while the
+        browser still holds the file) after rolling back.
+        """
+        if not db_path.is_file():
+            raise FileNotFoundError(str(db_path))
+        changed = 0
+        with closing(sqlite3.connect(str(db_path), timeout=1.0)) as conn:
+            conn.isolation_level = None
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                for command in sql_commands:
+                    if isinstance(command, tuple):
+                        sql, params = command
+                        cursor = conn.execute(sql, tuple(params))
+                    else:
+                        cursor = conn.execute(command)
+                    changed += max(cursor.rowcount, 0)
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+        return changed
+
+    @staticmethod
+    def _query_int(db_path: Path, sql: str, params: Sequence[Any] = ()) -> int:
+        """Run a read-only scalar query (raises on SQLite errors)."""
+        uri = db_path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
+            row = conn.execute(sql, tuple(params)).fetchone()
+        return int(row[0]) if row and row[0] is not None else 0
+
+    @staticmethod
+    def _existing_tables(db_path: Path) -> set:
+        """Names of the tables present in a SQLite database."""
+        uri = db_path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
+            rows = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        return {str(row[0]) for row in rows}
 
     def _get_database_row_count(self, db_path: Path, table: str) -> int:
         """Get the number of rows in a database table."""
         try:
             if not db_path.exists():
                 return 0
-
-            with sqlite3.connect(str(db_path)) as conn:
-                cursor = conn.cursor()
-                cursor.execute(f"SELECT COUNT(*) FROM {table}")
-                return cursor.fetchone()[0]
-
-        except Exception:
+            if table not in self._existing_tables(db_path):
+                return 0
+            return self._query_int(db_path, f'SELECT COUNT(*) FROM "{table}"')
+        except (sqlite3.Error, OSError):
             return 0
 
     def _validate_browser_not_running(self, browsers: List[str]) -> bool:

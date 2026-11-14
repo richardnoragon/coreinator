@@ -1,5 +1,5 @@
 """
-Simple System Information Tool for Richard's File Utilities
+Simple System Information Tool for coreinator
 
 A comprehensive system information viewer with hardware and software details.
 """
@@ -11,14 +11,18 @@ import os
 import platform
 import sys
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 import psutil
+
+from src.core.clock import local_now
 
 try:
     from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
     from PyQt5.QtGui import QFont
     from PyQt5.QtWidgets import (
         QApplication,
+        QFileDialog,
         QGridLayout,
         QGroupBox,
         QHBoxLayout,
@@ -27,6 +31,7 @@ try:
         QMessageBox,
         QProgressBar,
         QPushButton,
+        QStatusBar,
         QTabWidget,
         QTextEdit,
         QVBoxLayout,
@@ -46,7 +51,7 @@ class SystemInfoWorker(QThread):
 
     def run(self):
         """Collect comprehensive system information."""
-        info = {}
+        info: dict[str, Any] = {}
 
         try:
             # Basic system information
@@ -159,27 +164,32 @@ class SystemInfoWorker(QThread):
 # ---------------------------------------------------------------------------
 # GRD-1a: Guardian registration (graceful no-op when guardian absent)
 # ---------------------------------------------------------------------------
-try:
+if TYPE_CHECKING:
     from src.core.guardian import register_gui_component
-except ImportError:
+else:
+    try:
+        from src.core.guardian import register_gui_component
+    except ImportError:
 
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
+        def register_gui_component(*a, **kw):
+            pass  # noqa: E731
 
 
 # ---------------------------------------------------------------------------
 # TEL: Telemetry helpers (graceful no-op when telemetry absent)
 # ---------------------------------------------------------------------------
+_telemetry_emit: Optional[Callable[..., Any]] = None
 try:
     from src.gui.telemetry import emit_telemetry
 
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
+    _telemetry_emit = emit_telemetry
 except ImportError:
+    pass
 
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
+
+def _emit_telemetry(event_type: str, **kw: Any) -> None:
+    if _telemetry_emit is not None:
+        _telemetry_emit(event_type, **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -191,7 +201,7 @@ except ImportError:
 
     class _SysInfoStrings:  # type: ignore[no-redef]
         TITLE = "System Information"
-        WINDOW_TITLE = "System Information — RFU"
+        WINDOW_TITLE = "System Information — coreinator"
         LOADING = "Loading System Information…"
         MODAL_ERROR_TITLE = "System Information"
         ERR_INIT_FAILED = (
@@ -205,20 +215,28 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # ERR: Modal import (graceful no-op when modal absent)
 # ---------------------------------------------------------------------------
-try:
+if TYPE_CHECKING:
     from src.gui.components.buttons import PrimaryButton, SecondaryButton
     from src.gui.components.loading_indicator import LoadingIndicator
     from src.gui.components.modal import Modal
     from src.gui.components.toast import ToastNotification
 
     _CP_AVAILABLE = True
-except ImportError:
-    Modal = None  # type: ignore[assignment,misc]
-    PrimaryButton = QPushButton
-    SecondaryButton = QPushButton
-    LoadingIndicator = None
-    ToastNotification = None
-    _CP_AVAILABLE = False
+else:
+    try:
+        from src.gui.components.buttons import PrimaryButton, SecondaryButton
+        from src.gui.components.loading_indicator import LoadingIndicator
+        from src.gui.components.modal import Modal
+        from src.gui.components.toast import ToastNotification
+
+        _CP_AVAILABLE = True
+    except ImportError:
+        Modal = None
+        PrimaryButton = QPushButton
+        SecondaryButton = QPushButton
+        LoadingIndicator = None
+        ToastNotification = None
+        _CP_AVAILABLE = False
 
 
 class SimpleSystemInfoGUI(QMainWindow):
@@ -306,7 +324,7 @@ class SimpleSystemInfoGUI(QMainWindow):
         self.timer = QTimer()
         self.timer.timeout.connect(self._load_system_info)
         register_gui_component(
-            self, tool_id="system_info", recovery_callback=self.degraded_fallback
+            self, tool_id="system_info", recovery_callback=self._guardian_recovery
         )
         _emit_telemetry("ui_view_load", tool_id="system_info")
         ThemeManager.add_theme_changed_callback(self._on_theme_changed)
@@ -315,12 +333,35 @@ class SimpleSystemInfoGUI(QMainWindow):
         """Re-apply token-based stylesheets when the active theme variant changes."""
         pass  # stylesheets applied at init; live re-apply pending TH-4c/4d
 
+    def closeEvent(self, event):
+        """Stop refreshing and let a running collection finish before closing.
+
+        The worker samples CPU usage for about a second; destroying the window
+        (and with it the unparented QThread) while it still runs aborts the
+        process, so it is disconnected and joined here.
+        """
+        self.timer.stop()
+        worker = self.worker
+        if worker is not None and worker.isRunning():
+            for signal in (worker.info_ready, worker.finished):
+                try:
+                    signal.disconnect()
+                except TypeError:  # nothing connected any more
+                    pass
+            worker.wait(5000)
+        super().closeEvent(event)
+
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return self.centralWidget() is not None
         except Exception:
             return False
+
+    def _guardian_recovery(self) -> bool:
+        """Guardian recovery hook: enter degraded mode (does not report recovery)."""
+        self.degraded_fallback()
+        return False
 
     def degraded_fallback(self) -> None:
         """Enter degraded / read-only state (GRD-3b)."""
@@ -338,7 +379,7 @@ class SimpleSystemInfoGUI(QMainWindow):
 
         # Title
         title = _ui_widget(QLabel, 'Legacy.sa01f4b59597042ba', 'setText')
-        title.setAlignment(Qt.AlignCenter)
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         font_tokens.bind(title, "font.toolHeader")
         layout.addWidget(title)
 
@@ -397,11 +438,16 @@ class SimpleSystemInfoGUI(QMainWindow):
         self.tab_widget.addTab(self.processes_text, "Top Processes")
 
         # Status bar
-        self.status_bar = self.statusBar()
+        status_bar = self.statusBar()
+        if status_bar is None:
+            status_bar = QStatusBar(self)
+            self.setStatusBar(status_bar)
+        self.status_bar: QStatusBar = status_bar
         self.status_bar.showMessage("Ready")
 
         # Loading indicator for background info collection (CP-6)
-        if LoadingIndicator:
+        self._loading: Optional[LoadingIndicator]
+        if _CP_AVAILABLE:
             self._loading = LoadingIndicator(
                 parent=self, message="Loading system information…"
             )
@@ -429,7 +475,7 @@ class SimpleSystemInfoGUI(QMainWindow):
         if "error" in info:
             if self._loading:
                 self._loading.stop()
-            if Modal:
+            if _CP_AVAILABLE:
                 Modal(
                     "Error",
                     f"Failed to collect system info: {info['error']}",
@@ -509,55 +555,85 @@ class SimpleSystemInfoGUI(QMainWindow):
             self.auto_refresh_btn.setText("⏱️ Auto Refresh (5s)")
             self.status_bar.showMessage("Auto-refresh disabled")
 
-    def _export_info(self):
-        """Export system information to text file."""
+    # Directory of the last successful export (per session); the first export
+    # in a session starts in the user's home folder.
+    _last_export_dir: str | None = None
+
+    def _default_export_path(self) -> str:
+        filename = f"system_info_{local_now().strftime('%Y%m%d_%H%M%S')}.txt"
+        directory = self._last_export_dir
+        if not directory or not os.path.isdir(directory):
+            directory = os.path.expanduser("~")
+        return os.path.join(directory, filename)
+
+    def _build_report(self) -> str:
+        parts = [
+            "SYSTEM INFORMATION REPORT\n",
+            "=" * 50 + "\n",
+            f"Generated: {local_now().strftime('%Y-%m-%d %H:%M:%S')}\n\n",
+        ]
+        tabs = [
+            ("SYSTEM", self.system_text.toPlainText()),
+            ("HARDWARE", self.hardware_text.toPlainText()),
+            ("STORAGE", self.storage_text.toPlainText()),
+            ("NETWORK", self.network_text.toPlainText()),
+            ("PROCESSES", self.processes_text.toPlainText()),
+        ]
+        for tab_name, content in tabs:
+            parts.append(f"\n{tab_name} INFORMATION\n")
+            parts.append("-" * 30 + "\n")
+            parts.append(content)
+            parts.append("\n\n")
+        return "".join(parts)
+
+    def _export_info(self) -> str | None:
+        """Export system information to a text file the user chooses.
+
+        Returns the path written, or None when cancelled or failed.
+        """
+        filepath, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export System Information",
+            self._default_export_path(),
+            "Text Files (*.txt);;All Files (*)",
+        )
+        if not filepath:
+            self.status_bar.showMessage("Export cancelled")
+            return None
+        if not os.path.splitext(filepath)[1]:
+            filepath += ".txt"
+
         try:
-            filename = f"system_info_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
-            filepath = os.path.join(os.path.expanduser("~"), "Desktop", filename)
-
-            with open(filepath, "w") as f:
-                f.write("SYSTEM INFORMATION REPORT\n")
-                f.write("=" * 50 + "\n")
-                f.write(
-                    f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
-                )
-
-                # Write all tab contents
-                tabs = [
-                    ("SYSTEM", self.system_text.toPlainText()),
-                    ("HARDWARE", self.hardware_text.toPlainText()),
-                    ("STORAGE", self.storage_text.toPlainText()),
-                    ("NETWORK", self.network_text.toPlainText()),
-                    ("PROCESSES", self.processes_text.toPlainText()),
-                ]
-
-                for tab_name, content in tabs:
-                    f.write(f"\n{tab_name} INFORMATION\n")
-                    f.write("-" * 30 + "\n")
-                    f.write(content)
-                    f.write("\n\n")
-
-            if ToastNotification:
-                ToastNotification(parent=self).show_message(
-                    f"Exported to {filepath}", "success"
-                )
-            else:
-                QMessageBox.information(
-                    self,
-                    "Export Successful",
-                    f"System information exported to:\n{filepath}",
-                )
-        except Exception as e:  # ERR: non-fatal — surfaced via Modal; export failed
-            self._logger.error(
-                f"Failed to export system information: {e}", exc_info=True
+            with open(filepath, "w", encoding="utf-8") as f:
+                f.write(self._build_report())
+        except OSError as e:
+            self._logger.exception(
+                "Failed to export system information to %s", filepath
             )
-            if Modal:
+            reason = e.strerror or str(e)
+            message = f"Could not export system information to:\n{filepath}\n\n{reason}"
+            self.status_bar.showMessage(f"Export failed: {reason}")
+            if _CP_AVAILABLE:
                 Modal(
-                    _SysInfoStrings.MODAL_ERROR_TITLE,
-                    _SysInfoStrings.ERR_EXPORT_FAILED,
-                    ["OK"],
-                    self,
+                    _SysInfoStrings.MODAL_ERROR_TITLE, message, ["OK"], self
                 ).exec_()
+            else:
+                QMessageBox.warning(self, "Export Failed", message)
+            return None
+
+        type(self)._last_export_dir = os.path.dirname(os.path.abspath(filepath))
+        self.status_bar.showMessage(f"Exported to {filepath}")
+        if _CP_AVAILABLE:
+            ToastNotification(parent=self).show_message(
+                f"Exported to {filepath}", "success"
+            )
+        else:
+            QMessageBox.information(
+                self,
+                "Export Successful",
+                f"System information exported to:\n{filepath}",
+            )
+        return filepath
 
 
 def main():

@@ -2,7 +2,7 @@
 
 ## 🎯 Executive Summary
 
-Phase 2.2 will integrate the PDF extraction tools (extract_images, extract_links, extract_metadata, extract_tables_camelot, extract_text) into the RFU hub following the **exact same patterns and architecture** established in Phase 2.1 for split, merge, and sign operations. This ensures consistency, maintainability, and seamless user experience.
+Phase 2.2 will integrate the PDF extraction tools (extract_images, extract_links, extract_metadata, extract_tables_camelot, extract_text) into the Core-inator hub following the **exact same patterns and architecture** established in Phase 2.1 for split, merge, and sign operations. This ensures consistency, maintainability, and seamless user experience.
 
 ## 📋 Project Status
 
@@ -33,7 +33,7 @@ Phase 2.2 will integrate the PDF extraction tools (extract_images, extract_links
 2. **Parameter Dialog System** (`pdf_extraction_dialogs.py`)
    - Modern dialogs for each extraction type
    - Real-time validation and preview
-   - Consistent RFU hub styling
+   - Consistent Core-inator hub styling
    - Batch extraction dialog
 
 3. **Functional Integration Layer** (`pdf_extraction_integration.py`)
@@ -69,7 +69,7 @@ class PDFExtractionEngine:
 - Use existing extraction tool logic as foundation
 - Add unified error handling and progress tracking
 - Implement batch processing capabilities
-- Integrate with RFU hub logging and configuration
+- Integrate with Core-inator hub logging and configuration
 
 #### **Priority 2: Extraction Tool Migration**
 - Refactor existing extraction tools to use new engine
@@ -169,7 +169,7 @@ class PDFExtractionTestSuite:
 
 #### **Priority 2: Integration Testing**
 - Test widget integration
-- Validate RFU hub integration
+- Validate Core-inator hub integration
 - Test performance optimization
 - Validate user experience
 
@@ -181,7 +181,7 @@ class PDFExtractionTestSuite:
 - **camelot-py**: Table extraction
 - **pdfplumber**: Text extraction
 - **PyQt5**: User interface components
-- **Existing RFU infrastructure**: Logging, configuration, error handling
+- **Existing Core-inator infrastructure**: Logging, configuration, error handling
 
 ### **File Structure**
 ```
@@ -203,7 +203,7 @@ src/utilities/pdf_tools/
 ### **Integration Points**
 - **Enhanced PDF Tools Widget**: Content Extraction tab
 - **Batch Processor**: Extraction operation support
-- **RFU Hub**: Logging, configuration, error handling
+- **Core-inator Hub**: Logging, configuration, error handling
 - **Progress Manager**: Operation tracking
 - **Error Manager**: Comprehensive error handling
 
@@ -268,23 +268,23 @@ src/utilities/pdf_tools/
 ### **Quality Assurance**
 - Follow exact Phase 2.1 patterns and conventions
 - Maintain consistent error handling and logging
-- Ensure seamless RFU hub integration
+- Ensure seamless Core-inator hub integration
 - Validate user experience and performance
 - Complete comprehensive testing
 
 ## 🎉 **Expected Outcomes**
 
-Upon completion of Phase 2.2, the RFU hub will have:
+Upon completion of Phase 2.2, the Core-inator hub will have:
 
 - **Complete PDF Extraction Suite**: All five extraction types fully functional
 - **Modern User Interfaces**: Consistent with Phase 2.1 design patterns
 - **Batch Processing**: Multi-file extraction capabilities
 - **Robust Error Handling**: Comprehensive error recovery and user guidance
-- **Seamless Integration**: Full integration with RFU hub infrastructure
+- **Seamless Integration**: Full integration with Core-inator hub infrastructure
 - **Professional Quality**: Production-ready extraction tools
 
 ---
 
-**🎯 Phase 2.2 is ready for implementation following the exact patterns and architecture established in Phase 2.1, ensuring consistency, quality, and seamless integration with the RFU hub ecosystem.**
+**🎯 Phase 2.2 is ready for implementation following the exact patterns and architecture established in Phase 2.1, ensuring consistency, quality, and seamless integration with the Core-inator hub ecosystem.**
 
 *The comprehensive planning phase is complete. All architectural decisions, technical specifications, and implementation details are documented and ready for code development.*

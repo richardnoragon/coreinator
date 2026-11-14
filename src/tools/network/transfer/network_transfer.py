@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Network Transfer Tool for Richard's File Utilities
+Network Transfer Tool for coreinator
 
 A comprehensive and secure file and configuration transfer system that allows users to:
-- Transfer files and folders between RFU clients with enhanced security
+- Transfer files and folders between coreinator clients with enhanced security
 - Sync application settings and preferences using encrypted channels
 - Transfer predefined file collections with path validation
 - Transfer backup configurations securely
@@ -16,10 +16,6 @@ Security Features:
 - Secure authentication tokens
 - TOCTOU (Time-of-Check Time-of-Use) vulnerability prevention
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
-import base64
 import hashlib
 import hmac
 import json
@@ -27,23 +23,25 @@ import logging
 import os
 import secrets
 import socket
-import ssl
 import sys
 import tempfile
 import threading
-import time
-import zipfile
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from file_validator import validate_file_type
-from file_validator.models import ValidationResult
-from rfu.config_manager import ValidatorPolicy, resolve_validator_policy
-from rfu.hub import dispatch_validator_result
+from src.core.clock import local_now, local_timestamp
+from src.file_validator import validate_file_type
+from src.file_validator.models import ValidationResult
+from src.gui.scroll_layout import make_central_widget_scrollable
+from src.rfu import font_tokens
+from src.rfu.config_manager import ValidatorPolicy, resolve_validator_policy
+from src.rfu.hub import dispatch_validator_result
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 # Import cryptography for secure AES-GCM encryption
 try:
+    from cryptography.exceptions import InvalidTag
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
@@ -56,16 +54,13 @@ except ImportError:
     CRYPTO_AVAILABLE = False
 
 try:
-    from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
-    from PyQt5.QtGui import QFont, QIcon
+    from PyQt5.QtCore import QThread, pyqtSignal
     from PyQt5.QtWidgets import (
         QApplication,
         QCheckBox,
         QComboBox,
         QFileDialog,
         QFormLayout,
-        QFrame,
-        QGridLayout,
         QGroupBox,
         QHBoxLayout,
         QHeaderView,
@@ -74,16 +69,12 @@ try:
         QListWidgetItem,
         QMainWindow,
         QMessageBox,
-        QSlider,
         QSpinBox,
-        QSplitter,
         QStatusBar,
         QTableWidget,
         QTableWidgetItem,
         QTabWidget,
         QTextEdit,
-        QTreeWidget,
-        QTreeWidgetItem,
         QVBoxLayout,
         QWidget,
     )
@@ -97,11 +88,14 @@ except ImportError:
     sys.exit(1)
 
 # Import StandardWindow for menu integration
-try:
+if TYPE_CHECKING:
     from src.gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for standalone execution
-    StandardWindow = QMainWindow
+else:
+    try:
+        from src.gui.standard_window import StandardWindow
+    except ImportError:
+        # Fallback for standalone execution
+        StandardWindow = QMainWindow
 
 # Import database manager
 try:
@@ -112,6 +106,9 @@ except ImportError:
     DATABASE_AVAILABLE = False
     print("Database manager not available. Transfer history will not be saved.")
 
+logger = logging.getLogger(__name__)
+path_security_logger = logging.getLogger("RFU.NetworkTransfer.PathSecurity")
+
 # Constants for repeated strings
 NETWORK_TRANSFER_TITLE = "Network Transfer"
 SELECT_COLLECTION_MSG = "Please select a collection."
@@ -120,10 +117,10 @@ SELECT_COLLECTION_MSG = "Please select a collection."
 class SecurityManager:
     """Handles authentication and encryption for network transfers."""
 
-    def __init__(self):
-        self.session_key = None
-        self.auth_token = None
-        self.aes_gcm = None
+    def __init__(self) -> None:
+        self.session_key: bytes | None = None
+        self.auth_token: str | None = None
+        self.aes_gcm: AESGCM | None = None
 
     def generate_session_key(self) -> bytes:
         """Generate a secure session key for encryption."""
@@ -172,11 +169,26 @@ class SecurityManager:
 
             try:
                 return self.aes_gcm.decrypt(nonce, ciphertext, None)
-            except Exception as e:
-                raise ValueError(f"Decryption failed: {e}")
+            except (InvalidTag, ValueError, OverflowError) as e:
+                raise ValueError(f"Decryption failed: {e}") from e
         else:
             # Enhanced fallback decryption
             return self._enhanced_fallback_decrypt(encrypted_data)
+
+    def _derive_fallback_key(self, salt: bytes) -> bytes:
+        """Derive the fallback cipher key from the session key using PBKDF2-SHA256."""
+        if self.session_key is None:
+            raise ValueError("No session key available")
+        if CRYPTO_AVAILABLE:
+            kdf = PBKDF2HMAC(
+                algorithm=hashes.SHA256(),
+                length=32,
+                salt=salt,
+                iterations=100000,
+            )
+            return kdf.derive(self.session_key)
+        # Fallback key derivation
+        return hashlib.pbkdf2_hmac("sha256", self.session_key, salt, 100000)
 
     def _enhanced_fallback_encrypt(self, message: bytes) -> bytes:
         """Enhanced fallback encryption (for development/testing only)."""
@@ -184,23 +196,7 @@ class SecurityManager:
         salt = secrets.token_bytes(16)
 
         # Derive key using PBKDF2
-        algorithm = hashes.SHA256() if CRYPTO_AVAILABLE else hashlib.sha256
-        kdf = (
-            PBKDF2HMAC(
-                algorithm=algorithm,
-                length=32,
-                salt=salt,
-                iterations=100000,
-            )
-            if CRYPTO_AVAILABLE
-            else None
-        )
-
-        if kdf and CRYPTO_AVAILABLE:
-            derived_key = kdf.derive(self.session_key)
-        else:
-            # Fallback key derivation
-            derived_key = hashlib.pbkdf2_hmac("sha256", self.session_key, salt, 100000)
+        derived_key = self._derive_fallback_key(salt)
 
         # XOR encryption with derived key
         key_cycle = (derived_key * ((len(message) // 32) + 1))[: len(message)]
@@ -223,23 +219,7 @@ class SecurityManager:
         encrypted = encrypted_data[48:]
 
         # Derive key using PBKDF2
-        algorithm = hashes.SHA256() if CRYPTO_AVAILABLE else hashlib.sha256
-        kdf = (
-            PBKDF2HMAC(
-                algorithm=algorithm,
-                length=32,
-                salt=salt,
-                iterations=100000,
-            )
-            if CRYPTO_AVAILABLE
-            else None
-        )
-
-        if kdf and CRYPTO_AVAILABLE:
-            derived_key = kdf.derive(self.session_key)
-        else:
-            # Fallback key derivation
-            derived_key = hashlib.pbkdf2_hmac("sha256", self.session_key, salt, 100000)
+        derived_key = self._derive_fallback_key(salt)
 
         # Verify HMAC
         hmac_key = derived_key[:16]
@@ -256,11 +236,11 @@ class SecurityManager:
 
 
 class TransferProtocol:
-    """Network transfer protocol for RFU clients."""
+    """Network transfer protocol for coreinator clients."""
 
     VERSION = "1.0"
     CHUNK_SIZE = 8192
-    PORT_RANGE = (12000, 12099)  # Reserved port range for RFU transfers
+    PORT_RANGE = (12000, 12099)  # Reserved port range for coreinator transfers
     MAX_MESSAGE_SIZE = 1024 * 1024 * 10  # 10MB max message size
 
     # Message types
@@ -279,7 +259,7 @@ class TransferProtocol:
         """Create a protocol message with size validation."""
         message = {
             "type": msg_type,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": local_now().isoformat(),
             "data": data,
         }
         json_str = json.dumps(message)
@@ -294,7 +274,7 @@ class TransferProtocol:
         return length.to_bytes(4, "big") + message_bytes
 
     @staticmethod
-    def parse_message(data: bytes) -> Optional[Dict]:
+    def parse_message(data: bytes) -> dict | None:
         """Parse a protocol message with validation."""
         try:
             if len(data) < 4:
@@ -313,9 +293,11 @@ class TransferProtocol:
                 return None
 
             json_str = data[4 : 4 + length].decode("utf-8")
-            return json.loads(json_str)
-        except Exception:
+            parsed = json.loads(json_str)
+        except (ValueError, RecursionError):
+            # ValueError covers JSONDecodeError and UnicodeDecodeError
             return None
+        return parsed if isinstance(parsed, dict) else None
 
 
 class TransferServer(QThread):
@@ -331,7 +313,7 @@ class TransferServer(QThread):
         super().__init__(parent)
         self.port = port
         self.running = False
-        self.server_socket = None
+        self.server_socket: socket.socket | None = None
         self.security_manager = SecurityManager()
 
     def run(self):
@@ -339,16 +321,17 @@ class TransferServer(QThread):
         try:
             sock_family = socket.AF_INET
             sock_type = socket.SOCK_STREAM
-            self.server_socket = socket.socket(sock_family, sock_type)
-            self.server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server_socket = socket.socket(sock_family, sock_type)
+            self.server_socket = server_socket
+            server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             # Bind to localhost only for security
-            self.server_socket.bind(("127.0.0.1", self.port))
-            self.server_socket.listen(5)
+            server_socket.bind(("127.0.0.1", self.port))
+            server_socket.listen(5)
             self.running = True
 
             while self.running:
                 try:
-                    client_socket, address = self.server_socket.accept()
+                    client_socket, address = server_socket.accept()
 
                     # Only accept connections from localhost
                     if address[0] != "127.0.0.1":
@@ -365,15 +348,16 @@ class TransferServer(QThread):
                     client_thread.daemon = True
                     client_thread.start()
 
-                except socket.error:
+                except OSError:
                     if self.running:
                         self.error_occurred.emit("Server socket error")
                     break
 
         except Exception as e:
-            self.error_occurred.emit(f"Server error: {str(e)}")
+            logger.exception("Transfer server failed")
+            self.error_occurred.emit(f"Server error: {e!s}")
 
-    def handle_client(self, client_socket: socket.socket, address: Tuple[str, int]):
+    def handle_client(self, client_socket: socket.socket, address: tuple[str, int]):
         """Handle incoming client connection."""
         try:
             with client_socket:
@@ -402,9 +386,10 @@ class TransferServer(QThread):
                     self.process_message(client_socket, message)
 
         except Exception as e:
-            self.error_occurred.emit(f"Client handling error: {str(e)}")
+            logger.exception("Transfer client handling failed")
+            self.error_occurred.emit(f"Client handling error: {e!s}")
 
-    def process_message(self, client_socket: socket.socket, message: Dict):
+    def process_message(self, client_socket: socket.socket, message: dict):
         """Process received message."""
         msg_type = message.get("type")
         data = message.get("data", {})
@@ -433,14 +418,14 @@ class TransferServer(QThread):
             collection_name = data.get("name", "Unknown")
             self.transfer_started.emit("Collection", collection_name)
 
-    def save_received_config(self, config_data: Dict):
+    def save_received_config(self, config_data: dict):
         """Save received configuration data."""
         try:
             # Save to temp location for user review
             temp_dir = Path(tempfile.gettempdir()) / "rfu_received_configs"
             temp_dir.mkdir(exist_ok=True)
 
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            timestamp = local_timestamp("%Y%m%d_%H%M%S")
             config_file = temp_dir / f"received_config_{timestamp}.json"
 
             with open(config_file, "w") as f:
@@ -448,8 +433,8 @@ class TransferServer(QThread):
 
             self.transfer_completed.emit(f"Configuration saved to {config_file}")
 
-        except Exception as e:
-            self.error_occurred.emit(f"Config save error: {str(e)}")
+        except (OSError, TypeError, ValueError) as e:
+            self.error_occurred.emit(f"Config save error: {e!s}")
 
     def stop(self):
         """Stop the server."""
@@ -462,10 +447,10 @@ class PathSecurity:
     """Utilities for secure path handling with comprehensive validation."""
 
     VALIDATOR_WORKFLOW = "network_transfer"
-    logger = logging.getLogger("RFU.NetworkTransfer.PathSecurity")
+    logger = path_security_logger
 
     # Define allowed file extensions for transfers
-    ALLOWED_EXTENSIONS = {
+    ALLOWED_EXTENSIONS: ClassVar[set[str]] = {
         ".txt",
         ".md",
         ".pdf",
@@ -538,17 +523,17 @@ class PathSecurity:
                 return False
 
             # Normalize and resolve paths
-            base_path = Path(base_path).resolve()
+            base = Path(base_path).resolve()
 
             # Handle relative paths carefully
             if os.path.isabs(user_path):
                 full_path = Path(user_path).resolve()
             else:
-                full_path = Path(base_path / user_path).resolve()
+                full_path = Path(base / user_path).resolve()
 
             # Check if the full path is within the base path
             try:
-                full_path.relative_to(base_path)
+                full_path.relative_to(base)
                 return True
             except ValueError:
                 return False
@@ -557,18 +542,18 @@ class PathSecurity:
             return False
 
     @staticmethod
-    def secure_join(base_path: str, user_path: str) -> Optional[str]:
+    def secure_join(base_path: str, user_path: str) -> str | None:
         """Safely join a base path with a user-provided path."""
         if not PathSecurity.is_safe_path(base_path, user_path):
             return None
 
         try:
-            base_path = Path(base_path).resolve()
+            base = Path(base_path).resolve()
             user_path = PathSecurity.sanitize_path(user_path)
-            full_path = Path(base_path / user_path).resolve()
+            full_path = Path(base / user_path).resolve()
 
             # Double-check the result is still safe
-            if not str(full_path).startswith(str(base_path)):
+            if not str(full_path).startswith(str(base)):
                 return None
 
             return str(full_path)
@@ -576,7 +561,7 @@ class PathSecurity:
             return None
 
     @staticmethod
-    def validate_file_for_transfer(file_path: str) -> Dict[str, Any]:
+    def validate_file_for_transfer(file_path: str) -> dict[str, Any]:
         """Validate a file for transfer with comprehensive security checks."""
         result = PathSecurity._initialize_validation_result(file_path)
 
@@ -606,13 +591,8 @@ class PathSecurity:
 
             try:
                 validation = PathSecurity._run_validator(path, policy)
-            except Exception as exc:  # pragma: no cover - defensive logging
-                PathSecurity.logger.error(
-                    "Validator execution failed for %s: %s",
-                    file_path,
-                    exc,
-                    exc_info=True,
-                )
+            except Exception:  # pragma: no cover - defensive logging
+                path_security_logger.exception("Validator execution failed for %s", file_path)
                 result["reason"] = "Validator execution failure"
                 return result
 
@@ -651,11 +631,12 @@ class PathSecurity:
             return result
 
         except Exception as e:
-            result["reason"] = f"Validation error: {str(e)}"
+            path_security_logger.exception("File validation failed for %s", file_path)
+            result["reason"] = f"Validation error: {e!s}"
             return result
 
     @staticmethod
-    def _initialize_validation_result(file_path: str) -> Dict[str, Any]:
+    def _initialize_validation_result(file_path: str) -> dict[str, Any]:
         """Initialize validation result dictionary"""
         return {
             "valid": False,
@@ -669,7 +650,7 @@ class PathSecurity:
         }
 
     @staticmethod
-    def _check_file_existence(path: Path, result: Dict[str, Any]) -> bool:
+    def _check_file_existence(path: Path, result: dict[str, Any]) -> bool:
         """Check if file exists and is actually a file"""
         if not path.exists():
             result["reason"] = "File does not exist"
@@ -682,7 +663,7 @@ class PathSecurity:
         return True
 
     @staticmethod
-    def _check_file_stats(path: Path, result: Dict[str, Any]) -> bool:
+    def _check_file_stats(path: Path, result: dict[str, Any]) -> bool:
         """Check file stats and size constraints"""
         try:
             stat_info = path.stat()
@@ -703,14 +684,14 @@ class PathSecurity:
     @staticmethod
     def _check_file_permissions(
         path: Path,
-        result: Dict[str, Any],
-        allowed_extensions: Optional[Set[str]] = None,
+        result: dict[str, Any],
+        allowed_extensions: set[str] | None = None,
     ) -> bool:
         """Check file extension allowlist and permissions."""
         extension = path.suffix.lower()
         result["extension"] = extension
 
-        allowed_set: Set[str] = set(PathSecurity.ALLOWED_EXTENSIONS)
+        allowed_set: set[str] = set(PathSecurity.ALLOWED_EXTENSIONS)
         if allowed_extensions:
             allowed_set.update(allowed_extensions)
 
@@ -729,12 +710,10 @@ class PathSecurity:
     def _resolve_validator_policy() -> ValidatorPolicy:
         try:
             return resolve_validator_policy(workflow=PathSecurity.VALIDATOR_WORKFLOW)
-        except Exception as exc:  # pragma: no cover - defensive logging
-            PathSecurity.logger.error(
-                "Validator policy resolution failed for workflow %s: %s",
+        except Exception:  # pragma: no cover - defensive logging
+            path_security_logger.exception(
+                "Validator policy resolution failed for workflow %s",
                 PathSecurity.VALIDATOR_WORKFLOW,
-                exc,
-                exc_info=True,
             )
             return ValidatorPolicy(
                 name="fallback",
@@ -745,8 +724,8 @@ class PathSecurity:
             )
 
     @staticmethod
-    def _build_extension_allowlist(policy: ValidatorPolicy) -> Set[str]:
-        extensions: Set[str] = set()
+    def _build_extension_allowlist(policy: ValidatorPolicy) -> set[str]:
+        extensions: set[str] = set()
         for item in policy.allowed_types:
             token = item.strip()
             if not token or "/" in token:
@@ -767,7 +746,7 @@ class PathSecurity:
         )
 
     @staticmethod
-    def secure_file_info(file_path: str) -> Optional[Dict[str, Any]]:
+    def secure_file_info(file_path: str) -> dict[str, Any] | None:
         """Safely get file information without TOCTOU vulnerabilities."""
         try:
             # First validate the file
@@ -784,7 +763,7 @@ class PathSecurity:
             with open(file_path, "rb") as f:
                 fd = f.fileno()
                 stat_info = os.fstat(fd)
-                info: Dict[str, Any] = {
+                info: dict[str, Any] = {
                     "size": stat_info.st_size,
                     "exists": True,
                     "path": file_path,
@@ -798,7 +777,7 @@ class PathSecurity:
                 if validation.get("warnings"):
                     info["warnings"] = list(validation["warnings"])
                 return info
-        except (OSError, IOError):
+        except OSError:
             return None
 
 
@@ -810,7 +789,7 @@ class TransferClient(QThread):
     transfer_completed = pyqtSignal(str)
     error_occurred = pyqtSignal(str)
 
-    def __init__(self, host: str, port: int, transfer_data: Dict, parent=None):
+    def __init__(self, host: str, port: int, transfer_data: dict, parent=None):
         super().__init__(parent)
         self.host = host
         self.port = port
@@ -830,7 +809,7 @@ class TransferClient(QThread):
                 hello_msg = TransferProtocol.create_message(
                     TransferProtocol.MSG_HELLO,
                     {
-                        "client_name": "Richard's File Utilities",
+                        "client_name": "coreinator",
                         "version": TransferProtocol.VERSION,
                     },
                 )
@@ -849,7 +828,8 @@ class TransferClient(QThread):
                 self.transfer_completed.emit("Transfer completed successfully")
 
         except Exception as e:
-            self.error_occurred.emit(f"Transfer error: {str(e)}")
+            logger.exception("Network transfer failed")
+            self.error_occurred.emit(f"Transfer error: {e!s}")
 
     def send_files(self, sock: socket.socket):
         """Send files to remote client with security checks."""
@@ -895,7 +875,7 @@ class TransferClient(QThread):
                             (base_progress + file_progress) / total_files
                         )
                         self.progress_updated.emit(total_progress)
-            except (OSError, IOError) as e:
+            except OSError as e:
                 error_msg = f"Error reading file {file_path}: {e}"
                 self.error_occurred.emit(error_msg)
                 continue
@@ -935,18 +915,19 @@ class NetworkTransferGUI(StandardWindow):
             self.main_layout = QVBoxLayout(central_widget)
         else:
             super().__init__(
-                title="Network Transfer - Richard's File Utilities",
+                title="Network Transfer - coreinator",
                 window_type="network_tool",
             )
             self.resize(900, 700)
 
         self.logger = logging.getLogger("RFU.NetworkTransfer")
-        self.db_manager = None
-        self.transfer_server = None
-        self.transfer_client = None
-        self.file_collections = {}
+        self.db_manager: Any = None
+        self.transfer_server: TransferServer | None = None
+        self.transfer_client: TransferClient | None = None
+        self.file_collections: dict[str, dict[str, Any]] = {}
         self.init_database()
         self.init_ui()
+        make_central_widget_scrollable(self)
         self.load_collections()
         self._setup_menu_callbacks()
 
@@ -988,21 +969,90 @@ class NetworkTransferGUI(StandardWindow):
             self, "Refresh", "Transfer interface refreshed successfully."
         )
 
+    def _export_settings_to_path(self, export_path: str | Path):
+        """Export transfer settings and file collections to a JSON file."""
+        export_path = Path(export_path)
+        payload = {
+            "exported_at": local_now().isoformat(),
+            "tool": "network_transfer",
+            "collections": getattr(self, "file_collections", {}),
+        }
+
+        if hasattr(self, "collect_application_config"):
+            try:
+                payload["settings"] = self.collect_application_config()
+            except Exception:
+                logger.debug("Could not collect application config for export", exc_info=True)
+                payload["settings"] = {}
+
+        export_path.parent.mkdir(parents=True, exist_ok=True)
+        with export_path.open("w", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2, sort_keys=True)
+
+    def _import_settings_from_path(self, import_path: str | Path):
+        """Import transfer settings and collections from a JSON file."""
+        import_path = Path(import_path)
+        if not import_path.exists():
+            raise FileNotFoundError(f"Import file not found: {import_path}")
+
+        with import_path.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+
+        collections = payload.get("collections", {})
+        if isinstance(collections, dict):
+            normalized = {}
+            for name, collection in collections.items():
+                if isinstance(collection, dict):
+                    normalized[name] = {
+                        "name": collection.get("name", name),
+                        "description": collection.get("description", ""),
+                        "files": list(collection.get("files", [])),
+                    }
+            self.file_collections = normalized
+
+        if hasattr(self, "load_collections"):
+            self.load_collections()
+
+        return self.file_collections
+
     def export_transfer_settings(self):
         """Export transfer settings and collections."""
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export Transfer Settings",
+            str(Path.home() / "transfer_settings.json"),
+            "JSON Files (*.json)",
+        )
+        if not path:
+            return
+
+        self._export_settings_to_path(path)
         QMessageBox.information(
             self,
             "Export Settings",
-            "Export functionality ready for implementation.",
+            f"Transfer settings exported to {path}",
         )
 
     def import_transfer_settings(self):
         """Import transfer settings and collections."""
-        QMessageBox.information(
+        path, _ = QFileDialog.getOpenFileName(
             self,
-            "Import Settings",
-            "Import functionality ready for implementation.",
+            "Import Transfer Settings",
+            str(Path.home()),
+            "JSON Files (*.json)",
         )
+        if not path:
+            return
+
+        try:
+            self._import_settings_from_path(path)
+            QMessageBox.information(
+                self,
+                "Import Settings",
+                f"Transfer settings imported from {path}",
+            )
+        except (FileNotFoundError, json.JSONDecodeError, OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Import Settings", f"Failed to import settings: {exc}")
 
     def init_database(self):
         """Initialize database connection."""
@@ -1011,6 +1061,7 @@ class NetworkTransferGUI(StandardWindow):
                 self.db_manager = DatabaseManager()
                 self.create_transfer_tables()
             except Exception as e:
+                logger.exception("Transfer database initialization failed")
                 print(f"Database initialization failed: {e}")
 
     def create_transfer_tables(self):
@@ -1061,6 +1112,7 @@ class NetworkTransferGUI(StandardWindow):
             )
 
         except Exception as e:
+            logger.exception("Transfer database table creation failed")
             print(f"Database table creation failed: {e}")
 
     def init_ui(self):
@@ -1084,8 +1136,8 @@ class NetworkTransferGUI(StandardWindow):
         """Create and add header label to layout"""
         header_label = _ui_widget(QLabel, 'Legacy.se66870a5d9d36916', 'setText')
         header_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
 
                 font-weight: bold;
                 color: {token('text_primary')};
@@ -1093,7 +1145,7 @@ class NetworkTransferGUI(StandardWindow):
                 background-color: {token('background')};
                 border-radius: 8px;
                 margin-bottom: 10px;
-            }
+            }}
         """
         )
         font_tokens.bind(header_label, "font.toolHeader")
@@ -1203,11 +1255,11 @@ class NetworkTransferGUI(StandardWindow):
 
         # Selected files display
         files_group = _ui_widget(QGroupBox, 'Legacy.se502c676e7a30abc', 'setTitle')
-        files_layout = QVBoxLayout(files_group)
+        files_group_layout = QVBoxLayout(files_group)
 
         self.selected_files_list = QListWidget()
         _ui_bind(self.selected_files_list, 'setAccessibleName', 'Legacy.s3fd1912208eb4dcb')
-        files_layout.addWidget(self.selected_files_list)
+        files_group_layout.addWidget(self.selected_files_list)
 
         files_buttons = QHBoxLayout()
         self.clear_files_btn = _ui_widget(SecondaryButton, 'Legacy.sc52ff5ea803d5775', 'setText')
@@ -1219,23 +1271,23 @@ class NetworkTransferGUI(StandardWindow):
         _ui_bind(self.send_files_btn, 'setAccessibleName', 'Legacy.s48bafa8fda942e47')
         self.send_files_btn.clicked.connect(self.send_selected_files)
         self.send_files_btn.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('semantic_success')};
                 color: white;
                 font-weight: bold;
                 padding: 10px 20px;
                 border-radius: 5px;
                 border: none;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('semantic_success')};
-            }
+            }}
         """
         )
         files_buttons.addWidget(self.send_files_btn)
 
-        files_layout.addLayout(files_buttons)
+        files_group_layout.addLayout(files_buttons)
         layout.addWidget(files_group)
 
         self.tab_widget.addTab(send_widget, "Send")
@@ -1277,18 +1329,18 @@ class NetworkTransferGUI(StandardWindow):
         _ui_bind(self.start_server_btn, 'setAccessibleName', 'Legacy.s27c76e2661a116a5')
         self.start_server_btn.clicked.connect(self.start_transfer_server)
         self.start_server_btn.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('accent')};
                 color: white;
                 font-weight: bold;
                 padding: 10px 20px;
                 border-radius: 5px;
                 border: none;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('button_primary_hover')};
-            }
+            }}
         """
         )
         controls_layout.addWidget(self.start_server_btn)
@@ -1443,7 +1495,8 @@ class NetworkTransferGUI(StandardWindow):
         )
 
         header = self.history_table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.Stretch)
+        if header is not None:
+            header.setSectionResizeMode(QHeaderView.Stretch)
 
         layout.addWidget(self.history_table)
 
@@ -1472,6 +1525,7 @@ class NetworkTransferGUI(StandardWindow):
                     )
 
         except Exception as e:
+            logger.exception("File selection failed")
             QMessageBox.warning(self, "Error", f"Failed to select files: {e}")
 
         self.update_send_button_state()
@@ -1493,6 +1547,7 @@ class NetworkTransferGUI(StandardWindow):
                     f"Folder path not allowed: {folder}",
                 )
         except Exception as e:
+            logger.exception("Folder selection failed")
             QMessageBox.warning(self, "Error", f"Failed to select folder: {e}")
 
         self.update_send_button_state()
@@ -1520,12 +1575,10 @@ class NetworkTransferGUI(StandardWindow):
             if not self._check_allowed_directories(normalized_path):
                 return False
 
-            if not self._check_file_security(normalized_path):
-                return False
-
-            return True
+            return self._check_file_security(normalized_path)
 
         except Exception as e:
+            logger.exception("Security validation error for %s", file_path)
             print(f"Security validation error: {e}")
             return False
 
@@ -1553,7 +1606,7 @@ class NetworkTransferGUI(StandardWindow):
                 return False
         return True
 
-    def _normalize_path(self, file_path: str) -> Optional[Path]:
+    def _normalize_path(self, file_path: str) -> Path | None:
         """Normalize and resolve the path safely."""
         try:
             normalized_path = Path(file_path).resolve()
@@ -1651,10 +1704,7 @@ class NetworkTransferGUI(StandardWindow):
             return False
 
         # Check file extension
-        if not self._check_file_extension(normalized_path):
-            return False
-
-        return True
+        return self._check_file_extension(normalized_path)
 
     def _check_file_size(self, file_path: Path) -> bool:
         """Check file size limits."""
@@ -1696,6 +1746,7 @@ class NetworkTransferGUI(StandardWindow):
             folder_path = Path(folder)
             self._add_folder_files_recursive(folder_path, folder_path, max_depth, 0)
         except Exception as e:
+            logger.exception("Adding folder files failed for %s", folder)
             QMessageBox.warning(self, "Error", f"Failed to add folder files: {e}")
 
     def _add_folder_files_recursive(
@@ -1773,8 +1824,8 @@ class NetworkTransferGUI(StandardWindow):
                 self.logger.warning(f"Permission denied accessing: {current_path}")
             else:
                 self.logger.warning(f"OS error accessing {current_path}: {e}")
-        except Exception as e:
-            self.logger.error(f"Unexpected error processing {current_path}: {e}")
+        except Exception:
+            self.logger.exception(f'Unexpected error processing {current_path}')
 
     def _process_file_item(self, item: Path):
         """Process a single file item."""
@@ -1810,7 +1861,7 @@ class NetworkTransferGUI(StandardWindow):
                 return resolved_str.startswith(base_str) or base_str.startswith(
                     resolved_str
                 )
-            except Exception:
+            except (OSError, ValueError):
                 return False
 
     def clear_selected_files(self):
@@ -1841,16 +1892,17 @@ class NetworkTransferGUI(StandardWindow):
             self.start_transfer(transfer_data)
 
         except Exception as e:
+            logger.exception("Settings transfer failed")
             QMessageBox.critical(
                 self,
                 "Transfer Error",
-                f"Failed to transfer settings: {str(e)}",
+                f"Failed to transfer settings: {e!s}",
             )
 
-    def collect_application_config(self) -> Dict:
+    def collect_application_config(self) -> dict:
         """Collect application configuration for transfer."""
-        config = {
-            "timestamp": datetime.now().isoformat(),
+        config: dict[str, Any] = {
+            "timestamp": local_now().isoformat(),
             "version": "1.0",
             "settings": {},
             "collections": self.file_collections,
@@ -1862,6 +1914,7 @@ class NetworkTransferGUI(StandardWindow):
                 settings = self.db_manager.get_all_settings()
                 config["settings"] = settings
             except Exception as e:
+                logger.exception("Failed to collect database settings")
                 print(f"Failed to collect database settings: {e}")
 
         # Add backup configurations if requested
@@ -1870,9 +1923,9 @@ class NetworkTransferGUI(StandardWindow):
 
         return config
 
-    def collect_backup_configs(self) -> Dict:
+    def collect_backup_configs(self) -> dict:
         """Collect backup configuration files with security controls."""
-        backup_configs = {}
+        backup_configs: dict[str, Any] = {}
 
         # Define allowed config file patterns (whitelist approach)
         allowed_patterns = [
@@ -1893,7 +1946,7 @@ class NetworkTransferGUI(StandardWindow):
 
         return backup_configs
 
-    def _get_safe_config_paths(self) -> List[Path]:
+    def _get_safe_config_paths(self) -> list[Path]:
         """Get list of safe configuration paths to search."""
         return [
             Path.cwd() / "config",
@@ -1908,16 +1961,13 @@ class NetworkTransferGUI(StandardWindow):
             return False
 
         # Verify path is safe to access
-        if not self._is_secure_file_path(str(config_path)):
-            return False
-
-        return True
+        return self._is_secure_file_path(str(config_path))
 
     def _collect_configs_from_path(
         self,
         config_path: Path,
-        allowed_patterns: List[str],
-        backup_configs: Dict,
+        allowed_patterns: list[str],
+        backup_configs: dict,
     ):
         """Collect configuration files from a specific path."""
         try:
@@ -1928,7 +1978,7 @@ class NetworkTransferGUI(StandardWindow):
             # Continue processing other paths if one fails
             pass
 
-    def _process_config_file(self, config_file: Path, backup_configs: Dict):
+    def _process_config_file(self, config_file: Path, backup_configs: dict):
         """Process a single configuration file."""
         # Additional security check for each file
         if not self._is_safe_config_file(config_file):
@@ -1952,14 +2002,11 @@ class NetworkTransferGUI(StandardWindow):
                 return False
 
             # Check file permissions (should be readable by user)
-            if not os.access(file_path, os.R_OK):
-                return False
-
-            return True
+            return os.access(file_path, os.R_OK)
         except OSError:
             return False
 
-    def _sanitize_config_content(self, content: Dict) -> Dict:
+    def _sanitize_config_content(self, content: dict) -> dict:
         """Remove sensitive information from config content."""
         if not isinstance(content, dict):
             return {}
@@ -1977,7 +2024,7 @@ class NetworkTransferGUI(StandardWindow):
             "connection_string",
         ]
 
-        sanitized = {}
+        sanitized: dict[str, Any] = {}
         for key, value in content.items():
             # Check if key contains sensitive information
             key_lower = key.lower()
@@ -1987,9 +2034,7 @@ class NetworkTransferGUI(StandardWindow):
             # Recursively sanitize nested dictionaries
             if isinstance(value, dict):
                 sanitized[key] = self._sanitize_config_content(value)
-            elif isinstance(value, str) and len(value) < 1000:  # Limit string length
-                sanitized[key] = value
-            elif isinstance(value, (int, float, bool)):
+            elif isinstance(value, str) and len(value) < 1000 or isinstance(value, (int, float, bool)):  # Limit string length
                 sanitized[key] = value
             # Skip other types (lists, large strings, etc.)
 
@@ -2005,7 +2050,9 @@ class NetworkTransferGUI(StandardWindow):
 
         files = []
         for i in range(self.selected_files_list.count()):
-            files.append(self.selected_files_list.item(i).text())
+            list_item = self.selected_files_list.item(i)
+            if list_item is not None:
+                files.append(list_item.text())
 
         if not files:
             QMessageBox.warning(self, "Network Transfer", "No files selected.")
@@ -2028,7 +2075,7 @@ class NetworkTransferGUI(StandardWindow):
 
         self.start_transfer(transfer_data)
 
-    def start_transfer(self, transfer_data: Dict):
+    def start_transfer(self, transfer_data: dict):
         """Start a transfer operation."""
         host = self.target_host.text().strip()
         port = self.target_port.value()
@@ -2107,8 +2154,8 @@ class NetworkTransferGUI(StandardWindow):
             "name": name,
             "description": "",
             "files": [],
-            "created_date": datetime.now().isoformat(),
-            "last_modified": datetime.now().isoformat(),
+            "created_date": local_now().isoformat(),
+            "last_modified": local_now().isoformat(),
         }
 
         self.file_collections[name] = collection
@@ -2140,6 +2187,7 @@ class NetworkTransferGUI(StandardWindow):
                     }
 
             except Exception as e:
+                logger.exception("Failed to load collections")
                 print(f"Failed to load collections: {e}")
 
         # Update UI
@@ -2147,7 +2195,7 @@ class NetworkTransferGUI(StandardWindow):
             self.collections_list.addItem(name)
             self.collection_combo.addItem(name)
 
-    def save_collection(self, collection: Dict):
+    def save_collection(self, collection: dict):
         """Save collection to database."""
         if not self.db_manager:
             return
@@ -2163,11 +2211,12 @@ class NetworkTransferGUI(StandardWindow):
                     collection["name"],
                     collection.get("description", ""),
                     json.dumps(collection["files"]),
-                    collection.get("created_date", datetime.now().isoformat()),
-                    datetime.now().isoformat(),
+                    collection.get("created_date", local_now().isoformat()),
+                    local_now().isoformat(),
                 ),
             )
         except Exception as e:
+            logger.exception("Failed to save collection")
             print(f"Failed to save collection: {e}")
 
     def load_collection_details(self, item: QListWidgetItem):
@@ -2199,7 +2248,7 @@ class NetworkTransferGUI(StandardWindow):
                 collection["files"].append(file_path)
                 self.collection_files_list.addItem(file_path)
 
-        collection["last_modified"] = datetime.now().isoformat()
+        collection["last_modified"] = local_now().isoformat()
         self.save_collection(collection)
 
     def remove_file_from_collection(self):
@@ -2218,7 +2267,7 @@ class NetworkTransferGUI(StandardWindow):
             collection["files"].remove(file_path)
             self.collection_files_list.takeItem(self.collection_files_list.currentRow())
 
-            collection["last_modified"] = datetime.now().isoformat()
+            collection["last_modified"] = local_now().isoformat()
             self.save_collection(collection)
 
     def edit_collection(self):
@@ -2258,6 +2307,7 @@ class NetworkTransferGUI(StandardWindow):
                     (collection_name,),
                 )
             except Exception as e:
+                logger.exception("Failed to delete collection")
                 print(f"Failed to delete collection: {e}")
 
             del self.file_collections[collection_name]
@@ -2303,6 +2353,7 @@ class NetworkTransferGUI(StandardWindow):
                 self.history_table.setItem(row, 6, QTableWidgetItem(status))
 
         except Exception as e:
+            logger.exception("Failed to load transfer history")
             print(f"Failed to load transfer history: {e}")
 
     def clear_transfer_history(self):
@@ -2319,9 +2370,10 @@ class NetworkTransferGUI(StandardWindow):
                 self.db_manager.execute_query("DELETE FROM transfer_history")
                 self.load_transfer_history()
             except Exception as e:
+                logger.exception("Failed to clear history")
                 print(f"Failed to clear history: {e}")
 
-    def log_transfer_attempt(self, transfer_data: Dict, host: str, port: int):
+    def log_transfer_attempt(self, transfer_data: dict, host: str, port: int):
         """Log transfer attempt to database."""
         if not self.db_manager:
             return
@@ -2348,7 +2400,7 @@ class NetworkTransferGUI(StandardWindow):
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
                 (
-                    datetime.now().isoformat(),
+                    local_now().isoformat(),
                     transfer_type,
                     "outgoing",
                     f"{host}:{port}",
@@ -2359,6 +2411,7 @@ class NetworkTransferGUI(StandardWindow):
             )
 
         except Exception as e:
+            logger.exception("Failed to log transfer")
             print(f"Failed to log transfer: {e}")
 
     # Signal handlers

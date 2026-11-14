@@ -1,0 +1,6 @@
+{
+  "original": "src/tools/pdf_tools/pdf_content_extraction/extract_metadata.ui",
+  "archive": "docs/history/obsolete-ui/2026-11-13/extract_metadata.ui",
+  "sha256": "e825b653c9b69d91df15e9c3bdfd911d6a0d7b32d0bc0b0f6603017d7363bb7c",
+  "reason": "Designer tree/save/preview controls did not match implemented metadata reader; replaced by a functioning read-only inspector UI."
+}

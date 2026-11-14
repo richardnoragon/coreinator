@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Requirements Management System is a comprehensive Phase 1 Requirements File Cleanup system that provides advanced dependency analysis, intelligent cleanup, and robust validation capabilities for Python requirements files. It integrates seamlessly with Richard's File Utilities architecture while offering both CLI and GUI interfaces.
+The Requirements Management System is a comprehensive Phase 1 Requirements File Cleanup system that provides advanced dependency analysis, intelligent cleanup, and robust validation capabilities for Python requirements files. It integrates seamlessly with Core-inator architecture while offering both CLI and GUI interfaces.
 
 ## Architecture
 
@@ -71,7 +71,7 @@ src/utilities/requirements_management/
 │       └── progress_display.py          # Progress display utilities
 ├── integration/                         # Integration modules
 │   ├── __init__.py
-│   ├── rfu_integration.py               # RFU Hub integration
+│   ├── rfu_integration.py               # Core-inator Hub integration
 │   ├── ci_cd_hooks.py                   # CI/CD integration hooks
 │   └── external_tools.py                # External tool integrations
 ├── data/                                # Data files and resources
@@ -218,7 +218,7 @@ src/utilities/requirements_management/
 - **Scripting Support**: Shell-friendly output for automation and scripting
 
 #### Graphical User Interface (`gui/`)
-- **RFU Integration**: Seamless integration with RFU Hub following established patterns
+- **Core-inator Integration**: Seamless integration with Core-inator Hub following established patterns
 - **Wizard-Based Workflow**: Step-by-step cleanup and analysis wizards
 - **Visual Dependency Trees**: Interactive dependency visualization
 - **Real-time Progress**: Live progress tracking with detailed status updates
@@ -393,4 +393,4 @@ REQUIREMENTS_MANAGEMENT_CONFIG = {
 - **Contributing Guide**: Guidelines for contributing to the project
 - **Testing Guide**: Instructions for running and writing tests
 
-This comprehensive design provides a robust foundation for implementing a world-class requirements file cleanup and management system that integrates seamlessly with the Richard's File Utilities ecosystem while offering powerful standalone capabilities.
+This comprehensive design provides a robust foundation for implementing a world-class requirements file cleanup and management system that integrates seamlessly with the Core-inator ecosystem while offering powerful standalone capabilities.

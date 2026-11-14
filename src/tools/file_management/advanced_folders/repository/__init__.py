@@ -6,4 +6,4 @@ from .folder_repository import (
     FolderRepository,
 )
 
-__all__ = ["DatabaseConnectionManager", "BaseRepository", "FolderRepository"]
+__all__ = ["BaseRepository", "DatabaseConnectionManager", "FolderRepository"]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Automated Tool Correction System for Richard's File Utilities
+Automated Tool Correction System for Core-inator
 
 This script systematically processes and corrects tools with proper error handling,
 validation, rollback capabilities, and progress tracking.
@@ -311,7 +311,7 @@ class ToolCorrectionSystem:
         """Basic tool template."""
         return f'''#!/usr/bin/env python3
 """
-{tool_info["name"]} Tool for Richard's File Utilities
+{tool_info["name"]} Tool for Core-inator
 
 A streamlined {tool_info["name"].lower()} utility with essential functionality.
 """
@@ -339,7 +339,7 @@ class {tool_info["class"]}(QMainWindow):
         
     def init_ui(self):
         """Initialize the user interface."""
-        self.setWindowTitle("{tool_info["name"]} - Richard's File Utilities")
+        self.setWindowTitle("{tool_info["name"]} - Core-inator")
         self.setGeometry(100, 100, 800, 600)
         
         # Create central widget and layout
@@ -667,11 +667,12 @@ import hashlib""",
         # Fix 2: Simplify imports
         if "from gui.common" in content:
             content = content.replace(
-                "from gui.common.base_window_simple import BaseWindow", ""
+                "from gui.common.base_window_simple import BaseWindow",
+                "from src.gui.common.base_window import BaseWindow",
             )
             content = content.replace(
                 "from gui.common.dialogs_simple import",
-                "# from gui.common.dialogs_simple import",
+                "from src.gui.common.dialogs import",
             )
 
         # Fix 3: Ensure main guard
@@ -840,7 +841,7 @@ import hashlib""",
 def main():
     """Main entry point for the automated tool corrector."""
     parser = argparse.ArgumentParser(
-        description="Automated Tool Correction System for Richard's File Utilities"
+        description="Automated Tool Correction System for Core-inator"
     )
 
     parser.add_argument(

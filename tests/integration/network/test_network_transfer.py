@@ -154,7 +154,7 @@ def test_config_transfer():
             "timestamp": "2025-08-03T10:00:00",
             "version": "1.0",
             "settings": {
-                "app_name": "Richard's File Utilities",
+                "app_name": "coreinator",
                 "theme": "default",
                 "auto_save": True
             },
@@ -170,7 +170,7 @@ def test_config_transfer():
         config_json = json.dumps(test_config)
         restored_config = json.loads(config_json)
         
-        if (restored_config["settings"]["app_name"] == "Richard's File Utilities" and
+        if (restored_config["settings"]["app_name"] == "coreinator" and
             "documents" in restored_config["collections"]):
             print("✅ Configuration transfer functionality works")
             return True
@@ -194,7 +194,7 @@ def test_gui_creation():
         app = QApplication.instance()
         app_created = False
         if app is None:
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
             app_created = True
         
         try:
@@ -214,7 +214,7 @@ def test_gui_creation():
                 app.quit()
                 app.deleteLater()
         
-        if window.windowTitle() == "Network Transfer - Richard's File Utilities":
+        if window.windowTitle() == "Network Transfer - coreinator":
             print("✅ GUI creation works")
             return True
         else:
@@ -259,7 +259,7 @@ def run_comprehensive_test():
         print("  • GUI interface created successfully")
         
         print("\n🔧 Usage Instructions:")
-        print("  1. Open Richard's File Utilities")
+        print("  1. Open coreinator")
         print("  2. Go to 'Network Tools' tab")
         print("  3. Click 'Network Transfer' button")
         print("  4. Use the tool to transfer files and configurations")

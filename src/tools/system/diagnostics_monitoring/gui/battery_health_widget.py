@@ -12,8 +12,8 @@ import threading
 import time
 
 from ..monitors.battery.battery_monitor import BatteryMonitor
-from gui.common.base_window import BaseWindow
-from core.error_handler import error_handler
+from src.gui.common.base_window import BaseWindow
+from src.core.error_handler import error_handler
 
 
 class BatteryHealthWidget(BaseWindow):
@@ -33,7 +33,7 @@ class BatteryHealthWidget(BaseWindow):
         self.update_thread = None
 
         # Data storage for visualization
-        self.battery_data_history = []
+        self.battery_data_history: List[Dict[str, Any]] = []
         self.max_history_points = 100
 
         # GUI components
@@ -59,7 +59,7 @@ class BatteryHealthWidget(BaseWindow):
         try:
             # Configure main window
             self.title("Battery Health Monitor")
-            self.geometry("1200x800")
+            self.resize(1200, 800)
 
             # Create main container
             main_container = ttk.Frame(self.main_frame)
@@ -629,8 +629,8 @@ class BatteryHealthWidget(BaseWindow):
             self.charge_ax.clear()
 
             # Extract data for plotting
-            timestamps = []
-            charge_levels = {}
+            timestamps: List[datetime] = []
+            charge_levels: Dict[str, List[float]] = {}
 
             for entry in self.battery_data_history[-50:]:  # Last 50 points
                 timestamp = entry["timestamp"]
@@ -670,8 +670,9 @@ class BatteryHealthWidget(BaseWindow):
             if timestamps:
                 self.charge_ax.tick_params(axis="x", rotation=45)
 
-            self.charge_figure.tight_layout()
-            self.charge_canvas.draw()
+            if self.charge_figure is not None and self.charge_canvas is not None:
+                self.charge_figure.tight_layout()
+                self.charge_canvas.draw()
 
         except Exception as e:
             self.logger.error(f"Error updating charge chart: {e}")
@@ -685,8 +686,8 @@ class BatteryHealthWidget(BaseWindow):
             self.health_ax.clear()
 
             # Extract health data
-            timestamps = []
-            health_levels = {}
+            timestamps: List[datetime] = []
+            health_levels: Dict[str, List[float]] = {}
 
             for entry in self.battery_data_history[-50:]:
                 timestamp = entry["timestamp"]
@@ -726,8 +727,9 @@ class BatteryHealthWidget(BaseWindow):
             if timestamps:
                 self.health_ax.tick_params(axis="x", rotation=45)
 
-            self.health_figure.tight_layout()
-            self.health_canvas.draw()
+            if self.health_figure is not None and self.health_canvas is not None:
+                self.health_figure.tight_layout()
+                self.health_canvas.draw()
 
         except Exception as e:
             self.logger.error(f"Error updating health chart: {e}")
@@ -777,8 +779,9 @@ class BatteryHealthWidget(BaseWindow):
             if timestamps:
                 self.power_ax.tick_params(axis="x", rotation=45)
 
-            self.power_figure.tight_layout()
-            self.power_canvas.draw()
+            if self.power_figure is not None and self.power_canvas is not None:
+                self.power_figure.tight_layout()
+                self.power_canvas.draw()
 
         except Exception as e:
             self.logger.error(f"Error updating power chart: {e}")
@@ -825,8 +828,9 @@ class BatteryHealthWidget(BaseWindow):
             if handles:
                 self.cycle_ax.legend()
 
-            self.cycle_figure.tight_layout()
-            self.cycle_canvas.draw()
+            if self.cycle_figure is not None and self.cycle_canvas is not None:
+                self.cycle_figure.tight_layout()
+                self.cycle_canvas.draw()
 
         except Exception as e:
             self.logger.error(f"Error updating cycle chart: {e}")
@@ -866,10 +870,11 @@ class BatteryHealthWidget(BaseWindow):
 
             if filename:
                 # Prepare data for export
+                battery_entries: List[Dict[str, Any]] = []
                 export_data = {
                     "export_timestamp": datetime.now().isoformat(),
                     "data_points": len(self.battery_data_history),
-                    "battery_data": [],
+                    "battery_data": battery_entries,
                 }
 
                 for entry in self.battery_data_history:
@@ -877,7 +882,7 @@ class BatteryHealthWidget(BaseWindow):
                         "timestamp": entry["timestamp"].isoformat(),
                         "data": entry["data"],
                     }
-                    export_data["battery_data"].append(export_entry)
+                    battery_entries.append(export_entry)
 
                 # Write to file
                 with open(filename, "w") as f:

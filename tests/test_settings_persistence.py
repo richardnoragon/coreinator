@@ -1,340 +1,215 @@
-#!/usr/bin/env python3
-"""
-Advanced Folders Settings Persistence Validation
+"""Advanced Folders: persistence of folder configurations.
 
-Tests the settings persistence functionality with real JSON operations
-and ConfigManager integration patterns.
+Covers the JSON round trip of the configuration data model
+(``FolderConfiguration`` with its ``SearchParameters`` and
+``FolderStatistics``) and the file-backed ``FolderConfigurationManager``.
 """
 
 import json
-import os
-import sys
-import tempfile
 from datetime import datetime
-from pathlib import Path
 
-# Add src directory to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+import pytest
 
 from src.tools.file_management.advanced_folders.core.folder_configuration import (
-    FolderConfiguration, FolderConfigurationManager, FolderStatistics,
-    SearchParameters)
+    FolderConfiguration,
+    FolderConfigurationManager,
+    FolderStatistics,
+    SearchParameters,
+)
+
+# FolderConfigurationManager falls back to the shared ConfigManager and to a
+# cwd-relative config/ file; keep both inside tmp_path.
+pytestmark = pytest.mark.usefixtures("isolated_app_state")
 
 
-def test_json_persistence():
-    """Test JSON serialization and deserialization."""
-    print("Testing JSON persistence...")
-    
-    # Create test configuration
+def _json_round_trip(data):
+    return json.loads(json.dumps(data, default=str))
+
+
+@pytest.fixture
+def config_file(tmp_path):
+    return tmp_path / "advanced_folders.json"
+
+
+@pytest.fixture
+def manager(config_file):
+    return FolderConfigurationManager(config_file=config_file)
+
+
+def test_configuration_round_trips_through_json():
     config = FolderConfiguration(
-        name="Test Persistence",
-        directory_paths=["C:\\Test\\Path"],
-        description="Testing settings persistence"
+        name="Complete Test",
+        directory_paths=["/data/one", "/data/two"],
+        description="Complete configuration test",
     )
-    
-    # Add search parameters
     config.search_parameters = SearchParameters(
-        include_extensions={".txt", ".md"},
-        size_min=1024,
-        size_max=1048576,
-        content_search="test query"
-    )
-    
-    # Add statistics
-    config.statistics = FolderStatistics(
-        total_files=150,
-        total_size=2048000,
-        last_scan=datetime.now()
-    )
-    
-    # Test serialization
-    config_dict = config.to_dict()
-    json_data = json.dumps(config_dict, indent=2, default=str)
-    
-    print(f"  ✓ Serialized config to JSON ({len(json_data)} bytes)")
-    
-    # Test deserialization
-    parsed_dict = json.loads(json_data)
-    restored_config = FolderConfiguration.from_dict(parsed_dict)
-    
-    # Validate restored data
-    assert restored_config.name == config.name
-    assert restored_config.path == config.path
-    assert restored_config.description == config.description
-    assert restored_config.enabled == config.enabled
-    assert restored_config.search_parameters.file_extensions == config.search_parameters.file_extensions
-    assert restored_config.search_parameters.size_min == config.search_parameters.size_min
-    assert restored_config.statistics.total_files == config.statistics.total_files
-    
-    print("  ✓ Successfully restored config from JSON")
-    return True
-
-
-def test_file_persistence():
-    """Test file-based persistence operations."""
-    print("Testing file-based persistence...")
-    
-    # Create temporary directory
-    with tempfile.TemporaryDirectory() as temp_dir:
-        config_file = Path(temp_dir) / "test_config.json"
-        
-        # Create configuration manager
-        manager = FolderConfigurationManager()
-        manager.config_file = config_file
-        
-        # Create multiple test configurations
-        configs = []
-        for i in range(3):
-            config = FolderConfiguration(
-                name=f"Test Config {i+1}",
-                path=f"C:\\Test\\Path{i+1}",
-                description=f"Test configuration {i+1}",
-                enabled=i % 2 == 0  # Alternate enabled/disabled
-            )
-            configs.append(config)
-        
-        # Test saving configurations
-        for config in configs:
-            manager.save_configuration(config)
-        
-        print(f"  ✓ Saved {len(configs)} configurations to file")
-        
-        # Verify file was created
-        assert config_file.exists()
-        
-        # Test loading configurations
-        loaded_configs = manager.load_configurations()
-        assert len(loaded_configs) == len(configs)
-        
-        print(f"  ✓ Loaded {len(loaded_configs)} configurations from file")
-        
-        # Test updating configuration
-        original_config = loaded_configs[0]
-        original_config.description = "Updated description"
-        manager.update_configuration(original_config)
-        
-        # Verify update
-        updated_configs = manager.load_configurations()
-        updated_config = next(c for c in updated_configs if c.id == original_config.id)
-        assert updated_config.description == "Updated description"
-        
-        print("  ✓ Successfully updated configuration")
-        
-        # Test deleting configuration
-        config_to_delete = loaded_configs[1]
-        manager.delete_configuration(config_to_delete.id)
-        
-        # Verify deletion
-        remaining_configs = manager.load_configurations()
-        assert len(remaining_configs) == len(configs) - 1
-        assert not any(c.id == config_to_delete.id for c in remaining_configs)
-        
-        print("  ✓ Successfully deleted configuration")
-        
-    return True
-
-
-def test_search_parameters_persistence():
-    """Test persistence of complex search parameters."""
-    print("Testing search parameters persistence...")
-    
-    # Create complex search parameters
-    search_params = SearchParameters(
-        path="C:\\Complex\\Search\\Path",
-        file_extensions=[".pdf", ".docx", ".txt", ".md", ".py"],
-        size_min=2048,
-        size_max=10485760,
-        modified_after=datetime(2023, 1, 1),
-        modified_before=datetime(2024, 12, 31),
-        content_search="complex search query with spaces",
+        filename_pattern="*.py",
+        content_search="import",
         case_sensitive=True,
-        include_hidden=False,
-        recursive=True,
-        max_depth=5
+        include_extensions={".py", ".txt"},
+        size_min=100,
+        size_max=1048576,
     )
-    
-    # Test serialization
-    params_dict = search_params.to_dict()
-    json_data = json.dumps(params_dict, indent=2, default=str)
-    
-    print(f"  ✓ Serialized search parameters ({len(json_data)} bytes)")
-    
-    # Test deserialization
-    parsed_dict = json.loads(json_data)
-    restored_params = SearchParameters.from_dict(parsed_dict)
-    
-    # Validate all fields
-    assert restored_params.path == search_params.path
-    assert restored_params.file_extensions == search_params.file_extensions
-    assert restored_params.size_min == search_params.size_min
-    assert restored_params.size_max == search_params.size_max
-    assert restored_params.content_search == search_params.content_search
-    assert restored_params.case_sensitive == search_params.case_sensitive
-    assert restored_params.include_hidden == search_params.include_hidden
-    assert restored_params.recursive == search_params.recursive
-    assert restored_params.max_depth == search_params.max_depth
-    
-    print("  ✓ Successfully restored search parameters")
-    return True
+    config.statistics = FolderStatistics(
+        total_files=250,
+        total_size=5000000,
+        scan_duration=12.5,
+        file_type_breakdown={".py": 150, ".txt": 100},
+    )
+
+    restored = FolderConfiguration.from_dict(_json_round_trip(config.to_dict()))
+
+    assert restored.folder_id == config.folder_id
+    assert restored.name == "Complete Test"
+    assert restored.description == "Complete configuration test"
+    assert restored.directory_paths == ["/data/one", "/data/two"]
+    params = restored.search_parameters
+    assert params.filename_pattern == "*.py"
+    assert params.content_search == "import"
+    assert params.case_sensitive is True
+    assert params.include_extensions == {".py", ".txt"}
+    assert (params.size_min, params.size_max) == (100, 1048576)
+    stats = restored.statistics
+    assert (stats.total_files, stats.total_size) == (250, 5000000)
+    assert stats.file_type_breakdown == {".py": 150, ".txt": 100}
+    assert stats.scan_duration == pytest.approx(12.5)
 
 
-def test_statistics_persistence():
-    """Test persistence of folder statistics."""
-    print("Testing statistics persistence...")
-    
-    # Create detailed statistics
+def test_search_parameters_round_trip_dates():
+    params = SearchParameters(
+        filename_pattern="report*",
+        date_from=datetime(2023, 1, 1, 8, 30),
+        date_to=datetime(2024, 12, 31, 18, 0),
+        exclude_extensions={".tmp"},
+    )
+
+    restored = SearchParameters.from_dict(_json_round_trip(params.to_dict()))
+
+    assert restored.filename_pattern == "report*"
+    assert restored.date_from == datetime(2023, 1, 1, 8, 30)
+    assert restored.date_to == datetime(2024, 12, 31, 18, 0)
+    assert restored.exclude_extensions == {".tmp"}
+
+
+def test_statistics_round_trip():
+    scanned = datetime(2025, 6, 1, 12, 0, 0)
     stats = FolderStatistics(
-        total_files=12345,
-        total_size=987654321,
-        average_file_size=80000,
-        largest_file_size=15728640,
-        smallest_file_size=512,
-        file_types={
-            ".txt": 5000,
-            ".pdf": 2000,
-            ".docx": 1500,
-            ".jpg": 3845
-        },
-        last_scan=datetime.now(),
-        scan_duration=45.67
+        total_files=1000,
+        total_size=50000000,
+        last_scan_time=scanned,
+        scan_duration=45.67,
+        file_type_breakdown={".txt": 500, ".pdf": 300, ".jpg": 200},
     )
-    
-    # Test serialization
-    stats_dict = stats.to_dict()
-    json_data = json.dumps(stats_dict, indent=2, default=str)
-    
-    print(f"  ✓ Serialized statistics ({len(json_data)} bytes)")
-    
-    # Test deserialization
-    parsed_dict = json.loads(json_data)
-    restored_stats = FolderStatistics.from_dict(parsed_dict)
-    
-    # Validate statistics
-    assert restored_stats.total_files == stats.total_files
-    assert restored_stats.total_size == stats.total_size
-    assert restored_stats.average_file_size == stats.average_file_size
-    assert restored_stats.largest_file_size == stats.largest_file_size
-    assert restored_stats.smallest_file_size == stats.smallest_file_size
-    assert restored_stats.file_types == stats.file_types
-    assert abs(restored_stats.scan_duration - stats.scan_duration) < 0.01
-    
-    print("  ✓ Successfully restored statistics")
-    return True
+
+    restored = FolderStatistics.from_dict(_json_round_trip(stats.to_dict()))
+
+    assert restored.total_files == 1000
+    assert restored.total_size == 50000000
+    assert restored.last_scan_time == scanned
+    assert restored.scan_duration == pytest.approx(45.67)
+    assert restored.file_type_breakdown == {".txt": 500, ".pdf": 300, ".jpg": 200}
 
 
-def test_config_manager_integration_pattern():
-    """Test the ConfigManager integration pattern (mock simulation)."""
-    print("Testing ConfigManager integration pattern...")
-    
-    # Simulate ConfigManager structure
-    mock_config_data = {
-        'advanced_folders': {
-            'configurations': []
-        }
-    }
-    
-    # Create test configuration
-    config = FolderConfiguration(
-        name="ConfigManager Test",
-        path="C:\\ConfigManager\\Test",
-        description="Testing ConfigManager integration"
+def test_manager_create_get_update_list_delete(manager):
+    config = manager.create_folder(
+        name="API Test Folder",
+        description="Testing the manager API",
+        directory_paths=["/api/test"],
     )
-    
-    # Simulate saving to ConfigManager
-    config_list = [config.to_dict()]
-    mock_config_data['advanced_folders']['configurations'] = config_list
-    
-    print("  ✓ Simulated save to ConfigManager")
-    
-    # Simulate loading from ConfigManager
-    loaded_config_dicts = mock_config_data['advanced_folders']['configurations']
-    loaded_configs = [FolderConfiguration.from_dict(d) for d in loaded_config_dicts]
-    
-    # Validate loaded configuration
-    assert len(loaded_configs) == 1
-    assert loaded_configs[0].name == config.name
-    assert loaded_configs[0].path == config.path
-    
-    print("  ✓ Simulated load from ConfigManager")
-    return True
 
+    assert manager.get_folder(config.folder_id).name == "API Test Folder"
+    assert manager.get_folder_by_name("API Test Folder").folder_id == config.folder_id
 
-def validate_json_format():
-    """Validate that generated JSON follows expected format."""
-    print("Validating JSON format compliance...")
-    
-    config = FolderConfiguration(
-        name="Format Validation",
-        path="C:\\Format\\Test",
-        description="Validating JSON format"
+    assert manager.update_folder(
+        config.folder_id,
+        {"name": "Updated API Test Folder", "description": "Updated description"},
     )
-    
-    # Generate JSON
-    config_dict = config.to_dict()
-    json_str = json.dumps(config_dict, indent=2)
-    
-    # Parse and validate structure
-    parsed = json.loads(json_str)
-    
-    # Required fields
-    required_fields = ['id', 'name', 'path', 'description', 'enabled', 'created_date']
-    for field in required_fields:
-        assert field in parsed, f"Missing required field: {field}"
-    
-    # Data types
-    assert isinstance(parsed['name'], str)
-    assert isinstance(parsed['path'], str)
-    assert isinstance(parsed['enabled'], bool)
-    
-    print("  ✓ JSON format validation passed")
-    return True
+    updated = manager.get_folder(config.folder_id)
+    assert updated.name == "Updated API Test Folder"
+    assert updated.description == "Updated description"
+    assert not manager.update_folder("missing-id", {"name": "x"})
+
+    assert [f.folder_id for f in manager.list_folders()] == [config.folder_id]
+
+    assert manager.delete_folder(config.folder_id)
+    assert manager.list_folders() == []
+    assert not manager.delete_folder(config.folder_id)
 
 
-def main():
-    """Run all settings persistence validation tests."""
-    print("="*60)
-    print("Advanced Folders - Settings Persistence Validation")
-    print("="*60)
-    
-    tests = [
-        test_json_persistence,
-        test_file_persistence,
-        test_search_parameters_persistence,
-        test_statistics_persistence,
-        test_config_manager_integration_pattern,
-        validate_json_format
+def test_saved_folders_are_loaded_by_a_new_manager(manager, config_file):
+    first = manager.create_folder(
+        name="Workflow Test 1",
+        description="First test configuration",
+        directory_paths=["/test/1"],
+    )
+    second = manager.create_folder(
+        name="Workflow Test 2",
+        description="Second test configuration",
+        directory_paths=["/test/2", "/test/3"],
+    )
+    assert manager.save_configurations()
+    assert config_file.exists()
+
+    reloaded = FolderConfigurationManager(config_file=config_file)
+
+    by_id = {folder.folder_id: folder for folder in reloaded.list_folders()}
+    assert set(by_id) == {first.folder_id, second.folder_id}
+    assert by_id[second.folder_id].directory_paths == ["/test/2", "/test/3"]
+    assert by_id[first.folder_id].description == "First test configuration"
+
+
+def test_search_parameters_and_statistics_persist(manager, config_file):
+    config = manager.create_folder(
+        name="Search Test",
+        description="Testing search parameters",
+        directory_paths=["/search/test"],
+    )
+    config.search_parameters.filename_pattern = "*.py"
+    config.search_parameters.content_search = "def test_"
+    config.search_parameters.include_extensions = {".py", ".txt"}
+    config.search_parameters.size_max = 100000
+    config.statistics.total_files = 500
+    config.statistics.file_type_breakdown = {".py": 300, ".txt": 200}
+    assert manager.update_folder(
+        config.folder_id,
+        {"search_parameters": config.search_parameters, "statistics": config.statistics},
+    )
+
+    loaded = FolderConfigurationManager(config_file=config_file).get_folder(config.folder_id)
+
+    assert loaded is not None
+    assert loaded.search_parameters.filename_pattern == "*.py"
+    assert loaded.search_parameters.content_search == "def test_"
+    assert loaded.search_parameters.include_extensions == {".py", ".txt"}
+    assert loaded.search_parameters.size_max == 100000
+    assert loaded.statistics.total_files == 500
+    assert loaded.statistics.file_type_breakdown == {".py": 300, ".txt": 200}
+
+
+def test_legacy_single_configuration_api(manager, config_file):
+    configs = [
+        FolderConfiguration(name=f"Legacy {i}", directory_paths=[f"/legacy/{i}"])
+        for i in range(3)
     ]
-    
-    passed = 0
-    failed = 0
-    
-    for test in tests:
-        try:
-            if test():
-                passed += 1
-            else:
-                failed += 1
-        except Exception as e:
-            print(f"  ✗ Test failed: {e}")
-            failed += 1
-    
-    print("\n" + "="*60)
-    print("Settings Persistence Validation Summary")
-    print("="*60)
-    print(f"Tests Passed: {passed}")
-    print(f"Tests Failed: {failed}")
-    
-    if failed == 0:
-        print("\n✓ All settings persistence tests completed successfully!")
-        print("✓ JSON serialization/deserialization working correctly")
-        print("✓ File-based persistence operations functional")
-        print("✓ ConfigManager integration pattern validated")
-        return True
-    else:
-        print(f"\n✗ {failed} test(s) failed. Please review the output above.")
-        return False
+    for config in configs:
+        assert manager.save_configuration(config)
+
+    loaded = manager.load_configurations()
+    assert {c.name for c in loaded} == {"Legacy 0", "Legacy 1", "Legacy 2"}
+
+    configs[0].description = "Updated description"
+    assert manager.update_configuration(configs[0])
+    assert manager.delete_configuration(configs[1].folder_id)
+    assert not manager.delete_configuration(configs[1].folder_id)
+
+    reloaded = {c.folder_id: c for c in FolderConfigurationManager(config_file=config_file).load_configurations()}
+    assert set(reloaded) == {configs[0].folder_id, configs[2].folder_id}
+    assert reloaded[configs[0].folder_id].description == "Updated description"
 
 
-if __name__ == "__main__":
-    success = main()
-    sys.exit(0 if success else 1)
+def test_corrupt_configuration_file_loads_nothing(config_file):
+    config_file.write_text("{not json", encoding="utf-8")
+
+    manager = FolderConfigurationManager(config_file=config_file)
+
+    assert manager.list_folders() == []

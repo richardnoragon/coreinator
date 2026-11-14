@@ -1,0 +1,128 @@
+{
+  "checks": [
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/acceptance",
+        "-q",
+        "-p",
+        "no:randomly"
+      ],
+      "name": "Acceptance baseline",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "<sys>:0: DeprecationWarning: builtin type swigvarlink has no __module__ attribute",
+      "stdout": ".......................................                                  [100%]\n=============================== warnings summary ===============================\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type swigvarlink has no __module__ attribute\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n39 passed, 5 warnings in 9.49s"
+    },
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/validation/test_release_candidate_gate.py",
+        "-q"
+      ],
+      "name": "Candidate build validation",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": ".                                                                        [100%]\n1 passed in 0.03s"
+    },
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/unit/core/test_tool_lifecycle.py",
+        "-q"
+      ],
+      "name": "Architecture checks",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": "......                                                                   [100%]\n6 passed in 0.04s"
+    },
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/regression",
+        "-q",
+        "-p",
+        "no:randomly"
+      ],
+      "name": "Startup and integration regression",
+      "reason": "Required release check failed",
+      "returncode": 1,
+      "status": "FAIL",
+      "stderr": "<sys>:0: DeprecationWarning: builtin type swigvarlink has no __module__ attribute",
+      "stdout": "........................................................................ [ 23%]\n.........F....F......................................................... [ 46%]\n........................................................................ [ 70%]\n........................................................................ [ 93%]\n....................                                                     [100%]\n=================================== FAILURES ===================================\n_________________ test_cross_family_tool_imports_are_ratcheted _________________\n\n>   ???\n\n/run/media/sproket01/10d68e7c-8147-49ad-a503-3949560ffcbe/sproket01/Projects/1_2/tests/regression/test_import_boundaries.py:119: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nactual = {('src.tools.advanced_folders.models.folder_models', 'src.tools.file_management.advanced_folders.models.folder_models'...s.system.system_cleanup'), ('src.tools.privacy.privacy_cleaner.system_cleanup_gui', 'src.tools.system.system_cleanup')}\nallowed = set(), what = 'cross-family tool imports'\n\n>   ???\nE   AssertionError: New cross-family tool imports (fix it or justify it in the allowlist): [('src.tools.advanced_folders.models.folder_models', 'src.tools.file_management.advanced_folders.models.folder_models'), ('src.tools.file_operations.catalog', 'src.tools.file_management.advanced_catalog'), ('src.tools.file_operations.file_finder', 'src.tools.file_management'), ('src.tools.file_operations.organize', 'src.tools.file_management'), ('src.tools.privacy.privacy_cleaner.system_cleanup', 'src.tools.system.system_cleanup'), ('src.tools.privacy.privacy_cleaner.system_cleanup_gui', 'src.tools.system.system_cleanup')]\nE   assert not [('src.tools.advanced_folders.models.folder_models', 'src.tools.file_management.advanced_folders.models.folder_models'...s.system.system_cleanup'), ('src.tools.privacy.privacy_cleaner.system_cleanup_gui', 'src.tools.system.system_cleanup')]\n\n/run/media/sproket01/10d68e7c-8147-49ad-a503-3949560ffcbe/sproket01/Projects/1_2/tests/regression/test_import_boundaries.py:59: AssertionError\n___________________ test_tool_layout_at_800x600[file-finder] ___________________\n\nhub = <src.tabbed_hub.RFUHub object at 0x7a2574b104d0>, tool_id = 'file-finder'\n\n>   ???\nE   AssertionError: [squeezed] QWidget #centralwidget: height 512 < minimum 548\nE     [squeezed] QGroupBox #searchOptionsGroupBox 'Search Options': height 348 < minimum 384\nE     [clipped-text] QLabel #contentSearchLabel 'Content Search:' in group 'Search Options': height 23 < text height 27\nE     [squeezed] QLineEdit #content_search_lineEdit in group 'Search Options': height 23 < minimum 35\nE     [clipped-text] QLabel #fileTypeLabel 'File Type:' in group 'Search Options': height 23 < text height 27\nE     [squeezed] QCheckBox #office_checkBox 'Office Files (.doc, .docx, .xls, .xlsx, ...' in group 'Search Options': height 23 < minimum 28\nE     [squeezed] QCheckBox #media_checkBox 'Media Files (audio, video, images)' in group 'Search Options': height 23 < minimum 28\nE     [squeezed] QCheckBox #all_checkBox 'All Files' in group 'Search Options': height 22 < minimum 28\nE   assert not [LayoutDefect(kind='squeezed', widget='QWidget #centralwidget', detail='height 512 < minimum 548'), LayoutDefect(kind=...eckBox 'Office Files (.doc, .docx, .xls, .xlsx, ...' in group 'Search Options'\", detail='height 23 < minimum 28'), ...]\n\n/run/media/sproket01/10d68e7c-8147-49ad-a503-3949560ffcbe/sproket01/Projects/1_2/tests/regression/test_layout_800x600.py:118: AssertionError\n----------------------------- Captured Qt messages -----------------------------\nQtWarningMsg: This plugin does not support propagateSizeHints()\nQtWarningMsg: This plugin does not support propagateSizeHints()\nQtWarningMsg: QMainWindowLayout::count: ?\n----------------------------- Captured stdout call -----------------------------\n2026-11-13 18:37:04,903 - INFO - Initializing File Finder\n2026-11-13 18:37:04,908 - WARNING - Limited search features: missing optional packages chardet, python-docx, PyPDF2\n2026-11-13 18:37:04,908 - INFO - Registered component comp_55_134301400841920 (file_finder)\n2026-11-13 18:37:04,911 - INFO - Registered component comp_56_134301400841920 (menu-window)\n2026-11-13 18:37:04,916 - INFO - AUDIT {'event_id': '9eb31b6a-91d8-4e68-a761-336c83c3fc5c', 'event_type': 'tool_operation', 'status': 'success', 'occurred_at': '2026-11-13T17:37:04.916070+00:00', 'component': 'file-management', 'operation': 'tool_registered', 'actor': 'sproket01', 'resource': None, 'tool_name': 'File Finder', 'session_id': 'c9714e65-c373-4e89-b96b-9dec2fb44140', 'metadata': {'category': 'file-management', 'tool_id': 'file-finder', 'class_name': 'FileFinderWindow', 'role': 'unknown', 'session_type': 'standard', 'readonly_mode': False, 'break_glass_session': False}}\n2026-11-13 18:37:04,916 - INFO - Tool registered: File Finder\n2026-11-13 18:37:04,921 - INFO - Registered component comp_57_134301400841920 (tool:file-finder)\n------------------------------ Captured log call -------------------------------\nINFO     RFU.FileFinderWindow:file_finder.py:256 Initializing File Finder\nWARNING  RFU.FileFinderWindow:file_finder.py:514 Limited search features: missing optional packages chardet, python-docx, PyPDF2\nINFO     RFU.ComponentGuardian:component_guardian.py:232 Registered component comp_55_134301400841920 (file_finder)\nINFO     RFU.ComponentGuardian:component_guardian.py:232 Registered component comp_56_134301400841920 (menu-window)\nINFO     RFU.AuditTrail:audit_trail.py:183 AUDIT {'event_id': '9eb31b6a-91d8-4e68-a761-336c83c3fc5c', 'event_type': 'tool_operation', 'status': 'success', 'occurred_at': '2026-11-13T17:37:04.916070+00:00', 'component': 'file-management', 'operation': 'tool_registered', 'actor': 'sproket01', 'resource': None, 'tool_name': 'File Finder', 'session_id': 'c9714e65-c373-4e89-b96b-9dec2fb44140', 'metadata': {'category': 'file-management', 'tool_id': 'file-finder', 'class_name': 'FileFinderWindow', 'role': 'unknown', 'session_type': 'standard', 'readonly_mode': False, 'break_glass_session': False}}\nINFO     RFU.RFUHub:tabbed_hub.py:2813 Tool registered: File Finder\nINFO     RFU.ComponentGuardian:component_guardian.py:232 Registered component comp_57_134301400841920 (tool:file-finder)\n=============================== warnings summary ===============================\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute\n\n<frozen importlib._bootstrap>:491\n  <frozen importlib._bootstrap>:491: DeprecationWarning: builtin type swigvarlink has no __module__ attribute\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/regression/test_import_boundaries.py::test_cross_family_tool_imports_are_ratcheted\nFAILED tests/regression/test_layout_800x600.py::test_tool_layout_at_800x600[file-finder]\n2 failed, 306 passed, 5 warnings in 14.25s"
+    },
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "pytest",
+        "tests",
+        "-q",
+        "-p",
+        "no:randomly",
+        "--ignore=tests/acceptance",
+        "--ignore=tests/regression"
+      ],
+      "name": "Full test suite",
+      "reason": "Required release check failed",
+      "returncode": -11,
+      "status": "FAIL",
+      "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pytest/__main__.py\", line 9, in <module>\n    raise SystemExit(_console_main())\n                     ~~~~~~~~~~~~~^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/_pytest/config/__init__.py\", line 253, in _console_main\n    code = _main(prog=_get_prog_name(sys.argv))\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/_pytest/config/__init__.py\", line 229, in _main\n    ret: ExitCode | int = config.hook.pytest_cmdline_main(config=config)\n                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_hooks.py\", line 512, in __call__\n    return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)\n           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_manager.py\", line 120, in _hookexec\n    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)\n           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_callers.py\", line 167, in _multicall\n    raise exception\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_callers.py\", line 121, in _multicall\n    res = hook_impl.function(*args)\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/_pytest/main.py\", line 377, in pytest_cmdline_main\n    return wrap_session(config, _main)\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/_pytest/main.py\", line 365, in wrap_session\n    config.hook.pytest_sessionfinish(\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        session=session, exitstatus=session.exitstatus\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_hooks.py\", line 512, in __call__\n    return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)\n           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_manager.py\", line 120, in _hookexec\n    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)\n           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_callers.py\", line 167, in _multicall\n    raise exception\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_callers.py\", line 139, in _multicall\n    teardown.throw(exception)\n    ~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/_pytest/logging.py\", line 888, in pytest_sessionfinish\n    return (yield)\n            ^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_callers.py\", line 139, in _multicall\n    teardown.throw(exception)\n    ~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/_pytest/terminal.py\", line 961, in pytest_sessionfinish\n    result = yield\n             ^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_callers.py\", line 139, in _multicall\n    teardown.throw(exception)\n    ~~~~~~~~~~~~~~^^^^^^^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/_pytest/warnings.py\", line 119, in pytest_sessionfinish\n    return (yield)\n            ^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/pluggy/_callers.py\", line 121, in _multicall\n    res = hook_impl.function(*args)\n  File \"/run/media/sproket01/10d68e7c-8147-49ad-a503-3949560ffcbe/sproket01/Projects/1_2/tests/phase4_enterprise_testing/conftest.py\", line 591, in pytest_sessionfinish\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/psutil/__init__.py\", line 317, in __init__\n    self._init(pid)\n    ~~~~~~~~~~^^^^^\n  File \"/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/psutil/__init__.py\", line 363, in _init\n    raise NoSuchProcess(pid, msg=msg) from None\npsutil.NoSuchProcess: process PID not found (pid=506825)\nQBasicTimer::start: QBasicTimer can only be used with threads started with QThread\nQBasicTimer::start: QBasicTimer can only be used with threads started with QThread\nQBasicTimer::start: QBasicTimer can only be used with threads started with QThread",
+      "stdout": "2026-11-13 18:37:13,780 - INFO - LogManager initialized successfully\n2026-11-13 18:37:13,787 - INFO - Database schema initialized successfully\n2026-11-13 18:37:13,789 - INFO - ConfigManager initialized successfully\n2026-11-13 18:37:13,789 - INFO - Config backup stored at /tmp/coreinator-tests-u0a6l4ak/config/rfu_config_backup_20261113_183713.json\n2026-11-13 18:37:13,790 - INFO - Migrated 1 legacy theming preference keys\n2026-11-13 18:37:13,790 - INFO - Migrated 2 legacy directories preference keys\n2026-11-13 18:37:13,790 - INFO - DatabaseManager initialized successfully\n2026-11-13 18:37:14,937 - INFO - LogManager initialized successfully\n2026-11-13 18:37:14,988 - ERROR - Error collecting data for disk /dev/nvme0n1p1: '>' not supported between instances of 'NoneType' and 'int'"
+    },
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "src"
+      ],
+      "name": "Linting",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": "All checks passed!"
+    },
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "mypy",
+        "src"
+      ],
+      "name": "Type checking",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "/home/sproket01/Projects/coreinator/.venv/lib/python3.14/site-packages/mypy/__main__.py:52: DeprecationWarning: `numpy.typing.mypy_plugin` is deprecated, and will be removed in a future release. Please remove `plugins = numpy.typing.mypy_plugin` in your mypy config.(deprecated in NumPy 2.3)\n  console_entry()",
+      "stdout": "setup.cfg: note: unused section(s): [mypy-src.file_explorer.models.*], [mypy-src.file_explorer.services.*], [mypy-src.file_explorer.features.*], [mypy-tests.*]\nSuccess: no issues found in 442 source files"
+    },
+    {
+      "command": [
+        "/home/sproket01/Projects/coreinator/.venv/bin/python",
+        "-m",
+        "pip",
+        "check"
+      ],
+      "name": "Packaging checks",
+      "returncode": 0,
+      "status": "PASS",
+      "stderr": "",
+      "stdout": "No broken requirements found."
+    }
+  ],
+  "checks_failed": 2,
+  "checks_passed": 6,
+  "checks_skipped": 0,
+  "status": "FAIL"
+}

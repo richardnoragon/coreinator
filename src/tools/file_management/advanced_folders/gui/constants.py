@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 GUI Constants for Advanced Folders
 
@@ -9,10 +8,11 @@ the Advanced Folders GUI components.
 Author: RFU Development Team
 Version: 1.0.0
 """
-from src.rfu import font_tokens
+from typing import ClassVar
 
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor, QFont
+from PyQt5.QtGui import QFont
+
+from src.rfu import font_tokens
 
 
 class Colors:
@@ -129,25 +129,25 @@ class FileTypes:
     """File type categorizations and extensions."""
 
     # Document files
-    DOCUMENTS = [".pdf", ".doc", ".docx", ".txt", ".rtf", ".odt"]
+    DOCUMENTS: ClassVar[list[str]] = [".pdf", ".doc", ".docx", ".txt", ".rtf", ".odt"]
 
     # Image files
-    IMAGES = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff", ".svg"]
+    IMAGES: ClassVar[list[str]] = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff", ".svg"]
 
     # Video files
-    VIDEOS = [".mp4", ".avi", ".mov", ".wmv", ".flv", ".mkv", ".webm"]
+    VIDEOS: ClassVar[list[str]] = [".mp4", ".avi", ".mov", ".wmv", ".flv", ".mkv", ".webm"]
 
     # Audio files
-    AUDIO = [".mp3", ".wav", ".flac", ".aac", ".ogg", ".wma"]
+    AUDIO: ClassVar[list[str]] = [".mp3", ".wav", ".flac", ".aac", ".ogg", ".wma"]
 
     # Archive files
-    ARCHIVES = [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"]
+    ARCHIVES: ClassVar[list[str]] = [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"]
 
     # Code files
-    CODE = [".py", ".js", ".html", ".css", ".cpp", ".java", ".cs", ".php"]
+    CODE: ClassVar[list[str]] = [".py", ".js", ".html", ".css", ".cpp", ".java", ".cs", ".php"]
 
     # Excel/Spreadsheet files
-    SPREADSHEETS = [".xls", ".xlsx", ".csv", ".ods"]
+    SPREADSHEETS: ClassVar[list[str]] = [".xls", ".xlsx", ".csv", ".ods"]
 
     # All categories combined
     ALL_TYPES = DOCUMENTS + IMAGES + VIDEOS + AUDIO + ARCHIVES + CODE + SPREADSHEETS

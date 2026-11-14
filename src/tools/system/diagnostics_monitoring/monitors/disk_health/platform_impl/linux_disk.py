@@ -9,7 +9,7 @@ from typing import Dict, Any, List, Optional
 from datetime import datetime
 
 from ....core.monitor_base import MonitorBase
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class LinuxDiskMonitor(MonitorBase):

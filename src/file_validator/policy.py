@@ -1,7 +1,7 @@
 """Policy evaluation logic for centralized file validation."""
 from __future__ import annotations
 
-from typing import Iterable, Set, Tuple
+from collections.abc import Iterable
 
 from .exceptions import InvalidModeError
 from .heuristics import is_high_risk_executable
@@ -13,10 +13,10 @@ WARN_ACTION = "warn"
 REJECT_ACTION = "reject"
 
 
-def _is_allowed(detection: DetectionResult, allowed: Set[str]) -> bool:
+def _is_allowed(detection: DetectionResult, allowed: set[str]) -> bool:
     detected = detection.detected_type.lower()
     canonical = (detection.canonical_extension or "").lstrip(".")
-    return detected in allowed or (canonical and canonical in allowed)
+    return detected in allowed or (bool(canonical) and canonical in allowed)
 
 
 def evaluate_policy(
@@ -24,7 +24,7 @@ def evaluate_policy(
     *,
     allowed_types: Iterable[str] | None,
     mode: str,
-) -> Tuple[bool, str, str]:
+) -> tuple[bool, str, str]:
     allowed_set = canonicalise_allowed_types(allowed_types)
     allowed_set = {item for item in allowed_set if item}
 

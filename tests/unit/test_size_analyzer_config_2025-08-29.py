@@ -21,45 +21,40 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
+import src.tools.analysis.size_analyzer.size_analyzer_config as sac_module
+from src.tools.analysis.size_analyzer.size_analyzer_config import (
+    SizeAnalyzerConfig,
+    get_config_manager,
+    get_log_manager,
+)
 
-try:
-    from src.tools.analysis.size_analyzer.size_analyzer_config import (
-        SizeAnalyzerConfig,
-        get_config_manager,
-        get_log_manager,
-    )
-except ImportError:
-    # Fallback import path
-    try:
-        from src.tools.analysis.config.size_analyzer_config import (
-            SizeAnalyzerConfig,
-            get_config_manager,
-            get_log_manager,
-        )
-    except ImportError:
-        # Direct import for testing
-        import importlib.util
 
-        spec = importlib.util.spec_from_file_location(
-            "size_analyzer_config",
-            os.path.join(
-                os.path.dirname(__file__),
-                "..",
-                "..",
-                "src",
-                "utilities",
-                "analysis",
-                "config",
-                "size_analyzer_config.py",
-            ),
-        )
-        size_analyzer_config = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(size_analyzer_config)
+class FakePreferenceManager:
+    """In-memory stand-in: recent directories live in the preference store."""
 
-        SizeAnalyzerConfig = size_analyzer_config.SizeAnalyzerConfig
-        get_config_manager = size_analyzer_config.get_config_manager
-        get_log_manager = size_analyzer_config.get_log_manager
+    def __init__(self):
+        self.recent = []
+
+    def get_directory_prefs(self):
+        return {"recent": list(self.recent)}
+
+    def set_directory_prefs(self, recent=None, **_):
+        if recent is not None:
+            self.recent = list(recent)
+
+
+@pytest.fixture(autouse=True)
+def isolated_preferences(monkeypatch):
+    monkeypatch.setattr(sac_module, "PreferenceManager", FakePreferenceManager)
+
+
+@pytest.fixture
+def mock_config_manager():
+    """A config manager double holding an in-memory config dict."""
+    mock_cm = Mock()
+    mock_cm.config = {}
+    mock_cm.save_config = Mock()
+    return mock_cm
 
 
 class TestHelperFunctions:
@@ -163,14 +158,14 @@ class TestSizeAnalyzerConfig:
     def test_initialization_without_config_manager(self):
         """Test initialization without config manager (fallback)."""
 
-    with patch(
-        "src.tools.analysis.size_analyzer.size_analyzer_config.get_config_manager",
-        return_value=None,
-    ):
-        config = SizeAnalyzerConfig()
-        assert config.config_manager is not None
-        assert hasattr(config.config_manager, "config")
-        assert hasattr(config.config_manager, "save_config")
+        with patch(
+            "src.tools.analysis.size_analyzer.size_analyzer_config.get_config_manager",
+            return_value=None,
+        ):
+            config = SizeAnalyzerConfig()
+            assert config.config_manager is not None
+            assert hasattr(config.config_manager, "config")
+            assert hasattr(config.config_manager, "save_config")
 
     def test_defaults_structure(self, size_analyzer_config):
         """Test that defaults have the expected structure."""
@@ -203,6 +198,7 @@ class TestSizeAnalyzerConfig:
     def test_ensure_configuration_exists_new_config(self, size_analyzer_config):
         """Test _ensure_configuration_exists with new configuration."""
         size_analyzer_config.config_manager.config = {}
+        size_analyzer_config.config_manager.save_config.reset_mock()
 
         size_analyzer_config._ensure_configuration_exists()
 
@@ -374,57 +370,38 @@ class TestSizeAnalyzerConfig:
 
     def test_add_recent_directory_new_directory(self, size_analyzer_config):
         """Test add_recent_directory with new directory."""
-        size_analyzer_config.config_manager.config = {
-            "size_analyzer": {
-                "general": {
-                    "recent_directories": ["/path1", "/path2"],
-                    "max_recent_directories": 10,
-                }
-            }
-        }
+        size_analyzer_config.preference_manager.recent = ["/path1", "/path2"]
+        size_analyzer_config.set_setting("general", "max_recent_directories", 10)
 
         result = size_analyzer_config.add_recent_directory("/new/path")
 
         assert result is True
-        recent_dirs = size_analyzer_config.get_setting("general", "recent_directories")
+        recent_dirs = size_analyzer_config.get_recent_directories()
         assert recent_dirs[0] == "/new/path"
         assert len(recent_dirs) == 3
 
     def test_add_recent_directory_existing_directory(self, size_analyzer_config):
         """Test add_recent_directory with existing directory."""
-        size_analyzer_config.config_manager.config = {
-            "size_analyzer": {
-                "general": {
-                    "recent_directories": ["/path1", "/path2", "/path3"],
-                    "max_recent_directories": 10,
-                }
-            }
-        }
+        size_analyzer_config.preference_manager.recent = ["/path1", "/path2", "/path3"]
+        size_analyzer_config.set_setting("general", "max_recent_directories", 10)
 
         result = size_analyzer_config.add_recent_directory("/path2")
 
         assert result is True
-        recent_dirs = size_analyzer_config.get_setting("general", "recent_directories")
+        recent_dirs = size_analyzer_config.get_recent_directories()
         assert recent_dirs[0] == "/path2"
         assert recent_dirs.count("/path2") == 1  # Should not duplicate
         assert len(recent_dirs) == 3
 
     def test_add_recent_directory_max_limit(self, size_analyzer_config):
         """Test add_recent_directory respecting maximum limit."""
-        existing_dirs = [f"/path{i}" for i in range(5)]
-        size_analyzer_config.config_manager.config = {
-            "size_analyzer": {
-                "general": {
-                    "recent_directories": existing_dirs,
-                    "max_recent_directories": 3,
-                }
-            }
-        }
+        size_analyzer_config.preference_manager.recent = [f"/path{i}" for i in range(5)]
+        size_analyzer_config.set_setting("general", "max_recent_directories", 3)
 
         result = size_analyzer_config.add_recent_directory("/new/path")
 
         assert result is True
-        recent_dirs = size_analyzer_config.get_setting("general", "recent_directories")
+        recent_dirs = size_analyzer_config.get_recent_directories()
         assert len(recent_dirs) == 3
         assert recent_dirs[0] == "/new/path"
 
@@ -439,12 +416,19 @@ class TestSizeAnalyzerConfig:
     def test_get_recent_directories(self, size_analyzer_config):
         """Test get_recent_directories method."""
         test_dirs = ["/path1", "/path2", "/path3"]
-        size_analyzer_config.config_manager.config = {
-            "size_analyzer": {"general": {"recent_directories": test_dirs}}
-        }
+        size_analyzer_config.preference_manager.recent = list(test_dirs)
 
         result = size_analyzer_config.get_recent_directories()
         assert result == test_dirs
+
+    def test_get_recent_directories_without_preferences(self, size_analyzer_config):
+        """Without a preference store the legacy config list is used."""
+        size_analyzer_config.preference_manager = None
+        size_analyzer_config._migration_helper = None
+        size_analyzer_config.config_manager.config = {
+            "size_analyzer": {"general": {"recent_directories": ["/legacy"]}}
+        }
+        assert size_analyzer_config.get_recent_directories() == ["/legacy"]
 
     def test_save_window_geometry_full_parameters(self, size_analyzer_config):
         """Test save_window_geometry with all parameters."""
@@ -721,15 +705,16 @@ class TestEdgeCases:
         mock_cm.config = {"size_analyzer": "not_a_dict"}  # Invalid structure
         mock_cm.save_config = Mock()
 
-    with patch(
-        "src.tools.analysis.size_analyzer.size_analyzer_config.get_config_manager",
-        return_value=lambda: mock_cm,
-    ):
-        config = SizeAnalyzerConfig(config_manager=mock_cm)
+        with patch(
+            "src.tools.analysis.size_analyzer.size_analyzer_config.get_config_manager",
+            return_value=lambda: mock_cm,
+        ):
+            config = SizeAnalyzerConfig(config_manager=mock_cm)
 
-        # Should handle gracefully
-        result = config.get_setting("general", "module_path", "fallback")
-        assert result == "fallback"
+            # A corrupted section is replaced with the defaults
+            assert mock_cm.config["size_analyzer"] == config.defaults
+            result = config.get_setting("general", "module_path", "fallback")
+            assert result == config.defaults["general"]["module_path"]
 
     def test_none_values_handling(self, mock_config_manager):
         """Test handling of None values in configuration."""
@@ -776,6 +761,7 @@ class TestIntegration:
 
     def test_full_workflow(self, temp_directory):
         """Test a complete workflow scenario."""
+        temp_directory = str(temp_directory)  # dialogs hand the tool plain strings
         mock_cm = Mock()
         mock_cm.config = {}
         mock_cm.save_config = Mock()

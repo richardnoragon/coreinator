@@ -20,6 +20,7 @@ import os
 import shutil
 import sys
 import tempfile
+import types
 import zipfile
 from datetime import datetime
 from unittest.mock import Mock, mock_open, patch
@@ -29,14 +30,13 @@ import pytest
 # PyQt5 testing framework
 try:
     from PyQt5.QtCore import QThread
-    from PyQt5.QtWidgets import QApplication
+    from PyQt5.QtWidgets import QApplication, QTreeWidgetItem
 
     PYQT5_AVAILABLE = True
 except ImportError:
     PYQT5_AVAILABLE = False
 
 # Add source path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 # Import modules under test
 if PYQT5_AVAILABLE:
@@ -57,7 +57,7 @@ class TestOfficeMetadataWorker:
             pytest.skip("PyQt5 not available")
 
         if not QApplication.instance():
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
 
     @pytest.fixture
@@ -252,20 +252,18 @@ class TestOfficeMetadataWorker:
         finally:
             shutil.rmtree(temp_dir)
 
-    def test_read_ole_metadata(self, app, sample_files):
-        """Test reading OLE metadata."""
+    def test_read_ole_metadata(self, app, sample_files, monkeypatch):
+        """Without olefile, legacy files report an honest install hint."""
+        monkeypatch.setitem(sys.modules, "olefile", None)  # import raises ImportError
         files, temp_dir = sample_files
         doc_file = files[2]  # DOC file
 
         worker = OfficeMetadataWorker([doc_file], "read")
         metadata = worker.read_ole_metadata(doc_file)
 
-        assert "document_properties" in metadata
-        assert metadata["document_properties"]["note"] == "OLE format detected"
-        assert "error" in metadata
-        assert (
-            "OLE metadata extraction requires additional libraries" in metadata["error"]
-        )
+        assert metadata["built_in_properties"] == {}
+        assert "install" in metadata["error"] and "olefile" in metadata["error"]
+        assert "not supported" in metadata["error"]
 
     def test_read_pdf_metadata_valid(self, app, sample_files):
         """Test reading PDF metadata from valid file."""
@@ -316,94 +314,21 @@ class TestOfficeMetadataWorker:
         assert "error" in metadata
         assert "File access error" in metadata["error"]
 
-    @patch("docx.Document")
-    def test_write_metadata_docx_success(self, mock_document, app):
-        """Test writing metadata to DOCX file successfully."""
-        mock_doc = Mock()
-        mock_props = Mock()
-        mock_doc.core_properties = mock_props
-        mock_document.return_value = mock_doc
-
-        updates = {
-            "title": "New Title",
-            "author": "New Author",
-            "subject": "New Subject",
-            "comments": "New Comments",
-            "keywords": "new, keywords",
-            "category": "New Category",
-        }
+    def test_write_metadata_rejects_legacy_formats(self, app):
+        """Editing legacy OLE files is refused with a clear reason."""
+        from src.tools.metadata.office_metadata.ooxml_properties import OfficeMetadataError
 
         worker = OfficeMetadataWorker([], "write")
-        result = worker.write_metadata("test.docx", updates)
-
-        assert result == True
-        assert mock_props.title == "New Title"
-        assert mock_props.author == "New Author"
-        assert mock_props.subject == "New Subject"
-        assert mock_props.comments == "New Comments"
-        assert mock_props.keywords == "new, keywords"
-        assert mock_props.category == "New Category"
-        mock_doc.save.assert_called_once_with("test.docx")
-
-    @patch("openpyxl.load_workbook")
-    def test_write_metadata_xlsx_success(self, mock_load_workbook, app):
-        """Test writing metadata to XLSX file successfully."""
-        mock_wb = Mock()
-        mock_props = Mock()
-        mock_wb.properties = mock_props
-        mock_load_workbook.return_value = mock_wb
-
-        updates = {
-            "title": "New Title",
-            "creator": "New Creator",
-            "subject": "New Subject",
-            "description": "New Description",
-            "keywords": "new, keywords",
-            "category": "New Category",
-        }
-
-        worker = OfficeMetadataWorker([], "write")
-        result = worker.write_metadata("test.xlsx", updates)
-
-        assert result == True
-        assert mock_props.title == "New Title"
-        assert mock_props.creator == "New Creator"
-        assert mock_props.subject == "New Subject"
-        assert mock_props.description == "New Description"
-        assert mock_props.keywords == "new, keywords"
-        assert mock_props.category == "New Category"
-        mock_wb.save.assert_called_once_with("test.xlsx")
-
-    def test_write_metadata_docx_import_error(self, app):
-        """Test writing metadata to DOCX with import error."""
-        with patch("docx.Document", side_effect=ImportError):
-            worker = OfficeMetadataWorker([], "write")
-            result = worker.write_metadata("test.docx", {"title": "New Title"})
-
-            assert result == False
-
-    def test_write_metadata_xlsx_import_error(self, app):
-        """Test writing metadata to XLSX with import error."""
-        with patch("openpyxl.load_workbook", side_effect=ImportError):
-            worker = OfficeMetadataWorker([], "write")
-            result = worker.write_metadata("test.xlsx", {"title": "New Title"})
-
-            assert result == False
+        with pytest.raises(OfficeMetadataError, match="not supported"):
+            worker.write_metadata("test.doc", {"title": "New Title"})
 
     def test_write_metadata_unsupported_format(self, app):
-        """Test writing metadata to unsupported format."""
+        """PDF and other formats cannot be edited."""
+        from src.tools.metadata.office_metadata.ooxml_properties import OfficeMetadataError
+
         worker = OfficeMetadataWorker([], "write")
-        result = worker.write_metadata("test.pdf", {"title": "New Title"})
-
-        assert result == False
-
-    def test_write_metadata_exception(self, app):
-        """Test writing metadata with exception."""
-        with patch("docx.Document", side_effect=Exception("Test error")):
-            worker = OfficeMetadataWorker([], "write")
-            result = worker.write_metadata("test.docx", {"title": "New Title"})
-
-            assert result == False
+        with pytest.raises(OfficeMetadataError, match="only DOCX, XLSX and PPTX"):
+            worker.write_metadata("test.pdf", {"title": "New Title"})
 
     def test_worker_run_read_operation(self, app, sample_files):
         """Test worker run method with read operation."""
@@ -470,7 +395,10 @@ class TestOfficeMetadataWorker:
 
         worker.run()
 
-        worker.error_occurred.emit.assert_called()
+        worker.error_occurred.emit.assert_not_called()
+        path, metadata = worker.file_processed.emit.call_args[0]
+        assert path == "/nonexistent/file.docx"
+        assert metadata["error"].startswith("File access error")
         worker.finished.emit.assert_called_once()
 
     def test_worker_run_with_general_error(self, app):
@@ -488,7 +416,9 @@ class TestOfficeMetadataWorker:
 
         worker.run()
 
-        worker.error_occurred.emit.assert_called_with("Worker error: General error")
+        # per-file failures are reported and processing continues
+        worker.error_occurred.emit.assert_called_with("Error processing test.docx: General error")
+        worker.finished.emit.assert_called_once()
 
 
 class TestOfficeMetaDataEditorGUI:
@@ -501,17 +431,14 @@ class TestOfficeMetaDataEditorGUI:
             pytest.skip("PyQt5 not available")
 
         if not QApplication.instance():
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
 
     @pytest.fixture
-    def window(self, app):
+    def window(self, app, qtbot):
         """Create GUI window for testing."""
-
-    with patch(
-        "src.tools.metadata.office_metadata.office_meta_data_editor.StandardWindow"
-    ):
         window = OfficeMetaDataEditorGUI()
+        qtbot.addWidget(window)
         return window
 
     @pytest.fixture
@@ -653,7 +580,7 @@ class TestOfficeMetaDataEditorGUI:
 
         mock_warning.assert_called_once()
         args = mock_warning.call_args[0]
-        assert "Please select office documents first" in args[1]
+        assert "Please select office documents first" in args[2]
 
     def test_read_metadata_with_files(self, window):
         """Test reading metadata with files selected."""
@@ -665,14 +592,13 @@ class TestOfficeMetaDataEditorGUI:
         window.start_operation.assert_called_once_with("read")
 
     @patch("PyQt5.QtWidgets.QMessageBox.information")
-    def test_edit_metadata(self, mock_info, window):
-        """Test edit metadata functionality."""
+    def test_edit_metadata_without_editable_files(self, mock_info, window):
+        """Only legacy/PDF files selected: explain that they are read-only."""
+        window.selected_files = ["a.doc", "b.pdf"]
         window.edit_metadata()
 
         mock_info.assert_called_once()
-        args = mock_info.call_args[0]
-        assert "Edit Metadata" in args[1]
-        assert "additional libraries" in args[2]
+        assert "Only DOCX, XLSX and PPTX" in mock_info.call_args[0][2]
 
     def test_start_operation_read(self, window):
         """Test starting read operation."""
@@ -691,7 +617,7 @@ class TestOfficeMetaDataEditorGUI:
                 window.clear_results.assert_called_once()
                 assert window.read_button.isEnabled() == False
                 assert window.edit_button.isEnabled() == False
-                assert window.progress_bar.isVisible() == True
+                assert window.progress_bar.isHidden() is False
                 assert "Reading document metadata" in window.status_label.text()
 
                 mock_worker.start.assert_called_once()
@@ -719,7 +645,7 @@ class TestOfficeMetaDataEditorGUI:
     def test_update_progress(self, window):
         """Test progress bar update."""
         window.update_progress(50)
-        assert window.progress_bar.value() == 50
+        assert window.progress_bar._progress_bar.value() == 50
 
     def test_add_result_docx(self, window):
         """Test adding DOCX file result."""
@@ -767,8 +693,8 @@ class TestOfficeMetaDataEditorGUI:
     def test_operation_finished(self, window):
         """Test operation completion."""
         # Add some items to file tree
-        window.file_tree.addTopLevelItem(window.file_tree.createItem())
-        window.file_tree.addTopLevelItem(window.file_tree.createItem())
+        window.file_tree.addTopLevelItem(QTreeWidgetItem())
+        window.file_tree.addTopLevelItem(QTreeWidgetItem())
 
         mock_worker = Mock()
         window.worker = mock_worker
@@ -777,7 +703,7 @@ class TestOfficeMetaDataEditorGUI:
 
         assert window.read_button.isEnabled() == True
         assert window.edit_button.isEnabled() == True
-        assert window.progress_bar.isVisible() == False
+        assert window.progress_bar.isHidden() is True
         assert window.export_button.isEnabled() == True
         assert "Completed - 2 documents processed" in window.status_label.text()
 
@@ -861,7 +787,7 @@ class TestOfficeMetaDataEditorGUI:
         window.export_metadata()
 
         mock_warning.assert_called_once()
-        assert "No metadata to export" in mock_warning.call_args[0][1]
+        assert "No metadata to export" in mock_warning.call_args[0][2]
 
     @patch("PyQt5.QtWidgets.QFileDialog.getSaveFileName")
     def test_export_metadata_cancelled(self, mock_dialog, window):
@@ -885,13 +811,13 @@ class TestOfficeMetaDataEditorGUI:
         window.export_metadata()
 
         mock_warning.assert_called_once()
-        assert "Failed to export metadata" in mock_warning.call_args[0][1]
+        assert "Failed to export metadata" in mock_warning.call_args[0][2]
 
     def test_clear_results(self, window):
         """Test clearing all results."""
         # Add some test data
         window.current_metadata = {"test": "data"}
-        window.file_tree.addTopLevelItem(window.file_tree.createItem())
+        window.file_tree.addTopLevelItem(QTreeWidgetItem())
         window.builtin_table.insertRow(0)
         window.document_table.insertRow(0)
         window.custom_table.insertRow(0)
@@ -1216,22 +1142,22 @@ class TestMainFunction:
         mock_app.exec_.return_value = 0
         mock_app_class.return_value = mock_app
 
-    with patch(
-        "src.tools.metadata.office_metadata.office_meta_data_editor.OfficeMetaDataEditorGUI"
-    ) as mock_gui:
-        mock_window = Mock()
-        mock_gui.return_value = mock_window
+        with patch(
+            "src.tools.metadata.office_metadata.office_meta_data_editor.OfficeMetaDataEditorGUI"
+        ) as mock_gui:
+            mock_window = Mock()
+            mock_gui.return_value = mock_window
 
-        # Import and call main function
-        from src.tools.metadata.office_metadata.office_meta_data_editor import main
+            # Import and call main function
+            from src.tools.metadata.office_metadata.office_meta_data_editor import main
 
-        main()
+            main()
 
-        mock_app_class.assert_called_once()
-        mock_gui.assert_called_once()
-        mock_window.show.assert_called_once()
-        mock_app.exec_.assert_called_once()
-        mock_exit.assert_called_once_with(0)
+            mock_app_class.assert_called_once()
+            mock_gui.assert_called_once()
+            mock_window.show.assert_called_once()
+            mock_app.exec_.assert_called_once()
+            mock_exit.assert_called_once_with(0)
 
 
 class TestEdgeCases:
@@ -1244,7 +1170,7 @@ class TestEdgeCases:
             pytest.skip("PyQt5 not available")
 
         if not QApplication.instance():
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
 
     def test_worker_with_empty_file_list(self, app):
@@ -1341,10 +1267,6 @@ class TestEdgeCases:
 
     def test_gui_with_corrupted_metadata(self, app):
         """Test GUI handling of corrupted metadata."""
-
-    with patch(
-        "src.tools.metadata.office_metadata.office_meta_data_editor.StandardWindow"
-    ):
         window = OfficeMetaDataEditorGUI()
 
         # Test with metadata containing various data types
@@ -1367,10 +1289,6 @@ class TestEdgeCases:
 
     def test_export_metadata_with_non_serializable_data(self, app):
         """Test exporting metadata with non-serializable data."""
-
-    with patch(
-        "src.tools.metadata.office_metadata.office_meta_data_editor.StandardWindow"
-    ):
         window = OfficeMetaDataEditorGUI()
 
         # Add non-serializable data
@@ -1397,10 +1315,6 @@ class TestEdgeCases:
 
     def test_worker_thread_cleanup(self, app):
         """Test proper worker thread cleanup."""
-
-    with patch(
-        "src.tools.metadata.office_metadata.office_meta_data_editor.StandardWindow"
-    ):
         window = OfficeMetaDataEditorGUI()
 
         # Create mock worker

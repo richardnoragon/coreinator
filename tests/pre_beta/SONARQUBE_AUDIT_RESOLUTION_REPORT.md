@@ -4,7 +4,7 @@
 
 ### Executive Summary
 
-This report documents the comprehensive resolution of SonarQube code quality issues identified in the RFU (Richard's File Utilities) codebase. All critical S1192 (string literal duplication) violations and type hint issues have been systematically addressed.
+This report documents the comprehensive resolution of SonarQube code quality issues identified in the Core-inator (Core-inator) codebase. All critical S1192 (string literal duplication) violations and type hint issues have been systematically addressed.
 
 ### Issues Resolved
 
@@ -159,4 +159,4 @@ All fixes have been applied with the following verification:
 
 ---
 
-_Report generated as part of RFU code quality improvement initiative_
+_Report generated as part of Core-inator code quality improvement initiative_

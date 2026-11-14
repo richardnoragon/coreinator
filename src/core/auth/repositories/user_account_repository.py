@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Mapping
+from typing import TYPE_CHECKING
 
 from src.core.auth.models import AccountStatus, UserAccount, UserRole
-from src.core.auth.models.utils import datetime_to_iso, dict_to_json
+from src.core.auth.models.utils import dict_to_json
 from src.core.database.repository_base import SQLiteRepository
 
 if TYPE_CHECKING:
@@ -23,7 +24,7 @@ def _blob(value: bytes | memoryview | None) -> sqlite3.Binary | None:
 
 
 def _iso(value: datetime | None) -> str | None:
-    return datetime_to_iso(value)
+    return None if value is None else value.astimezone(timezone.utc).isoformat()
 
 
 class UserAccountRepository(SQLiteRepository):
@@ -50,12 +51,18 @@ class UserAccountRepository(SQLiteRepository):
             params.append(limit)
         with self._connection() as conn:
             rows = conn.execute(sql, tuple(params)).fetchall()
-        return [self._row_to_account(row) for row in rows if row]
+        accounts: list[UserAccount] = []
+        for row in rows:
+            account = self._row_to_account(row)
+            if account is not None:
+                accounts.append(account)
+        return accounts
 
     def has_any_user(self) -> bool:
         with self._connection() as conn:
             row = conn.execute("SELECT COUNT(1) AS total FROM user_accounts").fetchone()
-        return bool(row and row["total"])  # type: ignore[index]
+        total = int(row["total"]) if row is not None else 0
+        return bool(total)
 
     def upsert(self, account: UserAccount) -> None:
         record = account.to_record()
@@ -184,7 +191,7 @@ class UserAccountRepository(SQLiteRepository):
                 (username,),
             )
             conn.commit()
-            return cursor.rowcount
+            return int(cursor.rowcount)
 
     def set_role(self, username: str, role: UserRole) -> bool:
         with self._connection() as conn:
@@ -193,7 +200,7 @@ class UserAccountRepository(SQLiteRepository):
                 (role.value, username),
             )
             conn.commit()
-            return bool(cursor.rowcount)
+            return int(cursor.rowcount) > 0
 
     def activate_pending_account(
         self,
@@ -247,7 +254,9 @@ class UserAccountRepository(SQLiteRepository):
             conn.commit()
         account.account_status = AccountStatus.ACTIVE
         account.preferences_id = preferences_id
-        account.activated_at = datetime.fromisoformat(timestamp)
+        account.activated_at = datetime.fromisoformat(
+            timestamp or datetime.now(timezone.utc).isoformat()
+        )
         account.updated_at = account.activated_at
         account.registration_metadata = metadata
         return account
@@ -278,7 +287,7 @@ class UserAccountRepository(SQLiteRepository):
                 ),
             )
             conn.commit()
-            return bool(cursor.rowcount)
+            return int(cursor.rowcount) > 0
 
     def record_login_success(self, username: str) -> None:
         with self._connection() as conn:
@@ -451,7 +460,12 @@ class UserAccountRepository(SQLiteRepository):
                 ORDER BY username
                 """
             ).fetchall()
-        return [self._row_to_account(row) for row in rows if row]
+        accounts: list[UserAccount] = []
+        for row in rows:
+            account = self._row_to_account(row)
+            if account is not None:
+                accounts.append(account)
+        return accounts
 
     def get_break_glass_accounts(self) -> list[UserAccount]:
         """Get all accounts marked as break-glass.
@@ -467,7 +481,12 @@ class UserAccountRepository(SQLiteRepository):
                 ORDER BY username
                 """
             ).fetchall()
-        return [self._row_to_account(row) for row in rows if row]
+        accounts: list[UserAccount] = []
+        for row in rows:
+            account = self._row_to_account(row)
+            if account is not None:
+                accounts.append(account)
+        return accounts
 
     def get_protected_accounts(self) -> list[UserAccount]:
         """Get all protected accounts (always-available or break-glass).
@@ -483,7 +502,12 @@ class UserAccountRepository(SQLiteRepository):
                 ORDER BY username
                 """
             ).fetchall()
-        return [self._row_to_account(row) for row in rows if row]
+        accounts: list[UserAccount] = []
+        for row in rows:
+            account = self._row_to_account(row)
+            if account is not None:
+                accounts.append(account)
+        return accounts
 
     def is_protected(self, username: str) -> bool:
         """Check if an account is protected (always-available or break-glass).
@@ -558,7 +582,7 @@ class UserAccountRepository(SQLiteRepository):
         new_role: UserRole,
         *,
         actor_username: str | None = None,
-        audit_logger: "AuditLogger | None" = None,
+        audit_logger: AuditLogger | None = None,
         correlation_id: str | None = None,
     ) -> bool:
         """Update an account's role with optional audit logging.

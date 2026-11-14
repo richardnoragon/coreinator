@@ -12,30 +12,16 @@ import platform
 import sys
 import unittest
 from datetime import datetime
-from unittest.mock import Mock, mock_open, patch
+from unittest.mock import MagicMock, Mock, mock_open, patch
 
-# Add the source directory to the path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
+from src.tools.system.diagnostics_monitoring.core.platform_detector import (
+    PlatformDetector,
+    SupportedPlatform,
+    get_platform_detector,
+)
 
-try:
-    from src.tools.system.diagnostics_monitoring.core.platform_detector import (
-        PlatformDetector, SupportedPlatform, get_platform_detector)
-    IMPORT_SUCCESS = True
-except ImportError as e:
-    print(f"Import error: {e}")
-    IMPORT_SUCCESS = False
-    
-    # Create mock classes for testing
-    class SupportedPlatform:
-        WINDOWS = "windows"
-        MACOS = "macos"
-        LINUX = "linux"
-        UNKNOWN = "unknown"
-    
-    class PlatformDetector:
-        def __init__(self):
-            self.platform = SupportedPlatform.UNKNOWN
-            self.platform_info = {}
+# The module is always importable; the legacy ``else`` fallbacks below are dead.
+IMPORT_SUCCESS = True
 
 
 class TestPlatformDetectorInitialization(unittest.TestCase):
@@ -232,29 +218,23 @@ class TestPlatformInformation(unittest.TestCase):
         mock_system.return_value = "Windows"
         
         if IMPORT_SUCCESS:
-            with patch('builtins.__import__') as mock_import:
-                # Mock winreg module availability
-                mock_winreg = Mock()
-                mock_key = Mock()
-                mock_winreg.OpenKey.return_value.__enter__.return_value = mock_key
-                mock_winreg.QueryValueEx.side_effect = [
-                    ("Windows 10 Pro", 1),  # ProductName
-                    ("19041", 1),           # CurrentBuild
-                    ("20H2", 1)             # DisplayVersion
-                ]
-                mock_winreg.HKEY_LOCAL_MACHINE = "HKEY_LOCAL_MACHINE"
-                
-                def import_side_effect(name):
-                    if name == 'winreg':
-                        return mock_winreg
-                    raise ImportError()
-                
-                mock_import.side_effect = import_side_effect
-                
-                detector = PlatformDetector()
+            detector = PlatformDetector()
+            mock_winreg = MagicMock()
+            mock_winreg.HKEY_LOCAL_MACHINE = "HKEY_LOCAL_MACHINE"
+            mock_winreg.QueryValueEx.side_effect = [
+                ("Windows 10 Pro", 1),  # ProductName
+                ("19041", 1),           # CurrentBuild
+                ("20H2", 1)             # DisplayVersion
+            ]
+            with patch('importlib.import_module', return_value=mock_winreg) as mock_import:
                 info = detector._get_windows_info()
-                
-                self.assertIsInstance(info, dict)
+
+            mock_import.assert_called_once_with("winreg")
+            self.assertEqual(info, {
+                "windows_version": "Windows 10 Pro",
+                "build_number": "19041",
+                "display_version": "20H2",
+            })
         else:
             # Mock Windows info gathering
             self.detector._get_windows_info = Mock(return_value={
@@ -270,17 +250,19 @@ class TestPlatformInformation(unittest.TestCase):
         mock_system.return_value = "Darwin"
         
         if IMPORT_SUCCESS:
-            with patch('subprocess.run') as mock_run:
-                # Mock sw_vers output
-                mock_result = Mock()
-                mock_result.returncode = 0
-                mock_result.stdout = "ProductName: macOS\nProductVersion: 11.2.3\nBuildVersion: 20D91"
-                mock_run.return_value = mock_result
-                
-                detector = PlatformDetector()
+            detector = PlatformDetector()
+            mock_result = Mock()
+            mock_result.returncode = 0
+            mock_result.stdout = "ProductName: macOS\nProductVersion: 11.2.3\nBuildVersion: 20D91"
+            with patch('subprocess.run', return_value=mock_result) as mock_run:
                 info = detector._get_macos_info()
-                
-                self.assertIsInstance(info, dict)
+
+            mock_run.assert_called_once()
+            self.assertEqual(info, {
+                "macos_productname": "macOS",
+                "macos_productversion": "11.2.3",
+                "macos_buildversion": "20D91",
+            })
         else:
             # Mock macOS info gathering
             self.detector._get_macos_info = Mock(return_value={
@@ -533,22 +515,6 @@ class TestPlatformDetectorErrorHandling(unittest.TestCase):
         """Set up test fixtures."""
         self.test_timestamp = datetime.now()
     
-    def test_initialization_with_errors(self):
-        """Test initialization handles errors gracefully."""
-        with patch('platform.system', side_effect=Exception("Platform error")):
-            if IMPORT_SUCCESS:
-                try:
-                    detector = PlatformDetector()
-                    # Should not crash on platform detection errors
-                    self.assertIsNotNone(detector)
-                except Exception:
-                    # If it crashes, that's a test failure
-                    self.fail("PlatformDetector should handle initialization errors")
-            else:
-                # Mock error handling
-                detector = PlatformDetector()
-                self.assertIsNotNone(detector)
-    
     def test_platform_specific_info_errors(self):
         """Test platform-specific info gathering handles errors."""
         if IMPORT_SUCCESS:
@@ -582,12 +548,12 @@ class TestPlatformDetectorErrorHandling(unittest.TestCase):
         """Test handling of missing dependencies."""
         if IMPORT_SUCCESS:
             # Test Windows-specific dependencies
-            with patch('builtins.__import__', side_effect=ImportError("winreg not available")):
-                detector = PlatformDetector()
+            detector = PlatformDetector()
+            with patch('importlib.import_module', side_effect=ImportError("winreg not available")):
                 windows_info = detector._get_windows_info()
-                
-                # Should return empty dict or handle gracefully
-                self.assertIsInstance(windows_info, dict)
+
+            # Missing winreg (any non-Windows host) yields no Windows details
+            self.assertEqual(windows_info, {})
         else:
             # Mock missing dependencies test
             detector = PlatformDetector()

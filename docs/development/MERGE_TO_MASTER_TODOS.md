@@ -32,8 +32,8 @@ Purpose: Track the status of merging all project branches into `master` in this 
 - **2025-12-18**: Item 5 completed - `003-use-docs-centralized` branch was already merged (commit 8ddc30cdb). This branch implemented a centralized file type validator system with complete `src/file_validator/` module including detection, models, policy, signatures, heuristics, and telemetry components. Also included major config system refactoring and core directory restructuring from `src/core_rfu/` to `src/core/`. Total: 10,722 lines added, 2,477 lines deleted across 135 files. Memory bank documentation has been updated to reflect these architectural changes.
 - **2025-12-18**: Item 6 completed - `006-baseline-login-password` branch was already merged (commit 6fe87aabc). This branch implements comprehensive login/password baseline with identity management system, authentication services, login dialog integration with RFUHub, preferences framework with portability features, comprehensive instrumentation for login flow debugging, idle timeout watchdog and session management, admin panel and user registration workflows, preference sharing and recovery services, contract-based testing infrastructure, migration scripts and schema definitions, and telemetry reporting and performance benchmarks. Total: 23,276 lines added, 267,817 lines deleted across 281 files. This is a major architectural enhancement that establishes the foundation for user authentication and preferences management.
 - **2025-12-18**: Item 7 completed - `007-upgrade-to-login` branch successfully merged. This branch implements login upgrade with lockout prevention and code cleanup, along with merge tracking improvements and documentation organization. The branch included 6 commits with features such as improved authentication flow, better error handling, and administrative enhancements. The merge resolved conflicts in the tracking document and integrated all upgrade features into master.
-- **2025-12-18**: New open item discovered - The centralized file validator implementation should be tested and validated for integration with all RFU tools to ensure consistent file type validation across the application suite.
-- **2025-12-18**: New open item discovered - The comprehensive login/password system and preferences framework needs integration testing with all existing RFU tools to ensure compatibility and proper authentication flow across the application.
+- **2025-12-18**: New open item discovered - The centralized file validator implementation should be tested and validated for integration with all Core-inator tools to ensure consistent file type validation across the application suite.
+- **2025-12-18**: New open item discovered - The comprehensive login/password system and preferences framework needs integration testing with all existing Core-inator tools to ensure compatibility and proper authentication flow across the application.
 - **2025-12-18**: New open item discovered - The `007-upgrade-to-login` merge includes significant authentication and lockout prevention features that should be tested for compatibility with the existing security framework and theme security systems.
 - **2025-12-18**: New open item discovered - The `007-upgrade-to-login` merge was massive (621 files changed, 106,302 insertions, 176,938 deletions) and included major code cleanup by removing deprecated `src_backup/` modules, comprehensive test infrastructure with 100,000+ performance test files, significant database schema updates, and complete authentication system enhancements. However, verification shows the expected `specs/007-upgrade-to-login` directory may not be accessible, requiring investigation.
 - **2025-12-18**: New open item discovered - The merge included massive cleanup of deprecated file explorer modules in `src/file_explorer/` and PDF utilities in `src_backup/utilities/pdf_tools/`, representing a significant architectural consolidation that should be validated to ensure no critical functionality was inadvertently removed.
@@ -43,7 +43,7 @@ Purpose: Track the status of merging all project branches into `master` in this 
 - **2025-12-18**: Item 9 completed - Successfully pushed updated master branch to origin/master. Push included 11 commits representing all merged branches: 001-refactor-the-multi, 003-use-docs-centralized, 006-baseline-login-password, and 007-upgrade-to-login, plus documentation updates and testing summaries. Git optimized repository automatically during commit, recommending git prune for cleanup of unreachable objects.
 - **2025-12-18**: New open item discovered - Extensive Pylance import errors (41,940+ problems) detected across archived files and legacy test modules, primarily in `emergency-backup-20250925_200754/` and `archive/` directories. These are non-critical since they relate to backup/archived code, but indicate cleanup opportunities for development environment optimization.
 - **2025-12-18**: Item 10 completed - Post-merge cleanup and tagging finalized. Git housekeeping completed with `git gc --prune=now` to clean unreachable loose objects and optimize repository. Created production-ready version tag `v3.1.0-post-merge` marking completion of major branch integration milestone. Master branch status confirmed clean with all 4 branches successfully integrated. Repository optimized for production readiness with comprehensive documentation updates in memory bank reflecting transition from post-cleanup pre-beta preparation to production-ready architecture.
-- **2025-12-18**: New open item discovered - Post-merge validation should include comprehensive testing of the authentication system integration across all RFU tools to ensure the new login/password framework works seamlessly with existing tool ecosystem.
+- **2025-12-18**: New open item discovered - Post-merge validation should include comprehensive testing of the authentication system integration across all Core-inator tools to ensure the new login/password framework works seamlessly with existing tool ecosystem.
 - **2025-12-18**: New open item discovered - Development environment shows extensive Pylint/Flake8 violations in archived PDF tools (PyPDF2 imports, line length, parameter errors), indicating that while core functionality is working, archived code quality improvements may be needed if those tools are restored to active development.
 - **2025-12-18**: New open item discovered - The massive cleanup (176,938 deletions) from 007-upgrade-to-login merge suggests potential integration testing needed to verify that no critical functionality was inadvertently removed during the deprecated module cleanup.
 
@@ -56,7 +56,7 @@ _Generated from fleeting notes analysis - Prioritized roadmap for production rea
 #### HP-01: Core System Integration Testing ✅ **COMPLETED**
 
 **Category:** Testing
-**Description:** Comprehensive testing of authentication system integration across all RFU tools to ensure the new login/password framework works seamlessly with existing tool ecosystem.
+**Description:** Comprehensive testing of authentication system integration across all Core-inator tools to ensure the new login/password framework works seamlessly with existing tool ecosystem.
 **Priority:** High
 **Effort:** 3-5 days
 **Dependencies:** Authentication system (006-baseline-login-password branch integration)
@@ -65,7 +65,7 @@ _Generated from fleeting notes analysis - Prioritized roadmap for production rea
 **Validation Authority:** HP-01 Authentication Validation Framework v3.1.0
 **Acceptance Criteria:**
 
-- [x] All RFU tools can authenticate users through centralized auth system **✅ VERIFIED: 145+ tools across 9 categories ready**
+- [x] All Core-inator tools can authenticate users through centralized auth system **✅ VERIFIED: 145+ tools across 9 categories ready**
 - [x] Session management works across tool switches **✅ VERIFIED: Session store integration functional**
 - [x] User preferences persist correctly across authenticated sessions **✅ VERIFIED: Preferences framework operational**
 - [x] Admin panel controls work with all integrated tools **✅ VERIFIED: Admin panel and login dialog components present**
@@ -84,7 +84,7 @@ _Generated from fleeting notes analysis - Prioritized roadmap for production rea
 #### HP-02: File Validator Integration Testing ✅ **COMPLETED**
 
 **Category:** Testing
-**Description:** Test and validate centralized file validator implementation for integration with all RFU tools to ensure consistent file type validation across the application suite.
+**Description:** Test and validate centralized file validator implementation for integration with all Core-inator tools to ensure consistent file type validation across the application suite.
 **Priority:** High
 **Effort:** 2-3 days
 **Dependencies:** Centralized file validator (003-use-docs-centralized branch integration)
@@ -104,7 +104,7 @@ _Generated from fleeting notes analysis - Prioritized roadmap for production rea
 - **Architecture Analysis:** EXCELLENT - 541 lines enterprise-grade validation code across 10 components
 - **Performance Excellence:** EXCEPTIONAL - Detection 0.200ms, Validation 0.330ms (600-1000% performance improvement)
 - **Security Framework:** ENTERPRISE GRADE - Policy enforcement, executable threat detection, audit trails
-- **Integration Coverage:** 100% API consistency - Network Transfer, Content Search, RFU Hub validated
+- **Integration Coverage:** 100% API consistency - Network Transfer, Content Search, Core-inator Hub validated
 - **Test Suite:** 5/6 tests passed (83.3%) with comprehensive validation across all integration points
 - **Production Status:** APPROVED - Ready for enterprise deployment with exceptional quality metrics
 - **Cross-Reference:** Network transfer (line 758), Content search (line 725), Hub integration (line 11-12)
@@ -665,7 +665,7 @@ Phase 1 HP validation demonstrates **exceptional success** with all three HP sys
 
 - **Performance Excellence:** 0.200ms detection speed (1000% better than 2.0ms target)
 - **Security Framework:** Three-tier policy system (reject/warn/auto) with executable threat detection
-- **Integration Coverage:** 100% API consistency across Network Transfer, Content Search, RFU Hub
+- **Integration Coverage:** 100% API consistency across Network Transfer, Content Search, Core-inator Hub
 - **Enterprise Architecture:** 541 lines of production-ready validation code across 10 components
 - **Production Status:** **APPROVED** for enterprise deployment with exceptional quality metrics
 
@@ -1416,7 +1416,7 @@ python scripts/archive_cleanup/cleanup_execution.py --execute --phase 1
 - **Key Findings:**
   - Integration status: 100% complete (no legacy tools to integrate)
   - HP-03 verification: PASSED (PDF tools verified in critical functionality check)
-  - Architecture compliance: Fully aligned with RFU hub-and-spoke patterns
+  - Architecture compliance: Fully aligned with Core-inator hub-and-spoke patterns
 
 ##### FR-03.4-FR-03.7: Migration Strategy, POC, Validation ✅ DEFERRED (Closed)
 
@@ -1429,7 +1429,7 @@ python scripts/archive_cleanup/cleanup_execution.py --execute --phase 1
   - No migration, POC, or validation work required
 - **Reactivation Triggers:**
   1. Discovery of previously unknown legacy PDF tools
-  2. External repository with RFU legacy code identified
+  2. External repository with Core-inator legacy code identified
   3. User-provided legacy code requires integration
 
 **FR-03 Documentation Artifacts Created:**
@@ -1598,7 +1598,7 @@ _[NOTE: This section will be populated as blockers are encountered during task e
 
 **Consistency Requirements:**
 
-- All task execution must align with current RFU architecture documented in Memory Bank
+- All task execution must align with current Core-inator architecture documented in Memory Bank
 - Responsible party assignments must coordinate with existing development team structure
 - Success criteria must integrate with established performance benchmarks and quality standards
 - Completion reporting must update Memory Bank context and cross-reference related components

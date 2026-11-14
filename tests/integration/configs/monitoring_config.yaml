@@ -1,4 +1,4 @@
-# Monitoring Configuration for RFU Integration Testing
+# Monitoring Configuration for Core-inator Integration Testing
 # Phase 1: Foundation Setup - Comprehensive System Monitoring
 
 monitoring:
@@ -78,7 +78,7 @@ alerting:
     
     # Email templates
     templates:
-      subject: "RFU Monitoring Alert: {severity} - {metric}"
+      subject: "Core-inator Monitoring Alert: {severity} - {metric}"
       body_format: "html"  # html or text
   
   # Webhook notifications (for Slack, Discord, etc.)
@@ -96,7 +96,7 @@ alerting:
     # Payload template
     payload_template: |
       {
-        "text": "RFU Integration Testing Alert",
+        "text": "Core-inator Integration Testing Alert",
         "attachments": [
           {
             "color": "{color}",

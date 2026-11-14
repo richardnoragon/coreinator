@@ -1,5 +1,5 @@
 """
-Theme Backup Manager for RFU Hub
+Theme Backup Manager for coreinator Hub
 
 Provides comprehensive backup and versioning for theme data:
 - Automatic backup creation with configurable intervals
@@ -8,15 +8,17 @@ Provides comprehensive backup and versioning for theme data:
 - Backup compression and storage optimization
 """
 
+import datetime
+import gzip
+import hashlib
+import json
 import logging
 import os
 import sqlite3
-import datetime
-import json
-import gzip
-import hashlib
-from typing import Dict, Any, List, Optional
 from pathlib import Path
+from typing import Any, TypedDict
+
+from src.core.clock import local_now
 
 
 class BackupResult:
@@ -25,17 +27,17 @@ class BackupResult:
     def __init__(
         self,
         success: bool,
-        backup_id: str = None,
-        file_path: str = None,
-        error: str = None,
+        backup_id: str | None = None,
+        file_path: str | None = None,
+        error: str | None = None,
     ):
         self.success = success
         self.backup_id = backup_id
         self.file_path = file_path
         self.error = error
-        self.timestamp = datetime.datetime.now().isoformat()
+        self.timestamp = local_now().isoformat()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert backup result to dictionary."""
         return {
             "success": self.success,
@@ -64,10 +66,10 @@ class BackupMetadata:
         self.file_path = file_path
         self.size = size
         self.checksum = checksum
-        self.created_at = datetime.datetime.now()
+        self.created_at = local_now()
         self.verified = False
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert backup metadata to dictionary."""
         return {
             "backup_id": self.backup_id,
@@ -79,6 +81,15 @@ class BackupMetadata:
             "created_at": self.created_at.isoformat(),
             "verified": self.verified,
         }
+
+
+class BackupVerification(TypedDict):
+    total_backups: int
+    verified_count: int
+    failed_count: int
+    missing_files: int
+    failed_backups: list[dict[str, str]]
+    timestamp: str
 
 
 class ThemeBackupManager:
@@ -177,7 +188,7 @@ class ThemeBackupManager:
     def create_backup(
         self,
         theme_name: str,
-        theme_data: Dict[str, Any],
+        theme_data: dict[str, Any],
         user_id: str = "default",
         backup_type: str = "manual",
     ) -> BackupResult:
@@ -195,7 +206,7 @@ class ThemeBackupManager:
         """
         try:
             # Generate unique backup ID
-            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            timestamp = local_now().strftime("%Y%m%d_%H%M%S")
             backup_id = f"{theme_name}_{user_id}_{timestamp}"
 
             # Create user backup directory
@@ -259,10 +270,10 @@ class ThemeBackupManager:
             )
 
         except Exception as e:
-            self.logger.error(f"Backup creation failed: {e}")
+            self.logger.exception('Backup creation failed')
             return BackupResult(success=False, error=str(e))
 
-    def restore_backup(self, backup_id: str) -> Optional[Dict[str, Any]]:
+    def restore_backup(self, backup_id: str) -> dict[str, Any] | None:
         """
         Restore theme data from a backup.
 
@@ -304,15 +315,17 @@ class ThemeBackupManager:
                     theme_data = json.load(f)
 
             self.logger.info(f"Restored backup: {backup_id}")
+            if not isinstance(theme_data, dict):
+                raise TypeError("Theme data must be a JSON object")
             return theme_data
 
-        except Exception as e:
-            self.logger.error(f"Backup restoration failed: {e}")
+        except Exception:
+            self.logger.exception('Backup restoration failed')
             return None
 
     def list_backups(
-        self, theme_name: str = None, user_id: str = None, limit: int = 50
-    ) -> List[Dict[str, Any]]:
+        self, theme_name: str | None = None, user_id: str | None = None, limit: int = 50
+    ) -> list[dict[str, Any]]:
         """
         List available backups.
 
@@ -334,7 +347,7 @@ class ThemeBackupManager:
                     FROM theme_backups
                     WHERE 1=1
                 """
-                params = []
+                params: list[str | int] = []
 
                 if theme_name:
                     query += " AND theme_name = ?"
@@ -368,11 +381,11 @@ class ThemeBackupManager:
 
                 return backups
 
-        except Exception as e:
-            self.logger.error(f"Failed to list backups: {e}")
+        except Exception:
+            self.logger.exception('Failed to list backups')
             return []
 
-    def get_backup_metadata(self, backup_id: str) -> Optional[Dict[str, Any]]:
+    def get_backup_metadata(self, backup_id: str) -> dict[str, Any] | None:
         """
         Get metadata for a specific backup.
 
@@ -424,8 +437,8 @@ class ThemeBackupManager:
 
                 return metadata
 
-        except Exception as e:
-            self.logger.error(f"Failed to get backup metadata: {e}")
+        except Exception:
+            self.logger.exception('Failed to get backup metadata')
             return None
 
     def delete_backup(self, backup_id: str) -> bool:
@@ -479,11 +492,11 @@ class ThemeBackupManager:
             self.logger.info(f"Deleted backup: {backup_id}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to delete backup: {e}")
+        except Exception:
+            self.logger.exception('Failed to delete backup')
             return False
 
-    def verify_all_backups(self) -> Dict[str, Any]:
+    def verify_all_backups(self) -> dict[str, Any]:
         """
         Verify integrity of all backups.
 
@@ -493,13 +506,13 @@ class ThemeBackupManager:
         try:
             backups = self.list_backups(limit=1000)  # Get all backups
 
-            results = {
+            results: BackupVerification = {
                 "total_backups": len(backups),
                 "verified_count": 0,
                 "failed_count": 0,
                 "missing_files": 0,
                 "failed_backups": [],
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
             for backup in backups:
@@ -528,13 +541,13 @@ class ThemeBackupManager:
                 f"{results['total_backups']} verified"
             )
 
-            return results
+            return dict(results)
 
         except Exception as e:
-            self.logger.error(f"Backup verification failed: {e}")
+            self.logger.exception('Backup verification failed')
             return {
                 "error": str(e),
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
     def _store_backup_metadata(
@@ -550,7 +563,7 @@ class ThemeBackupManager:
         """Store backup metadata in database."""
         try:
             # Calculate expiration date
-            expires_at = datetime.datetime.now() + datetime.timedelta(
+            expires_at = local_now() + datetime.timedelta(
                 days=self.config["retention_days"]
             )
 
@@ -580,8 +593,8 @@ class ThemeBackupManager:
                 conn.commit()
                 return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to store backup metadata: {e}")
+        except Exception:
+            self.logger.exception('Failed to store backup metadata')
             return False
 
     def _verify_backup(self, backup_id: str) -> bool:
@@ -628,8 +641,8 @@ class ThemeBackupManager:
 
             return success
 
-        except Exception as e:
-            self.logger.error(f"Backup verification failed: {e}")
+        except Exception:
+            self.logger.exception('Backup verification failed')
             return False
 
     def _verify_backup_file(
@@ -643,8 +656,8 @@ class ThemeBackupManager:
             actual_checksum = self._calculate_file_checksum(file_path)
             return actual_checksum == expected_checksum
 
-        except Exception as e:
-            self.logger.error(f"File verification failed: {e}")
+        except Exception:
+            self.logger.exception('File verification failed')
             return False
 
     def _calculate_file_checksum(self, file_path: str) -> str:
@@ -656,8 +669,8 @@ class ThemeBackupManager:
                     hasher.update(chunk)
             return hasher.hexdigest()
 
-        except Exception as e:
-            self.logger.error(f"Checksum calculation failed: {e}")
+        except Exception:
+            self.logger.exception('Checksum calculation failed')
             return ""
 
     def _cleanup_old_backups(self, theme_name: str, user_id: str) -> None:
@@ -685,8 +698,8 @@ class ThemeBackupManager:
             # Also clean up expired backups
             self._cleanup_expired_backups()
 
-        except Exception as e:
-            self.logger.error(f"Backup cleanup failed: {e}")
+        except Exception:
+            self.logger.exception('Backup cleanup failed')
 
     def _cleanup_expired_backups(self) -> None:
         """Clean up expired backups."""
@@ -713,10 +726,10 @@ class ThemeBackupManager:
                         f"Cleaned up {len(expired_backups)} expired backups"
                     )
 
-        except Exception as e:
-            self.logger.error(f"Expired backup cleanup failed: {e}")
+        except Exception:
+            self.logger.exception('Expired backup cleanup failed')
 
-    def get_backup_statistics(self) -> Dict[str, Any]:
+    def get_backup_statistics(self) -> dict[str, Any]:
         """
         Get backup system statistics.
 
@@ -752,7 +765,7 @@ class ThemeBackupManager:
 
                 # Recent backup activity (last 7 days)
                 week_ago = (
-                    datetime.datetime.now() - datetime.timedelta(days=7)
+                    local_now() - datetime.timedelta(days=7)
                 ).isoformat()
                 cursor.execute(
                     """
@@ -780,12 +793,12 @@ class ThemeBackupManager:
                     "max_backups_per_theme": self.config[
                         "max_backups_per_theme"
                     ],
-                    "timestamp": datetime.datetime.now().isoformat(),
+                    "timestamp": local_now().isoformat(),
                 }
 
         except Exception as e:
-            self.logger.error(f"Failed to get backup statistics: {e}")
+            self.logger.exception('Failed to get backup statistics')
             return {
                 "error": str(e),
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }

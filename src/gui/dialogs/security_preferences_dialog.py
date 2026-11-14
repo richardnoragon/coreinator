@@ -1,5 +1,5 @@
 """
-Security Preferences Dialog for RFU Hub
+Security Preferences Dialog for coreinator Hub
 
 This dialog provides comprehensive security settings management including:
 - Database Migration Controls
@@ -8,15 +8,13 @@ This dialog provides comprehensive security settings management including:
 - Security Audit Logging
 - Security Status Monitoring
 
-Integrates with the RFU Hub Preferences Security Implementation.
+Integrates with the coreinator Hub Preferences Security Implementation.
 """
 
 import logging
 import os
 import sys
-from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING
 
 # Security profile constants
 STANDARD_RECOMMENDED_PROFILE = "Standard (Recommended)"
@@ -24,13 +22,13 @@ STANDARD_RECOMMENDED_PROFILE = "Standard (Recommended)"
 # Add the src directory to the Python path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
+from src.core.clock import local_timestamp
 from src.gui.themes import token
 
 try:
-    from PyQt5.QtCore import QDateTime, Qt, QThread, QTimer, pyqtSignal
-    from PyQt5.QtGui import QColor, QFont, QIcon, QPalette, QPixmap
+    from PyQt5.QtCore import QDateTime, Qt, QTimer, pyqtSignal
+    from PyQt5.QtGui import QFont
     from PyQt5.QtWidgets import (
-        QButtonGroup,
         QCheckBox,
         QComboBox,
         QDateTimeEdit,
@@ -42,27 +40,21 @@ try:
         QGroupBox,
         QHBoxLayout,
         QLabel,
-        QLineEdit,
         QMessageBox,
         QProgressBar,
         QPushButton,
-        QRadioButton,
-        QScrollArea,
         QSlider,
         QSpinBox,
-        QSplitter,
         QTableWidget,
-        QTableWidgetItem,
         QTabWidget,
         QTextEdit,
         QTreeWidget,
-        QTreeWidgetItem,
         QVBoxLayout,
         QWidget,
     )
 
     # Import security components
-    from config_manager import get_config_manager
+    from src.config.config_manager import get_config_manager
 
     class SecurityPreferencesDialog(QDialog):
         """Main security preferences dialog with tabbed interface."""
@@ -74,7 +66,7 @@ try:
 
         def __init__(self, parent=None):
             super().__init__(parent)
-            self.setWindowTitle("RFU Hub - Security Preferences")
+            self.setWindowTitle("coreinator Hub - Security Preferences")
             self.setModal(True)
             self.resize(900, 700)
 
@@ -176,15 +168,15 @@ try:
             frame = QFrame()
             frame.setFrameStyle(QFrame.StyledPanel)
             frame.setStyleSheet(
-                """
-                QFrame {
+                f"""
+                QFrame {{
                     background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                         stop:0 {token('dialog_backgroundf')}, stop:1 {token('border_light')});
                     border: 1px solid {token('border_light')};
                     border-radius: 8px;
                     margin: 5px;
                     padding: 10px;
-                }
+                }}
             """
             )
 
@@ -321,7 +313,9 @@ try:
             self.migration_history_table.setHorizontalHeaderLabels(
                 ["Version", "Status", "Timestamp", "Duration", "Notes"]
             )
-            self.migration_history_table.horizontalHeader().setStretchLastSection(True)
+            history_header = self.migration_history_table.horizontalHeader()
+            if history_header is not None:
+                history_header.setStretchLastSection(True)
             history_layout.addWidget(self.migration_history_table)
 
             layout.addWidget(history_group)
@@ -586,7 +580,7 @@ try:
             monitoring_layout.addRow(self.enable_directory_monitoring)
 
             # Monitoring sensitivity
-            self.monitoring_sensitivity = QSlider(Qt.Horizontal)
+            self.monitoring_sensitivity = QSlider(Qt.Orientation.Horizontal)
             self.monitoring_sensitivity.setAccessibleName(
                 "Directory monitoring sensitivity"
             )
@@ -770,7 +764,9 @@ try:
             self.audit_log_table.setHorizontalHeaderLabels(
                 ["Timestamp", "Level", "Category", "Event", "User", "Details"]
             )
-            self.audit_log_table.horizontalHeader().setStretchLastSection(True)
+            audit_header = self.audit_log_table.horizontalHeader()
+            if audit_header is not None:
+                audit_header.setStretchLastSection(True)
             viewer_layout.addWidget(self.audit_log_table)
 
             # Audit actions
@@ -1020,14 +1016,14 @@ try:
             widget = QFrame()
             widget.setFrameStyle(QFrame.StyledPanel)
             widget.setStyleSheet(
-                """
-                QFrame {
+                f"""
+                QFrame {{
                     background-color: {token('dialog_background')};
                     border: 1px solid {token('border_light')};
                     border-radius: 8px;
                     margin: 5px;
                     padding: 10px;
-                }
+                }}
             """
             )
 
@@ -1152,7 +1148,7 @@ try:
                 self.logger.info("Security settings loaded successfully")
 
             except Exception as e:
-                self.logger.error(f"Failed to load security settings: {e}")
+                self.logger.exception('Failed to load security settings')
                 QMessageBox.warning(
                     self,
                     "Load Error",
@@ -1253,7 +1249,7 @@ try:
                 )
 
             except Exception as e:
-                self.logger.error(f"Failed to apply security settings: {e}")
+                self.logger.exception('Failed to apply security settings')
                 QMessageBox.critical(
                     self,
                     "Apply Error",
@@ -1283,8 +1279,8 @@ try:
                 # Update metrics
                 self.update_security_metrics()
 
-            except Exception as e:
-                self.logger.error(f"Failed to refresh security status: {e}")
+            except Exception:
+                self.logger.exception('Failed to refresh security status')
 
         def calculate_overall_security_status(self) -> str:
             """Calculate overall security system status."""
@@ -1307,8 +1303,8 @@ try:
                 else:
                     return "❌ Major Issues Detected"
 
-            except Exception as e:
-                self.logger.error(f"Failed to calculate security status: {e}")
+            except Exception:
+                self.logger.exception('Failed to calculate security status')
                 return "❓ Status Unknown"
 
         def check_migration_status(self) -> bool:
@@ -1334,7 +1330,7 @@ try:
                 return healthy
 
             except Exception as e:
-                self.logger.debug(f"Migration status check failed: {e}")
+                self.logger.debug(f"Migration status check failed: {e}", exc_info=True)
                 return False
 
         def check_theme_security_status(self) -> bool:
@@ -1349,10 +1345,10 @@ try:
                     self._theme_encryption = ThemeDataEncryption()
 
                 encryption_info = self._theme_encryption.get_encryption_info()
-                return encryption_info.get("encryption_enabled", False)
+                return bool(encryption_info.get("encryption_enabled", False))
 
             except Exception as e:
-                self.logger.debug(f"Theme security status check failed: {e}")
+                self.logger.debug(f"Theme security status check failed: {e}", exc_info=True)
                 return False
 
         def check_directory_security_status(self) -> bool:
@@ -1362,10 +1358,10 @@ try:
                 enabled = self.config_manager.get_setting(
                     "security_directory", "enable_access_control", False
                 )
-                return enabled  # Simplified check for now
+                return bool(enabled)  # Simplified check for now
 
             except Exception as e:
-                self.logger.debug(f"Directory security status check failed: {e}")
+                self.logger.debug(f"Directory security status check failed: {e}", exc_info=True)
                 return False
 
         def check_audit_logging_status(self) -> bool:
@@ -1375,10 +1371,10 @@ try:
                 enabled = self.config_manager.get_setting(
                     "security_audit", "enable_logging", True
                 )
-                return enabled
+                return bool(enabled)
 
             except Exception as e:
-                self.logger.debug(f"Audit logging status check failed: {e}")
+                self.logger.debug(f"Audit logging status check failed: {e}", exc_info=True)
                 return False
 
         def update_component_indicators(self):
@@ -1462,8 +1458,8 @@ try:
                     f"Status: {'Operational' if audit_ok else 'Issues Detected'}"
                 )
 
-            except Exception as e:
-                self.logger.error(f"Failed to update status widgets: {e}")
+            except Exception:
+                self.logger.exception('Failed to update status widgets')
 
         def update_security_metrics(self):
             """Update security metrics display."""
@@ -1483,8 +1479,8 @@ try:
                 self.protected_directories_label.setText("3")
                 self.audit_entries_label.setText("1,245")
 
-            except Exception as e:
-                self.logger.error(f"Failed to update security metrics: {e}")
+            except Exception:
+                self.logger.exception('Failed to update security metrics')
 
         # Security action methods (placeholders for now)
         def execute_migration(self):
@@ -1713,7 +1709,7 @@ try:
             file_path, _ = QFileDialog.getSaveFileName(
                 self,
                 "Export Security Configuration",
-                f"rfu_security_config_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
+                f"rfu_security_config_{local_timestamp('%Y%m%d_%H%M%S')}.json",
                 "JSON Files (*.json)",
             )
             if file_path:
@@ -1768,8 +1764,10 @@ except ImportError as e:
     print(f"Error importing PyQt5 modules for SecurityPreferencesDialog: {e}")
     print("Please ensure PyQt5 is properly installed.")
 
-    class SecurityPreferencesDialog:
-        """Fallback class when PyQt5 is not available."""
+    if not TYPE_CHECKING:
 
-        def __init__(self, parent=None):
-            print("SecurityPreferencesDialog requires PyQt5 to be installed.")
+        class SecurityPreferencesDialog:
+            """Fallback class when PyQt5 is not available."""
+
+            def __init__(self, parent=None):
+                print("SecurityPreferencesDialog requires PyQt5 to be installed.")

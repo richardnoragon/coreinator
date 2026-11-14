@@ -1,49 +1,51 @@
-"""Database-backed logging utilities for RFU."""
+"""Database-backed logging utilities for coreinator."""
 
 from __future__ import annotations
 
 import json
 import logging
 import traceback
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from functools import lru_cache
 from sqlite3 import Error as SQLiteError
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
-    Dict,
-    Iterable,
-    List,
-    Optional,
-    Tuple,
-    Type,
     cast,
 )
 
-try:
-    from .database_manager import get_database_manager as _get_database_manager
-except ImportError:  # pragma: no cover - handled by DATABASE_AVAILABLE flag
-    _get_database_manager: Optional[Callable[[], Any]] = None
+from src.core.clock import local_fromtimestamp, local_now
 
+_get_database_manager: Callable[[], Any] | None
 try:
-    from .database_models import AppLog as _resolved_app_log
+    from .database_manager import get_database_manager as _imported_get_manager
+
+    _get_database_manager = _imported_get_manager
 except ImportError:  # pragma: no cover - handled by DATABASE_AVAILABLE flag
-    _resolved_app_log: Optional[Type[Any]] = None
+    _get_database_manager = None
+
+_resolved_app_log: type[Any] | None
+try:
+    from .database_models import AppLog as _imported_app_log
+
+    _resolved_app_log = _imported_app_log
+except ImportError:  # pragma: no cover - handled by DATABASE_AVAILABLE flag
+    _resolved_app_log = None
 
 if TYPE_CHECKING:  # pragma: no cover - typing helper
     from .database_models import AppLog as AppLogType
 else:
     AppLogType = Any
 
-GetDatabaseManager = Optional[Callable[[], Any]]
+GetDatabaseManager = Callable[[], Any] | None
 get_database_manager: GetDatabaseManager
 if _get_database_manager is not None:
     get_database_manager = _get_database_manager
 else:
     get_database_manager = None
 
-_AppLogClass: Optional[Type[Any]]
+_AppLogClass: type[Any] | None
 if _resolved_app_log is not None:
     _AppLogClass = _resolved_app_log
 else:
@@ -75,7 +77,7 @@ _RESERVED_LOG_RECORD_FIELDS = {
     "stack_info",
 }
 
-_LOGGING_RUNTIME_ERRORS = (
+_LOGGING_RUNTIME_ERRORS: tuple[type[Exception], ...] = (
     SQLiteError,
     ValueError,
     TypeError,
@@ -97,10 +99,10 @@ def _is_ready() -> bool:
 class DatabaseLogHandler(logging.Handler):
     """Custom logging handler that stores logs in the SQLite database."""
 
-    def __init__(self, session_id: Optional[str] = None):
+    def __init__(self, session_id: str | None = None):
         super().__init__()
         self.session_id = session_id
-        self.db_manager: Optional[Any] = None
+        self.db_manager: Any | None = None
         self.enabled = self._initialise_database()
 
     def emit(self, record: logging.LogRecord) -> None:
@@ -127,8 +129,8 @@ class DatabaseLogHandler(logging.Handler):
 
         params = (
             (
-                log_entry.timestamp.isoformat()
-                if getattr(log_entry, "timestamp", None)
+                timestamp.isoformat()
+                if (timestamp := getattr(log_entry, "timestamp", None))
                 else None
             ),
             getattr(log_entry, "level", None),
@@ -167,9 +169,9 @@ class DatabaseLogHandler(logging.Handler):
 
     def _build_log_entry(self, record: logging.LogRecord) -> AppLogType:
         metadata = self._build_metadata(record)
-        app_log_cls = cast(Type[AppLogType], _AppLogClass)
+        app_log_cls = cast(type[AppLogType], _AppLogClass)
         return app_log_cls(
-            timestamp=datetime.fromtimestamp(record.created),
+            timestamp=local_fromtimestamp(record.created),
             level=record.levelname,
             logger_name=record.name,
             message=record.getMessage(),
@@ -181,8 +183,8 @@ class DatabaseLogHandler(logging.Handler):
             metadata=metadata,
         )
 
-    def _build_metadata(self, record: logging.LogRecord) -> Dict[str, Any]:
-        metadata: Dict[str, Any] = {}
+    def _build_metadata(self, record: logging.LogRecord) -> dict[str, Any]:
+        metadata: dict[str, Any] = {}
         exception_data = self._exception_payload(record)
         if exception_data:
             metadata["exception"] = exception_data
@@ -190,9 +192,9 @@ class DatabaseLogHandler(logging.Handler):
         return metadata
 
     @staticmethod
-    def _resolve_tool_name(record: logging.LogRecord) -> Optional[str]:
+    def _resolve_tool_name(record: logging.LogRecord) -> str | None:
         if hasattr(record, "tool_name"):
-            value = getattr(record, "tool_name")
+            value = record.tool_name
             return str(value) if value is not None else None
         if "." not in record.name:
             return None
@@ -200,8 +202,8 @@ class DatabaseLogHandler(logging.Handler):
         return parts[2] if len(parts) > 2 else None
 
     @staticmethod
-    def _extra_record_fields(record: logging.LogRecord) -> Dict[str, str]:
-        extras: Dict[str, str] = {}
+    def _extra_record_fields(record: logging.LogRecord) -> dict[str, str]:
+        extras: dict[str, str] = {}
         for key, value in record.__dict__.items():
             if key in _RESERVED_LOG_RECORD_FIELDS:
                 continue
@@ -209,12 +211,12 @@ class DatabaseLogHandler(logging.Handler):
         return extras
 
     @staticmethod
-    def _exception_payload(record: logging.LogRecord) -> Dict[str, Any]:
+    def _exception_payload(record: logging.LogRecord) -> dict[str, Any]:
         if not record.exc_info:
             return {}
 
         exc_type, exc_value, exc_tb = record.exc_info
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         if exc_type is not None:
             payload["type"] = exc_type.__name__
@@ -232,18 +234,18 @@ class DatabaseLogService:
     """Service for querying and managing logs in the database."""
 
     def __init__(self) -> None:
-        self.db_manager: Optional[Any] = None
+        self.db_manager: Any | None = None
         self.enabled = self._initialise_database()
 
     def get_logs(
         self,
-        level: Optional[str] = None,
-        tool_name: Optional[str] = None,
-        session_id: Optional[str] = None,
-        start_time: Optional[datetime] = None,
-        end_time: Optional[datetime] = None,
+        level: str | None = None,
+        tool_name: str | None = None,
+        session_id: str | None = None,
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
         limit: int = 100,
-    ) -> List[AppLogType]:
+    ) -> list[AppLogType]:
         if not self.enabled or not self.db_manager:
             return []
 
@@ -264,7 +266,7 @@ class DatabaseLogService:
 
         return self._rows_to_logs(results)
 
-    def get_log_statistics(self) -> Dict[str, Any]:
+    def get_log_statistics(self) -> dict[str, Any]:
         if not self.enabled or not self.db_manager:
             return {}
 
@@ -298,7 +300,7 @@ class DatabaseLogService:
             return 0
 
         try:
-            cutoff_date = datetime.now().isoformat()
+            cutoff_date = local_now().isoformat()
             query = "DELETE FROM app_logs WHERE timestamp < datetime(?, ? || ' days')"
             db_manager = cast(Any, self.db_manager)
             affected = db_manager.execute_update(
@@ -318,7 +320,7 @@ class DatabaseLogService:
             with open(export_path, "w", encoding="utf-8") as handle:
                 json.dump(export_data, handle, indent=2, ensure_ascii=False)
             return True
-        except (_LOGGING_RUNTIME_ERRORS, OSError):
+        except _LOGGING_RUNTIME_ERRORS:  # includes OSError
             return False
 
     def _initialise_database(self) -> bool:
@@ -335,15 +337,15 @@ class DatabaseLogService:
     def _build_log_query(
         self,
         *,
-        level: Optional[str],
-        tool_name: Optional[str],
-        session_id: Optional[str],
-        start_time: Optional[datetime],
-        end_time: Optional[datetime],
+        level: str | None,
+        tool_name: str | None,
+        session_id: str | None,
+        start_time: datetime | None,
+        end_time: datetime | None,
         limit: int,
-    ) -> Tuple[str, Tuple[Any, ...]]:
+    ) -> tuple[str, tuple[Any, ...]]:
         query = ["SELECT * FROM app_logs WHERE 1=1"]
-        params: List[Any] = []
+        params: list[Any] = []
 
         def _add_clause(clause: str, value: Any) -> None:
             if value is None:
@@ -368,20 +370,20 @@ class DatabaseLogService:
 
         return "".join(query), tuple(params)
 
-    def _rows_to_logs(self, rows: Iterable[Dict[str, Any]]) -> List[AppLogType]:
+    def _rows_to_logs(self, rows: Iterable[dict[str, Any]]) -> list[AppLogType]:
         if _AppLogClass is None:
             return []
 
-        app_log_cls = cast(Type[AppLogType], _AppLogClass)
-        logs: List[AppLogType] = []
+        app_log_cls = cast(type[AppLogType], _AppLogClass)
+        logs: list[AppLogType] = []
         for row in rows:
             logs.append(
                 app_log_cls(
                     id=row.get("id"),
                     timestamp=self._parse_timestamp(row.get("timestamp")),
-                    level=row.get("level"),
-                    logger_name=row.get("logger_name"),
-                    message=row.get("message"),
+                    level=row.get("level") or "",
+                    logger_name=row.get("logger_name") or "",
+                    message=row.get("message") or "",
                     module=row.get("module"),
                     function=row.get("function"),
                     line_number=row.get("line_number"),
@@ -393,7 +395,7 @@ class DatabaseLogService:
         return logs
 
     @staticmethod
-    def _parse_timestamp(raw_timestamp: Optional[str]) -> Optional[datetime]:
+    def _parse_timestamp(raw_timestamp: str | None) -> datetime | None:
         if not raw_timestamp:
             return None
         try:
@@ -402,7 +404,7 @@ class DatabaseLogService:
             return None
 
     @staticmethod
-    def _decode_metadata(raw_metadata: Optional[str]) -> Dict[str, Any]:
+    def _decode_metadata(raw_metadata: str | None) -> dict[str, Any]:
         if not raw_metadata:
             return {}
         try:
@@ -421,7 +423,7 @@ class DatabaseLogService:
             return 0
         return result[0]["count"] if result else 0
 
-    def _grouped_counts(self, query: str) -> Dict[str, int]:
+    def _grouped_counts(self, query: str) -> dict[str, int]:
         if not self.db_manager:
             return {}
         db_manager = cast(Any, self.db_manager)
@@ -430,7 +432,7 @@ class DatabaseLogService:
         except _LOGGING_RUNTIME_ERRORS:
             return {}
 
-        groups: Dict[str, int] = {}
+        groups: dict[str, int] = {}
         for row in result:
             if isinstance(row, dict):
                 key = row.get("tool_name") or row.get("level") or ""
@@ -443,7 +445,7 @@ class DatabaseLogService:
         return groups
 
     @staticmethod
-    def _serialise_log(log: AppLogType) -> Dict[str, Any]:
+    def _serialise_log(log: AppLogType) -> dict[str, Any]:
         timestamp = getattr(log, "timestamp", None)
         return {
             "timestamp": timestamp.isoformat() if timestamp else None,

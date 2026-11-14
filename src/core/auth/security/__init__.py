@@ -1,4 +1,4 @@
-"""Security helpers for RFU authentication flows."""
+"""Security helpers for coreinator authentication flows."""
 
 from .credential_rules import PasswordPolicy, PasswordValidationError
 from .password_hasher import Argon2Parameters, PasswordHasher

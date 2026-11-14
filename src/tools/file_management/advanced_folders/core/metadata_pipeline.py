@@ -20,7 +20,6 @@ Author: RFU Development Team
 Version: 1.0.0
 """
 
-import hashlib
 import json
 import logging
 import mimetypes
@@ -29,10 +28,11 @@ import sqlite3
 import threading
 import zipfile
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Union
+from typing import Any
 
 # Third-party imports with fallback handling
 try:
@@ -65,10 +65,11 @@ try:
 except ImportError:
     HAS_DOCX = False
 
-from ..exceptions.advanced_folders_exceptions import (
-    MetadataException,
-    ValidationException,
-)
+from src.core.clock import local_fromtimestamp, local_now
+
+from ..exceptions.advanced_folders_exceptions import MetadataException
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -79,12 +80,12 @@ class MetadataEntry:
     file_size: int
     mime_type: str
     extracted_time: datetime
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     extraction_method: str = ""
     extraction_duration_ms: float = 0.0
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary representation."""
         return {
             "file_path": self.file_path,
@@ -107,15 +108,15 @@ class ExtractionStatistics:
     failed_extractions: int = 0
     total_processing_time_ms: float = 0.0
     average_processing_time_ms: float = 0.0
-    formats_processed: Dict[str, int] = field(default_factory=dict)
-    errors_by_type: Dict[str, int] = field(default_factory=dict)
+    formats_processed: dict[str, int] = field(default_factory=dict)
+    errors_by_type: dict[str, int] = field(default_factory=dict)
 
     def update_stats(
         self,
         success: bool,
         processing_time_ms: float,
         file_format: str,
-        error_type: Optional[str] = None,
+        error_type: str | None = None,
     ):
         """Update extraction statistics."""
         self.total_files_processed += 1
@@ -146,24 +147,20 @@ class MetadataExtractor(ABC):
     @abstractmethod
     def can_extract(self, file_path: str, mime_type: str) -> bool:
         """Check if extractor can handle the file."""
-        pass
 
     @abstractmethod
-    def extract_metadata(self, file_path: str) -> Dict[str, Any]:
+    def extract_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract metadata from file."""
-        pass
 
     @property
     @abstractmethod
-    def supported_formats(self) -> List[str]:
+    def supported_formats(self) -> list[str]:
         """Return list of supported file formats."""
-        pass
 
     @property
     @abstractmethod
     def extractor_name(self) -> str:
         """Return name of the extractor."""
-        pass
 
 
 class ImageMetadataExtractor(MetadataExtractor):
@@ -185,14 +182,14 @@ class ImageMetadataExtractor(MetadataExtractor):
         }
         return Path(file_path).suffix.lower() in image_extensions
 
-    def extract_metadata(self, file_path: str) -> Dict[str, Any]:
+    def extract_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract image metadata including EXIF data."""
         if not HAS_PIL:
             raise MetadataException(
                 "PIL not available for image metadata extraction"
             )
 
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             with Image.open(file_path) as image:
@@ -236,13 +233,13 @@ class ImageMetadataExtractor(MetadataExtractor):
 
         except Exception as e:
             raise MetadataException(
-                f"Error extracting image metadata: {str(e)}"
-            )
+                f"Error extracting image metadata: {e!s}"
+            ) from e
 
         return metadata
 
     @property
-    def supported_formats(self) -> List[str]:
+    def supported_formats(self) -> list[str]:
         """Return supported image formats."""
         return ["jpg", "jpeg", "png", "tiff", "tif", "bmp", "gif"]
 
@@ -263,14 +260,14 @@ class AudioMetadataExtractor(MetadataExtractor):
         audio_extensions = {".mp3", ".flac", ".ogg", ".m4a", ".wma", ".wav"}
         return Path(file_path).suffix.lower() in audio_extensions
 
-    def extract_metadata(self, file_path: str) -> Dict[str, Any]:
+    def extract_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract audio metadata including tags."""
         if not HAS_MUTAGEN:
             raise MetadataException(
                 "Mutagen not available for audio metadata extraction"
             )
 
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             audio_file = mutagen.File(file_path)
@@ -322,13 +319,13 @@ class AudioMetadataExtractor(MetadataExtractor):
             pass
         except Exception as e:
             raise MetadataException(
-                f"Error extracting audio metadata: {str(e)}"
-            )
+                f"Error extracting audio metadata: {e!s}"
+            ) from e
 
         return metadata
 
     @property
-    def supported_formats(self) -> List[str]:
+    def supported_formats(self) -> list[str]:
         """Return supported audio formats."""
         return ["mp3", "flac", "ogg", "m4a", "wma", "wav"]
 
@@ -346,9 +343,9 @@ class DocumentMetadataExtractor(MetadataExtractor):
         doc_extensions = {".pdf", ".docx", ".xlsx", ".pptx", ".txt", ".rtf"}
         return Path(file_path).suffix.lower() in doc_extensions
 
-    def extract_metadata(self, file_path: str) -> Dict[str, Any]:
+    def extract_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract document metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
         file_ext = Path(file_path).suffix.lower()
 
         try:
@@ -361,14 +358,14 @@ class DocumentMetadataExtractor(MetadataExtractor):
 
         except Exception as e:
             raise MetadataException(
-                f"Error extracting document metadata: {str(e)}"
-            )
+                f"Error extracting document metadata: {e!s}"
+            ) from e
 
         return metadata
 
-    def _extract_pdf_metadata(self, file_path: str) -> Dict[str, Any]:
+    def _extract_pdf_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract PDF metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             with open(file_path, "rb") as file:
@@ -386,8 +383,7 @@ class DocumentMetadataExtractor(MetadataExtractor):
                 if pdf_reader.metadata:
                     pdf_meta = {}
                     for key, value in pdf_reader.metadata.items():
-                        if key.startswith("/"):
-                            key = key[1:]  # Remove leading slash
+                        key = key.removeprefix("/")  # Remove leading slash
                         pdf_meta[key] = str(value) if value else ""
                     metadata["pdf_metadata"] = pdf_meta
 
@@ -398,16 +394,21 @@ class DocumentMetadataExtractor(MetadataExtractor):
                         if first_page_text:
                             metadata["preview_text"] = first_page_text[:500]
                     except Exception:
-                        pass
+                        # Preview text is optional; PyPDF2 may fail on odd PDFs.
+                        logger.debug(
+                            "PDF preview extraction failed for %s",
+                            file_path,
+                            exc_info=True,
+                        )
 
         except Exception as e:
-            raise MetadataException(f"Error extracting PDF metadata: {str(e)}")
+            raise MetadataException(f"Error extracting PDF metadata: {e!s}") from e
 
         return metadata
 
-    def _extract_docx_metadata(self, file_path: str) -> Dict[str, Any]:
+    def _extract_docx_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract DOCX metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             doc = DocxDocument(file_path)
@@ -461,14 +462,14 @@ class DocumentMetadataExtractor(MetadataExtractor):
 
         except Exception as e:
             raise MetadataException(
-                f"Error extracting DOCX metadata: {str(e)}"
-            )
+                f"Error extracting DOCX metadata: {e!s}"
+            ) from e
 
         return metadata
 
-    def _extract_text_metadata(self, file_path: str) -> Dict[str, Any]:
+    def _extract_text_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract text file metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             with open(
@@ -500,17 +501,17 @@ class DocumentMetadataExtractor(MetadataExtractor):
                     metadata.update(
                         {"character_count": len(content), "encoding": "latin1"}
                     )
-            except Exception:
+            except OSError:
                 metadata["encoding"] = "unknown"
         except Exception as e:
             raise MetadataException(
-                f"Error extracting text metadata: {str(e)}"
-            )
+                f"Error extracting text metadata: {e!s}"
+            ) from e
 
         return metadata
 
     @property
-    def supported_formats(self) -> List[str]:
+    def supported_formats(self) -> list[str]:
         """Return supported document formats."""
         return ["pdf", "docx", "xlsx", "pptx", "txt", "rtf"]
 
@@ -528,9 +529,9 @@ class ArchiveMetadataExtractor(MetadataExtractor):
         archive_extensions = {".zip", ".7z", ".rar", ".tar", ".gz"}
         return Path(file_path).suffix.lower() in archive_extensions
 
-    def extract_metadata(self, file_path: str) -> Dict[str, Any]:
+    def extract_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract archive metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
         file_ext = Path(file_path).suffix.lower()
 
         try:
@@ -547,14 +548,14 @@ class ArchiveMetadataExtractor(MetadataExtractor):
 
         except Exception as e:
             raise MetadataException(
-                f"Error extracting archive metadata: {str(e)}"
-            )
+                f"Error extracting archive metadata: {e!s}"
+            ) from e
 
         return metadata
 
-    def _extract_zip_metadata(self, file_path: str) -> Dict[str, Any]:
+    def _extract_zip_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract ZIP archive metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             with zipfile.ZipFile(file_path, "r") as zip_file:
@@ -569,7 +570,7 @@ class ArchiveMetadataExtractor(MetadataExtractor):
                 )
 
                 # File type distribution
-                file_types = {}
+                file_types: dict[str, int] = {}
                 for info in file_list:
                     if not info.is_dir():
                         ext = Path(info.filename).suffix.lower()
@@ -602,12 +603,12 @@ class ArchiveMetadataExtractor(MetadataExtractor):
                     metadata["preview_files"] = preview_files
 
         except Exception as e:
-            raise MetadataException(f"Error extracting ZIP metadata: {str(e)}")
+            raise MetadataException(f"Error extracting ZIP metadata: {e!s}") from e
 
         return metadata
 
     @property
-    def supported_formats(self) -> List[str]:
+    def supported_formats(self) -> list[str]:
         """Return supported archive formats."""
         return ["zip", "7z", "rar", "tar", "gz"]
 
@@ -633,9 +634,9 @@ class VideoMetadataExtractor(MetadataExtractor):
         }
         return Path(file_path).suffix.lower() in video_extensions
 
-    def extract_metadata(self, file_path: str) -> Dict[str, Any]:
+    def extract_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract video metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             # Basic video file info
@@ -660,17 +661,22 @@ class VideoMetadataExtractor(MetadataExtractor):
                             }
                         )
                 except Exception:
-                    pass
+                    # mutagen support for video containers is best-effort.
+                    logger.debug(
+                        "mutagen video metadata failed for %s",
+                        file_path,
+                        exc_info=True,
+                    )
 
         except Exception as e:
             raise MetadataException(
-                f"Error extracting video metadata: {str(e)}"
-            )
+                f"Error extracting video metadata: {e!s}"
+            ) from e
 
         return metadata
 
     @property
-    def supported_formats(self) -> List[str]:
+    def supported_formats(self) -> list[str]:
         """Return supported video formats."""
         return ["mp4", "avi", "mkv", "mov", "wmv", "flv", "webm"]
 
@@ -687,9 +693,9 @@ class BasicFileMetadataExtractor(MetadataExtractor):
         """Can extract metadata from any file."""
         return True
 
-    def extract_metadata(self, file_path: str) -> Dict[str, Any]:
+    def extract_metadata(self, file_path: str) -> dict[str, Any]:
         """Extract basic file metadata."""
-        metadata = {}
+        metadata: dict[str, Any] = {}
 
         try:
             file_path_obj = Path(file_path)
@@ -700,13 +706,13 @@ class BasicFileMetadataExtractor(MetadataExtractor):
                     "file_name": file_path_obj.name,
                     "file_extension": file_path_obj.suffix.lower(),
                     "file_size": file_stat.st_size,
-                    "created_time": datetime.fromtimestamp(
+                    "created_time": local_fromtimestamp(
                         file_stat.st_ctime
                     ).isoformat(),
-                    "modified_time": datetime.fromtimestamp(
+                    "modified_time": local_fromtimestamp(
                         file_stat.st_mtime
                     ).isoformat(),
-                    "accessed_time": datetime.fromtimestamp(
+                    "accessed_time": local_fromtimestamp(
                         file_stat.st_atime
                     ).isoformat(),
                     "is_directory": file_path_obj.is_dir(),
@@ -722,13 +728,13 @@ class BasicFileMetadataExtractor(MetadataExtractor):
 
         except Exception as e:
             raise MetadataException(
-                f"Error extracting basic metadata: {str(e)}"
-            )
+                f"Error extracting basic metadata: {e!s}"
+            ) from e
 
         return metadata
 
     @property
-    def supported_formats(self) -> List[str]:
+    def supported_formats(self) -> list[str]:
         """Return all formats (fallback)."""
         return ["*"]
 
@@ -748,7 +754,7 @@ class MetadataExtractionPipeline:
 
     def __init__(
         self,
-        cache_db_path: Optional[str] = None,
+        cache_db_path: str | None = None,
         max_cache_entries: int = 10000,
         enable_async_processing: bool = True,
         max_worker_threads: int = 4,
@@ -768,7 +774,7 @@ class MetadataExtractionPipeline:
         self.max_worker_threads = max_worker_threads
 
         # Initialize extractors
-        self.extractors: List[MetadataExtractor] = [
+        self.extractors: list[MetadataExtractor] = [
             ImageMetadataExtractor(),
             AudioMetadataExtractor(),
             DocumentMetadataExtractor(),
@@ -801,7 +807,7 @@ class MetadataExtractionPipeline:
         Returns:
             MetadataEntry with extracted metadata
         """
-        start_time = datetime.now()
+        start_time = local_now()
 
         # Check cache first (if not forcing refresh)
         if not force_refresh and self.cache_db_path:
@@ -820,13 +826,13 @@ class MetadataExtractionPipeline:
             mime_type = mime_type or "application/octet-stream"
 
         except Exception as e:
-            raise MetadataException(f"Error accessing file: {str(e)}")
+            raise MetadataException(f"Error accessing file: {e!s}") from e
 
         # Find appropriate extractor
         extractor = self._find_extractor(file_path, mime_type)
 
         # Extract metadata
-        metadata = {}
+        metadata: dict[str, Any] = {}
         extraction_method = ""
         errors = []
 
@@ -840,11 +846,11 @@ class MetadataExtractionPipeline:
             extraction_method = f"{extractor.extractor_name} (failed)"
             success = False
             self.logger.warning(
-                f"Metadata extraction failed for {file_path}: {str(e)}"
+                f"Metadata extraction failed for {file_path}: {e!s}", exc_info=True
             )
 
         # Calculate processing time
-        end_time = datetime.now()
+        end_time = local_now()
         processing_time_ms = (end_time - start_time).total_seconds() * 1000
 
         # Create metadata entry
@@ -876,9 +882,9 @@ class MetadataExtractionPipeline:
 
     def extract_batch_metadata(
         self,
-        file_paths: List[str],
-        progress_callback: Optional[callable] = None,
-    ) -> List[MetadataEntry]:
+        file_paths: list[str],
+        progress_callback: Callable[[int, int], None] | None = None,
+    ) -> list[MetadataEntry]:
         """
         Extract metadata from multiple files.
 
@@ -905,20 +911,21 @@ class MetadataExtractionPipeline:
                 }
 
                 # Collect results
-                completed = 0
-                for future in concurrent.futures.as_completed(future_to_path):
+                for completed, future in enumerate(
+                    concurrent.futures.as_completed(future_to_path), start=1
+                ):
                     path = future_to_path[future]
                     try:
                         result = future.result()
                         results.append(result)
                     except Exception as e:
-                        self.logger.error(f"Error processing {path}: {str(e)}")
+                        self.logger.exception(f'Error processing {path}')
                         # Create error entry
                         error_entry = MetadataEntry(
                             file_path=path,
                             file_size=0,
                             mime_type="unknown",
-                            extracted_time=datetime.now(),
+                            extracted_time=local_now(),
                             metadata={},
                             extraction_method="BatchProcessing (failed)",
                             extraction_duration_ms=0,
@@ -926,7 +933,6 @@ class MetadataExtractionPipeline:
                         )
                         results.append(error_entry)
 
-                    completed += 1
                     if progress_callback:
                         progress_callback(completed, len(file_paths))
         else:
@@ -936,12 +942,12 @@ class MetadataExtractionPipeline:
                     result = self.extract_metadata(path)
                     results.append(result)
                 except Exception as e:
-                    self.logger.error(f"Error processing {path}: {str(e)}")
+                    self.logger.exception(f'Error processing {path}')
                     error_entry = MetadataEntry(
                         file_path=path,
                         file_size=0,
                         mime_type="unknown",
-                        extracted_time=datetime.now(),
+                        extracted_time=local_now(),
                         metadata={},
                         extraction_method="SequentialProcessing (failed)",
                         extraction_duration_ms=0,
@@ -954,7 +960,7 @@ class MetadataExtractionPipeline:
 
         return results
 
-    def get_supported_formats(self) -> Dict[str, List[str]]:
+    def get_supported_formats(self) -> dict[str, list[str]]:
         """Get all supported formats by extractor."""
         formats = {}
         for extractor in self.extractors:
@@ -972,13 +978,17 @@ class MetadataExtractionPipeline:
             return 0
 
         try:
-            with sqlite3.connect(self.cache_db_path) as conn:
+            db_path = self.cache_db_path
+            if not db_path:
+                return 0
+
+            with sqlite3.connect(db_path) as conn:
                 cursor = conn.execute("SELECT COUNT(*) FROM metadata_cache")
-                count = cursor.fetchone()[0]
+                count = int(cursor.fetchone()[0])
                 conn.execute("DELETE FROM metadata_cache")
                 return count
-        except Exception as e:
-            self.logger.error(f"Error clearing cache: {str(e)}")
+        except Exception:
+            self.logger.exception('Error clearing cache')
             return 0
 
     def _find_extractor(
@@ -992,7 +1002,7 @@ class MetadataExtractionPipeline:
         # Should never reach here since BasicFileMetadataExtractor handles all files
         return self.extractors[-1]  # Fallback to basic extractor
 
-    def _get_cached_metadata(self, file_path: str) -> Optional[MetadataEntry]:
+    def _get_cached_metadata(self, file_path: str) -> MetadataEntry | None:
         """Get cached metadata entry."""
         if not self.cache_db_path:
             return None
@@ -1042,7 +1052,7 @@ class MetadataExtractionPipeline:
                     )
 
         except Exception as e:
-            self.logger.warning(f"Error retrieving cached metadata: {str(e)}")
+            self.logger.warning(f"Error retrieving cached metadata: {e!s}", exc_info=True)
 
         return None
 
@@ -1097,10 +1107,12 @@ class MetadataExtractionPipeline:
                 )
 
         except Exception as e:
-            self.logger.warning(f"Error caching metadata: {str(e)}")
+            self.logger.warning(f"Error caching metadata: {e!s}", exc_info=True)
 
     def _init_cache_database(self) -> None:
         """Initialize cache database schema."""
+        if not self.cache_db_path:
+            return
         try:
             with sqlite3.connect(self.cache_db_path) as conn:
                 conn.executescript(
@@ -1129,16 +1141,16 @@ class MetadataExtractionPipeline:
                 )
         except Exception as e:
             raise MetadataException(
-                f"Error initializing cache database: {str(e)}",
+                f"Error initializing cache database: {e!s}",
                 context={"db_path": self.cache_db_path},
-            )
+            ) from e
 
 
 # Factory functions and utilities
 
 
 def create_metadata_pipeline(
-    cache_enabled: bool = True, cache_path: Optional[str] = None, **kwargs
+    cache_enabled: bool = True, cache_path: str | None = None, **kwargs
 ) -> MetadataExtractionPipeline:
     """
     Create a configured metadata extraction pipeline.
@@ -1159,7 +1171,7 @@ def create_metadata_pipeline(
     return MetadataExtractionPipeline(cache_db_path=cache_path, **kwargs)
 
 
-def get_file_metadata_summary(metadata_entry: MetadataEntry) -> Dict[str, Any]:
+def get_file_metadata_summary(metadata_entry: MetadataEntry) -> dict[str, Any]:
     """
     Get a summarized view of file metadata for display purposes.
 
@@ -1205,7 +1217,7 @@ def get_file_metadata_summary(metadata_entry: MetadataEntry) -> Dict[str, Any]:
         summary["archive_files"] = metadata["total_files"]
 
     # EXIF data preview
-    if "exif" in metadata and metadata["exif"]:
+    if metadata.get("exif"):
         exif_summary = {}
         exif_data = metadata["exif"]
 

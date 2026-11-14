@@ -15,7 +15,7 @@ related_documents:
 
 # Enterprise Documentation Framework Overview
 
-This framework establishes the enterprise-grade structure, metadata standards, and cross-referencing rules that govern all modernization documentation for Richard's File Utilities (RFU).
+This framework establishes the enterprise-grade structure, metadata standards, and cross-referencing rules that govern all modernization documentation for Core-inator.
 
 ## Directory Structure
 

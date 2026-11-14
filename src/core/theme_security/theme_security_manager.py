@@ -1,5 +1,5 @@
 """
-Theme Security Manager for RFU Hub
+Theme Security Manager for coreinator Hub
 
 Central coordinator for all theme security operations including:
 - Theme encryption and decryption
@@ -9,14 +9,15 @@ Central coordinator for all theme security operations including:
 - Security policy enforcement
 """
 
+import json
 import logging
 import os
-import json
-import datetime
-from typing import Dict, Any, Optional
 from pathlib import Path
+from typing import Any
 
-from .theme_encryption import ThemeDataEncryption, SecureKeyManager
+from src.core.clock import local_now
+
+from .theme_encryption import SecureKeyManager, ThemeDataEncryption
 
 
 class ThemeSecurityManager:
@@ -27,7 +28,7 @@ class ThemeSecurityManager:
     backup, and recovery systems to provide comprehensive theme security.
     """
 
-    def __init__(self, config_path: Optional[str] = None):
+    def __init__(self, config_path: str | None = None):
         """
         Initialize the Theme Security Manager.
 
@@ -61,8 +62,8 @@ class ThemeSecurityManager:
         self.logger.info("Theme Security Manager initialized")
 
     def _load_security_config(
-        self, config_path: Optional[str]
-    ) -> Dict[str, Any]:
+        self, config_path: str | None
+    ) -> dict[str, Any]:
         """Load security configuration from file or use defaults."""
         default_config = {
             "encryption": {
@@ -108,12 +109,12 @@ class ThemeSecurityManager:
                     )
             except Exception as e:
                 self.logger.warning(
-                    f"Failed to load config file, using defaults: {e}"
+                    f"Failed to load config file, using defaults: {e}", exc_info=True
                 )
 
         return default_config
 
-    def _deep_merge(self, base: Dict, overlay: Dict) -> None:
+    def _deep_merge(self, base: dict, overlay: dict) -> None:
         """Deep merge overlay dictionary into base dictionary."""
         for key, value in overlay.items():
             if (
@@ -127,7 +128,7 @@ class ThemeSecurityManager:
 
     def save_theme_secure(
         self,
-        theme_data: Dict[str, Any],
+        theme_data: dict[str, Any],
         theme_name: str,
         user_id: str = "default",
     ) -> bool:
@@ -148,12 +149,13 @@ class ThemeSecurityManager:
             )
 
             # 1. Access control check (placeholder until access controller is implemented)
-            if self._security_state["access_control_enabled"]:
-                if not self._check_write_permission(user_id, theme_name):
-                    self.logger.warning(
-                        f"Access denied for user '{user_id}' to save theme '{theme_name}'"
-                    )
-                    return False
+            if self._security_state[
+                "access_control_enabled"
+            ] and not self._check_write_permission(user_id, theme_name):
+                self.logger.warning(
+                    f"Access denied for user '{user_id}' to save theme '{theme_name}'"
+                )
+                return False
 
             # 2. Create backup before modification (placeholder until backup manager is implemented)
             if self._security_state["backup_enabled"]:
@@ -194,7 +196,7 @@ class ThemeSecurityManager:
                     "encryption_info": self.encryption.get_encryption_info(
                         user_id
                     ),
-                    "created_at": datetime.datetime.now().isoformat(),
+                    "created_at": local_now().isoformat(),
                     "version": "1.0",
                 }
 
@@ -220,13 +222,13 @@ class ThemeSecurityManager:
             return True
 
         except Exception as e:
-            self.logger.error(f"Failed to save theme '{theme_name}': {e}")
+            self.logger.exception(f"Failed to save theme '{theme_name}'")
             self._log_access("save_theme", user_id, theme_name, False, str(e))
             return False
 
     def load_theme_secure(
         self, theme_name: str, user_id: str = "default"
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         Securely load theme data with full security validation.
 
@@ -243,12 +245,13 @@ class ThemeSecurityManager:
             )
 
             # 1. Access control check (placeholder until access controller is implemented)
-            if self._security_state["access_control_enabled"]:
-                if not self._check_read_permission(user_id, theme_name):
-                    self.logger.warning(
-                        f"Access denied for user '{user_id}' to load theme '{theme_name}'"
-                    )
-                    return None
+            if self._security_state[
+                "access_control_enabled"
+            ] and not self._check_read_permission(user_id, theme_name):
+                self.logger.warning(
+                    f"Access denied for user '{user_id}' to load theme '{theme_name}'"
+                )
+                return None
 
             # 2. Try to load encrypted theme first
             if self._security_state["encryption_enabled"]:
@@ -274,12 +277,16 @@ class ThemeSecurityManager:
                     self.logger.info(
                         f"Successfully loaded theme '{theme_name}' for user '{user_id}'"
                     )
+                    if not isinstance(theme_data, dict):
+                        raise TypeError("Theme data must be a JSON object")
                     return theme_data
 
             # 5. Fallback to unencrypted theme
             theme_data = self._load_unencrypted_theme(theme_name, user_id)
             if theme_data:
                 self._log_access("load_theme", user_id, theme_name, True)
+                if not isinstance(theme_data, dict):
+                    raise TypeError("Theme data must be a JSON object")
                 return theme_data
 
             # 6. Theme not found
@@ -292,13 +299,13 @@ class ThemeSecurityManager:
             return None
 
         except Exception as e:
-            self.logger.error(f"Failed to load theme '{theme_name}': {e}")
+            self.logger.exception(f"Failed to load theme '{theme_name}'")
             self._log_access("load_theme", user_id, theme_name, False, str(e))
             return None
 
     def _load_encrypted_theme(
         self, theme_name: str, user_id: str
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Load and decrypt theme data."""
         try:
             theme_file_path = self._get_theme_file_path(
@@ -321,17 +328,17 @@ class ThemeSecurityManager:
                 encrypted_data, integrity_hash, user_id
             )
 
+            if not isinstance(theme_data, dict):
+                raise TypeError("Theme data must be a JSON object")
             return theme_data
 
-        except Exception as e:
-            self.logger.error(
-                f"Failed to load encrypted theme '{theme_name}': {e}"
-            )
+        except Exception:
+            self.logger.exception(f"Failed to load encrypted theme '{theme_name}'")
             return None
 
     def _load_unencrypted_theme(
         self, theme_name: str, user_id: str
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Load unencrypted theme data."""
         try:
             theme_file_path = self._get_theme_file_path(
@@ -344,12 +351,12 @@ class ThemeSecurityManager:
             with open(theme_file_path, "r") as f:
                 theme_data = json.load(f)
 
+            if not isinstance(theme_data, dict):
+                raise TypeError("Theme data must be a JSON object")
             return theme_data
 
-        except Exception as e:
-            self.logger.error(
-                f"Failed to load unencrypted theme '{theme_name}': {e}"
-            )
+        except Exception:
+            self.logger.exception(f"Failed to load unencrypted theme '{theme_name}'")
             return None
 
     def _get_theme_file_path(
@@ -390,16 +397,16 @@ class ThemeSecurityManager:
         return True  # Assume success until backup manager is implemented
 
     def _validate_theme_structure(
-        self, theme_data: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        self, theme_data: dict[str, Any]
+    ) -> dict[str, Any]:
         """Placeholder for theme structure validation."""
         # Suppress unused parameter warnings for placeholders
         _ = theme_data
         return {"valid": True}  # Assume valid until validator is implemented
 
     def _validate_theme_integrity(
-        self, theme_data: Dict[str, Any], theme_name: str, user_id: str
-    ) -> Dict[str, Any]:
+        self, theme_data: dict[str, Any], theme_name: str, user_id: str
+    ) -> dict[str, Any]:
         """Placeholder for theme integrity validation."""
         # Suppress unused parameter warnings for placeholders
         _ = theme_data, theme_name, user_id
@@ -407,7 +414,7 @@ class ThemeSecurityManager:
 
     def _attempt_theme_recovery(
         self, theme_name: str, user_id: str
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Placeholder for theme recovery."""
         # Suppress unused parameter warnings for placeholders
         _ = theme_name, user_id
@@ -419,7 +426,7 @@ class ThemeSecurityManager:
         user_id: str,
         theme_name: str,
         success: bool,
-        error: str = None,
+        error: str | None = None,
     ) -> None:
         """Placeholder for access logging."""
         level = logging.INFO if success else logging.WARNING
@@ -431,7 +438,7 @@ class ThemeSecurityManager:
             message += f", error: {error}"
         self.logger.log(level, message)
 
-    def get_security_status(self, user_id: str = "default") -> Dict[str, Any]:
+    def get_security_status(self, user_id: str = "default") -> dict[str, Any]:
         """
         Get comprehensive security status for a user.
 
@@ -470,17 +477,17 @@ class ThemeSecurityManager:
                         else "active"
                     ),
                 },
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
             return status
 
         except Exception as e:
-            self.logger.error(f"Failed to get security status: {e}")
+            self.logger.exception('Failed to get security status')
             return {
                 "user_id": user_id,
                 "error": str(e),
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
     def rotate_encryption_keys(self, user_id: str = "default") -> bool:
@@ -517,7 +524,7 @@ class ThemeSecurityManager:
             return success
 
         except Exception as e:
-            self.logger.error(f"Key rotation failed: {e}")
+            self.logger.exception('Key rotation failed')
             self._log_access("rotate_keys", user_id, "system", False, str(e))
             return False
 

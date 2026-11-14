@@ -1,7 +1,9 @@
 """Immutable PDF inputs and editable page plans; all writes use separate output."""
 from dataclasses import dataclass, replace
 from pathlib import Path
+
 import fitz
+
 from src.core.document_export import atomic_export, check_cancel
 
 

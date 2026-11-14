@@ -1,7 +1,7 @@
 """The reviewed capability matrix is the built-in tool inventory authority."""
 
-from functools import lru_cache
 import json
+from functools import lru_cache
 from pathlib import Path
 
 MATRIX_PATH = Path(__file__).resolve().parents[2] / "docs/tool-capability-matrix.json"
@@ -14,7 +14,7 @@ def load_inventory():
     rows = matrix["tools"]
     if matrix["_meta"]["tool_count"] != len(rows):
         raise ValueError("Capability matrix tool_count does not match its entries")
-    identities = {}
+    identities: dict[str, str] = {}
     for row in rows:
         for key in ("id", "display_name", "module_path", "class_name", "category"):
             if not isinstance(row.get(key), str) or not row[key].strip():

@@ -1,8 +1,8 @@
-# RFU File Explorer UI Implementation - Comprehensive Branching Strategy
+# Core-inator File Explorer UI Implementation - Comprehensive Branching Strategy
 
 ## Executive Summary
 
-This document outlines a comprehensive branching strategy for implementing a new file explorer interface for Richard's File Utilities (RFU) while maintaining the existing dialog box hub UI for continued beta testing. The strategy enables parallel development tracks, seamless user validation, and controlled rollout of the modernized interface.
+This document outlines a comprehensive branching strategy for implementing a new file explorer interface for Core-inator while maintaining the existing dialog box hub UI for continued beta testing. The strategy enables parallel development tracks, seamless user validation, and controlled rollout of the modernized interface.
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ This document outlines a comprehensive branching strategy for implementing a new
 
 ## Current Architecture Analysis
 
-### Existing RFU Architecture Overview
+### Existing Core-inator Architecture Overview
 
 **Current Hub Interface:**
 - **Primary Entry Point:** `main.py` → `src/rfu/hub.py` (RFUHub class)
@@ -125,7 +125,7 @@ from abc import ABC, abstractmethod
 from typing import Dict, List, Optional, Any
 
 class RFUUIInterface(ABC):
-    """Abstract base class for RFU UI implementations."""
+    """Abstract base class for Core-inator UI implementations."""
     
     @abstractmethod
     def initialize_ui(self) -> bool:
@@ -210,7 +210,7 @@ class FileExplorerUI(RFUUIInterface):
     def _create_main_window(self):
         """Create main explorer window."""
         self.main_window = QMainWindow()
-        self.main_window.setWindowTitle("RFU - File Explorer")
+        self.main_window.setWindowTitle("Core-inator - File Explorer")
         self.main_window.setGeometry(100, 100, 1200, 800)
     
     def _setup_file_explorer(self):
@@ -1230,7 +1230,7 @@ class GradualRollbackManager:
 ```bash
 # Automated quality gate script
 #!/bin/bash
-echo "Running RFU Quality Gates..."
+echo "Running Core-inator Quality Gates..."
 
 # 1. Run unit tests with coverage
 pytest tests/ --cov=src --cov-report=term-missing --cov-fail-under=90

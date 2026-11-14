@@ -202,7 +202,7 @@ The widget integrates with:
 - User permission systems
 
 ### Logging System
-Integrates with the broader RFU logging infrastructure:
+Integrates with the broader Core-inator logging infrastructure:
 - Consistent logger naming conventions
 - Standard log file locations
 - Unified log formatting

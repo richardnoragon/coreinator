@@ -75,10 +75,10 @@ Any of the following satisfy the proactive-surfacing requirement:
 
 | Pattern | Description | Persistence Requirement |
 |---------|-------------|------------------------|
-| Persistent banner | Full-width or prominent banner in the main RFU hub viewport | MUST remain until user acknowledges |
+| Persistent banner | Full-width or prominent banner in the main Core-inator hub viewport | MUST remain until user acknowledges |
 | Notification badge | Badge on PII/security section with count of findings | MUST remain until user reviews |
 | Non-modal alert | Alert panel that appears in the active view without blocking workflow | MUST remain until user acknowledges |
-| Dashboard ribbon | Highlighted ribbon on the RFU dashboard tile for the relevant tool | MUST remain until user reviews |
+| Dashboard ribbon | Highlighted ribbon on the Core-inator dashboard tile for the relevant tool | MUST remain until user reviews |
 
 ### 4.3 Forbidden Delivery Patterns
 

@@ -12,68 +12,44 @@ Features:
 - Export functionality for search results
 - Accessibility compliance with screen readers
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.rfu import font_tokens
-
 import logging
-import operator
-from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 from PyQt5.QtCore import (
     QAbstractTableModel,
-    QItemSelectionModel,
     QModelIndex,
-    QRect,
-    QSize,
-    QSortFilterProxyModel,
     Qt,
-    QTimer,
     QVariant,
     pyqtSignal,
 )
 from PyQt5.QtGui import (
     QBrush,
-    QClipboard,
     QColor,
-    QFont,
     QIcon,
-    QKeySequence,
-    QPalette,
-    QPixmap,
 )
 from PyQt5.QtWidgets import (
     QAbstractItemView,
-    QAction,
     QApplication,
-    QCheckBox,
-    QComboBox,
     QFrame,
-    QGroupBox,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
-    QLineEdit,
-    QMenu,
-    QMessageBox,
-    QProgressBar,
-    QScrollArea,
-    QSplitter,
     QTableView,
-    QTextEdit,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
+from src.gui.themes import token
+from src.rfu import font_tokens
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+
 from ..database import AdvancedFoldersDBManager
-from ..models.folder_models import (
-    FileMetadata,
-    FolderConfiguration,
-    SearchParameter,
-)
+from ..models.folder_models import FileMetadata
 from ..repositories import FileMetadataRepository
+
+# Shared invalid index used as the default "root" parent argument.
+_ROOT_INDEX = QModelIndex()
 
 
 class SearchResultItem:
@@ -90,8 +66,8 @@ class SearchResultItem:
         self.highlighted = False
 
         # Cached display values for performance
-        self._display_cache = {}
-        self._icon_cache = None
+        self._display_cache: dict[str, str] = {}
+        self._icon_cache: QIcon | None = None
 
     def get_display_value(self, column: str) -> str:
         """Get cached display value for column.
@@ -142,9 +118,14 @@ class SearchResultItem:
                 else "Unknown"
             )
         elif column == "folder":
-            return metadata.folder_name or "Unknown"
+            return self._folder_label() or "Unknown"
         else:
             return str(getattr(metadata, column, ""))
+
+    def _folder_label(self) -> str:
+        """Return the folder label (name if provided, otherwise folder id)."""
+        metadata = self.file_metadata
+        return str(getattr(metadata, "folder_name", None) or metadata.folder_id or "")
 
     def _format_file_size(self, size_bytes: int) -> str:
         """Format file size for display.
@@ -159,12 +140,13 @@ class SearchResultItem:
             return "0 B"
 
         size_names = ["B", "KB", "MB", "GB", "TB"]
+        size = float(size_bytes)
         i = 0
-        while size_bytes >= 1024 and i < len(size_names) - 1:
-            size_bytes /= 1024.0
+        while size >= 1024 and i < len(size_names) - 1:
+            size /= 1024.0
             i += 1
 
-        return f"{size_bytes:.1f} {size_names[i]}"
+        return f"{size:.1f} {size_names[i]}"
 
     def get_icon(self) -> QIcon:
         """Get file type icon.
@@ -174,7 +156,8 @@ class SearchResultItem:
         """
         if self._icon_cache is None:
             self._icon_cache = self._create_file_icon()
-        return self._icon_cache
+        icon: QIcon = self._icon_cache
+        return icon
 
     def _create_file_icon(self) -> QIcon:
         """Create file type icon.
@@ -223,7 +206,7 @@ class SearchResultsModel(QAbstractTableModel):
     dataUpdated = pyqtSignal(int)  # result_count
     selectionChanged = pyqtSignal(list)  # selected_items
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize search results model.
 
         Args:
@@ -234,11 +217,11 @@ class SearchResultsModel(QAbstractTableModel):
         self.logger = logging.getLogger("AdvancedFolders.ResultsModel")
 
         # Model data
-        self.results: List[SearchResultItem] = []
-        self.selected_items: List[SearchResultItem] = []
+        self.results: list[SearchResultItem] = []
+        self.selected_items: list[SearchResultItem] = []
 
         # Column configuration
-        self.columns = [
+        self.columns: list[dict[str, Any]] = [
             {"name": "name", "title": "Name", "width": 200, "sortable": True},
             {"name": "size", "title": "Size", "width": 80, "sortable": True},
             {"name": "type", "title": "Type", "width": 60, "sortable": True},
@@ -259,21 +242,21 @@ class SearchResultsModel(QAbstractTableModel):
 
         # Sorting state
         self.sort_column = 0
-        self.sort_order = Qt.AscendingOrder
+        self.sort_order = Qt.SortOrder.AscendingOrder
 
         # Repository for data operations
         self.db_manager = AdvancedFoldersDBManager()
         self.metadata_repository = FileMetadataRepository(self.db_manager)
 
-    def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
+    def rowCount(self, parent: QModelIndex = _ROOT_INDEX) -> int:
         """Get number of rows."""
         return len(self.results)
 
-    def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
+    def columnCount(self, parent: QModelIndex = _ROOT_INDEX) -> int:
         """Get number of columns."""
         return len(self.columns)
 
-    def data(self, index: QModelIndex, role: int = Qt.DisplayRole) -> Any:
+    def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
         """Get data for model index."""
         if not index.isValid() or index.row() >= len(self.results):
             return QVariant()
@@ -282,16 +265,16 @@ class SearchResultsModel(QAbstractTableModel):
         column_info = self.columns[index.column()]
         column_name = column_info["name"]
 
-        if role == Qt.DisplayRole:
+        if role == Qt.ItemDataRole.DisplayRole:
             return result_item.get_display_value(column_name)
 
-        elif role == Qt.DecorationRole and index.column() == 0:
+        elif role == Qt.ItemDataRole.DecorationRole and index.column() == 0:
             return result_item.get_icon()
 
-        elif role == Qt.ToolTipRole:
+        elif role == Qt.ItemDataRole.ToolTipRole:
             return self._create_tooltip(result_item)
 
-        elif role == Qt.BackgroundRole:
+        elif role == Qt.ItemDataRole.BackgroundRole:
             if result_item.selected:
                 return QBrush(QColor(173, 216, 230))  # Light blue
             elif result_item.highlighted:
@@ -299,7 +282,7 @@ class SearchResultsModel(QAbstractTableModel):
             elif index.row() % 2 == 0:
                 return QBrush(QColor(248, 248, 248))  # Light gray for alternating rows
 
-        elif role == Qt.FontRole:
+        elif role == Qt.ItemDataRole.FontRole:
             if result_item.selected:
                 font = font_tokens.get("font.body")
                 font.setBold(True)
@@ -309,12 +292,12 @@ class SearchResultsModel(QAbstractTableModel):
                 font.setItalic(True)
                 return font
 
-        elif role == Qt.TextAlignmentRole:
+        elif role == Qt.ItemDataRole.TextAlignmentRole:
             if column_name in ["size"]:
-                return Qt.AlignRight | Qt.AlignVCenter
-            return Qt.AlignLeft | Qt.AlignVCenter
+                return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            return Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
-        elif role == Qt.UserRole:
+        elif role == Qt.ItemDataRole.UserRole:
             return result_item
 
         return QVariant()
@@ -323,27 +306,37 @@ class SearchResultsModel(QAbstractTableModel):
         self,
         section: int,
         orientation: Qt.Orientation,
-        role: int = Qt.DisplayRole,
+        role: int = Qt.ItemDataRole.DisplayRole,
     ) -> Any:
         """Get header data."""
-        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
-            if 0 <= section < len(self.columns):
-                return self.columns[section]["title"]
+        if (
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.DisplayRole
+            and 0 <= section < len(self.columns)
+        ):
+            return self.columns[section]["title"]
 
-        elif orientation == Qt.Horizontal and role == Qt.ToolTipRole:
-            if 0 <= section < len(self.columns):
-                return f"Click to sort by {self.columns[section]['title']}"
+        if (
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.ToolTipRole
+            and 0 <= section < len(self.columns)
+        ):
+            return f"Click to sort by {self.columns[section]['title']}"
 
         return QVariant()
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlags:
         """Get item flags."""
         if not index.isValid():
-            return Qt.NoItemFlags
+            return Qt.ItemFlags(Qt.ItemFlag.NoItemFlags)
 
-        return Qt.ItemIsEnabled | Qt.ItemIsSelectable
+        flags = Qt.ItemFlags(Qt.ItemFlag.ItemIsEnabled)
+        flags |= Qt.ItemFlag.ItemIsSelectable
+        return flags
 
-    def sort(self, column: int, order: Qt.SortOrder):
+    def sort(
+        self, column: int, order: Qt.SortOrder = Qt.SortOrder.AscendingOrder
+    ) -> None:
         """Sort model data."""
         if column < 0 or column >= len(self.columns):
             return
@@ -354,7 +347,7 @@ class SearchResultsModel(QAbstractTableModel):
         self.sort_order = order
 
         column_name = self.columns[column]["name"]
-        reverse = order == Qt.DescendingOrder
+        reverse = order == Qt.SortOrder.DescendingOrder
 
         # Sort based on column type
         if column_name == "size":
@@ -363,12 +356,19 @@ class SearchResultsModel(QAbstractTableModel):
             )
         elif column_name == "modified":
             self.results.sort(
-                key=lambda x: x.file_metadata.modified_date or datetime.min,
+                # Missing dates sort before any real date
+                key=lambda x: (
+                    x.file_metadata.modified_date is not None,
+                    x.file_metadata.modified_date,
+                ),
                 reverse=reverse,
             )
         elif column_name == "created":
             self.results.sort(
-                key=lambda x: x.file_metadata.created_date or datetime.min,
+                key=lambda x: (
+                    x.file_metadata.created_date is not None,
+                    x.file_metadata.created_date,
+                ),
                 reverse=reverse,
             )
         else:
@@ -399,12 +399,13 @@ class SearchResultsModel(QAbstractTableModel):
             f"Modified: {result_item.get_display_value('modified')}",
         ]
 
-        if metadata.folder_name:
-            tooltip_parts.append(f"Folder: {metadata.folder_name}")
+        folder_label = result_item._folder_label()
+        if folder_label:
+            tooltip_parts.append(f"Folder: {folder_label}")
 
         return "\n".join(tooltip_parts)
 
-    def set_results(self, file_metadata_list: List[FileMetadata]):
+    def set_results(self, file_metadata_list: list[FileMetadata]):
         """Set search results.
 
         Args:
@@ -429,7 +430,7 @@ class SearchResultsModel(QAbstractTableModel):
 
         self.dataUpdated.emit(0)
 
-    def get_result_item(self, index: QModelIndex) -> Optional[SearchResultItem]:
+    def get_result_item(self, index: QModelIndex) -> SearchResultItem | None:
         """Get result item for model index.
 
         Args:
@@ -443,7 +444,7 @@ class SearchResultsModel(QAbstractTableModel):
 
         return self.results[index.row()]
 
-    def get_selected_items(self) -> List[SearchResultItem]:
+    def get_selected_items(self) -> list[SearchResultItem]:
         """Get currently selected items.
 
         Returns:
@@ -451,7 +452,7 @@ class SearchResultsModel(QAbstractTableModel):
         """
         return self.selected_items.copy()
 
-    def set_item_selection(self, items: List[SearchResultItem], selected: bool):
+    def set_item_selection(self, items: list[SearchResultItem], selected: bool):
         """Set selection state for items.
 
         Args:
@@ -481,7 +482,7 @@ class SearchResultsModel(QAbstractTableModel):
 
         self.selectionChanged.emit(self.selected_items)
 
-    def highlight_items(self, items: List[SearchResultItem], highlighted: bool):
+    def highlight_items(self, items: list[SearchResultItem], highlighted: bool):
         """Set highlight state for items.
 
         Args:
@@ -505,7 +506,7 @@ class SearchResultsModel(QAbstractTableModel):
             end_index = self.createIndex(end_row, self.columnCount() - 1)
             self.dataChanged.emit(start_index, end_index)
 
-    def get_column_info(self) -> List[Dict[str, Any]]:
+    def get_column_info(self) -> list[dict[str, Any]]:
         """Get column configuration.
 
         Returns:
@@ -520,10 +521,13 @@ class SearchResultsTable(QTableView):
     # Custom signals
     itemSelected = pyqtSignal(object)  # SearchResultItem
     itemActivated = pyqtSignal(object)  # SearchResultItem
-    selectionChanged = pyqtSignal(list)  # List[SearchResultItem]
+    # Named to avoid shadowing the QTableView.selectionChanged virtual slot,
+    # which Qt calls internally (a signal there raised "native Qt signal is
+    # not callable" on construction).
+    resultsSelectionChanged = pyqtSignal(list)  # List[SearchResultItem]
     contextMenuRequested = pyqtSignal(object, object)  # SearchResultItem, QPoint
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize search results table.
 
         Args:
@@ -531,6 +535,7 @@ class SearchResultsTable(QTableView):
         """
         super().__init__(parent)
 
+        self.setObjectName("SearchResultsTable")
         self.logger = logging.getLogger("AdvancedFolders.ResultsTable")
 
         # Setup model
@@ -542,7 +547,7 @@ class SearchResultsTable(QTableView):
         self._connect_signals()
 
         # Context menu
-        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_context_menu)
 
         self.logger.info("Search results table initialized")
@@ -558,21 +563,24 @@ class SearchResultsTable(QTableView):
         self.setShowGrid(False)
         self.setWordWrap(False)
 
-        # Performance optimization
-        self.setUniformRowHeights(True)
-        self.verticalHeader().setDefaultSectionSize(24)
-        self.verticalHeader().hide()
+        # Performance optimization (QTableView has no setUniformRowHeights;
+        # a fixed default row height gives the same effect)
+        vertical_header = self.verticalHeader()
+        if vertical_header is not None:
+            vertical_header.setDefaultSectionSize(24)
+            vertical_header.hide()
 
         # Horizontal header
         header = self.horizontalHeader()
-        header.setStretchLastSection(True)
-        header.setSortIndicatorShown(True)
-        header.setSectionsClickable(True)
-        header.setSectionsMovable(True)
+        if header is not None:
+            header.setStretchLastSection(True)
+            header.setSortIndicatorShown(True)
+            header.setSectionsClickable(True)
+            header.setSectionsMovable(True)
 
-        # Set initial column widths
-        for i, column_info in enumerate(self.results_model.get_column_info()):
-            header.resizeSection(i, column_info["width"])
+            # Set initial column widths
+            for i, column_info in enumerate(self.results_model.get_column_info()):
+                header.resizeSection(i, column_info["width"])
 
         # Enable sorting
         self.setSortingEnabled(True)
@@ -588,15 +596,17 @@ class SearchResultsTable(QTableView):
     def _connect_signals(self):
         """Connect internal signals."""
         # Selection changes
-        self.selectionModel().currentChanged.connect(self._on_current_changed)
-        self.selectionModel().selectionChanged.connect(self._on_selection_changed)
+        selection_model = self.selectionModel()
+        if selection_model is not None:
+            selection_model.currentChanged.connect(self._on_current_changed)
+            selection_model.selectionChanged.connect(self._on_selection_changed)
 
         # Double-click activation
         self.doubleClicked.connect(self._on_double_clicked)
 
         # Model signals
         self.results_model.dataUpdated.connect(self._on_data_updated)
-        self.results_model.selectionChanged.connect(self.selectionChanged)
+        self.results_model.selectionChanged.connect(self.resultsSelectionChanged)
 
     def _on_current_changed(self, current: QModelIndex, previous: QModelIndex):
         """Handle current item changes.
@@ -619,7 +629,9 @@ class SearchResultsTable(QTableView):
         """
         # Update model selection state
         selected_items = []
-        for index in self.selectionModel().selectedRows():
+        selection_model = self.selectionModel()
+        selected_rows = selection_model.selectedRows() if selection_model else []
+        for index in selected_rows:
             result_item = self.results_model.get_result_item(index)
             if result_item:
                 selected_items.append(result_item)
@@ -673,7 +685,7 @@ class SearchResultsTable(QTableView):
         if result_item:
             self.contextMenuRequested.emit(result_item, self.mapToGlobal(position))
 
-    def set_results(self, file_metadata_list: List[FileMetadata]):
+    def set_results(self, file_metadata_list: list[FileMetadata]):
         """Set search results.
 
         Args:
@@ -685,7 +697,7 @@ class SearchResultsTable(QTableView):
         """Clear all search results."""
         self.results_model.clear_results()
 
-    def get_selected_items(self) -> List[SearchResultItem]:
+    def get_selected_items(self) -> list[SearchResultItem]:
         """Get currently selected items.
 
         Returns:
@@ -693,7 +705,7 @@ class SearchResultsTable(QTableView):
         """
         return self.results_model.get_selected_items()
 
-    def get_all_items(self) -> List[SearchResultItem]:
+    def get_all_items(self) -> list[SearchResultItem]:
         """Get all result items.
 
         Returns:
@@ -701,7 +713,7 @@ class SearchResultsTable(QTableView):
         """
         return self.results_model.results.copy()
 
-    def highlight_items(self, items: List[SearchResultItem], highlighted: bool = True):
+    def highlight_items(self, items: list[SearchResultItem], highlighted: bool = True):
         """Highlight specific items.
 
         Args:
@@ -746,7 +758,8 @@ class SearchResultsTable(QTableView):
         clipboard_text = "\n".join(lines)
 
         clipboard = QApplication.clipboard()
-        clipboard.setText(clipboard_text)
+        if clipboard is not None:
+            clipboard.setText(clipboard_text)
 
         self.logger.info(f"Copied {len(selected_items)} items to clipboard")
 
@@ -760,7 +773,7 @@ class SearchResultsWidget(QWidget):
     selectionChanged = pyqtSignal(list)  # List[SearchResultItem]
     exportRequested = pyqtSignal(list)  # List[SearchResultItem]
 
-    def __init__(self, parent: Optional[QWidget] = None):
+    def __init__(self, parent: QWidget | None = None):
         """Initialize search results widget.
 
         Args:
@@ -782,11 +795,12 @@ class SearchResultsWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
 
+        # Create table first: the toolbar buttons connect to its slots
+        self.table = SearchResultsTable(self)
+
         # Create toolbar
         self._create_toolbar(layout)
 
-        # Create table
-        self.table = SearchResultsTable(self)
         layout.addWidget(self.table)
 
         # Create status bar
@@ -872,10 +886,10 @@ class SearchResultsWidget(QWidget):
         # Forward table signals
         self.table.itemSelected.connect(self.itemSelected)
         self.table.itemActivated.connect(self.itemActivated)
-        self.table.selectionChanged.connect(self._on_selection_changed)
+        self.table.resultsSelectionChanged.connect(self._on_selection_changed)
         self.table.results_model.dataUpdated.connect(self._on_data_updated)
 
-    def _on_selection_changed(self, selected_items: List[SearchResultItem]):
+    def _on_selection_changed(self, selected_items: list[SearchResultItem]):
         """Handle selection changes.
 
         Args:
@@ -909,7 +923,7 @@ class SearchResultsWidget(QWidget):
         all_items = self.table.get_all_items()
         self.exportRequested.emit(all_items)
 
-    def set_results(self, file_metadata_list: List[FileMetadata]):
+    def set_results(self, file_metadata_list: list[FileMetadata]):
         """Set search results."""
         self.table.set_results(file_metadata_list)
 
@@ -917,6 +931,6 @@ class SearchResultsWidget(QWidget):
         """Clear all search results."""
         self.table.clear_results()
 
-    def get_selected_items(self) -> List[SearchResultItem]:
+    def get_selected_items(self) -> list[SearchResultItem]:
         """Get currently selected items."""
         return self.table.get_selected_items()

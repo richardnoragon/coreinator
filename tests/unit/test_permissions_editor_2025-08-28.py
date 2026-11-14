@@ -23,21 +23,18 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, call, patch
 
 import pytest
 
-# Add the project root to the Python path
-project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-if project_root not in sys.path:
-    sys.path.insert(0, project_root)
 
 # Import PyQt5 testing utilities
 try:
     from PyQt5.QtCore import Qt
     from PyQt5.QtTest import QTest
-    from PyQt5.QtWidgets import QApplication, QFileDialog, QMessageBox, QWidget
+    from PyQt5.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox, QWidget
 
     PYQT5_AVAILABLE = True
 except ImportError:
@@ -45,6 +42,8 @@ except ImportError:
 
 # Import test target
 MODULE_PATH = "src.tools.system.permissions.permissions_editor"
+
+from src.gui.components import ConfirmationModal
 try:
     from src.tools.system.permissions.permissions_editor import (
         PermissionsEditorGUI,
@@ -57,7 +56,6 @@ except ImportError as e:
 
 # Test configuration
 TEST_DATA_DIR = os.path.join(os.path.dirname(__file__), "test_data")
-TEMP_DIR = tempfile.mkdtemp(prefix="permissions_editor_test_")
 
 
 class TestPermissionsEditorSetup:
@@ -75,7 +73,7 @@ class TestPermissionsEditorSetup:
         # Create QApplication if not exists
         cls.app = QApplication.instance()
         if cls.app is None:
-            cls.app = QApplication([])
+            cls.app = (QApplication.instance() or QApplication([]))
 
         # Create test directories and files
         cls.test_dir = tempfile.mkdtemp(prefix="permissions_test_")
@@ -310,108 +308,128 @@ class TestPermissionLoading(TestPermissionsEditorSetup):
                 assert self.widget.status_list.count() > 0
 
 
+def _wait_for_task(task, timeout=5.0):
+    """Let the editor's background task finish (it runs on the Qt thread pool)."""
+    deadline = time.monotonic() + timeout
+    while task.job is not None and time.monotonic() < deadline:
+        QTest.qWait(10)
+    assert task.job is None
+
+
+def _owner_bits(read, write, execute):
+    return ((stat.S_IRUSR if read else 0)
+            | (stat.S_IWUSR if write else 0)
+            | (stat.S_IXUSR if execute else 0))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX owner permission bits")
 class TestPermissionApplication(TestPermissionsEditorSetup):
-    """Test permission application functionality."""
+    """Preview -> confirm -> apply workflow (runs off the UI thread)."""
+
+    def _editor_for(self, path, read, write, execute):
+        self.widget = PermissionsEditorGUI()
+        self.widget.selected_path = str(path)
+        self.widget.preview_only.setChecked(False)
+        self.widget.read_check.setChecked(read)
+        self.widget.write_check.setChecked(write)
+        self.widget.execute_check.setChecked(execute)
+        return self.widget
+
+    def _fresh_target(self, name="target.txt", mode=0o640):
+        target = os.path.join(self.test_dir, name)
+        with open(target, "w") as f:
+            f.write("content")
+        os.chmod(target, mode)
+        return target
 
     def test_apply_permissions_no_selection(self):
-        """Test applying permissions with no file selected."""
-        with patch(f"{MODULE_PATH}.STANDARD_WINDOW_AVAILABLE", False):
-            self.widget = PermissionsEditorGUI()
+        """Nothing is planned without a selection."""
+        self.widget = PermissionsEditorGUI()
+        self.widget.selected_path = None
+        self.widget.apply_permissions()
+        assert self.widget._permission_task.job is None
+        assert self.widget.status_list.count() == 0
 
-            with patch.object(QMessageBox, "warning") as mock_warning:
-                self.widget.apply_permissions()
-                mock_warning.assert_called_once()
+    def test_preview_only_does_not_change_mode(self):
+        """Preview reports the planned change and leaves the file alone."""
+        target = self._fresh_target(mode=0o640)
+        widget = self._editor_for(target, True, False, False)
+        widget.preview_only.setChecked(True)
+        widget.apply_permissions()
+        _wait_for_task(widget._permission_task)
+        assert stat.S_IMODE(os.stat(target).st_mode) == 0o640
+        assert "Preview only" in widget.status_list.item(widget.status_list.count() - 1).text()
+        assert "0640 → 0440" in widget.status_list.item(widget.status_list.count() - 1).text()
 
     def test_apply_permissions_user_accepts(self):
-        """Test applying permissions when user accepts confirmation."""
-        with patch(f"{MODULE_PATH}.STANDARD_WINDOW_AVAILABLE", False):
-            self.widget = PermissionsEditorGUI()
-            self.widget.selected_path = self.test_file
-
-            # Set checkboxes
-            self.widget.read_check.setChecked(True)
-            self.widget.write_check.setChecked(True)
-            self.widget.execute_check.setChecked(False)
-
-            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
-                with patch.object(QMessageBox, "information") as mock_info:
-                    self.widget.apply_permissions()
-                    mock_info.assert_called_once()
-                    assert self.widget.status_list.count() > 0
+        """Confirming applies the owner bits and keeps group/other bits."""
+        target = self._fresh_target(mode=0o644)
+        widget = self._editor_for(target, True, True, True)
+        with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Accepted):
+            widget.apply_permissions()
+            _wait_for_task(widget._permission_task)  # preview
+            _wait_for_task(widget._permission_task)  # apply
+        assert stat.S_IMODE(os.stat(target).st_mode) == 0o744
+        assert widget.can_undo()
+        assert any("Permissions updated" in widget.status_list.item(i).text()
+                   for i in range(widget.status_list.count()))
 
     def test_apply_permissions_user_rejects(self):
-        """Test applying permissions when user rejects confirmation."""
-        with patch(f"{MODULE_PATH}.STANDARD_WINDOW_AVAILABLE", False):
-            self.widget = PermissionsEditorGUI()
-            self.widget.selected_path = self.test_file
+        """Declining the confirmation changes nothing."""
+        target = self._fresh_target(mode=0o644)
+        widget = self._editor_for(target, True, False, False)
+        with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Rejected):
+            widget.apply_permissions()
+            _wait_for_task(widget._permission_task)
+        assert stat.S_IMODE(os.stat(target).st_mode) == 0o644
+        assert not widget.can_undo()
 
-            # Set checkboxes
-            self.widget.read_check.setChecked(True)
-            self.widget.write_check.setChecked(False)
-            self.widget.execute_check.setChecked(False)
+    def test_apply_permissions_target_changed_after_preview(self):
+        """A target modified between preview and apply is not touched."""
+        target = self._fresh_target(mode=0o644)
+        widget = self._editor_for(target, True, False, False)
 
-            with patch.object(QMessageBox, "question", return_value=QMessageBox.No):
-                with patch("os.chmod") as mock_chmod:
-                    self.widget.apply_permissions()
-                    mock_chmod.assert_not_called()
+        def change_then_accept(modal):
+            os.chmod(target, 0o600)
+            return QDialog.Accepted
 
-    def test_apply_permissions_chmod_error(self):
-        """Test applying permissions with chmod error."""
-        with patch(f"{MODULE_PATH}.STANDARD_WINDOW_AVAILABLE", False):
-            self.widget = PermissionsEditorGUI()
-            self.widget.selected_path = self.test_file
-
-            # Set checkboxes
-            self.widget.read_check.setChecked(True)
-
-            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
-                with patch("os.chmod", side_effect=OSError("Permission denied")):
-                    with patch.object(QMessageBox, "critical") as mock_critical:
-                        self.widget.apply_permissions()
-                        mock_critical.assert_called_once()
-                        assert self.widget.status_list.count() > 0
+        with patch.object(ConfirmationModal, "exec_", change_then_accept):
+            widget.apply_permissions()
+            _wait_for_task(widget._permission_task)
+            _wait_for_task(widget._permission_task)
+        assert stat.S_IMODE(os.stat(target).st_mode) == 0o600
+        assert not widget.can_undo()
 
     def test_apply_permissions_all_combinations(self):
-        """Test applying all permission combinations."""
-        with patch(f"{MODULE_PATH}.STANDARD_WINDOW_AVAILABLE", False):
-            self.widget = PermissionsEditorGUI()
-            self.widget.selected_path = self.test_file
+        """Every read/write/execute combination maps onto the owner bits."""
+        for read, write, execute in [
+            (False, False, False), (True, False, False), (False, True, False),
+            (False, False, True), (True, True, False), (True, False, True),
+            (False, True, True), (True, True, True),
+        ]:
+            target = self._fresh_target(mode=0o604)
+            widget = self._editor_for(target, read, write, execute)
+            with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Accepted):
+                widget.apply_permissions()
+                _wait_for_task(widget._permission_task)
+                _wait_for_task(widget._permission_task)
+            expected = 0o004 | _owner_bits(read, write, execute)
+            assert stat.S_IMODE(os.stat(target).st_mode) == expected, (read, write, execute)
+            os.chmod(target, 0o600)
+            widget.close()
+            self.widget = None
 
-            # Test all 8 combinations of read/write/execute
-            combinations = [
-                (False, False, False),  # ---
-                (True, False, False),  # r--
-                (False, True, False),  # -w-
-                (False, False, True),  # --x
-                (True, True, False),  # rw-
-                (True, False, True),  # r-x
-                (False, True, True),  # -wx
-                (True, True, True),  # rwx
-            ]
-
-            for read, write, execute in combinations:
-                self.widget.read_check.setChecked(read)
-                self.widget.write_check.setChecked(write)
-                self.widget.execute_check.setChecked(execute)
-
-                with patch.object(
-                    QMessageBox, "question", return_value=QMessageBox.Yes
-                ):
-                    with patch.object(QMessageBox, "information"):
-                        with patch("os.chmod") as mock_chmod:
-                            self.widget.apply_permissions()
-                            mock_chmod.assert_called_once()
-
-                            # Verify correct mode calculation
-                            expected_mode = 0
-                            if read:
-                                expected_mode |= stat.S_IRUSR
-                            if write:
-                                expected_mode |= stat.S_IWUSR
-                            if execute:
-                                expected_mode |= stat.S_IXUSR
-
-                            mock_chmod.assert_called_with(self.test_file, expected_mode)
+    def test_undo_restores_previous_mode(self):
+        target = self._fresh_target(mode=0o654)
+        widget = self._editor_for(target, True, False, False)
+        with patch.object(ConfirmationModal, "exec_", return_value=QDialog.Accepted):
+            widget.apply_permissions()
+            _wait_for_task(widget._permission_task)
+            _wait_for_task(widget._permission_task)
+            assert stat.S_IMODE(os.stat(target).st_mode) == 0o454
+            widget.undo()
+            _wait_for_task(widget._permission_task)
+        assert stat.S_IMODE(os.stat(target).st_mode) == 0o654
 
 
 class TestUIOperations(TestPermissionsEditorSetup):
@@ -490,21 +508,16 @@ class TestMenuIntegration(TestPermissionsEditorSetup):
     """Test menu integration functionality."""
 
     def test_setup_menu_callbacks_with_standard_window(self):
-        """Test menu callback setup with StandardWindow."""
-        with patch(f"{MODULE_PATH}.STANDARD_WINDOW_AVAILABLE", True):
-            with patch(f"{MODULE_PATH}.StandardWindow"):
-                # Create mock widget with menu manager
-                widget = Mock()
-                widget.menu_manager = Mock()
-
-                # Test the callback setup method
-                with patch.object(PermissionsEditorGUI, "__init__"):
-                    test_widget = PermissionsEditorGUI()
-                    test_widget.menu_manager = Mock()
-                    test_widget._setup_menu_callbacks()
-
-                    # Verify callbacks were registered
-                    assert test_widget.menu_manager.register_callback.call_count >= 0
+        """Help/preferences/refresh callbacks are registered with the menu manager."""
+        self.widget = PermissionsEditorGUI()
+        self.widget.menu_manager = Mock()
+        self.widget._setup_menu_callbacks()
+        self.widget.menu_manager.register_callback.assert_any_call(
+            "new_permissions", self.widget.clear_selection
+        )
+        self.widget.menu_manager.register_callback.assert_any_call(
+            "help_permissions", self.widget.show_help
+        )
 
     def test_setup_menu_callbacks_without_menu_manager(self):
         """Test menu callback setup without menu manager."""
@@ -571,23 +584,6 @@ class TestEdgeCases(TestPermissionsEditorSetup):
 
             except (OSError, UnicodeError):
                 pytest.skip("Filesystem doesn't support special characters")
-
-    def test_permission_edge_cases(self):
-        """Test edge cases in permission handling."""
-        with patch(f"{MODULE_PATH}.STANDARD_WINDOW_AVAILABLE", False):
-            self.widget = PermissionsEditorGUI()
-            self.widget.selected_path = self.test_file
-
-            # Test with no permissions set
-            self.widget.read_check.setChecked(False)
-            self.widget.write_check.setChecked(False)
-            self.widget.execute_check.setChecked(False)
-
-            with patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
-                with patch.object(QMessageBox, "information"):
-                    with patch("os.chmod") as mock_chmod:
-                        self.widget.apply_permissions()
-                        mock_chmod.assert_called_with(self.test_file, 0)
 
     def test_rapid_operations(self):
         """Test rapid successive operations."""

@@ -5,7 +5,6 @@ Displays centered icon + title + description + optional action button.
 Used by BookmarksWidget and RecentWidget when lists are empty.
 """
 
-from typing import Optional
 
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
@@ -37,8 +36,8 @@ class EmptyStateWidget(QWidget):
         icon: str = "📂",
         title: str = "No Items",
         description: str = "This section is empty.",
-        action_text: Optional[str] = None,
-        parent: Optional[QWidget] = None,
+        action_text: str | None = None,
+        parent: QWidget | None = None,
     ):
         """
         Initialize empty state widget.
@@ -63,56 +62,56 @@ class EmptyStateWidget(QWidget):
     def _setup_ui(self):
         """Setup the UI components."""
         layout = QVBoxLayout(self)
-        layout.setAlignment(Qt.AlignCenter)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.setSpacing(16)
 
         # Icon label
         self.icon_label = QLabel(self.icon)
-        self.icon_label.setAlignment(Qt.AlignCenter)
+        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.icon_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
                 font-size: 48px;
                 color: {token('text_muted')};
-            }
+            }}
             """
         )
         layout.addWidget(self.icon_label)
 
         # Title label
         self.title_label = QLabel(self.title_text)
-        self.title_label.setAlignment(Qt.AlignCenter)
+        self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.title_label.setWordWrap(True)
         self.title_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
                 font-size: 16px;
                 font-weight: bold;
                 color: {token('text_muted')};
-            }
+            }}
             """
         )
         layout.addWidget(self.title_label)
 
         # Description label
         self.description_label = QLabel(self.description_text)
-        self.description_label.setAlignment(Qt.AlignCenter)
+        self.description_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.description_label.setWordWrap(True)
         self.description_label.setMaximumWidth(400)
         self.description_label.setStyleSheet(
-            """
-            QLabel {
+            f"""
+            QLabel {{
                 font-size: 13px;
                 color: {token('text_muted')};
                 line-height: 1.4;
-            }
+            }}
             """
         )
         layout.addWidget(self.description_label)
 
         # Action button (optional)
         if self.action_text:
-            self.action_button = QPushButton(self.action_text)
+            self.action_button: QPushButton | None = QPushButton(self.action_text)
             self.action_button.setAccessibleName(self.action_text)
             self.action_button.setMinimumHeight(44)
             self.action_button.setMinimumWidth(120)
@@ -135,7 +134,7 @@ class EmptyStateWidget(QWidget):
                 """
             )
             self.action_button.clicked.connect(self.actionClicked.emit)
-            layout.addWidget(self.action_button, alignment=Qt.AlignCenter)
+            layout.addWidget(self.action_button, alignment=Qt.AlignmentFlag.AlignCenter)
         else:
             self.action_button = None
 
@@ -150,10 +149,10 @@ class EmptyStateWidget(QWidget):
 
     def update_content(
         self,
-        icon: Optional[str] = None,
-        title: Optional[str] = None,
-        description: Optional[str] = None,
-        action_text: Optional[str] = None,
+        icon: str | None = None,
+        title: str | None = None,
+        description: str | None = None,
+        action_text: str | None = None,
     ):
         """
         Update empty state content dynamically.
@@ -187,7 +186,7 @@ class EmptyStateWidget(QWidget):
         """Check if widget has an action button."""
         return self.action_button is not None
 
-    def get_action_button(self) -> Optional[QPushButton]:
+    def get_action_button(self) -> QPushButton | None:
         """Get the action button if it exists."""
         return self.action_button
 

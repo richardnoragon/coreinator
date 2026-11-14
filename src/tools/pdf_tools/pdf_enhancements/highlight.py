@@ -1,13 +1,14 @@
 # Import Libraries
-from typing import Tuple
-from io import BytesIO
-import os
 import argparse
+import os
 import re
+from io import BytesIO
+
 import fitz
-from PyQt5.QtWidgets import QApplication, QMainWindow, QFileDialog, QMessageBox
 from PyQt5 import uic
-from log_config import setup_logger
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox, QStatusBar
+
+from src.tools.pdf_tools.pdf_basic_operations.log_config import setup_logger
 
 # Set up logger
 logger = setup_logger(__name__)
@@ -16,7 +17,7 @@ logger = setup_logger(__name__)
 class HighlightUI(QMainWindow):
     def __init__(self):
         try:
-            super(HighlightUI, self).__init__()
+            super().__init__()
             uic.loadUi("highlight.ui", self)
 
             # Connect signals
@@ -35,6 +36,14 @@ class HighlightUI(QMainWindow):
             logger.error("Failed to initialize highlight tool: %s", str(e))
             raise
 
+
+    def _status_bar(self) -> QStatusBar:
+        """Return the window's status bar, creating it if needed."""
+        bar = self.statusBar()
+        if bar is None:
+            bar = QStatusBar(self)
+            self.setStatusBar(bar)
+        return bar
     def on_action_changed(self, action):
         """Enable/disable color and opacity based on action"""
         color_enabled = action not in ["Redact", "Remove"]
@@ -51,15 +60,15 @@ class HighlightUI(QMainWindow):
                 self.input_file = filename
                 logger.info("Selected input file: %s", filename)
                 # Extract and show file info
-                success, info = extract_info(filename)
+                success, _info = extract_info(filename)
                 if success:
-                    self.statusBar().showMessage("File loaded successfully")
+                    self._status_bar().showMessage("File loaded successfully")
                 else:
-                    self.statusBar().showMessage("Error loading file")
+                    self._status_bar().showMessage("Error loading file")
         except Exception as e:
-            logger.error("Error browsing for file: %s", str(e))
+            logger.exception('Error browsing for file')
             QMessageBox.critical(
-                self, "Error", f"Error selecting file: {str(e)}"
+                self, "Error", f"Error selecting file: {e!s}"
             )
 
     def process(self):
@@ -97,7 +106,7 @@ class HighlightUI(QMainWindow):
                 try:
                     pages = tuple(map(str, pages_text.split(",")))
                     logger.info("Processing specific pages: %s", pages)
-                except:
+                except ValueError:
                     logger.error("Invalid page numbers format: %s", pages_text)
                     QMessageBox.warning(
                         self, "Error", "Invalid page numbers format"
@@ -140,15 +149,15 @@ class HighlightUI(QMainWindow):
                 )
 
             except Exception as e:
-                logger.error("Error during processing: %s", str(e))
+                logger.exception('Error during processing')
                 QMessageBox.critical(
-                    self, "Error", f"An error occurred: {str(e)}"
+                    self, "Error", f"An error occurred: {e!s}"
                 )
 
         except Exception as e:
-            logger.error("Error in process operation: %s", str(e))
+            logger.exception('Error in process operation')
             QMessageBox.critical(
-                self, "Error", f"Error in process operation: {str(e)}"
+                self, "Error", f"Error in process operation: {e!s}"
             )
 
 
@@ -158,13 +167,16 @@ def extract_info(input_file: str):
     """
     try:
         logger.info("Extracting info from: %s", input_file)
+        if not input_file:
+            # fitz.open() with no filename creates a new empty document.
+            raise ValueError("No input file given")
         pdfDoc = fitz.open(input_file)
         output = {
             "File": input_file,
-            "Encrypted": ("True" if pdfDoc.isEncrypted else "False"),
+            "Encrypted": ("True" if pdfDoc.is_encrypted else "False"),
         }
         # If PDF is encrypted the file metadata cannot be extracted
-        if not pdfDoc.isEncrypted:
+        if not pdfDoc.is_encrypted:
             for key, value in pdfDoc.metadata.items():
                 output[key] = value
 
@@ -172,14 +184,14 @@ def extract_info(input_file: str):
         print(
             "## File Information ##################################################"
         )
-        print("\n".join("{}:{}".format(i, j) for i, j in output.items()))
+        print("\n".join(f"{i}:{j}" for i, j in output.items()))
         print(
             "######################################################################"
         )
 
         return True, output
-    except Exception as e:
-        logger.error("Error extracting info: %s", str(e))
+    except Exception:
+        logger.exception('Error extracting info')
         return None
 
 
@@ -196,8 +208,8 @@ def search_for_text(lines, search_str):
             for result in results:
                 logger.debug("Found match: %s", result)
                 yield result
-    except Exception as e:
-        logger.error("Error searching text: %s", str(e))
+    except Exception:
+        logger.exception('Error searching text')
         return []
 
 
@@ -211,18 +223,18 @@ def redact_matching_data(page, matched_values):
         # Loop throughout matching values
         for val in matched_values:
             matches_found += 1
-            matching_val_area = page.searchFor(val)
+            matching_val_area = page.search_for(val)
             # Redact matching values
             [
-                page.addRedactAnnot(area, text=" ", fill=(0, 0, 0))
+                page.add_redact_annot(area, text=" ", fill=(0, 0, 0))
                 for area in matching_val_area
             ]
         # Apply the redaction
         page.apply_redactions()
         logger.debug("Redaction completed")
         return matches_found
-    except Exception as e:
-        logger.error("Error during redaction: %s", str(e))
+    except Exception:
+        logger.exception('Error during redaction')
         return 0
 
 
@@ -236,20 +248,20 @@ def frame_matching_data(page, matched_values):
         # Loop throughout matching values
         for val in matched_values:
             matches_found += 1
-            matching_val_area = page.searchFor(val)
+            matching_val_area = page.search_for(val)
             for area in matching_val_area:
-                if isinstance(area, fitz.fitz.Rect):
+                if isinstance(area, fitz.Rect):
                     # Draw a rectangle around matched values
-                    annot = page.addRectAnnot(area)
+                    annot = page.add_rect_annot(area)
                     # , fill = fitz.utils.getColor('black')
-                    annot.setColors(stroke=fitz.utils.getColor("red"))
+                    annot.set_colors(stroke=fitz.utils.getColor("red"))
                     # If you want to remove matched data
-                    # page.addFreetextAnnot(area, ' ')
+                    # page.add_freetext_annot(area, ' ')
                     annot.update()
         logger.debug("Framing completed")
         return matches_found
-    except Exception as e:
-        logger.error("Error during framing: %s", str(e))
+    except Exception:
+        logger.exception('Error during framing')
         return 0
 
 
@@ -283,40 +295,41 @@ def highlight_matching_data(
         # Loop throughout matching values
         for val in matched_values:
             matches_found += 1
-            matching_val_area = page.searchFor(val)
+            matching_val_area = page.search_for(val)
 
             highlight = None
             if type == "Highlight":
-                highlight = page.addHighlightAnnot(matching_val_area)
+                highlight = page.add_highlight_annot(matching_val_area)
             elif type == "Squiggly":
-                highlight = page.addSquigglyAnnot(matching_val_area)
+                highlight = page.add_squiggly_annot(matching_val_area)
             elif type == "Underline":
-                highlight = page.addUnderlineAnnot(matching_val_area)
+                highlight = page.add_underline_annot(matching_val_area)
             elif type == "Strikeout":
-                highlight = page.addStrikeoutAnnot(matching_val_area)
+                highlight = page.add_strikeout_annot(matching_val_area)
             else:
-                highlight = page.addHighlightAnnot(matching_val_area)
+                highlight = page.add_highlight_annot(matching_val_area)
 
             if highlight:
                 # Set color and opacity
                 highlight.set_opacity(opacity)
-                highlight.setColors(stroke=None, fill=fill_color)
+                # Text-markup annotations take their colour from the stroke.
+                highlight.set_colors(stroke=fill_color)
                 highlight.update()
 
         logger.debug("Highlighting completed")
         return matches_found
-    except Exception as e:
-        logger.error("Error during highlighting: %s", str(e))
+    except Exception:
+        logger.exception('Error during highlighting')
         return 0
 
 
 def process_data(
     input_file: str,
     output_file: str,
-    search_str: str,
-    pages: Tuple = None,
-    action: str = "Highlight",
-    color: str = None,
+    search_str: str | None,
+    pages: tuple | None = None,
+    action: str | None = "Highlight",
+    color: str | None = None,
     opacity: float = 1.0,
 ):
     """
@@ -340,17 +353,16 @@ def process_data(
         output_buffer = BytesIO()
         total_matches = 0
         # Iterate through pages
-        for pg in range(pdfDoc.pageCount):
+        for pg in range(pdfDoc.page_count):
             # If required for specific pages
-            if pages:
-                if str(pg) not in pages:
-                    continue
+            if pages and str(pg) not in pages:
+                continue
             # Select the page
             page = pdfDoc[pg]
             # Get Matching Data
             # Split page by lines
-            page_lines = page.getText("text").split("\n")
-            matched_values = search_for_text(page_lines, search_str)
+            page_lines = page.get_text("text").split("\n")
+            matched_values = list(search_for_text(page_lines, search_str))
             if matched_values:
                 if action == "Redact":
                     matches_found = redact_matching_data(page, matched_values)
@@ -387,7 +399,7 @@ def process_data(
         raise
 
 
-def remove_highlght(input_file: str, output_file: str, pages: Tuple = None):
+def remove_highlght(input_file: str, output_file: str, pages: tuple | None = None):
     try:
         logger.info("Removing highlights from: %s", input_file)
         pdfDoc = fitz.open(input_file)
@@ -396,18 +408,15 @@ def remove_highlght(input_file: str, output_file: str, pages: Tuple = None):
         # Initialize a counter for annotations
         annot_found = 0
         # Iterate through pages
-        for pg in range(pdfDoc.pageCount):
+        for pg in range(pdfDoc.page_count):
             # If required for specific pages
-            if pages:
-                if str(pg) not in pages:
-                    continue
+            if pages and str(pg) not in pages:
+                continue
             # Select the page
             page = pdfDoc[pg]
-            annot = page.firstAnnot
-            while annot:
+            for annot in list(page.annots()):
                 annot_found += 1
-                page.deleteAnnot(annot)
-                annot = annot.next
+                page.delete_annot(annot)
         if annot_found >= 0:
             logger.info(f"Annotation(s) Found In The Input File: {input_file}")
         # Save to output
@@ -419,8 +428,8 @@ def remove_highlght(input_file: str, output_file: str, pages: Tuple = None):
         logger.info("Highlight removal completed successfully")
         return True
 
-    except Exception as e:
-        logger.error("Error removing highlights: %s", str(e))
+    except Exception:
+        logger.exception('Error removing highlights')
         return False
 
 
@@ -432,8 +441,8 @@ def process_file(**kwargs):
     """
     try:
         logger.info("Processing single file with parameters: %s", kwargs)
-        input_file = kwargs.get("input_file")
-        output_file = kwargs.get("output_file")
+        input_file: str = kwargs["input_file"]
+        output_file: str | None = kwargs.get("output_file")
         if output_file is None:
             output_file = input_file
         search_str = kwargs.get("search_str")
@@ -454,8 +463,8 @@ def process_file(**kwargs):
                 action=action,
             )
         return True
-    except Exception as e:
-        logger.error("Error in file processing: %s", str(e))
+    except Exception:
+        logger.exception('Error in file processing')
         return False
 
 
@@ -492,8 +501,8 @@ def process_folder(**kwargs):
             if not recursive:
                 break
         return True
-    except Exception as e:
-        logger.error("Error in folder processing: %s", str(e))
+    except Exception:
+        logger.exception('Error in folder processing')
         return False
 
 
@@ -503,11 +512,8 @@ def is_valid_path(path):
     """
     try:
         if not path:
-            raise ValueError(f"Invalid Path")
-        if os.path.isfile(path):
-            logger.debug("Valid path: %s", path)
-            return path
-        elif os.path.isdir(path):
+            raise ValueError("Invalid Path")
+        if os.path.isfile(path) or os.path.isdir(path):
             logger.debug("Valid path: %s", path)
             return path
         else:
@@ -587,7 +593,7 @@ def parse_args():
     print(
         "## Command Arguments #################################################"
     )
-    print("\n".join("{}:{}".format(i, j) for i, j in args.items()))
+    print("\n".join(f"{i}:{j}" for i, j in args.items()))
     print(
         "######################################################################"
     )
@@ -609,11 +615,7 @@ def main():
             process_file(
                 input_file=args["input_path"],
                 output_file=args["output_file"],
-                search_str=(
-                    args["search_str"]
-                    if "search_str" in (args.keys())
-                    else None
-                ),
+                search_str=args.get("search_str"),
                 pages=args["pages"],
                 action=args["action"],
             )
@@ -622,11 +624,7 @@ def main():
             # Process a folder
             process_folder(
                 input_folder=args["input_path"],
-                search_str=(
-                    args["search_str"]
-                    if "search_str" in (args.keys())
-                    else None
-                ),
+                search_str=args.get("search_str"),
                 action=args["action"],
                 pages=args["pages"],
                 recursive=args["recursive"],
@@ -634,7 +632,7 @@ def main():
     else:
         # Launch the GUI
         app = QApplication(sys.argv)
-        window = HighlightUI()
+        _window = HighlightUI()  # keep a reference so the window is not garbage-collected
         logger.info("Application started")
         app.exec_()
 

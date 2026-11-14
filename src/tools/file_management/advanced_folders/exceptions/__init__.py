@@ -2,8 +2,10 @@
 
 from .advanced_folders_exceptions import (
     AdvancedFoldersException,
+    CacheException,
     ConfigurationException,
     FileSystemException,
+    MetadataException,
     PerformanceException,
     PermissionException,
     RepositoryException,
@@ -19,17 +21,19 @@ from .advanced_folders_exceptions import (
 
 __all__ = [
     "AdvancedFoldersException",
-    "ValidationException",
-    "RepositoryException",
+    "CacheException",
     "ConfigurationException",
-    "SearchException",
     "FileSystemException",
+    "MetadataException",
     "PerformanceException",
     "PermissionException",
-    "validation_error",
-    "repository_error",
+    "RepositoryException",
+    "SearchException",
+    "ValidationException",
     "config_error",
-    "search_error",
     "filesystem_error",
     "performance_error",
+    "repository_error",
+    "search_error",
+    "validation_error",
 ]

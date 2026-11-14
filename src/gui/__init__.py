@@ -1,4 +1,8 @@
-"""GUI components for Richard's File Utilities."""
+"""GUI components for coreinator."""
+
+from typing import Any
+
+error_handler: Any = None
 
 try:
     from ..core.error_handler import error_handler

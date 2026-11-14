@@ -35,7 +35,7 @@ def load_dataset(path, cancel=None):
                 if None in row or None in row.values():
                     raise ValueError('CSV rows must match the column count.')
                 records.append(row)
-        return Dataset(source, records, fields, 'csv')
+        return Dataset(source, records, list(fields), 'csv')
     if source.suffix.lower() != '.json':
         raise ValueError('Choose a CSV or JSON file.')
     data = json.loads(source.read_text(encoding='utf-8-sig'))

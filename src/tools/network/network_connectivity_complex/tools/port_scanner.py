@@ -11,7 +11,7 @@ import random
 import re
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional, Callable, Union, Tuple, Set
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from enum import Enum
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -73,7 +73,7 @@ class PortInfo:
     banner: Optional[str] = None
     response_time: Optional[float] = None
     confidence: float = 0.0
-    extra_info: Dict[str, Any] = None
+    extra_info: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if self.extra_info is None:
@@ -106,7 +106,7 @@ class ScanResult:
     filtered_ports: int
     scan_duration: Optional[float] = None
     error_message: Optional[str] = None
-    vulnerabilities: List[Dict[str, Any]] = None
+    vulnerabilities: List[Dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self):
         if self.vulnerabilities is None:
@@ -127,7 +127,7 @@ class VulnerabilityInfo:
     service: str
     port: int
     recommendation: str
-    references: List[str] = None
+    references: List[str] = field(default_factory=list)
 
     def __post_init__(self):
         if self.references is None:
@@ -144,7 +144,7 @@ class ServiceDetector:
         )
 
         # Common service signatures
-        self.service_signatures = {
+        self.service_signatures: Dict[int, Dict[str, Optional[str]]] = {
             21: {"service": "ftp", "banner_regex": r"220.*FTP"},
             22: {"service": "ssh", "banner_regex": r"SSH-[\d\.]+-(.+)"},
             23: {"service": "telnet", "banner_regex": r".*login:.*"},
@@ -260,13 +260,14 @@ class ServiceDetector:
         if not banner:
             return None
 
-        service_info = {}
+        service_info: Dict[str, Any] = {}
 
         # Check against known signatures
         if port in self.service_signatures:
             sig = self.service_signatures[port]
-            if sig["banner_regex"]:
-                match = re.search(sig["banner_regex"], banner, re.IGNORECASE)
+            banner_regex = sig["banner_regex"]
+            if banner_regex:
+                match = re.search(banner_regex, banner, re.IGNORECASE)
                 if match:
                     service_info["service"] = sig["service"]
                     if match.groups():
@@ -336,7 +337,8 @@ class ServiceDetector:
 
     def _parse_http_response(self, response: str) -> Dict[str, Any]:
         """Parse HTTP response for service information."""
-        info = {"service": "http", "extra": {}}
+        extra: Dict[str, Any] = {}
+        info: Dict[str, Any] = {"service": "http", "extra": extra}
 
         lines = response.split("\n")
         if not lines:
@@ -423,7 +425,7 @@ class VulnerabilityAssessment:
         }
 
         # Common insecure configurations
-        self.insecure_configs = [
+        self.insecure_configs: List[Dict[str, Any]] = [
             {
                 "service": "ftp",
                 "port": 21,
@@ -472,7 +474,7 @@ class VulnerabilityAssessment:
         self, port_info: PortInfo
     ) -> List[VulnerabilityInfo]:
         """Check for known service vulnerabilities."""
-        vulnerabilities = []
+        vulnerabilities: List[VulnerabilityInfo] = []
 
         if not port_info.service or not port_info.banner:
             return vulnerabilities
@@ -876,7 +878,7 @@ class ScanResultManager:
         avg_duration = sum(durations) / len(durations) if durations else 0.0
 
         # Most common services
-        service_counts = {}
+        service_counts: Dict[str, int] = {}
         vulnerability_count = 0
 
         for result in results:
@@ -933,7 +935,7 @@ class ReportGenerator:
             )
 
             # Convert results to serializable format
-            report_data = {
+            report_data: Dict[str, Any] = {
                 "report_metadata": {
                     "generated_at": datetime.now().isoformat(),
                     "generator": "NetworkConnectivity PortScanner",
@@ -957,8 +959,9 @@ class ReportGenerator:
 
                 # Convert vulnerabilities
                 if result.vulnerabilities:
+                    # Vulnerabilities are stored as plain dictionaries
                     result_dict["vulnerabilities"] = [
-                        asdict(vuln) for vuln in result.vulnerabilities
+                        dict(vuln) for vuln in result.vulnerabilities
                     ]
 
                 report_data["scan_results"].append(result_dict)
@@ -1018,9 +1021,9 @@ class ReportGenerator:
                         # Format vulnerabilities
                         vulns = []
                         for vuln in result.vulnerabilities:
-                            if vuln.port == port.port:
+                            if vuln.get("port") == port.port:
                                 vulns.append(
-                                    f"{vuln.severity}: {vuln.description}"
+                                    f"{vuln.get('severity')}: {vuln.get('description')}"
                                 )
 
                         row = {
@@ -1099,7 +1102,7 @@ class PortScanner(NetworkToolBase):
         )
 
         # Load port lists
-        self.common_ports = self.get_tool_config(
+        self.common_ports: List[int] = self.get_tool_config(
             "common_ports",
             [
                 21,
@@ -1431,11 +1434,11 @@ class PortScanner(NetworkToolBase):
         target: str,
         ports: Union[str, List[int]] = "common",
         scan_type: str = "tcp_connect",
-        timeout: float = None,
-        max_threads: int = None,
+        timeout: Optional[float] = None,
+        max_threads: Optional[int] = None,
         scan_policy: str = "normal",
-        enable_service_detection: bool = None,
-        enable_vulnerability_scan: bool = None,
+        enable_service_detection: Optional[bool] = None,
+        enable_vulnerability_scan: Optional[bool] = None,
     ) -> ScanResult:
         """Convenience method to scan a target.
 
@@ -1472,7 +1475,7 @@ class PortScanner(NetworkToolBase):
             ),
         )
 
-        if operation_result.success:
+        if operation_result.success and self._current_scan is not None:
             return self._current_scan
         else:
             raise RuntimeError(

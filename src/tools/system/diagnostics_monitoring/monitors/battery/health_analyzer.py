@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from ...core.platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class BatteryHealthStatus(Enum):
@@ -312,7 +312,7 @@ class BatteryHealthAnalyzer:
 
             if current_capacity and design_capacity and design_capacity > 0:
                 health_percent = (current_capacity / design_capacity) * 100.0
-                return min(100.0, max(0.0, health_percent))
+                return float(min(100.0, max(0.0, health_percent)))
 
             # Fallback: estimate from charge percentage and voltage
             charge_percent = battery_data.get("percent", 100.0)
@@ -322,7 +322,7 @@ class BatteryHealthAnalyzer:
             if current_voltage and design_voltage and design_voltage > 0:
                 voltage_ratio = current_voltage / design_voltage
                 estimated_health = charge_percent * voltage_ratio
-                return min(100.0, max(0.0, estimated_health))
+                return float(min(100.0, max(0.0, estimated_health)))
 
             # Last resort: assume 100% if no degradation data available
             return 100.0
@@ -383,7 +383,7 @@ class BatteryHealthAnalyzer:
                         recent_temps.append(temp)
 
             if recent_temps:
-                return sum(recent_temps) / len(recent_temps)
+                return float(sum(recent_temps) / len(recent_temps))
 
             return None
 
@@ -409,7 +409,7 @@ class BatteryHealthAnalyzer:
 
             if current_voltage and design_voltage and design_voltage > 0:
                 voltage_health = (current_voltage / design_voltage) * 100.0
-                return min(120.0, max(0.0, voltage_health))  # Allow up to 120%
+                return float(min(120.0, max(0.0, voltage_health)))  # Allow up to 120%
 
             return None
 

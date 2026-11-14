@@ -6,11 +6,14 @@ separated from GUI components for better maintainability and testability.
 Enhanced with comprehensive hub integration capabilities.
 """
 
+import logging
 import os
-from datetime import datetime
-from typing import Any, Callable, Dict, Optional
+from collections.abc import Callable
+from typing import Any, ClassVar
 
 from PyQt5.QtCore import QObject, QThread, pyqtSignal
+
+from src.core.clock import local_now
 
 try:
     from PIL import Image
@@ -26,7 +29,7 @@ except ImportError as pil_error:
 
 PIL_DEPENDENCY_MESSAGE = (
     "Pillow (PIL) is required for the Image Metadata Editor. "
-    "Install it with 'pip install Pillow' in the RFU virtual environment."
+    "Install it with 'pip install Pillow' in the coreinator virtual environment."
 )
 
 try:
@@ -44,13 +47,12 @@ except ImportError:
 
     # Create mock piexif module for fallback
     class MockPiexif:
-        TAGS = {}
+        TAGS: ClassVar[dict[str, dict[int, Any]]] = {}
 
         class ExifIFD:
             user_comment = 37510
-
-        # Provide camelCase alias for compatibility with real piexif
-        ExifIFD.UserComment = ExifIFD.user_comment
+            # Provide camelCase alias for compatibility with real piexif
+            UserComment = user_comment
 
         @staticmethod
         def load(file_path):
@@ -73,7 +75,10 @@ except ImportError:
 
     piexif = MockPiexif()
 
+logger = logging.getLogger(__name__)
+
 # Combine piexif's tags with PIL's for better name resolution
+ALL_KNOWN_TAGS: dict[str, dict[int, str]]
 if PIEXIF_AVAILABLE:
     ALL_KNOWN_TAGS = {
         ifd: {
@@ -111,10 +116,13 @@ def get_tag_name(ifd_name: str, tag_code: int) -> str:
     if ifd_name in ALL_KNOWN_TAGS and tag_code in ALL_KNOWN_TAGS[ifd_name]:
         return ALL_KNOWN_TAGS[ifd_name][tag_code]
     # Fallback using PIL tags directly by code
-    return PIL_TAGS.get(tag_code, f"UnknownTag_{tag_code}")
+    tag_name = PIL_TAGS.get(tag_code)
+    if tag_name is not None:
+        return str(tag_name)
+    return f"UnknownTag_{tag_code}"
 
 
-def format_exif_value(value: Any) -> str:  # noqa: C901
+def format_exif_value(value: Any) -> str:
     """Formats EXIF value for display, handling bytes."""
     if isinstance(value, bytes):
         try:
@@ -144,7 +152,7 @@ def format_exif_value(value: Any) -> str:  # noqa: C901
 
 def parse_exif_value(
     value_str: str, original_type: type, tag_code: int
-) -> Any:  # noqa: C901
+) -> Any:
     """Attempts to parse string input back to appropriate EXIF type."""
     # Simple heuristic based on original type
     if isinstance(original_type, bytes):
@@ -155,10 +163,10 @@ def parse_exif_value(
         try:
             # Assume UTF-8 is the most likely intended encoding
             return value_str.encode("utf-8")
-        except (
-            Exception
-        ):  # ERR: non-fatal — exception re-raised as ValueError to calling code
-            raise ValueError(f"Cannot encode '{value_str}' back to bytes for this tag.")
+        except UnicodeEncodeError as exc:  # re-raised as ValueError to calling code
+            raise ValueError(
+                f"Cannot encode '{value_str}' back to bytes for this tag."
+            ) from exc
     elif isinstance(original_type, int):
         try:
             return int(value_str)
@@ -260,8 +268,8 @@ class ImageMetadataLogic(QObject):
         self,
         file_path: str,
         include_thumbnails: bool = False,
-        progress_callback: Optional[Callable] = None,
-    ) -> Dict[str, Any]:
+        progress_callback: Callable | None = None,
+    ) -> dict[str, Any]:
         """
         Load image metadata with comprehensive progress tracking.
 
@@ -291,7 +299,7 @@ class ImageMetadataLogic(QObject):
                 "loading_metadata",
                 {
                     "file_path": file_path,
-                    "start_time": datetime.now().isoformat(),
+                    "start_time": local_now().isoformat(),
                 },
             )
 
@@ -338,7 +346,7 @@ class ImageMetadataLogic(QObject):
                     {
                         "file_path": file_path,
                         "metadata_count": len(processed_metadata),
-                        "completion_time": datetime.now().isoformat(),
+                        "completion_time": local_now().isoformat(),
                     },
                 )
 
@@ -348,7 +356,7 @@ class ImageMetadataLogic(QObject):
         except (
             Exception
         ) as e:  # ERR: non-fatal — surfaced via error_occurred signal; exception also re-raised
-            error_msg = f"Error loading metadata: {str(e)}"
+            error_msg = f"Error loading metadata: {e!s}"
             self.error_occurred.emit(error_msg)
 
             # Report error to hub
@@ -364,8 +372,8 @@ class ImageMetadataLogic(QObject):
             self.finished.emit()
 
     def save_image_metadata(
-        self, file_path: str, modified_data: Dict[str, Any]
-    ) -> bool:  # noqa: C901
+        self, file_path: str, modified_data: dict[str, Any]
+    ) -> bool:
         """
         Save metadata modifications to image file.
 
@@ -394,7 +402,7 @@ class ImageMetadataLogic(QObject):
                 )
 
             # Create a new exif dictionary based on modifications
-            new_exif_dict = {}
+            new_exif_dict: dict[str, Any] = {}
 
             # Populate the new dictionary with parsed values from GUI data
             for ifd_name, tags in modified_data.items():
@@ -444,17 +452,16 @@ class ImageMetadataLogic(QObject):
                         except ValueError as e:
                             tag_name_for_error = get_tag_name(ifd_name, tag_code)
                             raise ValueError(
-                                (
+                                
                                     "Error parsing value for tag "
                                     f"'{tag_name_for_error}' "
                                     f"({ifd_name}/{tag_code}): {e}"
-                                )
+                                
                             )
 
             # Preserve original thumbnail if it exists
             if (
-                "thumbnail" in self.original_exif_dict
-                and self.original_exif_dict["thumbnail"]
+                self.original_exif_dict.get("thumbnail")
             ):
                 new_exif_dict["thumbnail"] = self.original_exif_dict["thumbnail"]
             else:
@@ -479,7 +486,9 @@ class ImageMetadataLogic(QObject):
                 except (
                     Exception
                 ) as dump_e:  # ERR: non-fatal — exception re-raised as ValueError; propagates to outer handler
-                    raise ValueError(f"Error converting data to EXIF format: {dump_e}")
+                    raise ValueError(
+                        f"Error converting data to EXIF format: {dump_e}"
+                    ) from dump_e
 
             # Insert the bytes back into the image file
             try:
@@ -500,12 +509,15 @@ class ImageMetadataLogic(QObject):
             except (
                 Exception
             ) as insert_e:  # ERR: non-fatal — exception re-raised as IOError; propagates to outer handler
-                raise IOError(f"Error writing EXIF data to file: {insert_e}")
+                raise OSError(
+                    f"Error writing EXIF data to file: {insert_e}"
+                ) from insert_e
 
         except (
             Exception
         ) as e:  # ERR: non-fatal — surfaced via error_occurred and metadata_saved signals
-            error_msg = f"Error saving metadata: {str(e)}"
+            logger.exception("Error saving image metadata")
+            error_msg = f"Error saving metadata: {e!s}"
             self.error_occurred.emit(error_msg)
             self.metadata_saved.emit(False, error_msg)
             return False
@@ -521,29 +533,29 @@ class ImageMetadataLogic(QObject):
             img.close()
             if fmt not in ("JPEG", "TIFF"):
                 raise ValueError(
-                    "Unsupported format: {fmt}. Only JPEG/TIFF supported by "
-                    "piexif.".format(fmt=fmt)
+                    f"Unsupported format: {fmt}. Only JPEG/TIFF supported by "
+                    "piexif."
                 )
         except (
             Exception
         ) as pil_e:  # ERR: non-fatal — exception re-raised as ValueError to calling code
-            raise ValueError(f"Cannot open or verify image file: {pil_e}")
+            raise ValueError(f"Cannot open or verify image file: {pil_e}") from pil_e
 
     def _process_metadata_for_display(
-        self, exif_dict: Dict[str, Any], include_thumbnails: bool = False
-    ) -> Dict[str, Any]:
+        self, exif_dict: dict[str, Any], include_thumbnails: bool = False
+    ) -> dict[str, Any]:
         """Process the EXIF dictionary for display."""
-        processed_data = {}
+        processed_data: dict[str, dict[Any, dict[str, Any]]] = {}
 
-        for ifd_name in exif_dict:
+        for ifd_name, ifd_tags in exif_dict.items():
             # Skip thumbnail binary data unless requested
             if ifd_name == "thumbnail" and not include_thumbnails:
                 continue
-            if not exif_dict[ifd_name]:
+            if not ifd_tags:
                 continue
 
             processed_data[ifd_name] = {}
-            for tag_code, value in exif_dict[ifd_name].items():
+            for tag_code, value in ifd_tags.items():
                 tag_name = get_tag_name(ifd_name, tag_code)
                 display_value = format_exif_value(value)
                 processed_data[ifd_name][tag_code] = {
@@ -555,7 +567,7 @@ class ImageMetadataLogic(QObject):
 
         return processed_data
 
-    def _get_file_info(self, file_path: str) -> Dict[str, Any]:
+    def _get_file_info(self, file_path: str) -> dict[str, Any]:
         """Get basic file information."""
         stat_info = os.stat(file_path)
         return {
@@ -576,7 +588,7 @@ class ImageMetadataLogic(QObject):
                 "cancelled",
                 {
                     "reason": "user_requested",
-                    "cancelled_at": datetime.now().isoformat(),
+                    "cancelled_at": local_now().isoformat(),
                 },
             )
 
@@ -637,6 +649,7 @@ class ImageMetadataWorker(QThread):
                 modified_data = self.kwargs.get("modified_data", {})
                 self.logic.save_image_metadata(self.file_path, modified_data)
         except Exception as e:  # ERR: non-fatal — surfaced via metadata_error signal
+            logger.exception("Image metadata worker failed")
             self.metadata_error.emit(str(e))
 
     def cancel(self):

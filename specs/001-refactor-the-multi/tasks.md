@@ -212,8 +212,8 @@ This tasks document was generated from the design documents following TDD princi
 
   - **Dependencies**: T022 (Tool), T007 (contract tests)
   - **Methods**: `get_all_tools()`, `search_tools()`, `get_tool_by_name()`
-  - **Integration**: RFU main.py tool registry
-  - **Acceptance**: T007 contract tests pass (11/11), tool discovery from RFU working
+  - **Integration**: Core-inator main.py tool registry
+  - **Acceptance**: T007 contract tests pass (11/11), tool discovery from Core-inator working
 
 - [x] **T030** Implement LayoutManager service in `src/file_explorer/services/layout_manager.py` ✅
 
@@ -250,7 +250,7 @@ This tasks document was generated from the design documents following TDD princi
 
 - [x] **T034** [P] [UI] Implement ToolsWidget in `src/file_explorer/ui/tools_widget.py` ✅
   - **Dependencies**: T029 (ToolsDiscoveryService)
-  - **Features**: Display all RFU tools, search/filter, context menu (bookmark tool)
+  - **Features**: Display all Core-inator tools, search/filter, context menu (bookmark tool)
   - **Acceptance**: All tools shown, search works, bookmark context menu functional
   - **Status**: ✅ Complete - Search bar with live filtering and bookmark context menu
 

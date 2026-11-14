@@ -173,7 +173,7 @@ class ExtractTextTestRunner:
                     else None
                 ),
                 "test_file": str(self.test_file),
-                "target_module": "extract_text.py",
+                "target_module": "src.tools.pdf_tools.pdf_content_extraction.extract_text.py",
                 "target_path": "src/tools/pdf_tools/pdf_content_extraction/extract_text.py",
             },
             "results": {},
@@ -257,7 +257,7 @@ class ExtractTextTestRunner:
                 # Get file-specific coverage if available
                 files = coverage_data.get("files", {})
                 for file_path, file_data in files.items():
-                    if "extract_text.py" in file_path:
+                    if "src.tools.pdf_tools.pdf_content_extraction.extract_text.py" in file_path:
                         summary_data["coverage"]["extract_text_coverage"] = {
                             "lines": file_data.get("summary", {}).get(
                                 "num_statements", 0

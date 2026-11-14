@@ -63,12 +63,12 @@ class ToolClass(StandardWindow):
     def __init__(self):
         if STANDARD_WINDOW_AVAILABLE:
             super().__init__(
-                title="Tool Name - Richard's File Utilities",
+                title="Tool Name - Core-inator",
                 window_type="utility"
             )
         else:
             super().__init__()
-            self.setWindowTitle("Tool Name - Richard's File Utilities")
+            self.setWindowTitle("Tool Name - Core-inator")
             self.setGeometry(100, 100, 800, 600)
         
         self.init_ui()

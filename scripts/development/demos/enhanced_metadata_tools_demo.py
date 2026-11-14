@@ -44,7 +44,7 @@ try:
             
         def init_ui(self):
             """Initialize the launcher interface."""
-            self.setWindowTitle("Enhanced Metadata Tools - Richard's File Utilities")
+            self.setWindowTitle("Enhanced Metadata Tools - Core-inator")
             self.setGeometry(200, 200, 600, 500)
             
             # Central widget

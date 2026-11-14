@@ -4,15 +4,16 @@ Enhanced Network Tools GUI Wrapper
 This module provides a comprehensive PyQt5 GUI wrapper for all network tools
 using the utilities logic framework.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-
 import ipaddress
 import logging
+import math
 import socket
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Dict, Optional
+from itertools import islice
+from typing import Any
 
 from PyQt5.QtCore import QMutex, QMutexLocker, QThread, pyqtSignal
 from PyQt5.QtGui import QColor
@@ -27,9 +28,7 @@ from PyQt5.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QProgressBar,
-    QPushButton,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -39,106 +38,30 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from src.core.guardian import register_gui_component
+from src.gui.components.buttons import PrimaryButton, SecondaryButton
+from src.gui.components.modal import Modal
+from src.gui.standard_window import StandardWindow
+from src.gui.telemetry import emit_telemetry as _emit_telemetry
 from src.gui.themes import token
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
+from src.rfu.ui_strings import NetworkTools as _NetworkToolsStrings
 
-# Import the standard window framework
+_CP_AVAILABLE = True
+
+from src.tools.network.wifi_scanner import WifiScanError, get_wifi_scanner
+
+# Load each optional tool independently.
+
 try:
-    from ....gui.standard_window import StandardWindow
-except ImportError:
-    # Fallback for development
-    StandardWindow = QWidget
-
-
-# ---------------------------------------------------------------------------
-# GRD-1a: Guardian registration (graceful no-op when guardian absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.core.guardian import register_gui_component
-except ImportError:
-
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# TEL: Telemetry helpers (graceful no-op when telemetry absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.telemetry import emit_telemetry
-
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
-except ImportError:
-
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
-
-
-# ---------------------------------------------------------------------------
-# STR: Centralised string constants with fallback (P1-C15 / STR-1)
-# ---------------------------------------------------------------------------
-try:
-    from src.rfu.ui_strings import NetworkTools as _NetworkToolsStrings
-except ImportError:
-
-    class _NetworkToolsStrings:  # type: ignore[no-redef]
-        TITLE = "Network Tools"
-        WINDOW_TITLE = "Network Tools — RFU"
-        LOADING = "Loading Network Tools…"
-        MODAL_ERROR_TITLE = "Network Error"
-        ERR_INIT_FAILED = (
-            "Could not start Network Tools. "
-            "Please try again or restart the application."
-        )
-        ERR_SCAN_FAILED = "Could not complete network scan. Please try again."
-        ERR_CONNECT_FAILED = "Could not connect to target. Please check connectivity."
-        ERR_PORT_INVALID = (
-            "Invalid port format. "
-            "Please enter comma-separated port numbers (e.g., 80, 443, 8080)."
-        )
-        ERR_NO_TARGET = (
-            "Please enter a target hostname or IP address before starting a scan."
-        )
-
-
-# ---------------------------------------------------------------------------
-# CP: Component Placement — PrimaryButton / SecondaryButton
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-
-    _CP_AVAILABLE = True
-except ImportError:
-    PrimaryButton = QPushButton  # type: ignore[misc,assignment]
-    SecondaryButton = QPushButton  # type: ignore[misc,assignment]
-    _CP_AVAILABLE = False
-
-# ---------------------------------------------------------------------------
-# ERR: Modal helper (graceful no-op when modal absent)
-# ---------------------------------------------------------------------------
-try:
-    from src.gui.components.modal import Modal
-except ImportError:
-    Modal = None  # type: ignore[assignment,misc]
-
-
-# Import network tools
-try:
-    from ..network_connectivity_complex.tools.bandwidth_monitor import (
-        BandwidthMonitor,
+    from .network_connectivity_complex.tools.bandwidth_monitor import (
+        BandwidthMonitor as _BandwidthMonitor,
     )
-    from ..network_connectivity_complex.tools.lan_file_transfer import (
-        LANFileTransfer,
-    )
-    from ..network_connectivity_complex.tools.port_scanner import PortScanner
-    from ..network_connectivity_complex.tools.wifi_analyzer import WiFiAnalyzer
+    BandwidthMonitor: type[_BandwidthMonitor] | None = _BandwidthMonitor
 except ImportError:
-    # Fallback imports for development
-    PortScanner = None
     BandwidthMonitor = None
-    WiFiAnalyzer = None
-    LANFileTransfer = None
+
 
 
 # Constants
@@ -154,7 +77,7 @@ class NetworkScanResult:
     state: str
     service: str
     banner: str = ""
-    timestamp: Optional[datetime] = None
+    timestamp: datetime | None = None
 
 
 @dataclass
@@ -178,7 +101,7 @@ class NetworkWorkerThread(QThread):
     operation_completed = pyqtSignal(bool, str)  # success, message
     error_occurred = pyqtSignal(str)
 
-    def __init__(self, operation_type: str, parameters: Dict[str, Any]):
+    def __init__(self, operation_type: str, parameters: dict[str, Any]):
         super().__init__()
         self.operation_type = operation_type
         self.parameters = parameters
@@ -186,10 +109,11 @@ class NetworkWorkerThread(QThread):
         self._mutex = QMutex()
 
         # Initialize tools
-        self.port_scanner = PortScanner() if PortScanner else None
-        self.bandwidth_monitor = BandwidthMonitor() if BandwidthMonitor else None
-        self.wifi_analyzer = WiFiAnalyzer() if WiFiAnalyzer else None
-        self.lan_transfer = LANFileTransfer() if LANFileTransfer else None
+        self.bandwidth_monitor = (
+            BandwidthMonitor()
+            if operation_type == "bandwidth_monitor" and BandwidthMonitor is not None
+            else None
+        )
 
     def run(self):
         """Execute network operation."""
@@ -208,14 +132,12 @@ class NetworkWorkerThread(QThread):
                 self.error_occurred.emit(f"Unknown operation: {self.operation_type}")
 
         except Exception as e:
-            self.error_occurred.emit(f"Operation failed: {str(e)}")
+            logging.getLogger(__name__).exception("Run failed")
+            self.error_occurred.emit(f"Operation failed: {e!s}")
+            self.operation_completed.emit(False, str(e))
 
     def _run_port_scan(self):
         """Run port scanning operation."""
-        if not self.port_scanner:
-            self.error_occurred.emit("Port scanner not available")
-            return
-
         target = self.parameters.get("target", "")
         ports = self.parameters.get("ports", [80, 443, 22, 21, 25, 53])
         scan_type = self.parameters.get("scan_type", "tcp_connect")
@@ -224,11 +146,12 @@ class NetworkWorkerThread(QThread):
 
         for i, port in enumerate(ports):
             with QMutexLocker(self._mutex):
-                if self.is_cancelled:
-                    break
+                cancelled = self.is_cancelled
+            if cancelled:
+                self.operation_completed.emit(False, "Operation cancelled")
+                return
 
             try:
-                # Simulate port scan (replace with actual scanner logic)
                 result = self._scan_port(target, port, scan_type)
 
                 self.scan_result.emit(
@@ -236,9 +159,9 @@ class NetworkWorkerThread(QThread):
                         "target": target,
                         "port": port,
                         "state": result["state"],
-                        "service": result["service"],
+                        "service": result["service"] if self.parameters.get("service_detection", True) else "",
                         "banner": result.get("banner", ""),
-                        "timestamp": datetime.now().isoformat(),
+                        "timestamp": datetime.now().astimezone().isoformat(),
                     }
                 )
 
@@ -246,55 +169,101 @@ class NetworkWorkerThread(QThread):
                 self.progress_updated.emit(progress, f"Scanning port {port}")
 
             except Exception as e:
-                self.error_occurred.emit(f"Error scanning port {port}: {str(e)}")
+                logging.getLogger(__name__).exception("Run port scan failed")
+                self.error_occurred.emit(f"Error scanning port {port}: {e!s}")
 
         self.operation_completed.emit(True, "Port scan completed")
 
     def _run_bandwidth_monitor(self):
-        """Run bandwidth monitoring."""
-        duration = self.parameters.get("duration", 60)  # seconds
-        interval = self.parameters.get("interval", 1)  # seconds
+        """Sample real interface counters using the existing bandwidth backend."""
+        if self.bandwidth_monitor is None:
+            self.error_occurred.emit("Bandwidth monitor not available")
+            self.operation_completed.emit(False, "Bandwidth monitor not available")
+            return
+        from .network_connectivity_complex.tools.bandwidth_monitor import SpeedCalculator
 
-        for i in range(duration):
+        duration = float(self.parameters.get("duration", 60))
+        interval = float(self.parameters.get("interval", 1))
+        if duration <= 0 or interval <= 0:
+            raise ValueError("Monitoring duration and interval must be positive")
+        detector = self.bandwidth_monitor.platform_detector
+        calculators = [
+            SpeedCalculator(interface.name, detector)
+            for interface in detector.get_active_interfaces()
+        ]
+        if not calculators:
+            self.operation_completed.emit(False, "No active network interfaces available")
+            return
+        for calculator in calculators:
+            calculator.calculate_speed()  # Establish initial counters.
+
+        elapsed = 0.0
+        for _ in range(math.ceil(duration / interval)):
+            sample_interval = min(interval, duration - elapsed)
+            remaining_ms = max(1, round(sample_interval * 1000))
+            while remaining_ms > 0:
+                with QMutexLocker(self._mutex):
+                    cancelled = self.is_cancelled
+                if cancelled:
+                    self.operation_completed.emit(False, "Bandwidth monitoring cancelled")
+                    return
+                delay = min(remaining_ms, 100)
+                self.msleep(delay)
+                remaining_ms -= delay
             with QMutexLocker(self._mutex):
-                if self.is_cancelled:
-                    break
-
-            # Simulate bandwidth data (replace with actual monitoring)
-            bandwidth_data = {
-                "timestamp": datetime.now().isoformat(),
-                "download_speed": 1024 * 1024 * (0.5 + i * 0.1),  # Simulated
-                "upload_speed": 256 * 1024 * (0.3 + i * 0.05),  # Simulated
-                "total_download": 1024 * 1024 * 1024 * i,
-                "total_upload": 256 * 1024 * 1024 * i,
-            }
-
-            self.bandwidth_data.emit(bandwidth_data)
-
-            progress = int((i + 1) / duration * 100)
-            status_msg = f"Monitoring bandwidth ({i+1}/{duration}s)"
-            self.progress_updated.emit(progress, status_msg)
-
-            self.msleep(interval * 1000)  # Convert to milliseconds
-
+                cancelled = self.is_cancelled
+            if cancelled:
+                self.operation_completed.emit(False, "Bandwidth monitoring cancelled")
+                return
+            measurements = [
+                measurement for calculator in calculators
+                if (measurement := calculator.calculate_speed()) is not None
+            ]
+            if not measurements:
+                self.operation_completed.emit(False, "Network counters are unavailable")
+                return
+            self.bandwidth_data.emit({
+                "timestamp": datetime.now().astimezone().isoformat(),
+                "download_speed": sum(m.download_speed_mbps for m in measurements) * 1_000_000 / 8,
+                "upload_speed": sum(m.upload_speed_mbps for m in measurements) * 1_000_000 / 8,
+                "total_download": sum(m.total_bytes_recv for m in measurements),
+                "total_upload": sum(m.total_bytes_sent for m in measurements),
+            })
+            elapsed += sample_interval
+            self.progress_updated.emit(min(100, round(elapsed / duration * 100)), "Monitoring bandwidth")
         self.operation_completed.emit(True, "Bandwidth monitoring completed")
 
     def _run_wifi_scan(self):
-        """Run WiFi network scanning."""
-        self.progress_updated.emit(50, "Scanning for WiFi networks...")
-
-        # Simulate WiFi scan results
-        networks = [
-            {"ssid": "Home_Network", "signal": -30, "security": "WPA2"},
-            {"ssid": "Guest_WiFi", "signal": -45, "security": "Open"},
-            {"ssid": "Office_5G", "signal": -60, "security": "WPA3"},
-        ]
-
+        """Discover actual access points using the host platform adapter."""
+        self.progress_updated.emit(0, "Scanning for Wi-Fi networks...")
+        with QMutexLocker(self._mutex):
+            cancelled = self.is_cancelled
+        if cancelled:
+            self.operation_completed.emit(False, "Wi-Fi scan cancelled")
+            return
+        try:
+            networks = get_wifi_scanner().scan()
+        except WifiScanError as exc:
+            self.operation_completed.emit(False, str(exc))
+            return
+        count = 0
         for network in networks:
-            self.scan_result.emit(network)
-
-        self.progress_updated.emit(100, "WiFi scan completed")
-        self.operation_completed.emit(True, f"Found {len(networks)} networks")
+            with QMutexLocker(self._mutex):
+                cancelled = self.is_cancelled
+            if cancelled:
+                self.operation_completed.emit(False, "Wi-Fi scan cancelled")
+                return
+            if not network.ssid and not self.parameters.get("show_hidden", False):
+                continue
+            self.scan_result.emit({
+                "ssid": network.ssid or "Hidden network",
+                "bssid": network.bssid,
+                "signal_percent": network.signal_percent,
+                "security": network.security,
+            })
+            count += 1
+        self.progress_updated.emit(100, "Wi-Fi scan completed")
+        self.operation_completed.emit(True, f"Found {count} networks")
 
     def _run_network_discovery(self):
         """Run network discovery."""
@@ -302,23 +271,26 @@ class NetworkWorkerThread(QThread):
 
         try:
             net = ipaddress.IPv4Network(network, strict=False)
-            hosts = list(net.hosts())[:20]  # Limit to first 20 hosts
+            hosts = list(islice(net.hosts(), 20))  # Bound work without materializing the subnet.
 
             for i, host in enumerate(hosts):
                 with QMutexLocker(self._mutex):
-                    if self.is_cancelled:
-                        break
+                    cancelled = self.is_cancelled
+                if cancelled:
+                    self.operation_completed.emit(False, "Operation cancelled")
+                    return
 
-                # Simulate host discovery
+                started = time.monotonic()
                 is_alive = self._ping_host(str(host))
+                response_time = (time.monotonic() - started) * 1000
 
                 if is_alive:
                     self.scan_result.emit(
                         {
                             "ip": str(host),
-                            "hostname": f'host-{str(host).split(".")[-1]}',
+                            "hostname": "",
                             "status": "alive",
-                            "response_time": 10 + i,  # Simulated
+                            "response_time": response_time,
                         }
                     )
 
@@ -326,9 +298,12 @@ class NetworkWorkerThread(QThread):
                 self.progress_updated.emit(progress, f"Discovering {host}")
 
         except Exception as e:
-            self.error_occurred.emit(f"Network discovery error: {str(e)}")
+            logging.getLogger(__name__).exception("Run network discovery failed")
+            self.error_occurred.emit(f"Network discovery error: {e!s}")
+            self.operation_completed.emit(False, str(e))
+            return
 
-        self.operation_completed.emit(True, "Network discovery completed")
+        self.operation_completed.emit(True, "Network discovery completed (TCP port 22; up to 20 hosts)")
 
     def _run_connectivity_test(self):
         """Run connectivity test."""
@@ -336,8 +311,10 @@ class NetworkWorkerThread(QThread):
 
         for i, target in enumerate(targets):
             with QMutexLocker(self._mutex):
-                if self.is_cancelled:
-                    break
+                cancelled = self.is_cancelled
+            if cancelled:
+                self.operation_completed.emit(False, "Operation cancelled")
+                return
 
             # Test connectivity
             result = self._test_connectivity(target)
@@ -356,13 +333,14 @@ class NetworkWorkerThread(QThread):
 
         self.operation_completed.emit(True, "Connectivity test completed")
 
-    def _scan_port(self, target: str, port: int, scan_type: str) -> Dict[str, str]:
+    def _scan_port(self, target: str, port: int, scan_type: str) -> dict[str, str]:
         """Scan a single port."""
+        if scan_type != "tcp_connect":
+            raise ValueError("Only TCP connect scans are supported by this workflow")
         try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(3)
-            result = sock.connect_ex((target, port))
-            sock.close()
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(3)
+                result = sock.connect_ex((target, port))
 
             if result == 0:
                 return {
@@ -371,37 +349,32 @@ class NetworkWorkerThread(QThread):
                 }
             else:
                 return {"state": "closed", "service": ""}
-        except Exception:
+        except OSError:
             return {"state": "filtered", "service": ""}
 
     def _ping_host(self, host: str) -> bool:
-        """Ping a host to check if it's alive."""
+        """Check whether the host accepts a TCP connection on port 22."""
         try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(1)
-            result = sock.connect_ex((host, 22))  # Try SSH port
-            sock.close()
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(1)
+                result = sock.connect_ex((host, 22))  # Try SSH port
             return result == 0
-        except Exception:
+        except (OSError, RuntimeError):
             return False
 
-    def _test_connectivity(self, target: str) -> Dict[str, Any]:
+    def _test_connectivity(self, target: str) -> dict[str, Any]:
         """Test connectivity to target."""
         try:
-            start_time = datetime.now()
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(5)
+            start_time = time.monotonic()
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.settimeout(5)
+                result = sock.connect_ex((target, 80))
 
-            # Test connection on port 80
-            result = sock.connect_ex((target, 80))
-
-            end_time = datetime.now()
-            response_time = (end_time - start_time).total_seconds() * 1000
-
-            sock.close()
+            end_time = time.monotonic()
+            response_time = (end_time - start_time) * 1000
 
             return {"reachable": result == 0, "response_time": response_time}
-        except Exception as e:
+        except OSError as e:
             return {"reachable": False, "response_time": 0, "error": str(e)}
 
     def _get_service_name(self, port: int) -> str:
@@ -440,6 +413,7 @@ class NetworkToolsWindow(StandardWindow):
 
             self._logger = get_log_manager().get_logger("NetworkToolsWindow")
         except Exception:
+            logging.getLogger(__name__).exception("Init failed")
             self._logger = logging.getLogger("NetworkToolsWindow")
         self.setWindowTitle(_NetworkToolsStrings.WINDOW_TITLE)
         self.setGeometry(100, 100, 1400, 900)
@@ -460,18 +434,17 @@ class NetworkToolsWindow(StandardWindow):
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return hasattr(self, "tab_widget") and self.tab_widget is not None
-        except Exception:
+        except (OSError, RuntimeError):
             return False
 
-    def degraded_fallback(self) -> None:
+    def degraded_fallback(self) -> bool:
         """Enter degraded / read-only state (GRD-3b)."""
-        try:
-            self._logger.warning("NetworkToolsWindow entering degraded mode")
-        except Exception:
-            pass
+        self._logger.warning("NetworkToolsWindow entering degraded mode")
+        self.tab_widget.setEnabled(False)
         _emit_telemetry(
             "ui_error_event", tool_id="network_tools", error_type="degraded"
         )
+        return True
 
     def init_ui(self):
         """Initialize the user interface."""
@@ -527,7 +500,7 @@ class NetworkToolsWindow(StandardWindow):
         target_layout.addWidget(_ui_widget(QLabel, 'Legacy.s7c5499f8e961102e', 'setText'), 2, 0)
         self.combo_scan_type = QComboBox()
         _ui_bind(self.combo_scan_type, 'setAccessibleName', 'Legacy.se317806114c1edbc')
-        self.combo_scan_type.addItems(["TCP Connect", "TCP SYN", "UDP"])
+        self.combo_scan_type.addItems(["TCP Connect"])
         target_layout.addWidget(self.combo_scan_type, 2, 1)
 
         config_layout.addWidget(target_group)
@@ -547,12 +520,18 @@ class NetworkToolsWindow(StandardWindow):
         _ui_bind(self.chk_banner_grab, 'setAccessibleName', 'Legacy.se8df6d4d9ac16023')
         _ui_bind(self.chk_banner_grab, 'setAccessibleDescription', 'Legacy.s90573d6da4a04145')
         self.chk_banner_grab.setMinimumHeight(44)
+        self.chk_banner_grab.setChecked(False)
+        self.chk_banner_grab.setEnabled(False)
+        self.chk_banner_grab.setToolTip("Not supported by the TCP connect scanner")
         options_layout.addWidget(self.chk_banner_grab)
 
         self.chk_stealth_mode = _ui_widget(QCheckBox, 'Legacy.s9eeec5fef8dd985b', 'setText')
         _ui_bind(self.chk_stealth_mode, 'setAccessibleName', 'Legacy.s2088f8a23433bb6b')
         _ui_bind(self.chk_stealth_mode, 'setAccessibleDescription', 'Legacy.s20c84afde6650751')
         self.chk_stealth_mode.setMinimumHeight(44)
+        self.chk_stealth_mode.setChecked(False)
+        self.chk_stealth_mode.setEnabled(False)
+        self.chk_stealth_mode.setToolTip("Not supported by the TCP connect scanner")
         options_layout.addWidget(self.chk_stealth_mode)
 
         config_layout.addWidget(options_group)
@@ -580,6 +559,7 @@ class NetworkToolsWindow(StandardWindow):
 
         # Configure table
         header = self.table_scan_results.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
@@ -692,6 +672,7 @@ class NetworkToolsWindow(StandardWindow):
 
         # Configure table
         header = self.table_hosts.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
@@ -734,6 +715,7 @@ class NetworkToolsWindow(StandardWindow):
 
         # Configure table
         header = self.table_connectivity.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
@@ -775,6 +757,7 @@ class NetworkToolsWindow(StandardWindow):
 
         # Configure table
         header = self.table_wifi.horizontalHeader()
+        assert header is not None
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
@@ -843,26 +826,24 @@ class NetworkToolsWindow(StandardWindow):
         """Start port scanning."""
         target = self.edit_target.text().strip()
         if not target:  # ERR: non-fatal — surfaced via Modal; missing user input
-            if Modal:
-                Modal(
-                    _NetworkToolsStrings.MODAL_ERROR_TITLE,
-                    _NetworkToolsStrings.ERR_NO_TARGET,
-                    ["OK"],
-                    self,
-                ).exec_()
+            Modal(
+                _NetworkToolsStrings.MODAL_ERROR_TITLE,
+                _NetworkToolsStrings.ERR_NO_TARGET,
+                ["OK"],
+                self,
+            ).exec_()
             return
 
         ports_text = self.edit_ports.text().strip()
         try:
             ports = [int(p.strip()) for p in ports_text.split(",")]
         except ValueError:  # ERR: non-fatal — surfaced via Modal; invalid user input
-            if Modal:
-                Modal(
-                    _NetworkToolsStrings.MODAL_ERROR_TITLE,
-                    _NetworkToolsStrings.ERR_PORT_INVALID,
-                    ["OK"],
-                    self,
-                ).exec_()
+            Modal(
+                _NetworkToolsStrings.MODAL_ERROR_TITLE,
+                _NetworkToolsStrings.ERR_PORT_INVALID,
+                ["OK"],
+                self,
+            ).exec_()
             return
 
         parameters = {
@@ -889,10 +870,7 @@ class NetworkToolsWindow(StandardWindow):
         """Start network discovery."""
         network = self.edit_network.text().strip()
         if not network:
-            if Modal:
-                Modal("Warning", "Please enter a network", ["OK"], self).exec_()
-            else:
-                QMessageBox.warning(self, "Warning", "Please enter a network")
+            Modal("Warning", "Please enter a network", ["OK"], self).exec_()
             return
 
         parameters = {"network": network}
@@ -903,10 +881,7 @@ class NetworkToolsWindow(StandardWindow):
         """Start connectivity test."""
         targets_text = self.text_targets.toPlainText().strip()
         if not targets_text:
-            if Modal:
-                Modal("Warning", "Please enter test targets", ["OK"], self).exec_()
-            else:
-                QMessageBox.warning(self, "Warning", "Please enter test targets")
+            Modal("Warning", "Please enter test targets", ["OK"], self).exec_()
             return
 
         targets = [t.strip() for t in targets_text.split("\n") if t.strip()]
@@ -919,17 +894,18 @@ class NetworkToolsWindow(StandardWindow):
         """Start WiFi scanning."""
         parameters = {"show_hidden": self.chk_show_hidden.isChecked()}
 
+        reason = get_wifi_scanner().unavailable_reason
+        if reason:
+            Modal("Wi-Fi Discovery Unavailable", reason, ["OK"], self).exec_()
+            return
         self.start_operation("wifi_scan", parameters)
 
-    def start_operation(self, operation_type: str, parameters: Dict[str, Any]):
+    def start_operation(self, operation_type: str, parameters: dict[str, Any]):
         """Start a network operation."""
         if self.worker_thread and self.worker_thread.isRunning():
-            if Modal:
-                Modal(
-                    "Warning", "An operation is already running", ["OK"], self
-                ).exec_()
-            else:
-                QMessageBox.warning(self, "Warning", "An operation is already running")
+            Modal(
+                "Warning", "An operation is already running", ["OK"], self
+            ).exec_()
             return
 
         # Disable relevant buttons
@@ -965,7 +941,7 @@ class NetworkToolsWindow(StandardWindow):
         self.progress_bar.setValue(progress)
         self.lbl_status.setText(status)
 
-    def on_scan_result(self, result: Dict[str, Any]):
+    def on_scan_result(self, result: dict[str, Any]):
         """Handle scan result."""
         if "port" in result:  # Port scan result
             self.add_port_scan_result(result)
@@ -976,7 +952,7 @@ class NetworkToolsWindow(StandardWindow):
         elif "reachable" in result:  # Connectivity test result
             self.add_connectivity_result(result)
 
-    def on_bandwidth_data(self, data: Dict[str, Any]):
+    def on_bandwidth_data(self, data: dict[str, Any]):
         """Handle bandwidth data."""
         # Update statistics
         # Convert to MB/s
@@ -1002,17 +978,11 @@ class NetworkToolsWindow(StandardWindow):
         if success:
             self.lbl_status.setText(f"Completed: {message}")
         else:
-            if Modal:
-                Modal("Operation Failed", message, ["OK"], self).exec_()
-            else:
-                QMessageBox.warning(self, "Operation Failed", message)
+            Modal("Operation Failed", message, ["OK"], self).exec_()
 
     def on_error_occurred(self, error_message: str):
         """Handle error."""
-        if Modal:
-            Modal("Error", error_message, ["OK"], self).exec_()
-        else:
-            QMessageBox.critical(self, "Error", error_message)
+        Modal("Error", error_message, ["OK"], self).exec_()
         self.on_operation_finished()
 
     def on_operation_finished(self):
@@ -1021,9 +991,13 @@ class NetworkToolsWindow(StandardWindow):
         self.progress_bar.setVisible(False)
 
         if self.worker_thread:
+            # The completion signal is emitted from inside run(); wait for the
+            # thread to finish before dropping the last reference, otherwise Qt
+            # aborts with "QThread: Destroyed while thread is still running".
+            self.worker_thread.wait()
             self.worker_thread = None
 
-    def add_port_scan_result(self, result: Dict[str, Any]):
+    def add_port_scan_result(self, result: dict[str, Any]):
         """Add port scan result to table."""
         table = self.table_scan_results
         row = table.rowCount()
@@ -1044,17 +1018,18 @@ class NetworkToolsWindow(StandardWindow):
         table.setItem(row, 3, QTableWidgetItem(result["service"]))
         table.setItem(row, 4, QTableWidgetItem(result.get("banner", "")))
 
-    def add_wifi_result(self, result: Dict[str, Any]):
+    def add_wifi_result(self, result: dict[str, Any]):
         """Add WiFi result to table."""
         table = self.table_wifi
         row = table.rowCount()
         table.insertRow(row)
 
         table.setItem(row, 0, QTableWidgetItem(result["ssid"]))
-        table.setItem(row, 1, QTableWidgetItem(f"{result['signal']} dBm"))
+        signal = result.get("signal_percent")
+        table.setItem(row, 1, QTableWidgetItem(f"{signal}%" if signal is not None else "Unknown"))
         table.setItem(row, 2, QTableWidgetItem(result["security"]))
 
-    def add_host_result(self, result: Dict[str, Any]):
+    def add_host_result(self, result: dict[str, Any]):
         """Add host discovery result to table."""
         table = self.table_hosts
         row = table.rowCount()
@@ -1070,7 +1045,7 @@ class NetworkToolsWindow(StandardWindow):
         table.setItem(row, 2, status_item)
         table.setItem(row, 3, QTableWidgetItem(str(result["response_time"])))
 
-    def add_connectivity_result(self, result: Dict[str, Any]):
+    def add_connectivity_result(self, result: dict[str, Any]):
         """Add connectivity result to table."""
         table = self.table_connectivity
         row = table.rowCount()
@@ -1152,29 +1127,21 @@ class NetworkToolsWindow(StandardWindow):
                         f.write("-" * 30 + "\n")
                         f.write(self.text_bandwidth_log.toPlainText())
 
-                if Modal:
-                    Modal(
-                        "Export Complete",
-                        f"Results exported to {file_path}",
-                        ["OK"],
-                        self,
-                    ).exec_()
-                else:
-                    QMessageBox.information(
-                        self, "Export Complete", f"Results exported to {file_path}"
-                    )
+                Modal(
+                    "Export Complete",
+                    f"Results exported to {file_path}",
+                    ["OK"],
+                    self,
+                ).exec_()
 
-            except Exception as e:  # ERR: non-fatal — surfaced via Modal
-                self._logger.error(
-                    f"Error exporting network results: {e}", exc_info=True
-                )
-                if Modal:
-                    Modal(
-                        _NetworkToolsStrings.MODAL_ERROR_TITLE,
-                        _NetworkToolsStrings.ERR_EXPORT_FAILED,
-                        ["OK"],
-                        self,
-                    ).exec_()
+            except Exception:  # ERR: non-fatal — surfaced via Modal
+                self._logger.exception('Error exporting network results')
+                Modal(
+                    _NetworkToolsStrings.MODAL_ERROR_TITLE,
+                    _NetworkToolsStrings.ERR_EXPORT_FAILED,
+                    ["OK"],
+                    self,
+                ).exec_()
 
     def export_table_data(self, file_handle, title: str, table: QTableWidget):
         """Export table data to file."""
@@ -1187,7 +1154,8 @@ class NetworkToolsWindow(StandardWindow):
         # Write headers
         headers = []
         for col in range(table.columnCount()):
-            headers.append(table.horizontalHeaderItem(col).text())
+            item = table.horizontalHeaderItem(col)
+            headers.append(item.text() if item is not None else str(col + 1))
         file_handle.write(" | ".join(headers) + "\n")
         file_handle.write("-" * (len(" | ".join(headers))) + "\n")
 
@@ -1204,24 +1172,15 @@ class NetworkToolsWindow(StandardWindow):
     def closeEvent(self, event):
         """Handle window close event."""
         if self.worker_thread and self.worker_thread.isRunning():
-            if Modal:
-                confirmed = (
-                    Modal(
-                        "Confirm Close",
-                        "Network operation is in progress. Cancel and close?",
-                        ["Yes", "No"],
-                        self,
-                    ).exec_()
-                    == 1
-                )  # QDialog.Accepted
-            else:
-                reply = QMessageBox.question(
-                    self,
+            confirmed = (
+                Modal(
                     "Confirm Close",
                     "Network operation is in progress. Cancel and close?",
-                    QMessageBox.Yes | QMessageBox.No,
-                )
-                confirmed = reply == QMessageBox.Yes
+                    ["Yes", "No"],
+                    self,
+                ).exec_()
+                == 1
+            )  # QDialog.Accepted
 
             if confirmed:
                 self.cancel_operation()

@@ -2,7 +2,7 @@
 
 ## Problem Summary
 
-The Privacy Cleaner and Data Anonymizer tools were experiencing a **metaclass conflict error** when launched from the main RFU application. The error message was:
+The Privacy Cleaner and Data Anonymizer tools were experiencing a **metaclass conflict error** when launched from the main Core-inator application. The error message was:
 
 ```
 TypeError: metaclass conflict: the metaclass of a derived class must be a (non-strict) subclass of the metaclasses of all its bases
@@ -173,7 +173,7 @@ sys.path.append(str(Path(__file__).parent.parent.parent.parent.parent))
 ## Usage Instructions
 
 ### For Users:
-The privacy tools should now work correctly when launched from the main RFU application. If you encounter any issues:
+The privacy tools should now work correctly when launched from the main Core-inator application. If you encounter any issues:
 
 1. The system will automatically fall back to simplified versions
 2. Error dialogs will provide specific guidance
@@ -195,4 +195,4 @@ The metaclass conflict has been successfully resolved through:
 - ✅ Implementation of robust fallback mechanisms
 - ✅ Comprehensive error handling and documentation
 
-The privacy tools are now fully functional and integrated with the main RFU application.
+The privacy tools are now fully functional and integrated with the main Core-inator application.

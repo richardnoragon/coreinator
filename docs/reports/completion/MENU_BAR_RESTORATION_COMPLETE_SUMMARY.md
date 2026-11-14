@@ -122,4 +122,4 @@ To prevent this issue from recurring:
 
 The menu bar disappearance issue has been **completely resolved**. All affected tools now have full, functional menu bars with standard File, Edit, View, Tools, and Help menus. The solution is robust, tested, and provides protection against future similar issues.
 
-**Next Steps:** The implementation is ready for production use. Users should now see consistent menu bars across all Richard's File Utilities tools.
+**Next Steps:** The implementation is ready for production use. Users should now see consistent menu bars across all Core-inator tools.

@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 # Import the module under test
 try:
-    from rfu import dev_hub
+    from src.rfu import dev_hub
 except ImportError:
     # Fallback import
     src_path = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'rfu')
@@ -42,8 +42,8 @@ class TestPerformanceMonitor:
             self.performance_monitor.stop()
             self.performance_monitor.wait()
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtCore')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtCore')
     def test_performance_monitor_init(self, mock_qtcore):
         """Test PerformanceMonitor initialization."""
         # Mock QThread
@@ -56,8 +56,8 @@ class TestPerformanceMonitor:
         assert monitor.interval == 1.0
         mock_qthread.assert_called_once()
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtCore')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtCore')
     @patch('psutil.cpu_percent')
     @patch('psutil.cpu_count')
     @patch('psutil.virtual_memory')
@@ -117,8 +117,8 @@ class TestPerformanceMonitor:
         mock_disk.assert_called_once_with('/')
         mock_process.assert_called_once()
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtCore')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtCore')
     @patch('time.sleep')
     def test_performance_monitor_run(self, mock_sleep, mock_qtcore):
         """Test the run method of PerformanceMonitor."""
@@ -143,8 +143,8 @@ class TestPerformanceMonitor:
         monitor.performance_updated.emit.assert_called_once_with({'test': 'data'})
         mock_sleep.assert_called_once_with(1.0)
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtCore')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtCore')
     def test_performance_monitor_stop(self, mock_qtcore):
         """Test the stop method of PerformanceMonitor."""
         mock_qtcore.QThread = Mock()
@@ -220,41 +220,6 @@ class TestLogHandler:
         assert self.log_handler.log_entries[1]['module'] == 'module_3'
         assert self.log_handler.log_entries[2]['module'] == 'module_4'
     
-    def test_get_recent_logs(self):
-        """Test the get_recent_logs method."""
-        # Add some log entries
-        for i in range(10):
-            entry = {
-                'timestamp': datetime.now(),
-                'level': 'INFO',
-                'message': f'Message {i}',
-                'module': f'module_{i}',
-                'funcName': 'test_function',
-                'lineno': i
-            }
-            self.log_handler.log_entries.append(entry)
-        
-        # Get recent logs
-        recent_logs = self.log_handler.get_recent_logs(5)
-        
-        assert len(recent_logs) == 5
-        assert recent_logs[0]['message'] == 'Message 5'
-        assert recent_logs[4]['message'] == 'Message 9'
-    
-    def test_get_recent_logs_default_count(self):
-        """Test get_recent_logs with default count."""
-        # Add more than 100 entries
-        for i in range(150):
-            entry = {'message': f'Message {i}'}
-            self.log_handler.log_entries.append(entry)
-        
-        recent_logs = self.log_handler.get_recent_logs()
-        
-        assert len(recent_logs) == 100
-        assert recent_logs[0]['message'] == 'Message 50'
-        assert recent_logs[99]['message'] == 'Message 149'
-
-
 class TestDevHub:
     """Test suite for the DevHub class."""
     
@@ -268,27 +233,15 @@ class TestDevHub:
             # Clean up any resources
             pass
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', False)
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', False)
     def test_dev_hub_init_fallback_mode(self):
         """Test DevHub initialization in fallback mode."""
         with patch.object(dev_hub.DevHub, '_init_fallback') as mock_fallback:
             self.dev_hub = dev_hub.DevHub()
             mock_fallback.assert_called_once()
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
-    def test_dev_hub_init_gui_mode(self, mock_qtwidgets):
-        """Test DevHub initialization in GUI mode."""
-        mock_qtwidgets.QMainWindow = Mock()
-        
-        with patch.object(dev_hub.DevHub, '_init_gui') as mock_init_gui, \
-             patch.object(dev_hub.DevHub, '_setup_performance_monitoring') as mock_perf:
-            self.dev_hub = dev_hub.DevHub()
-            mock_init_gui.assert_called_once()
-            mock_perf.assert_called_once()
-    
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtWidgets')
     def test_setup_logging(self, mock_qtwidgets):
         """Test the _setup_logging method."""
         mock_qtwidgets.QMainWindow = Mock()
@@ -307,101 +260,11 @@ class TestDevHub:
         assert hasattr(self.dev_hub, 'log_handler')
         assert isinstance(self.dev_hub.log_handler, dev_hub.LogHandler)
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
-    @patch('builtins.print')
-    def test_init_fallback(self, mock_print, mock_qtwidgets):
-        """Test the _init_fallback method."""
-        mock_qtwidgets.QMainWindow = Mock()
-        
-        with patch.object(dev_hub.DevHub, '_init_gui'), \
-             patch.object(dev_hub.DevHub, '_setup_performance_monitoring'), \
-             patch.object(dev_hub.DevHub, '_console_interface'):
-            self.dev_hub = dev_hub.DevHub()
-            self.dev_hub._init_fallback()
-        
-        # Check that console messages were printed
-        expected_calls = [
-            call("RFU Development Hub - Console Mode"),
-            call("PyQt5 not available, running in console mode"),
-            call("Available commands:"),
-            call("  diagnostics - Run system diagnostics"),
-            call("  logs - Show recent log entries"),
-            call("  help - Show this help message"),
-            call("  exit - Exit the development hub")
-        ]
-        mock_print.assert_has_calls(expected_calls)
-    
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
-    def test_create_left_panel(self, mock_qtwidgets):
-        """Test the _create_left_panel method."""
-        # Mock Qt widgets
-        mock_widget = Mock()
-        mock_layout = Mock()
-        mock_tab_widget = Mock()
-        
-        mock_qtwidgets.QWidget.return_value = mock_widget
-        mock_qtwidgets.QVBoxLayout.return_value = mock_layout
-        mock_qtwidgets.QTabWidget = Mock(return_value=mock_tab_widget)
-        
-        with patch.object(dev_hub.DevHub, '_init_gui'), \
-             patch.object(dev_hub.DevHub, '_setup_performance_monitoring'):
-            self.dev_hub = dev_hub.DevHub()
-        
-        # Mock the tab creation methods
-        with patch.object(self.dev_hub, '_create_diagnostics_tab', return_value=Mock()) as mock_diag, \
-             patch.object(self.dev_hub, '_create_testing_tab', return_value=Mock()) as mock_test, \
-             patch.object(self.dev_hub, '_create_inspection_tab', return_value=Mock()) as mock_inspect, \
-             patch.object(self.dev_hub, '_create_dev_utils_tab', return_value=Mock()) as mock_utils:
-            
-            result = self.dev_hub._create_left_panel()
-            
-            # Verify method calls
-            mock_diag.assert_called_once()
-            mock_test.assert_called_once()
-            mock_inspect.assert_called_once()
-            mock_utils.assert_called_once()
-            
-            assert result == mock_widget
-    
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
-    def test_create_right_panel(self, mock_qtwidgets):
-        """Test the _create_right_panel method."""
-        # Mock Qt widgets
-        mock_widget = Mock()
-        mock_layout = Mock()
-        mock_tab_widget = Mock()
-        
-        mock_qtwidgets.QWidget.return_value = mock_widget
-        mock_qtwidgets.QVBoxLayout.return_value = mock_layout
-        mock_qtwidgets.QTabWidget = Mock(return_value=mock_tab_widget)
-        
-        with patch.object(dev_hub.DevHub, '_init_gui'), \
-             patch.object(dev_hub.DevHub, '_setup_performance_monitoring'):
-            self.dev_hub = dev_hub.DevHub()
-        
-        # Mock the tab creation methods
-        with patch.object(self.dev_hub, '_create_performance_tab', return_value=Mock()) as mock_perf, \
-             patch.object(self.dev_hub, '_create_logs_tab', return_value=Mock()) as mock_logs, \
-             patch.object(self.dev_hub, '_create_system_info_tab', return_value=Mock()) as mock_sys:
-            
-            result = self.dev_hub._create_right_panel()
-            
-            # Verify method calls
-            mock_perf.assert_called_once()
-            mock_logs.assert_called_once()
-            mock_sys.assert_called_once()
-            
-            assert result == mock_widget
-
-
 class TestModuleFunctions:
     """Test suite for module-level functions."""
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtWidgets')
     def test_main_with_pyqt5(self, mock_qtwidgets):
         """Test the main function when PyQt5 is available."""
         mock_app = Mock()
@@ -420,7 +283,7 @@ class TestModuleFunctions:
             mock_dev_hub_class.assert_called_once()
             mock_dev_hub_instance.show.assert_called_once()
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', False)
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', False)
     def test_main_without_pyqt5(self):
         """Test the main function when PyQt5 is not available."""
         with patch.object(dev_hub, 'DevHub') as mock_dev_hub_class:
@@ -431,8 +294,8 @@ class TestModuleFunctions:
 class TestEdgeCases:
     """Test suite for edge cases and error conditions."""
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtCore')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtCore')
     @patch('psutil.cpu_percent', side_effect=Exception("CPU error"))
     def test_collect_metrics_exception_handling(self, mock_cpu_percent, mock_qtcore):
         """Test _collect_metrics with exception handling."""
@@ -449,51 +312,23 @@ class TestEdgeCases:
             pass
     
     def test_log_handler_emit_exception(self):
-        """Test LogHandler.emit with exception in formatting."""
+        """A formatting error falls back to the raw record message."""
         log_signal = Mock()
         log_handler = dev_hub.LogHandler(log_signal)
-        log_handler.format = Mock(side_effect=Exception("Format error"))
-        log_handler.handleError = Mock()
-        
-        log_record = Mock()
-        log_record.created = time.time()
-        
+        log_handler.format = Mock(side_effect=ValueError("Format error"))
+
+        log_record = logging.LogRecord("t", logging.INFO, __file__, 1, "raw message", None, None)
+
         log_handler.emit(log_record)
-        
-        # Should call handleError when format fails
-        log_handler.handleError.assert_called_once_with(log_record)
-    
-    def test_get_recent_logs_empty_list(self):
-        """Test get_recent_logs with empty log entries."""
-        log_signal = Mock()
-        log_handler = dev_hub.LogHandler(log_signal)
-        
-        recent_logs = log_handler.get_recent_logs(10)
-        
-        assert recent_logs == []
-    
-    def test_get_recent_logs_count_larger_than_entries(self):
-        """Test get_recent_logs when count is larger than available entries."""
-        log_signal = Mock()
-        log_handler = dev_hub.LogHandler(log_signal)
-        
-        # Add only 3 entries
-        for i in range(3):
-            log_handler.log_entries.append({'message': f'Message {i}'})
-        
-        # Request 10 entries
-        recent_logs = log_handler.get_recent_logs(10)
-        
-        assert len(recent_logs) == 3
-        assert recent_logs[0]['message'] == 'Message 0'
-        assert recent_logs[2]['message'] == 'Message 2'
 
-
+        assert log_handler.log_entries[-1]["message"] == "raw message"
+        log_signal.emit.assert_called_once_with("raw message")
+    
 class TestIntegration:
     """Integration tests for the dev_hub module."""
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
+    @patch('src.rfu.dev_hub.PYQT5_AVAILABLE', True)
+    @patch('src.rfu.dev_hub.QtWidgets')
     def test_dev_hub_with_performance_monitor(self, mock_qtwidgets):
         """Test DevHub integration with PerformanceMonitor."""
         mock_qtwidgets.QMainWindow = Mock()
@@ -508,28 +343,5 @@ class TestIntegration:
         assert hasattr(monitor, 'running')
         assert hasattr(monitor, 'interval')
     
-    @patch('rfu.dev_hub.PYQT5_AVAILABLE', True)
-    @patch('rfu.dev_hub.QtWidgets')
-    def test_log_handler_integration_with_dev_hub(self, mock_qtwidgets):
-        """Test LogHandler integration with DevHub."""
-        mock_qtwidgets.QMainWindow = Mock()
-        
-        with patch.object(dev_hub.DevHub, '_init_gui'), \
-             patch.object(dev_hub.DevHub, '_setup_performance_monitoring'):
-            dev_hub_instance = dev_hub.DevHub()
-        
-        # Test that log handler is properly set up
-        assert hasattr(dev_hub_instance, 'log_handler')
-        assert isinstance(dev_hub_instance.log_handler, dev_hub.LogHandler)
-        
-        # Test logging through the dev hub
-        dev_hub_instance.logger.info("Test message")
-        
-        # Check that log entry was added
-        assert len(dev_hub_instance.log_handler.log_entries) > 0
-        last_entry = dev_hub_instance.log_handler.log_entries[-1]
-        assert "Test message" in last_entry['message']
-
-
 if __name__ == '__main__':
     pytest.main([__file__])

@@ -1,8 +1,11 @@
 """Dispatch shared menu commands to the active tool and its focused editor."""
+import logging
+
 from PyQt5.QtCore import QObject
-from PyQt5.QtWidgets import QApplication, QAction, QUndoStack, QLineEdit, QTextEdit, QPlainTextEdit
-from src.core.operations import operation
+from PyQt5.QtWidgets import QAction, QApplication, QLineEdit, QPlainTextEdit, QTextEdit, QUndoStack
+
 from src.core.error_codes import resolve_error
+from src.core.operations import operation
 
 ALIASES = {'save_as_file': 'save_as', 'show_preferences': 'preferences', 'show_options': 'options',
            'find_action': 'find', 'replace_action': 'replace', 'show_user_guide': 'user_guide'}
@@ -32,6 +35,8 @@ METHODS = {
     'import_data': ('import_data',), 'zoom_in': ('zoom_in',), 'zoom_out': ('zoom_out',),
     'zoom_reset': ('zoom_reset',), 'close': ('close',),
 }
+logger = logging.getLogger(__name__)
+
 EDITOR = {'cut': 'cut', 'copy': 'copy', 'paste': 'paste', 'undo': 'undo', 'redo': 'redo', 'select_all': 'selectAll'}
 
 
@@ -40,7 +45,9 @@ class CommandDispatcher(QObject):
         super().__init__(window)
         self.window, self.owner, self.tool_id = window, owner, tool_id
         window.command_dispatcher = self
-        QApplication.instance().focusChanged.connect(self.refresh)
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            app.focusChanged.connect(self.refresh)
         registry = getattr(window, 'menu_registry', None)
         if registry:
             for menu in registry.menus.values():
@@ -94,13 +101,35 @@ class CommandDispatcher(QObject):
                 callback()
             return True
         except Exception as exc:
+            logger.debug("Command %s failed in tool %s", command, self.tool_id, exc_info=True)
             emit_telemetry('ui_error_event', tool_id=self.tool_id, action=command, error_code=resolve_error(exc).code)
             self.window.statusBar().showMessage(resolve_error(exc).message, 8000)
             return False
         finally:
             self.refresh()
 
+    def _window_alive(self):
+        try:
+            from PyQt5 import sip
+        except ImportError:  # pragma: no cover - PyQt5 builds bundle sip
+            import sip  # type: ignore
+        try:
+            return not sip.isdeleted(self.window) and not sip.isdeleted(self)
+        except TypeError:  # plain Python test doubles are never "deleted"
+            return True
+
     def refresh(self, *_):
+        # focusChanged is application-wide and can fire after the tool window
+        # was destroyed; an exception here would escape a Qt slot (which
+        # aborts the process under PyQt5 without a custom excepthook).
+        if not self._window_alive():
+            app = QApplication.instance()
+            try:
+                if isinstance(app, QApplication):
+                    app.focusChanged.disconnect(self.refresh)
+            except (TypeError, RuntimeError, AttributeError):
+                pass
+            return
         for action in self.window.findChildren(QAction):
             command = action.property('toolCommand')
             if command:

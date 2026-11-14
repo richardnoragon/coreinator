@@ -1,12 +1,12 @@
-"""Integration layer for Network Connectivity with RFU systems."""
+"""Integration layer for Network Connectivity with coreinator systems."""
 
 import logging
 from typing import Dict, Any, Optional
 from pathlib import Path
 
-from core.config_manager import ConfigManager
-from core.logging_manager import LogManager
-from core.error_handler import get_error_handler
+from src.config.config_manager import ConfigManager
+from src.log_manager import LogManager
+from src.core.error_handler import get_error_handler
 
 from ..core.config_service import get_config_service
 from ..core.logging_service import get_logging_service
@@ -15,13 +15,13 @@ from ..core.metrics_service import get_metrics_service
 
 
 class RFUIntegrationManager:
-    """Manages integration between Network Connectivity and RFU systems."""
+    """Manages integration between Network Connectivity and coreinator systems."""
 
     def __init__(self):
         self.logger = logging.getLogger("RFU.NetworkConnectivity.Integration")
         self.error_handler = get_error_handler()
 
-        # RFU core services
+        # coreinator core services
         self.rfu_config = ConfigManager()
         self.rfu_logging = LogManager()
 
@@ -42,7 +42,7 @@ class RFUIntegrationManager:
         self._initialize_integration()
 
     def _initialize_integration(self):
-        """Initialize integration with RFU systems."""
+        """Initialize integration with coreinator systems."""
         try:
             self._integrate_configuration()
             self._integrate_logging()
@@ -50,25 +50,25 @@ class RFUIntegrationManager:
             self._integrate_metrics()
             self._setup_error_handling()
 
-            self.logger.info("RFU integration initialized successfully")
+            self.logger.info("coreinator integration initialized successfully")
 
         except Exception as e:
-            self.logger.error(f"Failed to initialize RFU integration: {e}")
-            self.error_handler.handle_error(e, "RFU Integration")
+            self.logger.error(f"Failed to initialize coreinator integration: {e}")
+            self.error_handler.handle_error(e, "coreinator Integration")
 
     def _integrate_configuration(self):
         """Integrate configuration systems."""
         try:
-            # Ensure network connectivity configuration exists in main RFU config
+            # Ensure network connectivity configuration exists in main coreinator config
             if "network_connectivity" not in self.rfu_config.config:
                 self.logger.info(
-                    "Adding network connectivity to RFU configuration"
+                    "Adding network connectivity to coreinator configuration"
                 )
 
                 # Get default network configuration
                 default_config = self.nc_config.get_configuration()
 
-                # Add to RFU configuration
+                # Add to coreinator configuration
                 self.rfu_config.config["network_connectivity"] = (
                     default_config.get("network_connectivity", {})
                 )
@@ -91,32 +91,32 @@ class RFUIntegrationManager:
         # Listen for network connectivity config changes
         def on_nc_config_updated(event_data):
             try:
-                # Sync changes to RFU config
+                # Sync changes to coreinator config
                 nc_config = self.nc_config.get_configuration()
                 self.rfu_config.config["network_connectivity"] = nc_config.get(
                     "network_connectivity", {}
                 )
                 self.rfu_config.save_config()
 
-                self.logger.debug("Synchronized NC config changes to RFU")
+                self.logger.debug("Synchronized NC config changes to coreinator")
 
             except Exception as e:
-                self.logger.error(f"Failed to sync config to RFU: {e}")
+                self.logger.error(f"Failed to sync config to coreinator: {e}")
 
         self.nc_config.add_event_callback(
             ConfigurationEvent.CONFIG_UPDATED, on_nc_config_updated
         )
 
-        # Monitor RFU config changes (if RFU supports callbacks)
-        # This would require RFU ConfigManager to support event callbacks
+        # Monitor coreinator config changes (if coreinator supports callbacks)
+        # This would require coreinator ConfigManager to support event callbacks
 
     def _integrate_logging(self):
         """Integrate logging systems."""
         try:
-            # Create bridge between RFU logging and NC logging
+            # Create bridge between coreinator logging and NC logging
             self._setup_logging_bridge()
 
-            # Configure NC logging to use RFU log directory structure
+            # Configure NC logging to use coreinator log directory structure
             self._configure_nc_logging_paths()
 
             self._integration_status["logging"] = True
@@ -127,15 +127,15 @@ class RFUIntegrationManager:
             raise
 
     def _setup_logging_bridge(self):
-        """Setup bridge between RFU and NC logging systems."""
+        """Setup bridge between coreinator and NC logging systems."""
 
-        # Create custom log handler that forwards NC logs to RFU logging
+        # Create custom log handler that forwards NC logs to coreinator logging
         class RFULogHandler:
             def __init__(self, rfu_logger):
                 self.rfu_logger = rfu_logger
 
             def handle(self, log_entry):
-                # Convert NC log entry to RFU log format
+                # Convert NC log entry to coreinator log format
                 level_map = {
                     "TRACE": "DEBUG",
                     "DEBUG": "DEBUG",
@@ -158,24 +158,24 @@ class RFUIntegrationManager:
                     )
                     message += f" ({context_str})"
 
-                # Log to RFU system
+                # Log to coreinator system
                 getattr(self.rfu_logger, rfu_level.lower())(message)
 
-        # Add RFU handler to NC logging service
+        # Add coreinator handler to NC logging service
         rfu_handler = RFULogHandler(self.logger)
         self.nc_logging.add_handler("rfu_bridge", rfu_handler)
 
     def _configure_nc_logging_paths(self):
-        """Configure NC logging to use RFU log directory structure."""
+        """Configure NC logging to use coreinator log directory structure."""
         try:
-            # Get RFU log directory (assuming it follows standard pattern)
+            # Get coreinator log directory (assuming it follows standard pattern)
             rfu_log_dir = Path.cwd() / "logs"
             nc_log_dir = rfu_log_dir / "network_connectivity"
 
             # Ensure directory exists
             nc_log_dir.mkdir(parents=True, exist_ok=True)
 
-            # Update NC logging configuration to use RFU log directory
+            # Update NC logging configuration to use coreinator log directory
             # This would require updating the logging service configuration
 
         except Exception as e:
@@ -184,10 +184,10 @@ class RFUIntegrationManager:
     def _integrate_notifications(self):
         """Integrate notification systems."""
         try:
-            # Setup notification forwarding to RFU systems
+            # Setup notification forwarding to coreinator systems
             self._setup_notification_forwarding()
 
-            # Register NC notification handlers with RFU GUI
+            # Register NC notification handlers with coreinator GUI
             self._register_gui_notifications()
 
             self._integration_status["notifications"] = True
@@ -198,34 +198,34 @@ class RFUIntegrationManager:
             raise
 
     def _setup_notification_forwarding(self):
-        """Setup notification forwarding to RFU systems."""
+        """Setup notification forwarding to coreinator systems."""
         # Get GUI notification handler
         gui_handler = self.nc_notifications.get_gui_handler()
 
         if gui_handler:
-            # Add callback to forward notifications to RFU GUI
+            # Add callback to forward notifications to coreinator GUI
             def forward_to_rfu_gui(notification):
                 try:
-                    # This would integrate with RFU's notification system
+                    # This would integrate with coreinator's notification system
                     # For now, log the notification
                     self.logger.info(
                         f"NC Notification: {notification.title} - {notification.message}"
                     )
 
-                    # If RFU has a notification system, forward there
+                    # If coreinator has a notification system, forward there
                     # rfu_notification_system.show_notification(notification)
 
                 except Exception as e:
                     self.logger.error(
-                        f"Failed to forward notification to RFU: {e}"
+                        f"Failed to forward notification to coreinator: {e}"
                     )
 
             gui_handler.add_gui_callback(forward_to_rfu_gui)
 
     def _register_gui_notifications(self):
-        """Register NC notifications with RFU GUI system."""
+        """Register NC notifications with coreinator GUI system."""
         try:
-            # This would register NC notification types with RFU's main GUI
+            # This would register NC notification types with coreinator's main GUI
             # so they appear in the main application's notification area
 
             # Example integration points:
@@ -241,10 +241,10 @@ class RFUIntegrationManager:
     def _integrate_metrics(self):
         """Integrate metrics systems."""
         try:
-            # Setup metrics collection for RFU integration
+            # Setup metrics collection for coreinator integration
             self._setup_integration_metrics()
 
-            # Export metrics to RFU monitoring (if available)
+            # Export metrics to coreinator monitoring (if available)
             self._setup_metrics_export()
 
             self._integration_status["metrics"] = True
@@ -290,9 +290,9 @@ class RFUIntegrationManager:
         self.nc_metrics.record_value("rfu.integration.health_score", 100.0)
 
     def _setup_metrics_export(self):
-        """Setup metrics export to RFU monitoring systems."""
+        """Setup metrics export to coreinator monitoring systems."""
         try:
-            # This would export NC metrics to RFU's monitoring dashboard
+            # This would export NC metrics to coreinator's monitoring dashboard
             # or performance monitoring system if available
 
             # Example: Export key metrics every minute
@@ -300,12 +300,12 @@ class RFUIntegrationManager:
                 try:
                     summary = self.nc_metrics.get_metrics_summary()
 
-                    # Log key metrics for RFU monitoring
+                    # Log key metrics for coreinator monitoring
                     self.logger.info(
                         f"NC Metrics Summary: {len(summary)} metrics active"
                     )
 
-                    # Export to RFU monitoring system
+                    # Export to coreinator monitoring system
                     # rfu_monitoring.update_metrics("network_connectivity", summary)
 
                 except Exception as e:
@@ -320,10 +320,10 @@ class RFUIntegrationManager:
     def _setup_error_handling(self):
         """Setup error handling integration."""
         try:
-            # Integrate NC error handling with RFU error handler
+            # Integrate NC error handling with coreinator error handler
             def nc_error_handler(error, context):
                 try:
-                    # Forward to RFU error handler
+                    # Forward to coreinator error handler
                     self.error_handler.handle_error(
                         error, f"NetworkConnectivity.{context}"
                     )
@@ -380,7 +380,7 @@ class RFUIntegrationManager:
                 validation_results["config_sync"] = True
             else:
                 validation_results["issues"].append(
-                    "Network connectivity config missing from RFU"
+                    "Network connectivity config missing from coreinator"
                 )
 
             # Test logging bridge
@@ -388,7 +388,7 @@ class RFUIntegrationManager:
                 validation_results["logging_bridge"] = True
             else:
                 validation_results["issues"].append(
-                    "RFU logging bridge not active"
+                    "coreinator logging bridge not active"
                 )
 
             # Test notification forwarding
@@ -426,7 +426,7 @@ class RFUIntegrationManager:
     def repair_integration(self) -> bool:
         """Attempt to repair integration issues."""
         try:
-            self.logger.info("Attempting to repair RFU integration")
+            self.logger.info("Attempting to repair coreinator integration")
 
             # Re-initialize integration
             self._initialize_integration()
@@ -450,7 +450,7 @@ class RFUIntegrationManager:
     def shutdown_integration(self):
         """Shutdown integration cleanly."""
         try:
-            self.logger.info("Shutting down RFU integration")
+            self.logger.info("Shutting down coreinator integration")
 
             # Remove event callbacks
             # self.nc_config.remove_event_callbacks()
@@ -466,7 +466,7 @@ class RFUIntegrationManager:
                 k: False for k in self._integration_status
             }
 
-            self.logger.info("RFU integration shutdown completed")
+            self.logger.info("coreinator integration shutdown completed")
 
         except Exception as e:
             self.logger.error(f"Integration shutdown failed: {e}")
@@ -477,7 +477,7 @@ _integration_manager = None
 
 
 def get_integration_manager() -> RFUIntegrationManager:
-    """Get global RFU integration manager instance.
+    """Get global coreinator integration manager instance.
 
     Returns:
         RFUIntegrationManager instance
@@ -491,7 +491,7 @@ def get_integration_manager() -> RFUIntegrationManager:
 
 
 def initialize_rfu_integration() -> bool:
-    """Initialize RFU integration.
+    """Initialize coreinator integration.
 
     Returns:
         True if initialization successful
@@ -502,13 +502,13 @@ def initialize_rfu_integration() -> bool:
         return status["overall_health"]
     except Exception as e:
         logging.getLogger("RFU.NetworkConnectivity").error(
-            f"Failed to initialize RFU integration: {e}"
+            f"Failed to initialize coreinator integration: {e}"
         )
         return False
 
 
 def validate_rfu_integration() -> Dict[str, Any]:
-    """Validate RFU integration health.
+    """Validate coreinator integration health.
 
     Returns:
         Validation results dictionary
@@ -524,7 +524,7 @@ def validate_rfu_integration() -> Dict[str, Any]:
 
 
 def repair_rfu_integration() -> bool:
-    """Repair RFU integration issues.
+    """Repair coreinator integration issues.
 
     Returns:
         True if repair successful
@@ -534,6 +534,6 @@ def repair_rfu_integration() -> bool:
         return manager.repair_integration()
     except Exception as e:
         logging.getLogger("RFU.NetworkConnectivity").error(
-            f"Failed to repair RFU integration: {e}"
+            f"Failed to repair coreinator integration: {e}"
         )
         return False

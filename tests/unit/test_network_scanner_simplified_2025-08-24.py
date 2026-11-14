@@ -14,17 +14,19 @@ from unittest.mock import Mock, call, patch
 
 import pytest
 
-# Add the src directory to the path for imports
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
-
-try:
-    from PyQt5.QtWidgets import QApplication
-    PYQT_AVAILABLE = True
-except ImportError:
-    PYQT_AVAILABLE = False
-    pytest.skip("PyQt5 not available", allow_module_level=True)
+from PyQt5.QtWidgets import QApplication, QLineEdit
 
 from src.tools.network.network_scanner import NetworkScannerGUI
+
+
+@pytest.fixture(autouse=True)
+def _no_real_connections(monkeypatch):
+    """Port probes never leave the process: every connection is refused."""
+
+    def refuse(address, timeout=None):
+        raise ConnectionRefusedError(f"refused {address}")
+
+    monkeypatch.setattr(socket, "create_connection", refuse)
 
 
 class TestNetworkScannerCore:
@@ -36,7 +38,7 @@ class TestNetworkScannerCore:
         if not hasattr(cls, 'app'):
             cls.app = QApplication.instance()
             if cls.app is None:
-                cls.app = QApplication([])
+                cls.app = (QApplication.instance() or QApplication([]))
 
     def setup_method(self):
         """Setup method called before each test."""
@@ -122,7 +124,7 @@ class TestNetworkScannerCore:
     @patch('socket.gethostbyname')
     def test_connectivity_test_general_error(self, mock_gethostbyname):
         """Test connectivity test with general error."""
-        mock_gethostbyname.side_effect = Exception("Network error")
+        mock_gethostbyname.side_effect = OSError("Network error")
         
         self.scanner.test_basic_connectivity("test-host")
         
@@ -242,7 +244,7 @@ class TestNetworkScannerEdgeCases:
         if not hasattr(cls, 'app'):
             cls.app = QApplication.instance()
             if cls.app is None:
-                cls.app = QApplication([])
+                cls.app = (QApplication.instance() or QApplication([]))
 
     def setup_method(self):
         """Setup method called before each test."""
@@ -320,7 +322,7 @@ class TestNetworkScannerFunctionality:
         if not hasattr(cls, 'app'):
             cls.app = QApplication.instance()
             if cls.app is None:
-                cls.app = QApplication([])
+                cls.app = (QApplication.instance() or QApplication([]))
 
     def setup_method(self):
         """Setup method called before each test."""
@@ -352,7 +354,7 @@ class TestNetworkScannerFunctionality:
 
     def test_target_placeholder_text(self):
         """Test target input placeholder text."""
-        placeholder = self.scanner.target_input.placeholderText()
+        placeholder = self.scanner.target_input.findChild(QLineEdit).placeholderText()
         assert placeholder == "Enter IP address or hostname"
 
     def test_progress_bar_initial_state(self):
@@ -362,7 +364,7 @@ class TestNetworkScannerFunctionality:
     def test_window_title_configuration(self):
         """Test window title is set correctly."""
         title = self.scanner.windowTitle()
-        expected = "Network Scanner - Richard's File Utilities"
+        expected = "Network Scanner - coreinator"
         assert title == expected
 
     def test_results_text_content_updates(self):
@@ -412,7 +414,3 @@ def test_network_scanner_class_import():
     """Test that NetworkScannerGUI class can be imported."""
     from src.tools.network.network_scanner import NetworkScannerGUI
     assert NetworkScannerGUI is not None
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])

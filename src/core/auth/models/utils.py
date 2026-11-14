@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, Dict, Mapping, Sequence
+from typing import Any, overload
 
 
 def parse_datetime(value: Any) -> datetime | None:
@@ -15,7 +16,7 @@ def parse_datetime(value: Any) -> datetime | None:
     if isinstance(value, (bytes, bytearray)):
         try:
             value = value.decode("utf-8")
-        except Exception:
+        except UnicodeDecodeError:
             return None
     text = str(value).strip()
     if not text:
@@ -25,6 +26,18 @@ def parse_datetime(value: Any) -> datetime | None:
         return datetime.fromisoformat(normalized)
     except ValueError:
         return None
+
+
+@overload
+def datetime_to_iso(value: datetime) -> str: ...
+
+
+@overload
+def datetime_to_iso(value: None) -> None: ...
+
+
+@overload
+def datetime_to_iso(value: datetime | None) -> str | None: ...
 
 
 def datetime_to_iso(value: datetime | None) -> str | None:
@@ -44,7 +57,7 @@ def bool_from_db(value: Any) -> bool:
     return text in {"1", "true", "t", "yes", "y"}
 
 
-def json_to_dict(value: Any) -> Dict[str, Any] | None:
+def json_to_dict(value: Any) -> dict[str, Any] | None:
     if value in (None, ""):
         return None
     if isinstance(value, Mapping):
@@ -52,11 +65,11 @@ def json_to_dict(value: Any) -> Dict[str, Any] | None:
     if isinstance(value, (bytes, bytearray)):
         try:
             value = value.decode("utf-8")
-        except Exception:
+        except UnicodeDecodeError:
             return None
     try:
         payload = json.loads(value)
-    except Exception:
+    except (TypeError, ValueError):
         return None
     return payload if isinstance(payload, dict) else None
 
@@ -69,11 +82,11 @@ def json_to_list(value: Any) -> Sequence[str] | None:
     if isinstance(value, (bytes, bytearray)):
         try:
             value = value.decode("utf-8")
-        except Exception:
+        except UnicodeDecodeError:
             return None
     try:
         payload = json.loads(value)
-    except Exception:
+    except (TypeError, ValueError):
         return None
     if isinstance(payload, list):
         return tuple(str(item) for item in payload)

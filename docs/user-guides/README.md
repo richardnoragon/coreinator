@@ -1,10 +1,10 @@
-# Richard's File Utilities (RFU)
+# Core-inator
 
-A comprehensive Python GUI application for file management, analysis, and operations built with PyQt5. RFU provides enterprise-grade file management capabilities with intuitive interfaces designed for individual users, enterprise administrators, and technical professionals.
+A comprehensive Python GUI application for file management, analysis, and operations built with PyQt5. Core-inator provides enterprise-grade file management capabilities with intuitive interfaces designed for individual users, enterprise administrators, and technical professionals.
 
 ## 📚 Complete Documentation System
 
-RFU now includes a comprehensive onboarding and documentation system designed to get you productive quickly, regardless of your experience level:
+Core-inator now includes a comprehensive onboarding and documentation system designed to get you productive quickly, regardless of your experience level:
 
 ### 🚀 **Quick Start** (5 minutes)
 
@@ -326,7 +326,7 @@ Each tool is designed as a modular component that can be:
 - PyQt5
 - See `requirements.txt` for complete list
 
-## 🎯 What Makes RFU Special
+## 🎯 What Makes Core-inator Special
 
 ### Enterprise-Grade Security
 

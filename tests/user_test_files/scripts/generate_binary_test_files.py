@@ -1,5 +1,5 @@
 """
-Generate Binary Test Files for RFU Test Suite
+Generate Binary Test Files for coreinator Test Suite
 
 This script creates actual binary test files for:
 - Phase 2.8: Binary Test Files (Images)
@@ -358,12 +358,12 @@ def create_svg_image(path: Path, width: int = 200, height: int = 200):
     """Create a valid SVG image file."""
     svg_content = f"""<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
-  <title>RFU Test SVG Image</title>
+  <title>coreinator Test SVG Image</title>
   <rect width="100%" height="100%" fill="#f0f0f0"/>
   <circle cx="{width//2}" cy="{height//2}" r="{min(width, height)//3}" fill="#4a90d9"/>
   <rect x="{width//4}" y="{height//4}" width="{width//2}" height="{height//2}" fill="#d94a4a" opacity="0.7"/>
   <text x="{width//2}" y="{height//2}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-size="16" fill="#333">
-    RFU Test
+    coreinator Test
   </text>
 </svg>"""
 
@@ -624,9 +624,9 @@ def create_rtf_document(path: Path):
 {\fonttbl{\f0\fswiss Arial;}}
 {\colortbl;\red0\green0\blue0;\red0\green0\blue255;}
 \f0\fs24
-\pard\qc\b RFU Test RTF Document\b0\par
+\pard\qc\b coreinator Test RTF Document\b0\par
 \pard\par
-This is a test Rich Text Format document created for the RFU test suite.\par
+This is a test Rich Text Format document created for the coreinator test suite.\par
 \par
 {\i This text is italic.}\par
 {\b This text is bold.}\par
@@ -667,8 +667,8 @@ def create_minimal_docx(path: Path):
         document = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 <w:body>
-<w:p><w:r><w:t>RFU Test DOCX Document</w:t></w:r></w:p>
-<w:p><w:r><w:t>This is a test Word document for the RFU test suite.</w:t></w:r></w:p>
+<w:p><w:r><w:t>coreinator Test DOCX Document</w:t></w:r></w:p>
+<w:p><w:r><w:t>This is a test Word document for the coreinator test suite.</w:t></w:r></w:p>
 </w:body>
 </w:document>"""
         zf.writestr("word/document.xml", document)
@@ -716,7 +716,7 @@ def create_minimal_xlsx(path: Path, password: str = None):
         sheet = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetData>
-<row r="1"><c r="A1" t="inlineStr"><is><t>RFU Test</t></is></c><c r="B1" t="inlineStr"><is><t>Value</t></is></c></row>
+<row r="1"><c r="A1" t="inlineStr"><is><t>coreinator Test</t></is></c><c r="B1" t="inlineStr"><is><t>Value</t></is></c></row>
 <row r="2"><c r="A2" t="inlineStr"><is><t>Item 1</t></is></c><c r="B2"><v>100</v></c></row>
 <row r="3"><c r="A3" t="inlineStr"><is><t>Item 2</t></is></c><c r="B3"><v>200</v></c></row>
 </sheetData>
@@ -770,7 +770,7 @@ def create_minimal_pptx(path: Path):
 <p:grpSpPr/>
 <p:sp><p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
 <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="9144000" cy="1000000"/></a:xfrm></p:spPr>
-<p:txBody><a:p><a:r><a:t>RFU Test Presentation</a:t></a:r></a:p></p:txBody>
+<p:txBody><a:p><a:r><a:t>coreinator Test Presentation</a:t></a:r></a:p></p:txBody>
 </p:sp>
 </p:spTree></p:cSld>
 </p:sld>"""
@@ -803,8 +803,8 @@ def create_minimal_odt(path: Path):
         content = """<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
 <office:body><office:text>
-<text:p>RFU Test ODT Document</text:p>
-<text:p>This is a test OpenDocument Text file for the RFU test suite.</text:p>
+<text:p>coreinator Test ODT Document</text:p>
+<text:p>This is a test OpenDocument Text file for the coreinator test suite.</text:p>
 </office:text></office:body>
 </office:document-content>"""
         zf.writestr("content.xml", content)
@@ -838,7 +838,7 @@ def create_minimal_ods(path: Path):
 <office:body><office:spreadsheet>
 <table:table table:name="Sheet1">
 <table:table-row>
-<table:table-cell><text:p>RFU Test</text:p></table:table-cell>
+<table:table-cell><text:p>coreinator Test</text:p></table:table-cell>
 <table:table-cell><text:p>Value</text:p></table:table-cell>
 </table:table-row>
 <table:table-row>
@@ -994,7 +994,7 @@ def generate_archive_files():
 
     # Create sample content for archives
     sample_files = {
-        "readme.txt": "This is a test archive for RFU test suite.\n",
+        "readme.txt": "This is a test archive for coreinator test suite.\n",
         "data/file1.txt": "Sample data file 1\n",
         "data/file2.txt": "Sample data file 2\n",
     }
@@ -1141,7 +1141,7 @@ def generate_archive_files():
 
 def main():
     print("=" * 60)
-    print("RFU Binary Test File Generator")
+    print("coreinator Binary Test File Generator")
     print("=" * 60)
     print(f"\nBase path: {BASE}")
 

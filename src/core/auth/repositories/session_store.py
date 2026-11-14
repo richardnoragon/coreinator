@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timezone
-from typing import Iterable
 
 from src.core.auth.models.session_token import SessionToken
 from src.core.auth.models.utils import datetime_to_iso
@@ -140,7 +140,7 @@ class SessionStore(SQLiteRepository):
                 },
             )
             conn.commit()
-            return cursor.rowcount
+            return int(cursor.rowcount)
 
     def update_activity(
         self,
@@ -199,7 +199,7 @@ class SessionStore(SQLiteRepository):
         with self._connection() as conn:
             cursor = conn.execute(sql, (cutoff, cutoff))
             conn.commit()
-            return cursor.rowcount
+            return int(cursor.rowcount)
 
     def hydrate_many(self, hashes: Iterable[str]) -> list[SessionToken]:
         tokens: list[SessionToken] = []

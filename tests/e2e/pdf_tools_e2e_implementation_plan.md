@@ -329,7 +329,7 @@ class TestPDFToolsUserJourney:
         """Test: Academic research document workflows"""
 
 class TestPDFToolsHubIntegration:
-    """Test RFU Hub coordination and resource management"""
+    """Test Core-inator Hub coordination and resource management"""
     
     def test_hub_registration_coordination(self):
         """Test: Tool registration → Resource allocation → Coordination"""
@@ -588,4 +588,4 @@ This implementation plan provides a comprehensive roadmap for achieving 95% E2E 
 - **Integration Quality:** Seamless workflow validation across tool categories
 - **Maintainable Architecture:** Following proven patterns for long-term sustainability
 
-The implementation will bring the Richard's File Utilities system to complete E2E test coverage across all tool categories, establishing PDF Tools as a fully validated and reliable component of the enterprise-grade file management suite.
+The implementation will bring the Core-inator system to complete E2E test coverage across all tool categories, establishing PDF Tools as a fully validated and reliable component of the enterprise-grade file management suite.

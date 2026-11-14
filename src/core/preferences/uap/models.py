@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
 
 from .defaults import FACTORY_DEFAULTS, get_platform_font_family
 
@@ -82,7 +81,7 @@ class AppearanceProfile:
         return json.dumps(data)
 
     @classmethod
-    def from_json(cls, s: str) -> "AppearanceProfile":
+    def from_json(cls, s: str) -> AppearanceProfile:
         data = json.loads(s)
 
         # G2 — schema migration

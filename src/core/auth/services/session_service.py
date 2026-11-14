@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterable, List, Optional
+from typing import TYPE_CHECKING
 
 from src.core.auth.models import SessionToken
 from src.core.auth.repositories.session_store import SessionStore
@@ -33,8 +34,8 @@ class SessionService:
         database_path: str | Path | None = None,
         idle_timeout: timedelta = timedelta(minutes=10),
         clock: Clock | None = None,
-        break_glass_service: Optional["BreakGlassService"] = None,
-        notification_service: Optional["AdminNotificationService"] = None,
+        break_glass_service: BreakGlassService | None = None,
+        notification_service: AdminNotificationService | None = None,
     ) -> None:
         if session_store is not None:
             self._store = session_store
@@ -107,10 +108,7 @@ class SessionService:
 
         # Deactivate the break-glass session
         if self._break_glass_service and bg_session_id:
-            deactivated = self._break_glass_service.deactivate(
-                username,
-                now=self._clock(),
-            )
+            deactivated = self._break_glass_service.deactivate(username=username)
             if deactivated:
                 self._logger.info(
                     "Break-glass session deactivated: %s",
@@ -213,7 +211,7 @@ class SessionService:
         *,
         user_id: str | None = None,
         include_revoked: bool = False,
-    ) -> List[SessionToken]:
+    ) -> list[SessionToken]:
         return self._store.list_active(
             user_id=user_id,
             include_revoked=include_revoked,

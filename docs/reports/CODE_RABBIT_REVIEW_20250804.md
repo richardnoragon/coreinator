@@ -1,4 +1,4 @@
-Implementation Plan Preferences Menu for RFU Hub.md
+Implementation Plan Preferences Menu for Core-inator Hub.md
 CodeRabbit . Persisted theme data needs privacy & corruption-handling safeguards [Ln 24-30]
 CodeRabbit . Directory preferences may expose Pll; add security & permission controls [Ln 32-58]
 CodeRabbit . Add version-ed migrations plus rollback [Ln 76-81]

@@ -1,7 +1,7 @@
-# Implementation Plan Preferences Menu for RFU Hub
+# Implementation Plan Preferences Menu for Core-inator Hub
 
 ## Overview
-Create a comprehensive preferences system for the main RFU hub that manages user interface themes, appearance settings, and tool-specific directory configurations with full import/export capabilities.
+Create a comprehensive preferences system for the main Core-inator hub that manages user interface themes, appearance settings, and tool-specific directory configurations with full import/export capabilities.
 
 ## Core Components
 
@@ -54,7 +54,7 @@ Create a comprehensive preferences system for the main RFU hub that manages user
 - **Edit Favorites**: Rename favorite directory entries
 - **Reorder Favorites**: Drag-and-drop or up/down buttons for custom ordering
 - **Validate Paths**: Check directory existence and accessibility
-- **Per-Tool Configuration**: Separate favorite lists for each RFU tool
+- **Per-Tool Configuration**: Separate favorite lists for each Core-inator tool
 
 ### 4. Import/Export Functionality
 

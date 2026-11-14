@@ -6,7 +6,7 @@ clear error categorization and detailed error information for all
 Advanced Folders operations.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 class AdvancedFoldersException(Exception):
@@ -19,10 +19,10 @@ class AdvancedFoldersException(Exception):
     def __init__(
         self,
         message: str,
-        error_code: Optional[str] = None,
-        context: Optional[Dict[str, Any]] = None,
-        suggestion: Optional[str] = None,
-        cause: Optional[Exception] = None,
+        error_code: str | None = None,
+        context: dict[str, Any] | None = None,
+        suggestion: str | None = None,
+        cause: Exception | None = None,
     ):
         """
         Initialize the exception.
@@ -41,7 +41,7 @@ class AdvancedFoldersException(Exception):
         self.suggestion = suggestion
         self.cause = cause
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert exception to dictionary for logging/serialization."""
         return {
             "exception_type": self.__class__.__name__,
@@ -68,6 +68,19 @@ class AdvancedFoldersException(Exception):
         return " | ".join(parts)
 
 
+class MetadataException(AdvancedFoldersException):
+    """Exception raised for metadata extraction and processing failures."""
+
+    def __init__(self, message: str, **kwargs: Any):
+        super().__init__(
+            message=message,
+            error_code=kwargs.get("error_code", "AF_METADATA_ERROR"),
+            context=kwargs.get("context"),
+            suggestion=kwargs.get("suggestion"),
+            cause=kwargs.get("cause"),
+        )
+
+
 class ValidationException(AdvancedFoldersException):
     """
     Exception raised when data validation fails.
@@ -79,9 +92,9 @@ class ValidationException(AdvancedFoldersException):
     def __init__(
         self,
         message: str,
-        field_name: Optional[str] = None,
+        field_name: str | None = None,
         field_value: Any = None,
-        validation_rule: Optional[str] = None,
+        validation_rule: str | None = None,
         **kwargs,
     ):
         """
@@ -117,8 +130,8 @@ class ValidationException(AdvancedFoldersException):
         )
 
     def _get_validation_suggestion(
-        self, validation_rule: Optional[str]
-    ) -> Optional[str]:
+        self, validation_rule: str | None
+    ) -> str | None:
         """Get suggestion based on validation rule."""
         suggestions = {
             "required": "Please provide a value for this required field.",
@@ -130,7 +143,7 @@ class ValidationException(AdvancedFoldersException):
             "range": "Please provide a value within the allowed range.",
         }
         return suggestions.get(
-            validation_rule, "Please check the input value and try again."
+            validation_rule or "", "Please check the input value and try again."
         )
 
 
@@ -145,9 +158,9 @@ class RepositoryException(AdvancedFoldersException):
     def __init__(
         self,
         message: str,
-        operation: Optional[str] = None,
-        table_name: Optional[str] = None,
-        query: Optional[str] = None,
+        operation: str | None = None,
+        table_name: str | None = None,
+        query: str | None = None,
         **kwargs,
     ):
         """
@@ -187,8 +200,8 @@ class RepositoryException(AdvancedFoldersException):
         )
 
     def _get_repository_suggestion(
-        self, operation: Optional[str]
-    ) -> Optional[str]:
+        self, operation: str | None
+    ) -> str | None:
         """Get suggestion based on repository operation."""
         suggestions = {
             "SELECT": "Check if the database is accessible and the query is valid.",
@@ -199,7 +212,7 @@ class RepositoryException(AdvancedFoldersException):
             "DROP": "Verify you have permission to drop the table.",
         }
         return suggestions.get(
-            operation, "Check database connectivity and permissions."
+            operation or "", "Check database connectivity and permissions."
         )
 
 
@@ -213,9 +226,9 @@ class ConfigurationException(AdvancedFoldersException):
     def __init__(
         self,
         message: str,
-        config_section: Optional[str] = None,
-        config_key: Optional[str] = None,
-        config_file: Optional[str] = None,
+        config_section: str | None = None,
+        config_key: str | None = None,
+        config_file: str | None = None,
         **kwargs,
     ):
         """
@@ -262,9 +275,9 @@ class SearchException(AdvancedFoldersException):
     def __init__(
         self,
         message: str,
-        search_query: Optional[str] = None,
-        folder_id: Optional[str] = None,
-        search_type: Optional[str] = None,
+        search_query: str | None = None,
+        folder_id: str | None = None,
+        search_type: str | None = None,
         **kwargs,
     ):
         """
@@ -301,6 +314,21 @@ class SearchException(AdvancedFoldersException):
         )
 
 
+class CacheException(AdvancedFoldersException):
+    """Exception raised for search-result cache failures."""
+
+    def __init__(self, message: str, **kwargs: Any) -> None:
+        """Initialize cache exception (accepts base-class keyword args)."""
+        super().__init__(
+            message=message,
+            error_code=kwargs.get("error_code", "AF_CACHE_ERROR"),
+            context=kwargs.get("context"),
+            suggestion=kwargs.get("suggestion")
+            or "Clear the search cache or check the cache database path.",
+            cause=kwargs.get("cause"),
+        )
+
+
 class FileSystemException(AdvancedFoldersException):
     """
     Exception raised for file system operation errors.
@@ -311,8 +339,8 @@ class FileSystemException(AdvancedFoldersException):
     def __init__(
         self,
         message: str,
-        file_path: Optional[str] = None,
-        operation: Optional[str] = None,
+        file_path: str | None = None,
+        operation: str | None = None,
         **kwargs,
     ):
         """
@@ -352,9 +380,9 @@ class PerformanceException(AdvancedFoldersException):
     def __init__(
         self,
         message: str,
-        operation_timeout: Optional[float] = None,
-        memory_usage_mb: Optional[float] = None,
-        resource_type: Optional[str] = None,
+        operation_timeout: float | None = None,
+        memory_usage_mb: float | None = None,
+        resource_type: str | None = None,
         **kwargs,
     ):
         """
@@ -401,9 +429,9 @@ class PermissionException(AdvancedFoldersException):
     def __init__(
         self,
         message: str,
-        file_path: Optional[str] = None,
-        required_permission: Optional[str] = None,
-        current_user: Optional[str] = None,
+        file_path: str | None = None,
+        required_permission: str | None = None,
+        current_user: str | None = None,
         **kwargs,
     ):
         """
@@ -442,42 +470,42 @@ class PermissionException(AdvancedFoldersException):
 
 # Convenience functions for creating common exceptions
 def validation_error(
-    message: str, field_name: Optional[str] = None, **kwargs
+    message: str, field_name: str | None = None, **kwargs
 ) -> ValidationException:
     """Create a validation exception with standard formatting."""
     return ValidationException(message, field_name=field_name, **kwargs)
 
 
 def repository_error(
-    message: str, operation: Optional[str] = None, **kwargs
+    message: str, operation: str | None = None, **kwargs
 ) -> RepositoryException:
     """Create a repository exception with standard formatting."""
     return RepositoryException(message, operation=operation, **kwargs)
 
 
 def config_error(
-    message: str, section: Optional[str] = None, **kwargs
+    message: str, section: str | None = None, **kwargs
 ) -> ConfigurationException:
     """Create a configuration exception with standard formatting."""
     return ConfigurationException(message, config_section=section, **kwargs)
 
 
 def search_error(
-    message: str, query: Optional[str] = None, **kwargs
+    message: str, query: str | None = None, **kwargs
 ) -> SearchException:
     """Create a search exception with standard formatting."""
     return SearchException(message, search_query=query, **kwargs)
 
 
 def filesystem_error(
-    message: str, path: Optional[str] = None, **kwargs
+    message: str, path: str | None = None, **kwargs
 ) -> FileSystemException:
     """Create a file system exception with standard formatting."""
     return FileSystemException(message, file_path=path, **kwargs)
 
 
 def performance_error(
-    message: str, timeout: Optional[float] = None, **kwargs
+    message: str, timeout: float | None = None, **kwargs
 ) -> PerformanceException:
     """Create a performance exception with standard formatting."""
     return PerformanceException(message, operation_timeout=timeout, **kwargs)

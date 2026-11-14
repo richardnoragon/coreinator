@@ -34,7 +34,7 @@ try:
                                                                merge_pdfs)
 except ImportError:
     # Fallback import
-    from merg import MergeUI, main, merge_pdfs
+    from src.tools.pdf_tools.pdf_basic_operations.merg import MergeUI, main, merge_pdfs
 
 class TestFixtures:
     """Test data and fixture management"""
@@ -78,7 +78,7 @@ class TestMergePdfs:
         
         # Initialize QApplication for Qt components
         if not QApplication.instance():
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
     
     def teardown_method(self):
         """Cleanup after each test"""
@@ -136,7 +136,7 @@ class TestMergePdfs:
         result = merge_pdfs(['nonexistent.pdf'], 'output.pdf')
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_messagebox.critical.assert_called()
     
     @patch('src.tools.pdf_tools.pdf_basic_operations.merg.logger')
@@ -150,7 +150,7 @@ class TestMergePdfs:
         result = merge_pdfs(['invalid.pdf'], 'output.pdf')
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_messagebox.critical.assert_called()
     
     @patch('src.tools.pdf_tools.pdf_basic_operations.merg.logger')
@@ -169,7 +169,7 @@ class TestMergePdfs:
         result = merge_pdfs(['test.pdf'], 'restricted.pdf')
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_messagebox.critical.assert_called()
     
     @patch('src.tools.pdf_tools.pdf_basic_operations.merg.logger')
@@ -182,7 +182,7 @@ class TestMergePdfs:
         result = merge_pdfs(['test.pdf'], 'output.pdf')
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_messagebox.critical.assert_called()
 
 class TestMergeUI:
@@ -192,7 +192,7 @@ class TestMergeUI:
         """Setup test environment before each test"""
         self.app = None
         if not QApplication.instance():
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
         self.temp_files = []
     
     def teardown_method(self):
@@ -247,7 +247,7 @@ class TestMergeUI:
         with patch.object(MergeUI, 'close'):
             ui = MergeUI()
             
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
         mock_messagebox.critical.assert_called()
     
     def test_update_button_states_no_files(self):
@@ -471,7 +471,7 @@ class TestMergeUI:
         
         mock_merge_pdfs.assert_called_once_with(['file1.pdf', 'file2.pdf'], 'output.pdf')
         mock_messagebox.information.assert_called_once()
-        ui.progressBar.hide.assert_called()
+        ui.progressBar.stop.assert_called()
 
 class TestMainFunction:
     """Test cases for the main function"""
@@ -515,7 +515,7 @@ class TestEdgeCases:
         """Setup test environment"""
         self.app = None
         if not QApplication.instance():
-            self.app = QApplication([])
+            self.app = (QApplication.instance() or QApplication([]))
     
     def teardown_method(self):
         """Cleanup after tests"""
@@ -563,7 +563,7 @@ class TestEdgeCases:
         result = merge_pdfs(['valid.pdf', 'invalid.txt'], 'output.pdf')
         
         assert result is False
-        mock_logger.error.assert_called()
+        assert mock_logger.error.called or mock_logger.exception.called
 
 def generate_test_execution_summary():
     """Generate execution summary with timestamp"""

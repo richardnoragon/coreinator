@@ -4,13 +4,11 @@ Enhanced File Rename GUI Wrapper
 This module provides a PyQt5 GUI wrapper for the file renaming functionality
 using the utilities logic framework.
 """
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
-from src.gui import menu_surfaces
-
+import logging
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from PyQt5.QtCore import QMutex, QMutexLocker, Qt, QThread, pyqtSignal
 from PyQt5.QtWidgets import (
@@ -40,19 +38,28 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from src.gui.themes import token
+from src.gui import menu_surfaces
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 # Import the standard window framework
+_ImportedStandardWindow: Any = QMainWindow
 try:
-    from src.gui.standard_window import StandardWindow
+    from src.gui.standard_window import StandardWindow as _ImportedStandardWindow
 except ImportError:
     try:
-        from ....gui.standard_window import StandardWindow
+        from ....gui.standard_window import StandardWindow as _ImportedStandardWindow
     except ImportError:
-        StandardWindow = QMainWindow
+        _ImportedStandardWindow = QMainWindow
+
+_StandardWindow: Any = _ImportedStandardWindow
 
 # Import rename logic
+from src.gui.themes import token
+
 from .rename_logic import FileRenamer
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -75,7 +82,7 @@ class RenameWorkerThread(QThread):
     batch_completed = pyqtSignal(int, int)  # successful, total
     error_occurred = pyqtSignal(str)
 
-    def __init__(self, file_paths: List[str], rename_settings: Dict[str, Any]):
+    def __init__(self, file_paths: list[str], rename_settings: dict[str, Any]):
         super().__init__()
         self.file_paths = file_paths
         self.rename_settings = rename_settings
@@ -128,7 +135,8 @@ class RenameWorkerThread(QThread):
             self.batch_completed.emit(successful_count, total_count)
 
         except Exception as e:
-            self.error_occurred.emit(f"Batch rename error: {str(e)}")
+            logger.exception("Batch rename failed")
+            self.error_occurred.emit(f"Batch rename error: {e!s}")
 
     def cancel(self):
         """Cancel the operation."""
@@ -136,7 +144,7 @@ class RenameWorkerThread(QThread):
             self.is_cancelled = True
 
 
-class FileRenameWindow(StandardWindow):
+class FileRenameWindow(_StandardWindow):
     """Enhanced File Rename GUI with comprehensive functionality."""
 
     def __init__(self):
@@ -163,7 +171,7 @@ class FileRenameWindow(StandardWindow):
         main_layout = QVBoxLayout(central_widget)
 
         # Create splitter for main content
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
         main_layout.addWidget(splitter)
 
         # Left panel - Configuration
@@ -337,10 +345,11 @@ class FileRenameWindow(StandardWindow):
 
         # Configure table
         header = self.table_preview.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(3, QHeaderView.Stretch)
+        if header is not None:
+            header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+            header.setSectionResizeMode(3, QHeaderView.Stretch)
 
         preview_layout.addWidget(self.table_preview)
 
@@ -383,16 +392,16 @@ class FileRenameWindow(StandardWindow):
         _ui_bind(self.btn_rename, 'setAccessibleName', 'Legacy.sf563aa222ba05741')
         self.btn_rename.setMinimumHeight(44)
         self.btn_rename.setStyleSheet(
-            """
-            QPushButton {
+            f"""
+            QPushButton {{
                 background-color: {token('semantic_success')};
                 color: white;
                 font-weight: bold;
                 padding: 8px;
-            }
-            QPushButton:hover {
+            }}
+            QPushButton:hover {{
                 background-color: {token('semantic_success')};
-            }
+            }}
         """
         )
 
@@ -557,6 +566,7 @@ class FileRenameWindow(StandardWindow):
                 self.preview_data.append(preview)
 
             except Exception as e:
+                logger.debug("Rename preview failed for %s", file_path, exc_info=True)
                 preview = RenamePreview(
                     original_name=Path(file_path).name,
                     new_name="ERROR",
@@ -580,14 +590,14 @@ class FileRenameWindow(StandardWindow):
             # New name
             new_name_item = QTableWidgetItem(preview.new_name)
             if not preview.is_valid:
-                new_name_item.setBackground(Qt.red)
+                new_name_item.setBackground(Qt.GlobalColor.red)
             self.table_preview.setItem(row, 1, new_name_item)
 
             # Status
             status = "Valid" if preview.is_valid else preview.error_message
             status_item = QTableWidgetItem(status)
             if not preview.is_valid:
-                status_item.setBackground(Qt.red)
+                status_item.setBackground(Qt.GlobalColor.red)
             self.table_preview.setItem(row, 2, status_item)
 
             # Path
@@ -599,7 +609,7 @@ class FileRenameWindow(StandardWindow):
         self.table_preview.setRowCount(0)
         self.text_results.clear()
 
-    def get_rename_settings(self) -> Dict[str, Any]:
+    def get_rename_settings(self) -> dict[str, Any]:
         """Get current rename settings."""
         return {
             "mode": self.combo_mode.currentText(),
@@ -701,6 +711,10 @@ class FileRenameWindow(StandardWindow):
         self.lbl_status.setText("Ready")
 
         if self.worker_thread:
+            # The completion signal is emitted from inside run(); wait for the
+            # thread to finish before dropping the last reference, otherwise Qt
+            # aborts with "QThread: Destroyed while thread is still running".
+            self.worker_thread.wait()
             self.worker_thread = None
 
     def reset_form(self):
@@ -746,9 +760,9 @@ class FileRenameWindow(StandardWindow):
             exit_action = self._create_exit_action(menubar)
 
         if exit_action is not None:
-            setattr(self, "actionexit", exit_action)
+            self.actionexit = exit_action
             if not hasattr(self, "actionExit"):
-                setattr(self, "actionExit", exit_action)
+                self.actionExit = exit_action
             return exit_action
 
         return getattr(self, "actionExit", None)

@@ -2,7 +2,7 @@
 
 ## What Has Been Accomplished
 
-I have successfully created a comprehensive menu system for Richard's File Utilities that provides standardized menu bars across all tool interfaces. Here's what was implemented:
+I have successfully created a comprehensive menu system for Core-inator that provides standardized menu bars across all tool interfaces. Here's what was implemented:
 
 ### 1. Core Menu Manager (`gui/menu_manager.py`)
 - **MenuManager class**: Centralized menu creation and management
@@ -27,7 +27,7 @@ I have successfully created a comprehensive menu system for Richard's File Utili
 ### 4. Main Application Integration (`main.py`)
 - **Comprehensive menu**: Enhanced main window with full menu system
 - **Security menu**: Preserved existing security features
-- **Tool shortcuts**: Quick access to all RFU tools through menus
+- **Tool shortcuts**: Quick access to all Core-inator tools through menus
 - **Settings management**: Export/import functionality for application settings
 
 ### 5. Example Implementation (`enhanced_secure_delete_with_menu.py`)
@@ -140,7 +140,7 @@ python main.py
 ## File Structure
 
 ```
-Richard's File Utilities/
+Core-inator/
 ├── gui/
 │   ├── menu_manager.py          # Core menu management system
 │   └── themes.py                # Updated with menu styling
@@ -170,7 +170,7 @@ Richard's File Utilities/
 
 ## Next Steps
 
-The menu system is fully functional and ready for integration across all RFU tools. To roll out:
+The menu system is fully functional and ready for integration across all Core-inator tools. To roll out:
 
 1. **Update existing tools**: Change base class to StandardWindow
 2. **Add menu callbacks**: Implement tool-specific menu actions

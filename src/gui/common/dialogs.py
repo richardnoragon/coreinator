@@ -1,16 +1,16 @@
 """Common dialog utilities for the application."""
 
+import logging
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
 
-from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (
-    QDialog,
     QFileDialog,
     QInputDialog,
     QMessageBox,
     QWidget,
 )
+
+from src.core.runtime_env import interactive_dialogs_allowed
 
 from .settings import AppearanceSettings
 from .styles import Theme, get_base_styles
@@ -35,7 +35,7 @@ def _style_message_box(message_box: QMessageBox, message: str) -> None:
 
 
 def show_error_dialog(
-    message: str, title: str = "Error", parent: Optional[QWidget] = None
+    message: str, title: str = "Error", parent: QWidget | None = None
 ) -> None:
     """Show an error message dialog.
 
@@ -44,6 +44,10 @@ def show_error_dialog(
         title: Dialog title
         parent: Parent widget
     """
+    if not interactive_dialogs_allowed():
+        logging.getLogger(__name__).error("%s: %s", title, message)
+        return
+
     dialog = QMessageBox(parent)
     dialog.setIcon(QMessageBox.Critical)
     dialog.setWindowTitle(title)
@@ -54,7 +58,7 @@ def show_error_dialog(
 
 
 def show_info_dialog(
-    message: str, title: str = "Information", parent: Optional[QWidget] = None
+    message: str, title: str = "Information", parent: QWidget | None = None
 ) -> None:
     """Show an information message dialog.
 
@@ -63,6 +67,10 @@ def show_info_dialog(
         title: Dialog title
         parent: Parent widget
     """
+    if not interactive_dialogs_allowed():
+        logging.getLogger(__name__).info("%s: %s", title, message)
+        return
+
     dialog = QMessageBox(parent)
     dialog.setIcon(QMessageBox.Information)
     dialog.setWindowTitle(title)
@@ -73,7 +81,7 @@ def show_info_dialog(
 
 
 def show_warning_dialog(
-    message: str, title: str = "Warning", parent: Optional[QWidget] = None
+    message: str, title: str = "Warning", parent: QWidget | None = None
 ) -> None:
     """Show a warning message dialog.
 
@@ -82,6 +90,10 @@ def show_warning_dialog(
         title: Dialog title
         parent: Parent widget
     """
+    if not interactive_dialogs_allowed():
+        logging.getLogger(__name__).warning("%s: %s", title, message)
+        return
+
     dialog = QMessageBox(parent)
     dialog.setIcon(QMessageBox.Warning)
     dialog.setWindowTitle(title)
@@ -94,7 +106,7 @@ def show_warning_dialog(
 def show_question_dialog(
     message: str,
     title: str = "Question",
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
     default_no: bool = True,
 ) -> bool:
     """Show a yes/no question dialog.
@@ -109,6 +121,10 @@ def show_question_dialog(
         True if Yes was clicked, False otherwise
     """
     default = QMessageBox.No if default_no else QMessageBox.Yes
+    if not interactive_dialogs_allowed():
+        logging.getLogger(__name__).warning("%s: %s", title, message)
+        return False
+
     dialog = QMessageBox(parent)
     dialog.setIcon(QMessageBox.Question)
     dialog.setWindowTitle(title)
@@ -117,15 +133,15 @@ def show_question_dialog(
     dialog.setDefaultButton(default)
     _style_message_box(dialog, message)
     reply = dialog.exec_()
-    return reply == QMessageBox.Yes
+    return bool(reply == QMessageBox.Yes)
 
 
 def get_open_file_name(
     caption: str,
-    directory: Union[str, Path] = "",
+    directory: str | Path = "",
     file_filter: str = DEFAULT_FILE_FILTER,
-    parent: Optional[QWidget] = None,
-) -> Optional[Path]:
+    parent: QWidget | None = None,
+) -> Path | None:
     """Get a file name for opening.
 
     Args:
@@ -145,10 +161,10 @@ def get_open_file_name(
 
 def get_save_file_name(
     caption: str,
-    directory: Union[str, Path] = "",
+    directory: str | Path = "",
     file_filter: str = DEFAULT_FILE_FILTER,
-    parent: Optional[QWidget] = None,
-) -> Optional[Path]:
+    parent: QWidget | None = None,
+) -> Path | None:
     """Get a file name for saving.
 
     Args:
@@ -167,12 +183,12 @@ def get_save_file_name(
 
 
 def get_existing_directory(
-    parent: Optional[QWidget] = None,
+    parent: QWidget | None = None,
     caption: str = "Select Directory",
-    directory: Union[str, Path] = "",
+    directory: str | Path = "",
     options: QFileDialog.Options = QFileDialog.ShowDirsOnly
     | QFileDialog.DontResolveSymlinks,
-) -> Optional[Path]:
+) -> Path | None:
     """Get an existing directory path.
 
     Args:
@@ -195,10 +211,10 @@ def get_existing_directory(
 
 def get_open_file_names(
     caption: str,
-    directory: Union[str, Path] = "",
+    directory: str | Path = "",
     file_filter: str = DEFAULT_FILE_FILTER,
-    parent: Optional[QWidget] = None,
-) -> List[Path]:
+    parent: QWidget | None = None,
+) -> list[Path]:
     """Get multiple file names for opening.
 
     Args:
@@ -220,8 +236,8 @@ def get_text_input(
     prompt: str,
     title: str = "Input",
     default: str = "",
-    parent: Optional[QWidget] = None,
-) -> Tuple[str, bool]:
+    parent: QWidget | None = None,
+) -> tuple[str, bool]:
     """Show a text input dialog.
 
     Args:
@@ -233,17 +249,18 @@ def get_text_input(
     Returns:
         Tuple of (entered_text, ok_pressed)
     """
-    return QInputDialog.getText(parent, title, prompt, text=default)
+    value, ok = QInputDialog.getText(parent, title, prompt, text=default)
+    return value, bool(ok)
 
 
 def get_item_input(
     prompt: str,
-    items: List[str],
+    items: list[str],
     title: str = "Select Item",
     current: int = 0,
     editable: bool = False,
-    parent: Optional[QWidget] = None,
-) -> Tuple[str, bool]:
+    parent: QWidget | None = None,
+) -> tuple[str, bool]:
     """Show an item selection dialog.
 
     Args:
@@ -257,7 +274,8 @@ def get_item_input(
     Returns:
         Tuple of (selected_item, ok_pressed)
     """
-    return QInputDialog.getItem(parent, title, prompt, items, current, editable)
+    value, ok = QInputDialog.getItem(parent, title, prompt, items, current, editable)
+    return value, bool(ok)
 
 
 def get_int_input(
@@ -267,8 +285,8 @@ def get_int_input(
     min_val: int = -2147483647,
     max_val: int = 2147483647,
     step: int = 1,
-    parent: Optional[QWidget] = None,
-) -> Tuple[int, bool]:
+    parent: QWidget | None = None,
+) -> tuple[int, bool]:
     """Show an integer input dialog.
 
     Args:
@@ -283,7 +301,10 @@ def get_int_input(
     Returns:
         Tuple of (entered_value, ok_pressed)
     """
-    return QInputDialog.getInt(parent, title, prompt, default, min_val, max_val, step)
+    value, ok = QInputDialog.getInt(
+        parent, title, prompt, default, min_val, max_val, step
+    )
+    return value, bool(ok)
 
 
 def get_double_input(
@@ -293,8 +314,8 @@ def get_double_input(
     min_val: float = -2147483647.0,
     max_val: float = 2147483647.0,
     decimals: int = 2,
-    parent: Optional[QWidget] = None,
-) -> Tuple[float, bool]:
+    parent: QWidget | None = None,
+) -> tuple[float, bool]:
     """Show a float input dialog.
 
     Args:
@@ -309,6 +330,7 @@ def get_double_input(
     Returns:
         Tuple of (entered_value, ok_pressed)
     """
-    return QInputDialog.getDouble(
+    value, ok = QInputDialog.getDouble(
         parent, title, prompt, default, min_val, max_val, decimals
     )
+    return value, bool(ok)

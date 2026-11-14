@@ -68,7 +68,7 @@ class TestSizeAnalyzerGUI:
             assert hasattr(gui, 'analysis_results')
             assert gui.analysis_results == {}
             mock_standard_window.assert_called_once_with(
-                title="Size Analyzer - Richard's File Utilities",
+                title="Size Analyzer - coreinator",
                 window_type="utility"
             )
     

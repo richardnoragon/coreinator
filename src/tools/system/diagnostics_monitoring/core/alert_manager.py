@@ -9,7 +9,7 @@ from enum import Enum
 
 from .platform_detector import get_platform_detector
 from .data_collector import DataType, DataPoint
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class AlertLevel(Enum):
@@ -229,7 +229,7 @@ class AlertManager:
                 alert_level = AlertLevel.WARNING
                 threshold_value = rule.threshold_warning
 
-            if alert_level is None:
+            if alert_level is None or threshold_value is None:
                 # Check if we need to resolve an existing alert
                 self._check_alert_resolution(rule.rule_id, metric_value, rule)
                 return None
@@ -301,7 +301,7 @@ class AlertManager:
         """
         try:
             parts = metric_path.split(".")
-            current = data
+            current: Any = data
 
             for part in parts:
                 if isinstance(current, dict):
@@ -692,7 +692,7 @@ class AlertManager:
             suppressed_rules = len(self._suppressed_alerts)
 
             # Count alerts by level
-            level_counts = {}
+            level_counts: Dict[str, int] = {}
             for alert in self._active_alerts.values():
                 level = alert.level.value
                 level_counts[level] = level_counts.get(level, 0) + 1

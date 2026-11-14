@@ -1036,4 +1036,4 @@ When upgrading between major versions, migration guides are provided to update e
 
 ---
 
-*This API documentation is part of the Richard's File Utilities (RFU) Advanced Folders system. For implementation details and examples, refer to the main documentation.*
+*This API documentation is part of the coreinator Advanced Folders system. For implementation details and examples, refer to the main documentation.*

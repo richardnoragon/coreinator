@@ -13,7 +13,7 @@ The Port Scanner is a comprehensive network security analysis tool that performs
 ### Quick Launch
 1. **From GUI Hub:** Click the "Port Scanner" card
 2. **From Command Line:** `python -m network_connectivity.tools.port_scanner`
-3. **From RFU:** Navigate to Network Tools → Port Scanner
+3. **From coreinator:** Navigate to Network Tools → Port Scanner
 
 ### First-Time Setup
 1. **Enter Target:** Specify IP address, hostname, or network range

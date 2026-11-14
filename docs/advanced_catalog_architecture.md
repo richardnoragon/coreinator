@@ -7,7 +7,7 @@ Building upon the existing `catalog.py` foundation, we'll create a modern, featu
 - **Dynamic color-coding** with accessibility support
 - **Real-time re-sorting** capabilities
 - **Multi-format export** (HTML, PDF, CSV, JSON, XML, Excel)
-- **RFU Hub integration** for progress tracking
+- **Core-inator Hub integration** for progress tracking
 
 ## Core Architecture Components
 
@@ -66,7 +66,7 @@ class ExportEngine:
 - **Dynamic Re-sorting Controls**: Real-time sort switching
 - **Color Legend Display**: Visual guide for color categories
 - **Export Format Selection**: Multi-format export options
-- **Progress Tracking**: Integration with RFU Hub
+- **Progress Tracking**: Integration with Core-inator Hub
 
 ## Integration Strategy
 
@@ -76,7 +76,7 @@ class ExportEngine:
 - Enhance HTML generation from `_HTML_HEADER` template
 - Extend duplicate detection from `_check_duplicate()`
 
-### RFU Hub Integration
+### Core-inator Hub Integration
 - Follow pattern from `organize.py` for StandardWindow inheritance
 - Implement hub registration similar to `hub.py` tool registration
 - Add progress reporting for long-running operations
@@ -165,7 +165,7 @@ src/rfu/tools/file_management/
 ### Phase 1: Core Foundation
 1. Create data model and basic UI structure
 2. Implement file scanning and basic sorting
-3. Set up RFU Hub integration
+3. Set up Core-inator Hub integration
 
 ### Phase 2: Sorting & Color-Coding
 1. Develop comprehensive sorting algorithms
@@ -209,4 +209,4 @@ src/rfu/tools/file_management/
 - **Logging**: Comprehensive logging for debugging
 - **Validation**: Input validation for all user configurations
 
-This architecture provides a solid foundation for creating a powerful, extensible file catalog generator that significantly enhances the existing functionality while maintaining compatibility with the RFU ecosystem.
+This architecture provides a solid foundation for creating a powerful, extensible file catalog generator that significantly enhances the existing functionality while maintaining compatibility with the Core-inator ecosystem.

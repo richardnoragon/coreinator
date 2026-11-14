@@ -31,7 +31,7 @@ def test_import(module_path, class_name):
 def main():
     """Test all integrated tools."""
     print("=" * 60)
-    print("Richard's File Utilities - Integration Verification")
+    print("Core-inator - Integration Verification")
     print("=" * 60)
 
     # Change to script directory

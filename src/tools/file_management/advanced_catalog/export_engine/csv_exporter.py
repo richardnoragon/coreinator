@@ -4,15 +4,19 @@ This module exports catalog data as CSV with color metadata columns.
 """
 
 import csv
+import logging
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Any
+
 from .base_exporter import BaseExporter
+
+logger = logging.getLogger(__name__)
 
 
 class CSVExporter(BaseExporter):
     """Export catalog as CSV with color metadata columns."""
 
-    def __init__(self, options: Dict[str, Any] = None):
+    def __init__(self, options: dict[str, Any] | None = None):
         super().__init__(options or {})
         self.include_color_data = self.options.get("include_color_data", True)
         self.include_metadata = self.options.get("include_metadata", True)
@@ -62,10 +66,11 @@ class CSVExporter(BaseExporter):
             return True
 
         except Exception as e:
+            logger.exception("CSV export failed")
             print(f"CSV export failed: {e}")
             return False
 
-    def _get_fieldnames(self) -> List[str]:
+    def _get_fieldnames(self) -> list[str]:
         """Get CSV column headers."""
         fields = [
             "name",
@@ -96,7 +101,7 @@ class CSVExporter(BaseExporter):
 
         return fields
 
-    def _create_row_data(self, entry) -> Dict[str, str]:
+    def _create_row_data(self, entry) -> dict[str, str]:
         """Create CSV row data for a file entry."""
         row = {
             "name": entry.name,

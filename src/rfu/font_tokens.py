@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import math
 import sys
 import weakref
-import math
+from typing import Any
 
 from PyQt5.QtGui import QFont, QFontDatabase
 from PyQt5.QtWidgets import QApplication
@@ -25,21 +26,27 @@ FALLBACKS = {
     "linux": ("Noto Sans", "DejaVu Sans", "Liberation Sans"),
 }
 MONO_FALLBACKS = ("Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono")
-_bindings = weakref.WeakKeyDictionary()
-_observer = None
-_base_size = None
-_base_family = None
+_bindings: weakref.WeakKeyDictionary[Any, str] = weakref.WeakKeyDictionary()
+_observer: weakref.ReferenceType[Any] | None = None
+_base_size: float | None = None
+_base_family: str | None = None
 
 
 def _observe():
     global _observer, _base_size, _base_family
     app = QApplication.instance()
-    if app is not None and (_observer is None or _observer() is not app):
-        _base_size = app.font().pointSizeF()
-        _base_family = app.font().family()
+    if (
+        app is not None
+        and hasattr(app, "font")
+        and (_observer is None or _observer() is not app)
+    ):
+        app_font = app.font()
+        _base_size = app_font.pointSizeF()
+        _base_family = app_font.family()
         _observer = weakref.ref(app)
-        app.fontChanged.connect(reload)
-    return app
+        if hasattr(app, "fontChanged"):
+            app.fontChanged.connect(reload)
+    return app if app is not None and hasattr(app, "font") else None
 
 
 def get(token_name: str, *, family=None, scale=1.0) -> QFont:

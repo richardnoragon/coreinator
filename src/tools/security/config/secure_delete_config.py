@@ -8,13 +8,14 @@ Migrated from: secure_delete.py configuration handling
 Target: file_utilities_2 package integration
 """
 
-import os
 import json
 import logging
-from typing import Dict, Any, Optional
+import os
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from dataclasses import dataclass, asdict
-from datetime import datetime
+from typing import Any
+
+from src.core.clock import local_fromtimestamp, local_now
 
 
 @dataclass
@@ -43,7 +44,7 @@ class SecureDeleteConfig:
     for secure delete settings and preferences.
     """
 
-    def __init__(self, config_dir: Optional[str] = None):
+    def __init__(self, config_dir: str | None = None):
         """
         Initialize configuration manager.
 
@@ -136,8 +137,8 @@ class SecureDeleteConfig:
                 self.logger.error(f"Unknown setting key: {key}")
                 return False
 
-        except Exception as e:
-            self.logger.error(f"Failed to set setting {key}: {e}")
+        except Exception:
+            self.logger.exception(f'Failed to set setting {key}')
             return False
 
     def _validate_setting(self, key: str, value: Any) -> bool:
@@ -187,10 +188,10 @@ class SecureDeleteConfig:
             else:
                 return True  # Allow unknown settings for future compatibility
 
-        except Exception:
+        except (TypeError, ValueError):
             return False
 
-    def get_all_settings(self) -> Dict[str, Any]:
+    def get_all_settings(self) -> dict[str, Any]:
         """
         Get all current settings.
 
@@ -199,7 +200,7 @@ class SecureDeleteConfig:
         """
         return asdict(self.settings)
 
-    def update_settings(self, settings_dict: Dict[str, Any]) -> bool:
+    def update_settings(self, settings_dict: dict[str, Any]) -> bool:
         """
         Update multiple settings at once.
 
@@ -230,8 +231,8 @@ class SecureDeleteConfig:
             self.logger.info(f"Updated {len(settings_dict)} settings")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to update settings: {e}")
+        except Exception:
+            self.logger.exception('Failed to update settings')
             return False
 
     def reset_to_defaults(self) -> bool:
@@ -247,8 +248,8 @@ class SecureDeleteConfig:
             self.logger.info("Settings reset to defaults")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to reset settings: {e}")
+        except Exception:
+            self.logger.exception('Failed to reset settings')
             return False
 
     def export_config(self, export_path: str) -> bool:
@@ -265,7 +266,7 @@ class SecureDeleteConfig:
             export_data = {
                 "metadata": {
                     "version": "1.0.0",
-                    "exported": datetime.now().isoformat(),
+                    "exported": local_now().isoformat(),
                     "source": str(self.config_file),
                     "description": "Exported Secure Delete Configuration",
                 },
@@ -278,8 +279,8 @@ class SecureDeleteConfig:
             self.logger.info(f"Configuration exported to: {export_path}")
             return True
 
-        except Exception as e:
-            self.logger.error(f"Failed to export configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to export configuration')
             return False
 
     def import_config(self, import_path: str) -> bool:
@@ -305,11 +306,11 @@ class SecureDeleteConfig:
                 self.logger.error("Failed to validate imported settings")
                 return False
 
-        except Exception as e:
-            self.logger.error(f"Failed to import configuration: {e}")
+        except Exception:
+            self.logger.exception('Failed to import configuration')
             return False
 
-    def get_config_info(self) -> Dict[str, Any]:
+    def get_config_info(self) -> dict[str, Any]:
         """
         Get configuration information and metadata.
 
@@ -322,59 +323,64 @@ class SecureDeleteConfig:
             "config_exists": self.config_file.exists(),
             "settings_count": len(asdict(self.settings)),
             "last_modified": (
-                datetime.fromtimestamp(
-                    self.config_file.stat().st_mtime
-                ).isoformat()
+                local_fromtimestamp(self.config_file.stat().st_mtime).isoformat()
                 if self.config_file.exists()
                 else None
             ),
         }
 
-    def validate_config(self) -> Dict[str, Any]:
+    def validate_config(self) -> dict[str, Any]:
         """
         Validate current configuration.
 
         Returns:
             Dictionary containing validation results
         """
-        validation_results = {"valid": True, "errors": [], "warnings": []}
+        errors: list[str] = []
+        warnings: list[str] = []
+        validation_results: dict[str, Any] = {
+            "valid": True,
+            "errors": errors,
+            "warnings": warnings,
+        }
 
         try:
             # Validate each setting
             for key, value in asdict(self.settings).items():
                 if not self._validate_setting(key, value):
                     validation_results["valid"] = False
-                    validation_results["errors"].append(
+                    errors.append(
                         f"Invalid value for {key}: {value}"
                     )
 
             # Check for logical inconsistencies
             if self.settings.default_passes > self.settings.max_passes:
                 validation_results["valid"] = False
-                validation_results["errors"].append(
+                errors.append(
                     "default_passes cannot be greater than max_passes"
                 )
 
             # Add warnings for potentially problematic settings
             if self.settings.chunk_size > 50 * 1024 * 1024:  # 50MB
-                validation_results["warnings"].append(
+                warnings.append(
                     "Large chunk size may impact performance"
                 )
 
             if self.settings.default_passes > 7:
-                validation_results["warnings"].append(
+                warnings.append(
                     "High default passes may significantly slow operations"
                 )
 
-        except Exception as e:
+        except Exception as e:  # validation must report, never raise
+            self.logger.debug("Configuration validation error", exc_info=True)
             validation_results["valid"] = False
-            validation_results["errors"].append(f"Validation error: {e}")
+            errors.append(f"Validation error: {e}")
 
         return validation_results
 
 
 # Global configuration instance
-_config_instance: Optional[SecureDeleteConfig] = None
+_config_instance: SecureDeleteConfig | None = None
 
 
 def get_config() -> SecureDeleteConfig:
@@ -390,7 +396,7 @@ def get_config() -> SecureDeleteConfig:
     return _config_instance
 
 
-def initialize_config(config_dir: Optional[str] = None) -> SecureDeleteConfig:
+def initialize_config(config_dir: str | None = None) -> SecureDeleteConfig:
     """
     Initialize the global configuration instance.
 

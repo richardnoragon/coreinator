@@ -41,7 +41,7 @@ Phase 2.1 of the Enhanced PDF Tools Hub has been successfully implemented with c
 ### ✅ **Advanced Features Implemented**
 
 #### **1. Comprehensive Parameter Dialogs**
-- **Modern UI Design**: Consistent with RFU hub styling
+- **Modern UI Design**: Consistent with Core-inator hub styling
 - **Interactive Elements**: Real-time validation and preview
 - **User Experience**: Intuitive workflows with helpful guidance
 - **File**: [`pdf_parameter_dialogs.py`](pdf_parameter_dialogs.py)
@@ -92,7 +92,7 @@ class PDFSignDialog(QDialog):      # Signature placement and options
 ```
 
 **Key Features:**
-- **Modern Styling**: Consistent with RFU hub theme
+- **Modern Styling**: Consistent with Core-inator hub theme
 - **Interactive Validation**: Real-time input validation
 - **Preview Capabilities**: Visual feedback for user selections
 - **Responsive Design**: Adaptive layouts for different screen sizes
@@ -188,7 +188,7 @@ class PDFFunctionalTestSuite:
 ## 🎯 **User Experience Enhancements**
 
 ### **Modern Interface Design**
-- **Consistent Styling**: Matches RFU hub theme and design language
+- **Consistent Styling**: Matches Core-inator hub theme and design language
 - **Intuitive Workflows**: Clear, step-by-step operation processes
 - **Visual Feedback**: Progress indicators, status messages, and result dialogs
 - **Responsive Design**: Adaptive layouts for different screen sizes
@@ -401,10 +401,10 @@ Users can now:
 - **Recover from errors** with clear explanations and suggested solutions
 - **Track operation progress** with cancellation support and result presentation
 
-The implementation successfully transforms the Enhanced PDF Tools Hub from a visual interface into a **fully functional, professional-grade PDF processing platform** within the Richard's File Utilities ecosystem.
+The implementation successfully transforms the Enhanced PDF Tools Hub from a visual interface into a **fully functional, professional-grade PDF processing platform** within the Core-inator ecosystem.
 
 ---
 
 **🎯 Phase 2.1 Status: ✅ COMPLETE AND PRODUCTION READY**
 
-*The enhanced PDF Tools Hub now provides comprehensive, functional PDF operations with modern user interfaces, robust error handling, and seamless integration - delivering a professional PDF processing experience within the RFU ecosystem.*
+*The enhanced PDF Tools Hub now provides comprehensive, functional PDF operations with modern user interfaces, robust error handling, and seamless integration - delivering a professional PDF processing experience within the Core-inator ecosystem.*

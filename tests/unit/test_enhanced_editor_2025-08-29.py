@@ -148,7 +148,7 @@ class TestSyntaxHighlighter:
     def app(self):
         """Create QApplication instance."""
         if QApplication.instance() is None:
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
     
     @pytest.fixture
@@ -319,7 +319,7 @@ class TestSearchDialog:
     def app(self):
         """Create QApplication instance."""
         if QApplication.instance() is None:
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
     
     @pytest.fixture
@@ -368,7 +368,7 @@ class TestTextEditor:
     def app(self):
         """Create QApplication instance."""
         if QApplication.instance() is None:
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
     
     @pytest.fixture
@@ -411,7 +411,7 @@ class TestLineNumberArea:
     def app(self):
         """Create QApplication instance."""
         if QApplication.instance() is None:
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
     
     @pytest.fixture
@@ -443,7 +443,7 @@ class TestEnhancedEditor:
     def app(self):
         """Create QApplication instance."""
         if QApplication.instance() is None:
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
     
     @pytest.fixture
@@ -458,14 +458,17 @@ class TestEnhancedEditor:
         assert isinstance(editor.document_manager, DocumentManager)
         assert editor.search_dialog is None
         assert isinstance(editor.settings, EditorSettings)
-        assert editor.tab_to_doc_mapping == {}
+        # The editor opens with one blank document.
+        assert editor.tab_widget.count() == 1
+        assert list(editor.tab_to_doc_mapping) == [0]
     
     def test_new_document(self, editor):
         """Test creating a new document."""
+        before = editor.tab_widget.count()
         doc_id = editor.new_document("print('test')", "test.py")
         assert doc_id is not None
         assert doc_id in editor.document_manager.documents
-        assert editor.tab_widget.count() == 1
+        assert editor.tab_widget.count() == before + 1
         
         # Check if tab is created correctly
         current_tab = editor.tab_widget.currentWidget()
@@ -473,7 +476,9 @@ class TestEnhancedEditor:
     
     def test_get_current_editor(self, editor):
         """Test getting current editor."""
-        # Initially no editor
+        # No editor once every tab is closed
+        while editor.tab_widget.count():
+            editor.close_document_tab(0)
         current_editor = editor.get_current_editor()
         assert current_editor is None
         
@@ -531,17 +536,18 @@ class TestEnhancedEditor:
         doc_id1 = editor.new_document()
         doc_id2 = editor.new_document()
         
-        assert len(editor.tab_to_doc_mapping) == 2
-        assert 0 in editor.tab_to_doc_mapping
-        assert 1 in editor.tab_to_doc_mapping
+        # one initial blank document plus the two new ones
+        assert len(editor.tab_to_doc_mapping) == 3
+        assert doc_id1 in editor.tab_to_doc_mapping.values()
+        assert doc_id2 in editor.tab_to_doc_mapping.values()
     
     def test_close_document_tab(self, editor):
         """Test closing a document tab."""
         doc_id = editor.new_document()
         initial_count = editor.tab_widget.count()
         
-        # Close the tab
-        editor.close_document_tab(0)
+        # Close the new document's tab (the current one)
+        editor.close_document_tab(editor.tab_widget.currentIndex())
         
         assert editor.tab_widget.count() == initial_count - 1
         assert doc_id not in editor.document_manager.documents
@@ -599,29 +605,23 @@ class TestEnhancedEditor:
         editor.new_document()
         editor.update_status_bar()
     
-    @patch('PyQt5.QtCore.QSettings')
-    def test_load_settings(self, mock_settings, editor):
-        """Test loading settings."""
-        mock_settings_instance = Mock()
-        mock_settings.return_value = mock_settings_instance
-        mock_settings_instance.value.side_effect = lambda key, default=None, type=None: {
-            'font_family': 'Arial',
-            'font_size': 12,
-            'recent_files': ['file1.py', 'file2.js']
-        }.get(key, default)
-        
-        editor.load_settings()
-        assert editor.settings.font_family == 'Arial'
-        assert editor.settings.font_size == 12
-    
-    @patch('PyQt5.QtCore.QSettings')
-    def test_save_settings(self, mock_settings, editor):
-        """Test saving settings."""
-        mock_settings_instance = Mock()
-        mock_settings.return_value = mock_settings_instance
-        
-        editor.save_settings()
-        mock_settings_instance.setValue.assert_called()
+    def test_save_and_load_settings_round_trip(self, editor):
+        """Settings persist through the (sandboxed) preference store."""
+        original = (editor.settings.font_family, editor.settings.font_size)
+        try:
+            editor.settings.font_family = 'Arial'
+            editor.settings.font_size = 15
+            editor.save_settings()
+
+            editor.settings.font_family = 'Courier'
+            editor.settings.font_size = 9
+            editor.load_settings()
+
+            assert editor.settings.font_family == 'Arial'
+            assert editor.settings.font_size == 15
+        finally:
+            editor.settings.font_family, editor.settings.font_size = original
+            editor.save_settings()
 
 
 @pytest.mark.skipif(not QT_AVAILABLE, reason="PyQt5 not available")
@@ -632,7 +632,7 @@ class TestPreferencesDialog:
     def app(self):
         """Create QApplication instance."""
         if QApplication.instance() is None:
-            return QApplication([])
+            return (QApplication.instance() or QApplication([]))
         return QApplication.instance()
     
     @pytest.fixture

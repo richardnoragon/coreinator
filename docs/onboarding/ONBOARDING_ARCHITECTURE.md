@@ -1,8 +1,8 @@
-# RFU Onboarding Architecture Design
+# Core-inator Onboarding Architecture Design
 
 ## Executive Summary
 
-This document defines the comprehensive onboarding architecture for Richard's File Utilities (RFU), designed to serve as both the core user onboarding framework and the foundational structure for the project's future help documentation system. The architecture accommodates RFU's enterprise-grade complexity while providing clear, progressive paths for different user personas.
+This document defines the comprehensive onboarding architecture for Core-inator, designed to serve as both the core user onboarding framework and the foundational structure for the project's future help documentation system. The architecture accommodates Core-inator's enterprise-grade complexity while providing clear, progressive paths for different user personas.
 
 ## Current State Analysis
 
@@ -14,7 +14,7 @@ This document defines the comprehensive onboarding architecture for Richard's Fi
 - **Missing user journey mapping**: No clear paths for different user types
 - **Inconsistent navigation**: No unified structure across documentation
 
-### RFU Complexity Factors
+### Core-inator Complexity Factors
 
 - **9 Tool Categories**: File Management, Operations, Analysis, Security, Metadata, PDF, Network, Privacy, System
 - **3 Primary User Personas**: Individual users, Enterprise admins, Technical professionals
@@ -79,7 +79,7 @@ Journey: Evaluation → Planning → Deployment → Administration → Optimizat
 
 #### Persona C: Technical Professional/Developer
 
-**Goal**: Integrate RFU into development and automation workflows
+**Goal**: Integrate Core-inator into development and automation workflows
 
 ```
 Journey: Technical Eval → Integration → Automation → Contribution
@@ -136,7 +136,7 @@ docs/onboarding/
 
 Format: [SCREENSHOT: category_feature_state - description]
 Examples:
-- [SCREENSHOT: hub_main_fresh_install - Main RFU Hub window immediately after first launch, showing empty state with navigation tabs clearly visible]
+- [SCREENSHOT: hub_main_fresh_install - Main Core-inator Hub window immediately after first launch, showing empty state with navigation tabs clearly visible]
 - [SCREENSHOT: file_finder_search_progress - File Finder tool during active search showing progress bar at 45%, file list populating, and cancel button highlighted]
 ```
 
@@ -330,4 +330,4 @@ Help System Architecture Preparation:
 
 ---
 
-This architecture provides the comprehensive foundation for both immediate user onboarding needs and future help system development, ensuring RFU's enterprise-grade capabilities are accessible to all user personas while maintaining the depth required for sophisticated use cases.
+This architecture provides the comprehensive foundation for both immediate user onboarding needs and future help system development, ensuring Core-inator's enterprise-grade capabilities are accessible to all user personas while maintaining the depth required for sophisticated use cases.

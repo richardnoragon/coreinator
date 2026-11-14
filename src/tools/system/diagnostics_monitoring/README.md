@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Diagnostics Monitoring System is a comprehensive cross-platform system monitoring solution integrated into Richard's File Utilities. It provides real-time monitoring, historical analysis, and configurable alerting for four essential system monitoring tools.
+The Diagnostics Monitoring System is a comprehensive cross-platform system monitoring solution integrated into coreinator. It provides real-time monitoring, historical analysis, and configurable alerting for four essential system monitoring tools.
 
 ## Features
 
@@ -57,7 +57,7 @@ The Diagnostics Monitoring System is a comprehensive cross-platform system monit
 ### Prerequisites
 
 ```bash
-# Core dependencies (already in RFU requirements.txt)
+# Core dependencies (already in coreinator requirements.txt)
 PyQt5>=5.15.11
 psutil>=7.0.0
 
@@ -87,7 +87,7 @@ sqlite3        # For data storage (built-in Python)
 
 ### 1. Access Diagnostics Monitoring
 
-From the main RFU Hub interface:
+From the main coreinator Hub interface:
 1. Click the **"Diagnostics"** button in the main toolbar
 2. The Diagnostics Dashboard will open showing real-time system status
 
@@ -309,23 +309,23 @@ pip install python-dbus
    - Configure appropriate data retention policies
    - Archive old data to external storage
 
-## Integration with RFU Hub
+## Integration with coreinator Hub
 
 ### Theme Integration
-The Diagnostics Monitoring System automatically inherits the current RFU theme:
+The Diagnostics Monitoring System automatically inherits the current coreinator theme:
 - Light/Dark theme support
 - Custom color schemes
 - Font size preferences
 - Window styling consistency
 
 ### Configuration Integration
-All settings are stored in the main RFU configuration system:
+All settings are stored in the main coreinator configuration system:
 - Centralized configuration management
 - Profile support for different monitoring setups
 - Backup and restore capabilities
 
 ### Error Handling Integration
-Uses RFU's centralized error handling:
+Uses coreinator's centralized error handling:
 - Consistent error reporting
 - Automatic error logging
 - User-friendly error messages
@@ -358,7 +358,7 @@ For detailed API documentation, see [API Reference](docs/api_reference.md).
 
 ### Development Setup
 
-1. Clone the RFU repository
+1. Clone the coreinator repository
 2. Install development dependencies
 3. Set up pre-commit hooks
 4. Run the test suite
@@ -379,7 +379,7 @@ python -m pytest --cov=diagnostics_monitoring
 
 ### Code Style
 
-Follow the existing RFU code style:
+Follow the existing coreinator code style:
 - PEP 8 compliance
 - Type hints for all functions
 - Comprehensive docstrings
@@ -387,12 +387,12 @@ Follow the existing RFU code style:
 
 ## License
 
-This module is part of Richard's File Utilities and follows the same licensing terms.
+This module is part of coreinator and follows the same licensing terms.
 
 ## Support
 
 For support and bug reports:
 1. Check the troubleshooting section above
 2. Review the [platform-specific notes](docs/platform_notes.md)
-3. Submit issues through the RFU issue tracker
+3. Submit issues through the coreinator issue tracker
 4. Consult the [user guide](docs/user_guide.md) for detailed usage instructions

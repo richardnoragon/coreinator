@@ -2,7 +2,7 @@
 
 **Created:** 2025-09-04  
 **Purpose:** Reference guide for mock architecture patterns in File Management E2E tests  
-**Based on:** Existing E2E test patterns from RFU system  
+**Based on:** Existing E2E test patterns from Core-inator system  
 
 ## Mock Architecture Overview
 
@@ -427,7 +427,7 @@ class MockFileOrganizationTool(MockFileManagementTool):
 ```python
 class MockRFUHub:
     """
-    Mock RFU Hub for File Management E2E testing
+    Mock Core-inator Hub for File Management E2E testing
     Pattern extracted from existing hub integration tests
     """
     def __init__(self):

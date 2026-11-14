@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Advanced Folders system is a comprehensive file management enhancement for Richard's File Utilities (RFU) that provides enterprise-grade file organization, search, and monitoring capabilities. This documentation covers the technical architecture, API reference, integration patterns, and usage guidelines.
+The Advanced Folders system is a comprehensive file management enhancement for coreinator that provides enterprise-grade file organization, search, and monitoring capabilities. This documentation covers the technical architecture, API reference, integration patterns, and usage guidelines.
 
 ## System Architecture
 
@@ -303,11 +303,11 @@ for rec in recommendations:
     print(f"⚠️ {rec.title}: {rec.description}")
 ```
 
-## Integration with RFU
+## Integration with coreinator
 
 ### Main Application Integration
 
-The Advanced Folders system integrates with the main RFU application through the established hub-and-spoke architecture:
+The Advanced Folders system integrates with the main coreinator application through the established hub-and-spoke architecture:
 
 1. **Tool Registration**: Add to main.py tool categories
 2. **Database Integration**: Leverage existing database infrastructure
@@ -725,4 +725,4 @@ The system is designed for extensibility:
 
 ---
 
-*This documentation is part of the Richard's File Utilities (RFU) Advanced Folders implementation. For questions or issues, contact the development team.*
+*This documentation is part of the coreinator Advanced Folders implementation. For questions or issues, contact the development team.*

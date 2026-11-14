@@ -52,7 +52,7 @@ def qapp():
 
     app = QApplication.instance()
     if app is None:
-        app = QApplication([])
+        app = (QApplication.instance() or QApplication([]))
         app.setQuitOnLastWindowClosed(False)
 
     # Set platform for headless testing

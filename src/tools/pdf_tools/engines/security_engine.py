@@ -4,13 +4,15 @@ Provides comprehensive PDF security features including password protection,
 encryption, digital signatures, and access controls.
 """
 
-import os
+import importlib.util
 import logging
-from enum import Enum
-from dataclasses import dataclass, field
-from typing import Optional, Dict, List, Any, Tuple
-from datetime import datetime
+import os
 import shutil
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any
+
+from src.core.clock import local_now
 
 try:
     import fitz  # PyMuPDF
@@ -26,21 +28,12 @@ try:
 except ImportError:
     HAS_PIKEPDF = False
 
-try:
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa, padding
-    from cryptography.x509.oid import NameOID
-    from cryptography import x509
+# Optional dependency probe; the signing helpers only need to know whether
+# ``cryptography`` is installed.
+HAS_CRYPTOGRAPHY = importlib.util.find_spec("cryptography") is not None
 
-    HAS_CRYPTOGRAPHY = True
-except ImportError:
-    HAS_CRYPTOGRAPHY = False
-    hashes = None
-    serialization = None
-    rsa = None
-    padding = None
-    NameOID = None
-    x509 = None
+
+logger = logging.getLogger(__name__)
 
 
 class SecurityOperation(Enum):
@@ -85,11 +78,11 @@ class SecurityResult:
     success: bool
     operation: SecurityOperation
     message: str
-    output_path: Optional[str] = None
-    security_info: Dict[str, Any] = field(default_factory=dict)
-    signature_info: Dict[str, Any] = field(default_factory=dict)
-    errors: List[str] = field(default_factory=list)
-    warnings: List[str] = field(default_factory=list)
+    output_path: str | None = None
+    security_info: dict[str, Any] = field(default_factory=dict)
+    signature_info: dict[str, Any] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -99,7 +92,7 @@ class SecuritySettings:
     user_password: str = ""
     owner_password: str = ""
     encryption_level: EncryptionLevel = EncryptionLevel.AES_256
-    permissions: Dict[PermissionFlag, bool] = field(default_factory=dict)
+    permissions: dict[PermissionFlag, bool] = field(default_factory=dict)
     allow_printing: bool = True
     allow_modification: bool = False
     allow_copying: bool = False
@@ -122,14 +115,14 @@ class DigitalSignature:
     contact_info: str = ""
     signature_field_name: str = "Signature1"
     visible: bool = True
-    signature_rect: Tuple[float, float, float, float] = (100, 100, 200, 150)
+    signature_rect: tuple[float, float, float, float] = (100, 100, 200, 150)
 
 
 class PDFSecurityValidator:
     """Validates PDF files and security operations"""
 
     @staticmethod
-    def validate_pdf_file(file_path: str) -> Tuple[bool, str]:
+    def validate_pdf_file(file_path: str) -> tuple[bool, str]:
         """Validate if file is a valid PDF"""
         if not os.path.exists(file_path):
             return False, f"File not found: {file_path}"
@@ -148,12 +141,13 @@ class PDFSecurityValidator:
             else:
                 return False, "No PDF processing library available"
         except Exception as e:
-            return False, f"Invalid PDF file: {str(e)}"
+            logger.warning("Invalid PDF file: %s", file_path, exc_info=True)
+            return False, f"Invalid PDF file: {e!s}"
 
     @staticmethod
     def validate_security_settings(
         settings: SecuritySettings,
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Validate security settings"""
         if not settings.user_password and not settings.owner_password:
             return False, "At least one password must be provided"
@@ -169,7 +163,7 @@ class PDFSecurityValidator:
     @staticmethod
     def validate_signature_config(
         signature: DigitalSignature,
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Validate digital signature configuration"""
         if not signature.certificate_path:
             return False, "Certificate path is required"
@@ -230,11 +224,11 @@ class PDFPasswordProtection:
                 )
 
         except Exception as e:
-            self.logger.error(f"Encryption failed: {str(e)}")
+            self.logger.exception('Encryption failed')
             return SecurityResult(
                 False,
                 SecurityOperation.ENCRYPT,
-                f"Encryption failed: {str(e)}",
+                f"Encryption failed: {e!s}",
             )
 
     def _encrypt_with_pikepdf(
@@ -244,29 +238,21 @@ class PDFPasswordProtection:
         try:
             with pikepdf.open(input_path) as pdf:
                 # Set up encryption
-                encryption_dict = {
+                encryption_dict: dict[str, Any] = {
                     "owner": settings.owner_password or settings.user_password,
                     "user": settings.user_password,
                 }
 
                 # Configure permissions
-                permissions = pikepdf.Permissions()
-                if not settings.allow_printing:
-                    permissions &= ~pikepdf.Permissions.print_lowres
-                if not settings.allow_modification:
-                    permissions &= ~pikepdf.Permissions.modify_other
-                if not settings.allow_copying:
-                    permissions &= ~pikepdf.Permissions.extract
-                if not settings.allow_annotation:
-                    permissions &= ~pikepdf.Permissions.modify_annotation
-                if not settings.allow_form_filling:
-                    permissions &= ~pikepdf.Permissions.fill_forms
-                if not settings.allow_assembly:
-                    permissions &= ~pikepdf.Permissions.modify_assembly
-                if not settings.allow_high_quality_print:
-                    permissions &= ~pikepdf.Permissions.print_highres
-
-                encryption_dict["permissions"] = permissions
+                encryption_dict["allow"] = pikepdf.Permissions(
+                    print_lowres=settings.allow_printing,
+                    print_highres=settings.allow_printing and settings.allow_high_quality_print,
+                    modify_other=settings.allow_modification,
+                    extract=settings.allow_copying,
+                    modify_annotation=settings.allow_annotation,
+                    modify_form=settings.allow_form_filling,
+                    modify_assembly=settings.allow_assembly,
+                )
 
                 # Set encryption level
                 if settings.encryption_level == EncryptionLevel.AES_256:
@@ -289,10 +275,11 @@ class PDFPasswordProtection:
             )
 
         except Exception as e:
+            logger.exception("pikepdf encryption failed")
             return SecurityResult(
                 False,
                 SecurityOperation.ENCRYPT,
-                f"pikepdf encryption failed: {str(e)}",
+                f"pikepdf encryption failed: {e!s}",
             )
 
     def _encrypt_with_pymupdf(
@@ -348,10 +335,11 @@ class PDFPasswordProtection:
             )
 
         except Exception as e:
+            logger.exception("PyMuPDF encryption failed")
             return SecurityResult(
                 False,
                 SecurityOperation.ENCRYPT,
-                f"PyMuPDF encryption failed: {str(e)}",
+                f"PyMuPDF encryption failed: {e!s}",
             )
 
     def decrypt_pdf(
@@ -380,11 +368,11 @@ class PDFPasswordProtection:
                 )
 
         except Exception as e:
-            self.logger.error(f"Decryption failed: {str(e)}")
+            self.logger.exception('Decryption failed')
             return SecurityResult(
                 False,
                 SecurityOperation.DECRYPT,
-                f"Decryption failed: {str(e)}",
+                f"Decryption failed: {e!s}",
             )
 
     def _decrypt_with_pikepdf(
@@ -407,10 +395,11 @@ class PDFPasswordProtection:
                 False, SecurityOperation.DECRYPT, "Incorrect password"
             )
         except Exception as e:
+            logger.exception("Decryption failed")
             return SecurityResult(
                 False,
                 SecurityOperation.DECRYPT,
-                f"Decryption failed: {str(e)}",
+                f"Decryption failed: {e!s}",
             )
 
     def _decrypt_with_pymupdf(
@@ -439,10 +428,11 @@ class PDFPasswordProtection:
             )
 
         except Exception as e:
+            logger.exception("Decryption failed")
             return SecurityResult(
                 False,
                 SecurityOperation.DECRYPT,
-                f"Decryption failed: {str(e)}",
+                f"Decryption failed: {e!s}",
             )
 
     def get_security_info(
@@ -468,10 +458,11 @@ class PDFPasswordProtection:
                 )
 
         except Exception as e:
+            logger.exception("Failed to get security info")
             return SecurityResult(
                 False,
                 SecurityOperation.GET_SECURITY_INFO,
-                f"Failed to get security info: {str(e)}",
+                f"Failed to get security info: {e!s}",
             )
 
     def _get_security_info_pikepdf(
@@ -479,7 +470,7 @@ class PDFPasswordProtection:
     ) -> SecurityResult:
         """Get security info using pikepdf"""
         try:
-            security_info = {}
+            security_info: dict[str, Any] = {}
 
             try:
                 with pikepdf.open(file_path, password=password) as pdf:
@@ -503,8 +494,9 @@ class PDFPasswordProtection:
             )
 
         except Exception as e:
+            logger.exception("Failed to get security info")
             return SecurityResult(
-                False, SecurityOperation.GET_SECURITY_INFO, f"Failed: {str(e)}"
+                False, SecurityOperation.GET_SECURITY_INFO, f"Failed: {e!s}"
             )
 
     def _get_security_info_pymupdf(
@@ -546,11 +538,12 @@ class PDFPasswordProtection:
             )
 
         except Exception as e:
+            logger.exception("Failed to get security info")
             return SecurityResult(
-                False, SecurityOperation.GET_SECURITY_INFO, f"Failed: {str(e)}"
+                False, SecurityOperation.GET_SECURITY_INFO, f"Failed: {e!s}"
             )
 
-    def _get_pikepdf_permissions(self, pdf) -> Dict[str, bool]:
+    def _get_pikepdf_permissions(self, pdf) -> dict[str, bool]:
         """Extract permissions from pikepdf document"""
         try:
             perms = pdf.allow
@@ -565,9 +558,10 @@ class PDFPasswordProtection:
                 "high_quality_print": perms.print_highres,
             }
         except Exception:
+            logger.debug("Could not read pikepdf permissions", exc_info=True)
             return {}
 
-    def _get_pymupdf_permissions(self, doc) -> Dict[str, bool]:
+    def _get_pymupdf_permissions(self, doc) -> dict[str, bool]:
         """Extract permissions from PyMuPDF document"""
         try:
             perm = doc.permissions
@@ -582,6 +576,7 @@ class PDFPasswordProtection:
                 "high_quality_print": bool(perm & fitz.PDF_PERM_PRINT_HQ),
             }
         except Exception:
+            logger.debug("Could not read PyMuPDF permissions", exc_info=True)
             return {}
 
 
@@ -625,11 +620,11 @@ class PDFDigitalSignature:
             )
 
         except Exception as e:
-            self.logger.error(f"Digital signing failed: {str(e)}")
+            self.logger.exception('Digital signing failed')
             return SecurityResult(
                 False,
                 SecurityOperation.DIGITAL_SIGN,
-                f"Signing failed: {str(e)}",
+                f"Signing failed: {e!s}",
             )
 
     def _create_signature_placeholder(
@@ -672,15 +667,16 @@ class PDFDigitalSignature:
                     "reason": signature.reason,
                     "location": signature.location,
                     "contact": signature.contact_info,
-                    "timestamp": datetime.now().isoformat(),
+                    "timestamp": local_now().isoformat(),
                 },
             )
 
         except Exception as e:
+            logger.exception("Signature creation failed")
             return SecurityResult(
                 False,
                 SecurityOperation.DIGITAL_SIGN,
-                f"Signature creation failed: {str(e)}",
+                f"Signature creation failed: {e!s}",
             )
 
     def verify_signatures(self, file_path: str) -> SecurityResult:
@@ -693,7 +689,7 @@ class PDFDigitalSignature:
                 )
 
             # Basic signature verification (placeholder implementation)
-            signature_info = {
+            signature_info: dict[str, Any] = {
                 "has_signatures": False,
                 "signature_count": 0,
                 "signatures": [],
@@ -734,10 +730,11 @@ class PDFDigitalSignature:
             )
 
         except Exception as e:
+            logger.exception("Verification failed")
             return SecurityResult(
                 False,
                 SecurityOperation.VERIFY_SIGNATURE,
-                f"Verification failed: {str(e)}",
+                f"Verification failed: {e!s}",
             )
 
 
@@ -749,7 +746,7 @@ class PDFSecurityEngine:
         self.password_protection = PDFPasswordProtection()
         self.digital_signature = PDFDigitalSignature()
 
-    def check_dependencies(self) -> Dict[str, bool]:
+    def check_dependencies(self) -> dict[str, bool]:
         """Check available security libraries"""
         return {
             "pymupdf": HAS_PYMUPDF,
@@ -807,15 +804,16 @@ class PDFSecurityEngine:
             return result
 
         except Exception as e:
+            logger.exception("Failed to remove security")
             return SecurityResult(
                 False,
                 SecurityOperation.REMOVE_PASSWORD,
-                f"Failed to remove security: {str(e)}",
+                f"Failed to remove security: {e!s}",
             )
 
     def batch_security_operation(
-        self, file_paths: List[str], operation: SecurityOperation, **kwargs
-    ) -> List[SecurityResult]:
+        self, file_paths: list[str], operation: SecurityOperation, **kwargs
+    ) -> list[SecurityResult]:
         """Perform security operation on multiple files"""
         results = []
 
@@ -851,11 +849,12 @@ class PDFSecurityEngine:
                 results.append(result)
 
             except Exception as e:
+                logger.exception("Batch security operation failed for %s", file_path)
                 results.append(
                     SecurityResult(
                         False,
                         operation,
-                        f"Batch operation failed for {file_path}: {str(e)}",
+                        f"Batch operation failed for {file_path}: {e!s}",
                     )
                 )
 

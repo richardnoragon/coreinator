@@ -30,7 +30,7 @@
 - **Use Responsibly:** Follow ethical scanning practices
 
 ### Q: Is the toolkit free to use?
-**A:** The toolkit is part of Richard's File Utilities (RFU). Check the main RFU documentation for licensing information and usage terms.
+**A:** The toolkit is part of coreinator. Check the main coreinator documentation for licensing information and usage terms.
 
 ## 🚀 Installation and Setup
 
@@ -349,7 +349,7 @@
 ### Q: Is commercial support available?
 **A:** Support options:
 - **Community support:** User forums and documentation
-- **Professional support:** Check main RFU documentation for commercial support options
+- **Professional support:** Check main coreinator documentation for commercial support options
 - **Training:** Documentation and tutorials available
 - **Consulting:** Third-party consulting services may be available
 

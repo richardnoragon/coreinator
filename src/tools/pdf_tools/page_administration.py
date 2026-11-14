@@ -1,14 +1,27 @@
 """PDF page plans with preview, insertion, undo, extraction and Save As."""
+from pathlib import Path
+
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QPixmap
-from PyQt5.QtWidgets import (QFileDialog, QHBoxLayout, QGridLayout, QListWidget, QAbstractItemView,
-                            QLabel, QSplitter, QUndoCommand, QUndoStack)
+from PyQt5.QtWidgets import (
+    QAbstractItemView,
+    QFileDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QSplitter,
+    QUndoCommand,
+    QUndoStack,
+)
+
 from src.gui.document_tool import DocumentToolWindow
 from src.gui.menu_registry import MenuRegistry
 from src.gui.undo_history import install_undo_history
 from src.rfu import font_tokens
 from src.rfu.localization import service, tr
-from .page_model import load_pages, rotate, preview, export_pages
+
+from .page_model import export_pages, load_pages, preview, rotate
 
 
 class EditPages(QUndoCommand):
@@ -30,10 +43,11 @@ class PageAdministrationGUI(DocumentToolWindow):
         super().__init__('pdf-page-administration', 'DocumentTool.PDF_TITLE', 'DocumentTool.PDF_HELP', parent)
         self.pages = []
         self.sources = set()
-        self.exported_path = None
+        self.exported_path: Path | None = None
         self.undo_stack = QUndoStack(self)
         self.menu_registry = MenuRegistry(self)
         self.undo_actions = install_undo_history(self, self.undo_stack, tool_id=self.tool_id)
+        body_layout = self.body_layout
         splitter = QSplitter()
         self.page_list = QListWidget()
         self.page_list.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -43,28 +57,28 @@ class PageAdministrationGUI(DocumentToolWindow):
         self.page_list.itemActivated.connect(lambda _: self.show_preview())
         self.image = QLabel()
         self.image.setMinimumWidth(260)
-        self.image.setAlignment(Qt.AlignCenter)
+        self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
         service.bind(self.image, 'setAccessibleName', 'DocumentTool.PREVIEW')
         font_tokens.bind(self.image)
         splitter.addWidget(self.page_list)
         splitter.addWidget(self.image)
-        self.layout.addWidget(splitter, 1)
+        body_layout.addWidget(splitter, 1)
         row = QHBoxLayout()
         row.addWidget(self.button('DocumentTool.OPEN', self.choose_file))
         self.insert_button = self.button('DocumentTool.INSERT', self.choose_insert)
         row.addWidget(self.insert_button)
         row.addStretch()
-        self.layout.addLayout(row)
+        body_layout.addLayout(row)
         edits = QGridLayout()
         self.edit_buttons = []
-        for token, callback in [('UP', lambda: self.move(-1)), ('DOWN', lambda: self.move(1)),
+        for token, callback in [('UP', lambda: self.move_selected(-1)), ('DOWN', lambda: self.move_selected(1)),
                                 ('ROTATE', self.rotate_selected), ('DELETE', self.remove_selected),
                                 ('PREVIEW', self.show_preview)]:
             button = self.button('DocumentTool.' + token, callback)
             self.edit_buttons.append(button)
             position = len(self.edit_buttons) - 1
             edits.addWidget(button, position // 3, position % 3)
-        self.layout.addLayout(edits)
+        body_layout.addLayout(edits)
         footer = QHBoxLayout()
         self.handoff_button = self.button('DocumentTool.INSPECT_LINKS', self.inspect_exported_links)
         footer.addWidget(self.handoff_button)
@@ -73,7 +87,7 @@ class PageAdministrationGUI(DocumentToolWindow):
         self.save_button = self.button('DocumentTool.SAVE', self.save_as, primary=True)
         footer.addWidget(self.extract_button)
         footer.addWidget(self.save_button)
-        self.layout.addLayout(footer)
+        body_layout.addLayout(footer)
         self.controls.append(self.page_list)
         self.update_controls()
 
@@ -122,7 +136,8 @@ class PageAdministrationGUI(DocumentToolWindow):
             self.status.setText(tr('DocumentTool.READY'))
         self.run_job('insert', lambda: load_pages(path, self.cancel), inserted)
 
-    def move(self, direction):
+    def move_selected(self, direction: int) -> None:
+        """Move the selected pages up (-1) or down (+1)."""
         selected = set(self.selected())
         pages = list(self.pages)
         indices = sorted(selected, reverse=direction > 0)
@@ -136,7 +151,9 @@ class PageAdministrationGUI(DocumentToolWindow):
             self.undo_stack.push(EditPages(self, pages))
             self.page_list.clearSelection()
             for index in selected:
-                self.page_list.item(index).setSelected(True)
+                item = self.page_list.item(index)
+                if item is not None:
+                    item.setSelected(True)
 
     def rotate_selected(self):
         selected = set(self.selected())
@@ -157,7 +174,7 @@ class PageAdministrationGUI(DocumentToolWindow):
     def _previewed(self, data):
         pixmap = QPixmap()
         pixmap.loadFromData(data, 'PNG')
-        self.image.setPixmap(pixmap.scaled(600, 650, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.image.setPixmap(pixmap.scaled(600, 650, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
         self.status.setText(tr('DocumentTool.READY'))
 
     def save_as(self, selected=False):
@@ -169,13 +186,15 @@ class PageAdministrationGUI(DocumentToolWindow):
     def export_to(self, path, pages=None):
         snapshot = list(self.pages if pages is None else pages)
         def exported(result):
-            from pathlib import Path
             self.exported_path = Path(path).resolve()
             self.exported(result)
         self.run_job('export', lambda: export_pages(snapshot, path, self.cancel, self.sources), exported)
 
     def inspect_exported_links(self):
         from src.core.tool_handoffs import DocumentArtifact, handoff
+        if self.exported_path is None:
+            self.status.setText(tr('DocumentTool.HANDOFF_FAILED'))
+            return
         try:
             handoff(self.parent_hub, DocumentArtifact(self.exported_path, 'application/pdf', self.tool_id), 'pdf-extract-links')
         except (ValueError, OSError, RuntimeError):

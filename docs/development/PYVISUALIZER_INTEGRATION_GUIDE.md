@@ -1,10 +1,10 @@
-# PyVisualizer Integration Guide for RFU
+# PyVisualizer Integration Guide for Core-inator
 
-## Richard's File Utilities Analytics & Visualization
+## Core-inator Analytics & Visualization
 
 ### ✅ Installation Status
 
-PyVisualizer has been successfully installed and tested in your RFU project environment.
+PyVisualizer has been successfully installed and tested in your Core-inator project environment.
 
 **Package Details:**
 
@@ -52,7 +52,7 @@ visualizer.barPlotSalesByMonth(
 **Demo Scripts:**
 
 - `demo_pyvisualizer.py` - Comprehensive demonstration
-- `simple_pyvisualizer_demo.py` - Simple demo with RFU data
+- `simple_pyvisualizer_demo.py` - Simple demo with Core-inator data
 - `src/analytics/analytics.py` - Advanced analytics system
 - `src/analytics/pyvisualizer_integration.py` - PyQt5 integration
 
@@ -65,7 +65,7 @@ visualizer.barPlotSalesByMonth(
 
 ---
 
-## 🔧 RFU Integration Steps
+## 🔧 Core-inator Integration Steps
 
 ### Step 1: Add to Requirements
 
@@ -77,7 +77,7 @@ pyvisualizer>=1.0.9
 
 ### Step 2: Add Analytics Logging
 
-In your RFU tools, add operation logging:
+In your Core-inator tools, add operation logging:
 
 ```python
 from src.analytics.pyvisualizer_integration import RFUAnalyticsLogger
@@ -168,7 +168,7 @@ Track and visualize:
 
 Monitor:
 
-- Which RFU tools are used most
+- Which Core-inator tools are used most
 - Peak usage times
 - User workflow patterns
 - Tool performance metrics
@@ -283,7 +283,7 @@ your_project/
 ## 🎯 Next Steps
 
 1. **Test the Integration:** Run the demo scripts to verify everything works
-2. **Add Analytics Logging:** Integrate logging calls into your existing RFU tools
+2. **Add Analytics Logging:** Integrate logging calls into your existing Core-inator tools
 3. **Customize Visualizations:** Adapt the charts for your specific metrics
 4. **Add Menu Integration:** Connect the analytics widget to your main GUI
 5. **Create Scheduled Reports:** Set up automatic report generation
@@ -296,4 +296,4 @@ your_project/
 - **Demo Files:** All created in your project directory
 - **Integration Code:** Ready-to-use in `src/analytics/`
 
-**Status:** ✅ PyVisualizer successfully installed and integrated with RFU!
+**Status:** ✅ PyVisualizer successfully installed and integrated with Core-inator!

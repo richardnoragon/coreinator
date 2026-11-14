@@ -1,15 +1,15 @@
-# RFU Qt Help System - Documentation Standards and Style Guide
+# Core-inator Qt Help System - Documentation Standards and Style Guide
 
 **Document Version:** 1.0.0  
 **Last Updated:** September 6, 2025  
-**Project:** Richard's File Utilities Help Documentation System  
+**Project:** Core-inator Help Documentation System  
 **Scope:** All documentation content, markup, and multimedia assets  
 
 ---
 
 ## Executive Summary
 
-This document establishes comprehensive standards for creating, maintaining, and delivering high-quality documentation for the RFU Qt Help System. These standards ensure consistency, accessibility, and professional quality across all documentation assets.
+This document establishes comprehensive standards for creating, maintaining, and delivering high-quality documentation for the Core-inator Qt Help System. These standards ensure consistency, accessibility, and professional quality across all documentation assets.
 
 ### Key Principles
 
@@ -62,13 +62,13 @@ try using it. You might want to click around and see what happens.
 
 ### 2. Terminology Standards
 
-#### Core RFU Terminology
+#### Core Core-inator Terminology
 
 | Term | Definition | Usage Notes |
 |------|------------|-------------|
-| **RFU** | Richard's File Utilities | Primary application name |
-| **Hub** | Main RFU interface | Always capitalize when referring to RFU Hub |
-| **Tool** | Individual utility within RFU | Generic term for any RFU utility |
+| **Core-inator** | Core-inator | Primary application name |
+| **Hub** | Main Core-inator interface | Always capitalize when referring to Core-inator Hub |
+| **Tool** | Individual utility within Core-inator | Generic term for any Core-inator utility |
 | **Tool Category** | Grouped collections of tools | File Management, Security, etc. |
 | **Workflow** | Multi-step process using tools | User-driven sequence of operations |
 | **Widget** | UI component or control | Technical term for interface elements |
@@ -619,7 +619,7 @@ This section covers basic search operations. For advanced features,
 see :ref:`file-finder-advanced-search`.
 
 # Backward references
-As mentioned in :ref:`getting-started-installation`, RFU requires...
+As mentioned in :ref:`getting-started-installation`, Core-inator requires...
 
 # Related content references
 .. seealso::
@@ -889,7 +889,7 @@ sphinx_build_options = {
 
 ## Conclusion
 
-These documentation standards provide a comprehensive framework for creating and maintaining high-quality, consistent, and accessible documentation for the RFU Qt Help System. Adherence to these standards ensures that all documentation meets enterprise-grade quality requirements while remaining maintainable and user-friendly.
+These documentation standards provide a comprehensive framework for creating and maintaining high-quality, consistent, and accessible documentation for the Core-inator Qt Help System. Adherence to these standards ensures that all documentation meets enterprise-grade quality requirements while remaining maintainable and user-friendly.
 
 Regular review and updates of these standards ensure they remain current with best practices and technology developments.
 

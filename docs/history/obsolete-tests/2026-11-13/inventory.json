@@ -1,0 +1,1371 @@
+{
+  "authorization": "User approved archiving obsolete tests across all families while repairing and retaining supported coverage",
+  "date": "2026-11-13",
+  "files": [
+    {
+      "original": "tests/phase4_enterprise_testing/conftest.py",
+      "sha256": "99d941bd766134d79ab484778d648a557fe0da7b3f9cd17643bb280f163c20d1",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/conftest.py"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/enterprise_test_executor.py",
+      "sha256": "21221e358946d108d922f4a51771c482cf2b9b1ced523dc2411fb889681df023",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/enterprise_test_executor.py"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/integration/test_advanced_folders_integration_comprehensive.py",
+      "sha256": "8a74459995d2a44659fade343a99b4f775f54bd7a3bf34fc6a9bbef0d98d9b08",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/integration/test_advanced_folders_integration_comprehensive.py"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/performance/test_advanced_folders_performance_comprehensive.py",
+      "sha256": "b871f1ee7195171c9c8ba261b4ac8cdf52fb70542270fb6d662d4ac42d80db9b",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/performance/test_advanced_folders_performance_comprehensive.py"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/pytest.ini",
+      "sha256": "0e1a326675ffa18643343a2365f836f8a2bdd9c07d3f3164be60711d58b19914",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/pytest.ini"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/run_tests.py",
+      "sha256": "e07cd07de54e342b73c5be3b56fe5806d84cf0dd738b362c7feb9ac91b8013fe",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/run_tests.py"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/security/test_advanced_folders_security_comprehensive.py",
+      "sha256": "e29bf344d62e6447923a3f40a0eac38e6f2254bcedf221b0b7aa9b0d4a1ecae7",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/security/test_advanced_folders_security_comprehensive.py"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/unit/test_folder_configuration_manager_comprehensive.py",
+      "sha256": "56a0df5b4c899798bcbb7c9a4f97496e6e06ff1ca3096124e55f1ee46c2d96ae",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/unit/test_folder_configuration_manager_comprehensive.py"
+    },
+    {
+      "original": "tests/phase4_enterprise_testing/unit/test_search_engine_comprehensive.py",
+      "sha256": "67db198c153f1c04d69e728a9e4b0514c7d91ca6bda14bc15601b48751ea30c6",
+      "reason": "Enterprise suite targets removed FolderService, db_manager and old model contracts; collection-time/session hooks also interfere with unrelated suites.",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase4_enterprise_testing/unit/test_search_engine_comprehensive.py"
+    },
+    {
+      "original": "tests/integration/database/test_bookmark_manager_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/integration/database/test_bookmark_manager_integration.py",
+      "sha256": "273ef73b0a6dec043582b16c3e9a92b171dcedf821988c1063f0f842a04a9b64",
+      "reason": "Unparsable historical test snapshot: expected an indented block after 'try' statement on line 86 at line 87"
+    },
+    {
+      "original": "tests/test_catalog.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_catalog.py",
+      "sha256": "d465b923eccbcb130ad36a1fdc6a67cc783f4c5f0c5b47e877f7d8db6b5875da",
+      "reason": "Imports retired application namespaces: file_utilities_1.catalog"
+    },
+    {
+      "original": "tests/test_checksum.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_checksum.py",
+      "sha256": "1a9a3d2cbc1cfbb09acfae2ca016f10a94b76e8c9a20a3768babbe340da45ed6",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.check_sum"
+    },
+    {
+      "original": "tests/test_file_operations.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_file_operations.py",
+      "sha256": "4cefeef17cdfc32848406e8ba3997a26bb60d6dcabb6360712e373ca01a75c14",
+      "reason": "Imports retired application namespaces: rfuhub"
+    },
+    {
+      "original": "tests/test_gui_components.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_gui_components.py",
+      "sha256": "c8b82df64d61892bb9bdf3b7cd5f66ab9ec3b2eacb760be45e78343c17c7fc63",
+      "reason": "Imports retired application namespaces: rfuhub"
+    },
+    {
+      "original": "tests/test_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_integration.py",
+      "sha256": "6816ced333f296054b2143c3bc7bf04b85bc4a80b1d6d8516b638eab42d2f76e",
+      "reason": "Imports retired application namespaces: file_utilities_1, file_utilities_2.gui.size_analyzer_gui, rfuhub"
+    },
+    {
+      "original": "tests/test_main.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_main.py",
+      "sha256": "a9b289f510f791375ce8338cb0f73cf0df958f4af9d52b124d40d540c4836e2a",
+      "reason": "Imports retired application namespaces: file_utilities_1.catalog, rfuhub"
+    },
+    {
+      "original": "tests/test_metadata.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_metadata.py",
+      "sha256": "1f7c6cb3d432e74b31ccf7c9a5691e695df8b05d3f14bf725f608e637168d156",
+      "reason": "Imports retired application namespaces: file_utilities_2.gui.tag_viewer_editor"
+    },
+    {
+      "original": "tests/test_organize.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_organize.py",
+      "sha256": "eef4755c6101c009be52761038851758dc7be9b80b67c5018ffd69e968b4b29f",
+      "reason": "Imports retired application namespaces: rfuhub"
+    },
+    {
+      "original": "tests/test_rename.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_rename.py",
+      "sha256": "7f6e392bd1857e672cc8c892d0590b2df0fab351ef1284ee63e0b733eb986592",
+      "reason": "Imports retired application namespaces: rfuhub"
+    },
+    {
+      "original": "tests/test_rfuhub.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_rfuhub.py",
+      "sha256": "2df037dd7770c4fd5b736daa8ff8fb6c1a1b009a1656e46b8947f5e9dc73a9fc",
+      "reason": "Imports retired application namespaces: rfuhub"
+    },
+    {
+      "original": "tests/test_tag_viewer_editor.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_tag_viewer_editor.py",
+      "sha256": "f3fd4448bd5f2353d151722c698134aefa2cdd4b4d3976104979913978920007",
+      "reason": "Imports retired application namespaces: file_utilities_2.gui.tag_viewer_editor"
+    },
+    {
+      "original": "tests/unit/network/test_network_complex_real_implementations.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/network/test_network_complex_real_implementations.py",
+      "sha256": "ae3c0b7f2aca86f0a92edc439061a6f9c2cefe440b50e3249f95165f54e24d43",
+      "reason": "Unparsable historical test snapshot: unterminated string literal (detected at line 723) at line 723"
+    },
+    {
+      "original": "tests/unit/network/test_oui_security_validation.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/network/test_oui_security_validation.py",
+      "sha256": "fbf70db747afe5bb87f7275155e81a36d4adb51ea956a7a0a01842903517b543",
+      "reason": "Module-scope replacement of real modules with mocks: 'core.config_manager', 'core.error_handler', 'core.logging_manager', 'PyQt5', 'PyQt5.QtCore'"
+    },
+    {
+      "original": "tests/unit/network/test_standalone_network_utilities.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/network/test_standalone_network_utilities.py",
+      "sha256": "43e2631dfbe7b1efe22858b9190f75d66ceb924436a3253c5a5d222b6a345db8",
+      "reason": "Module-scope replacement of real modules with mocks: 'core.config_manager', 'core.error_handler', 'core.logging_manager'"
+    },
+    {
+      "original": "tests/unit/test_battery_health_widget_mock_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_battery_health_widget_mock_2025-08-29.py",
+      "sha256": "5d71522dd473d0ebc7a9dc86a1c631236263bad1f011fbff5dbaf130a2d0e610",
+      "reason": "Module-scope replacement of real modules with mocks: 'tkinter', 'tkinter.ttk', 'tkinter.messagebox', 'tkinter.filedialog', 'matplotlib', 'matplotlib.pyplot', 'matplotlib.backends', 'matplotlib.backends.backend_tkagg', 'matplotlib.figure', 'numpy', 'threading', 'time', 'gui', 'gui.common', 'gui.common.base_window', 'core', 'core.error_handler'"
+    },
+    {
+      "original": "tests/unit/test_checksum.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_checksum.py",
+      "sha256": "e4c9a8cff9a2741686334b84bd0e085b2056c996a9da55d726911989e4131cfd",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.check_sum"
+    },
+    {
+      "original": "tests/unit/test_cmsd_core.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_cmsd_core.py",
+      "sha256": "ffe47a9d52f9531cb9891775234b67c525408862751587a86bcc37781526fbe9",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.cmsd_logic"
+    },
+    {
+      "original": "tests/unit/test_database_manager_2025-08-31_generated.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_database_manager_2025-08-31_generated.py",
+      "sha256": "ba414fb04cfef199201e47271f7316ce090fd872b92ff9f23f03d9e9160f53d3",
+      "reason": "Module-scope replacement of real modules with mocks: 'sqlite3'"
+    },
+    {
+      "original": "tests/unit/test_database_models_2025-08-31_generated.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_database_models_2025-08-31_generated.py",
+      "sha256": "c4ead1d9bd98285298cd87ed512d23c537fbc8d5f008d48ae1c0d48810d21fb4",
+      "reason": "Module-scope replacement of real modules with mocks: 'sqlite3'"
+    },
+    {
+      "original": "tests/unit/test_en_and_decrypt_2025-08-28_backup.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_en_and_decrypt_2025-08-28_backup.py",
+      "sha256": "8c22b376c078c6291b5c2923b042c611767cc1a8fb0487c88f3b795a19e41030",
+      "reason": "Unparsable historical test snapshot: unexpected indent at line 149"
+    },
+    {
+      "original": "tests/unit/test_encrypt_final_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_encrypt_final_2025-08-24.py",
+      "sha256": "fa3a20891a8334234b7d6d13d69dc91ba35fa03be93e9179e3341abc7138c991",
+      "reason": "Module-scope replacement of real modules with mocks: 'PyPDF2', 'pyAesCrypt', 'PyQt5', 'PyQt5.QtWidgets', 'log_config'"
+    },
+    {
+      "original": "tests/unit/test_encrypt_simplified_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_encrypt_simplified_2025-08-24.py",
+      "sha256": "6d831be8b89ec9fca7f8a734f92739052cd809d8c27ddece682ed8727d0fd61e",
+      "reason": "Module-scope replacement of real modules with mocks: 'PyPDF2', 'pyAesCrypt', 'PyQt5', 'PyQt5.QtWidgets', 'log_config'"
+    },
+    {
+      "original": "tests/unit/test_error_handler_2025-08-31_generated.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_error_handler_2025-08-31_generated.py",
+      "sha256": "4bb84685d5772a290a82a22c50cab95620581f07857b381b02a9592eae70ecff",
+      "reason": "Module-scope replacement of real modules with mocks: 'PyQt5', 'PyQt5.QtWidgets', 'PyQt5.QtCore'"
+    },
+    {
+      "original": "tests/unit/test_error_recovery_2025-08-30.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_error_recovery_2025-08-30.py",
+      "sha256": "e3bc3d85f5a65f2a513da771c3bc01595855259bcf7cd6e7eecd4f441a4119d5",
+      "reason": "Unparsable historical test snapshot: unexpected indent at line 670"
+    },
+    {
+      "original": "tests/unit/test_file_finder.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_file_finder.py",
+      "sha256": "a46a9541ed5a7b7b6317c7600bdc94f4428c31139cd91377e20adcebc83da2a1",
+      "reason": "Unparsable historical test snapshot: expected 'except' or 'finally' block at line 17"
+    },
+    {
+      "original": "tests/unit/test_file_splitter_gui.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_file_splitter_gui.py",
+      "sha256": "faa5cbee6fb10ae055d4ff0364cc0a983ba457391a58144f796b0e8a792e8f37",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.file_splitter_config, file_utilities_2.gui.file_splitter_gui, file_utilities_2.gui.file_splitter_widget, file_utilities_2.gui.standard_window"
+    },
+    {
+      "original": "tests/unit/test_file_splitter_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_file_splitter_integration.py",
+      "sha256": "5b6cb41e571e8793ca76c012347865c2d4e44abd40abe7cdf9b98201b13a865f",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.file_splitter_config, file_utilities_2.core.file_splitter_logging, file_utilities_2.core.file_splitter_logic, file_utilities_2.integration.file_splitter_connector"
+    },
+    {
+      "original": "tests/unit/test_image_metadata.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_image_metadata.py",
+      "sha256": "a617f84a7422e5c5a477fbe705418f4fffde3f37eba67e3dbdee1a46827755b6",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.image_metadata_logic, file_utilities_2.gui.image_metadata_gui, file_utilities_2.gui.standard_window, file_utilities_2.gui.themes, file_utilities_2.integration.hub_connector"
+    },
+    {
+      "original": "tests/unit/test_metrics_service_standalone_comprehensive_2025-08-30.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_metrics_service_standalone_comprehensive_2025-08-30.py",
+      "sha256": "f832109ba19e1100f2a1f4b2fccd6535e9a1bd75fc73093f5eeea30629feb542",
+      "reason": "Module-scope replacement of real modules with mocks: 'logging_integration'"
+    },
+    {
+      "original": "tests/unit/test_miner_performance_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_miner_performance_2025-08-28.py",
+      "sha256": "a61f3082e4cf2768ce45cd2a9d5d2d87ac76009698a32ff4ba8a974ece16ce37",
+      "reason": "Unparsable historical test snapshot: unexpected character after line continuation character at line 99"
+    },
+    {
+      "original": "tests/unit/test_network_complex_advanced_tools_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_network_complex_advanced_tools_2025-09-01.py",
+      "sha256": "f16dfc71204b0d2504b7e4c465d262159154d6233d1a6b206c17bbbfd2c59bba",
+      "reason": "Module-scope replacement of real modules with mocks: 'scapy', 'scapy.all', 'cryptography', 'cryptography.hazmat', 'cryptography.hazmat.primitives', 'cryptography.hazmat.primitives.ciphers', 'psutil'"
+    },
+    {
+      "original": "tests/unit/test_network_gui_2025-08-31.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_network_gui_2025-08-31.py",
+      "sha256": "2ace357c189afe2b7c1e7b11cd48c7ee14a8ed7d51a0fc2a7a09c9003a8ec1c2",
+      "reason": "Module-scope replacement of real modules with mocks: 'PyQt5', 'PyQt5.QtWidgets', 'PyQt5.QtCore', 'PyQt5.QtGui', 'src', 'src.gui', 'src.gui.standard_window', 'src.utilities', 'src.tools.network', 'src.tools.network.network_connectivity_complex', 'src.tools.network.network_connectivity_complex.tools', 'src.tools.network.network_connectivity_complex.tools.port_scanner', 'src.tools.network.network_connectivity_complex.tools.bandwidth_monitor', 'src.tools.network.network_connectivity_complex.tools.wifi_analyzer', 'src.tools.network.network_connectivity_complex.tools.lan_file_transfer'"
+    },
+    {
+      "original": "tests/unit/test_network_gui_corrected_2025-08-31.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_network_gui_corrected_2025-08-31.py",
+      "sha256": "c6d3e670a8b39ee9b67b79d58daa42219244c69124200834fe4ef4bfe521db9d",
+      "reason": "Module-scope replacement of real modules with mocks: 'src', 'src.gui', 'src.gui.standard_window', 'src.utilities', 'src.tools.network'"
+    },
+    {
+      "original": "tests/unit/test_network_tools_comprehensive_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_network_tools_comprehensive_2025-09-01.py",
+      "sha256": "5793a28f1b221f0301ae13bec7172258db77840108ac8f6ac8b8a661e129683b",
+      "reason": "Module-scope replacement of real modules with mocks: 'psutil', 'scapy', 'scapy.all', 'nmap', 'pywifi', 'wifi', 'bluetooth', 'requests', 'speedtest', 'speedtest.Speedtest', 'socket'"
+    },
+    {
+      "original": "tests/unit/test_ocr_comprehensive_2025-08-31.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_ocr_comprehensive_2025-08-31.py",
+      "sha256": "befde53a7640e27c3e0e7da3790e65ce82b174a713396ea4633b3c44482dc8d5",
+      "reason": "Module-scope replacement of real modules with mocks: 'log_config', 'pytesseract', 'cv2', 'fitz', 'PyQt5', 'PyQt5.QtWidgets', 'PyQt5.uic', 'PyQt5.QtGui', 'PyQt5.QtCore'"
+    },
+    {
+      "original": "tests/unit/test_ocr_enhanced_complete_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_ocr_enhanced_complete_2025-09-01.py",
+      "sha256": "893729692361a8fd3b16ed483acf121ab4d5dc05885ed78ac6b30cf9d27ed189",
+      "reason": "Module-scope replacement of real modules with mocks: 'log_config', 'pytesseract', 'cv2', 'fitz', 'PyQt5', 'PyQt5.QtWidgets', 'PyQt5.uic', 'PyQt5.QtGui', 'PyQt5.QtCore', 'filetype'"
+    },
+    {
+      "original": "tests/unit/test_pyqt5_compatibility.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_pyqt5_compatibility.py",
+      "sha256": "2b1523dc5c647c1dc0a54fa6ccd8f0d4baed11c3bd9ebaa0decdddb94070c07b",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.check_sum, file_utilities_2.gui.check_sum_standardized"
+    },
+    {
+      "original": "tests/unit/test_rename_gui.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_rename_gui.py",
+      "sha256": "c844741cb268e186b0909fb692a53a7fe2c87917996780cee026a13eff7515bd",
+      "reason": "Imports retired application namespaces: file_utilities_2.gui.rename_gui"
+    },
+    {
+      "original": "tests/unit/test_secure_delete.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_secure_delete.py",
+      "sha256": "d23ea99263b8a02db8198ecf1bb09ac94a15ca9f0d66541c57d080e04ff83edd",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.secure_delete_config, file_utilities_2.core.secure_delete_logging, file_utilities_2.core.secure_delete_logic, file_utilities_2.gui.secure_delete_gui, file_utilities_2.integration.secure_delete_connector"
+    },
+    {
+      "original": "tests/unit/test_setup.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_setup.py",
+      "sha256": "97b8d7e389d84605cf491fd766247080a6be59b6065e52602c5bab08df2ccdc8",
+      "reason": "Module-scope replacement of real modules with mocks: module_path"
+    },
+    {
+      "original": "tests/unit/test_simple_security_scanner_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_simple_security_scanner_2025-08-28.py",
+      "sha256": "f3b5f93f3b8e8fcda3233f40c655efaa0389920c3632b24095df8fd396aa250d",
+      "reason": "Unparsable historical test snapshot: unindent does not match any outer indentation level at line 134"
+    },
+    {
+      "original": "tests/unit/test_size_analyzer_config.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_size_analyzer_config.py",
+      "sha256": "225e80b4165b6ad78a08a508b3e5409252c57c24d4bfd5e09eb00b0620892c1c",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.size_analyzer_config, file_utilities_2.core.size_analyzer_logging"
+    },
+    {
+      "original": "tests/unit/test_size_analyzer_core.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_size_analyzer_core.py",
+      "sha256": "9f693509a1526866c8926731cd56dc58170c731b35668b03d9b1dd3ed63addf3",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.size_analyzer_logic"
+    },
+    {
+      "original": "tests/unit/test_size_analyzer_gui.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_size_analyzer_gui.py",
+      "sha256": "8a2fc2a974a7d8bc689f1830b236e9c235502d651cd23c57bf7fec1b1da9eec0",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.size_analyzer_logic, file_utilities_2.gui.size_analyzer_gui"
+    },
+    {
+      "original": "tests/unit/test_size_analyzer_imports.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_size_analyzer_imports.py",
+      "sha256": "6d727f4a9d88560c737d7043599f6d0291616771b98e866c16e3c01539d8156e",
+      "reason": "Imports retired application namespaces: file_utilities_2, file_utilities_2.core.size_analyzer_config, file_utilities_2.core.size_analyzer_logging, file_utilities_2.core.size_analyzer_logic, file_utilities_2.gui.size_analyzer_gui, file_utilities_2.integration.hub_connector"
+    },
+    {
+      "original": "tests/unit/test_size_analyzer_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_size_analyzer_integration.py",
+      "sha256": "3991b5b7b021741a039d9e8b18a50982330aaadefccb57ffe9a6a1a5360113a7",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.size_analyzer_logic, file_utilities_2.gui.size_analyzer_gui, file_utilities_2.integration.hub_connector"
+    },
+    {
+      "original": "tests/unit/test_size_analyzer_performance.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_size_analyzer_performance.py",
+      "sha256": "641ec853d793ffdd03319ae38c244391bfc7cfddd58ce550b61296c4624fab44",
+      "reason": "Imports retired application namespaces: file_utilities_2.core.size_analyzer_logic"
+    },
+    {
+      "original": "tests/validation/test_basic_import.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_basic_import.py",
+      "sha256": "fb5ae04ec19d87e59dcd5d189776b7c2d064d2ce3cc1165875e0b077687fc873",
+      "reason": "Imports retired application namespaces: file_utilities_1.catalog"
+    },
+    {
+      "original": "tests/validation/test_catalog_import.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_catalog_import.py",
+      "sha256": "9efb752cd1a451e0369dbd32cacc22d04ef6b32612a83b11f3dd30a06afe8255",
+      "reason": "Imports retired application namespaces: file_utilities_1.catalog"
+    },
+    {
+      "original": "tests/validation/test_catalog_import_fixed.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_catalog_import_fixed.py",
+      "sha256": "d94f752d0cfe2b4a03d4c8197027c5ec82567b1549138bcd82a907284f7f962e",
+      "reason": "Imports retired application namespaces: file_utilities_1.catalog"
+    },
+    {
+      "original": "tests/validation/test_compress_decompress_imports.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_compress_decompress_imports.py",
+      "sha256": "5923d00f6d89812716066479c6f552deca40611749bf79059e6ce6a9c43f6b9a",
+      "reason": "Imports retired application namespaces: file_utilities_1, file_utilities_1.compress_decompress"
+    },
+    {
+      "original": "tests/validation/test_empty_folders_import.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_empty_folders_import.py",
+      "sha256": "da9fbc63517f6b454f0a079114f22b6ba04016ceb461ae756df7341b3e7e3a95",
+      "reason": "Imports retired application namespaces: file_utilities_1.empty_folders"
+    },
+    {
+      "original": "tests/validation/test_empty_folders_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_empty_folders_integration.py",
+      "sha256": "c7c9c497df758c2c7c3cca49d7f96f89db28f689c84f989a3ae4dc6741ad3092",
+      "reason": "Imports retired application namespaces: file_utilities_1, file_utilities_1.empty_folders"
+    },
+    {
+      "original": "tests/validation/test_file_finder_imports.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_file_finder_imports.py",
+      "sha256": "aa754820d175859419c109f7a9c0722f9e667dd3c60d288b016215d428e2c2e5",
+      "reason": "Imports retired application namespaces: file_utilities_1, file_utilities_1.file_finder"
+    },
+    {
+      "original": "tests/validation/test_migration_functionality.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_migration_functionality.py",
+      "sha256": "94d1432a6ccbf3f02ceaff14760b3b1c799b2a6bbb14c732db2f7efe1213a468",
+      "reason": "Imports retired application namespaces: file_utilities_2, file_utilities_2.core.size_analyzer_config, file_utilities_2.core.size_analyzer_logic, file_utilities_2.gui.size_analyzer_gui"
+    },
+    {
+      "original": "tests/validation/test_organize_ui_fixes.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_organize_ui_fixes.py",
+      "sha256": "e7207f87534ef828f79b34bdff683d28b875b4addc864b9d26ab6d4446236f0e",
+      "reason": "Imports retired application namespaces: file_utilities_1.organize"
+    },
+    {
+      "original": "tests/validation/test_phase3_imports.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_phase3_imports.py",
+      "sha256": "5bef552dcaf1f4692d37e5b1be09ebc5993bd9f72bbebfa09af0cd57734563bc",
+      "reason": "Imports retired application namespaces: file_utilities_1, file_utilities_1.file_finder"
+    },
+    {
+      "original": "tests/cross_platform/__init__.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/cross_platform/__init__.py",
+      "sha256": "a9d2cfb8fd82a63b7eaa721521ae5c52b2dbed78debc66054d302a44b5dd5e24",
+      "reason": "Targets the removed top-level cross_platform application package."
+    },
+    {
+      "original": "tests/cross_platform/test_browser_detector.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/cross_platform/test_browser_detector.py",
+      "sha256": "a7da9aaeb068d3ed3450592cc48b249dd636a3f5feef6c68d7b65cbd03f0a15a",
+      "reason": "Targets the removed top-level cross_platform application package."
+    },
+    {
+      "original": "tests/cross_platform/test_network_validator.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/cross_platform/test_network_validator.py",
+      "sha256": "d382ed23435cd0b2d77f711369bb9ba9f290c1695f0fadf0028e3f59ed6d16bf",
+      "reason": "Targets the removed top-level cross_platform application package."
+    },
+    {
+      "original": "tests/cross_platform/test_package_installer.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/cross_platform/test_package_installer.py",
+      "sha256": "e3b630cd09c96f5e9fa5608d9e87ff25dea461c522d8783332f27181307e9d66",
+      "reason": "Targets the removed top-level cross_platform application package."
+    },
+    {
+      "original": "tests/e2e/analysis_tools_test_utilities.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/analysis_tools_test_utilities.py",
+      "sha256": "f33b3c3bbc4cae720f51a51650019f629b5e2f0f758fce2220e5558ce927bffc",
+      "reason": "Historical mock-tool E2E helper does not parse; real tool workflows are covered by tests/acceptance."
+    },
+    {
+      "original": "tests/e2e/file_management_test_utilities.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/file_management_test_utilities.py",
+      "sha256": "1254ff206202fa6802fa0c2a514ef24551628d71bee1de2c812d71494545ee25",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/file_operations_test_utilities.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/file_operations_test_utilities.py",
+      "sha256": "fb95f851db8ecc9c5f9c6bc9fa9595947278fed609cd0bdd256edfb44894b536",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/metadata_tools_test_utilities.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/metadata_tools_test_utilities.py",
+      "sha256": "90a3ba7b3a54fb958bae0401f89198d41b581aeccf634c29cb48007c18bfba40",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/privacy_tools_test_utilities.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/privacy_tools_test_utilities.py",
+      "sha256": "259809e583053ff15d90e604d7f9fe6309f34984167ce54a45045717b3d99e2d",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/security_tools_test_utilities.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/security_tools_test_utilities.py",
+      "sha256": "9d189e155b9a913a556c9a1cec8abe2e5efe6ea7e1f9b5d4aac4eada7d8ae449",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_analysis_tools_comprehensive_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_analysis_tools_comprehensive_e2e.py",
+      "sha256": "9b6ae6e0928a7b7276f0578d9b00a3dab368b6eecfd50fe257c03b403ee8da7e",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_catalog_files_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_catalog_files_e2e.py",
+      "sha256": "0ffc3eec4cb4dd386f357440b0259cef252bfa03f5f779c7bbda9c7002dddc2a",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_checksum_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_checksum_e2e.py",
+      "sha256": "c15ceb21f241a4519346f9cdb92a2630e5c4548455715ac9905ffab41b57d67d",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_cmsd_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_cmsd_e2e.py",
+      "sha256": "963f2e8e002a6b027295fb84c3ceebd15902d04c322e9fd69eb7dd1721333c08",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_compression_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_compression_e2e.py",
+      "sha256": "42e2a39e5c5461370afb564f4a9dfb36ab18f9bb230ad3d6f9960f18e81f3f77",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_data_anonymizer_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_data_anonymizer_e2e.py",
+      "sha256": "981c5f36124b22b849bc5da46651556817490e05f0f704989f3eb71ffe74cb69",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_duplicate_finder_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_duplicate_finder_e2e.py",
+      "sha256": "5b4afb489a417d616a4f2a6d1967bad5c0d10e2fc3aa473b3b02fa6c355501b7",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_empty_folders_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_empty_folders_e2e.py",
+      "sha256": "033ea2bd8a841cb591a85a7dda31b4286f52177f5d7dac79e55ac2e69eadad50",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_encryption_decryption_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_encryption_decryption_e2e.py",
+      "sha256": "9b27daaa55ae1a295bc1d40fce0b4e0bc60086a664fc93503163ea3451c18c9b",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_enhanced_editor_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_enhanced_editor_e2e.py",
+      "sha256": "da14c4eb0d45c4abeb72824a7efd296c611b1f70e632a66be88f09d99dee1e3c",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_file_finder_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_file_finder_e2e.py",
+      "sha256": "bd817b29834c4e89b694ff0bbe3b44940ec4cefc7d6a38782ffcaecdb01b2a05",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_file_management_comprehensive_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_file_management_comprehensive_e2e.py",
+      "sha256": "80237ed49c6eda7ced443cf5f2116b2fdec2ee59158c5064a8f73d234612defe",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_file_operations_comprehensive_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_file_operations_comprehensive_e2e.py",
+      "sha256": "652e932b5336587d8569de1bcc2a0db74e0a26b4f287edbbd81c253c6ffb32b5",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_file_organization_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_file_organization_e2e.py",
+      "sha256": "6838187a321a565914295254dec6529752cdaba758232cb91216da8291b5866b",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_file_rename_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_file_rename_e2e.py",
+      "sha256": "66603bdc9535dac75fa0a032c2fbd5b5f910ebe2a31b226f192bbf24306b71a2",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_file_splitter_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_file_splitter_e2e.py",
+      "sha256": "23b7dbf49347295aee23edc30ebab302435877889b1d79e19f34c25f74c9bedc",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_file_touch_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_file_touch_e2e.py",
+      "sha256": "537ffc2601c86b218b51d168dd8c3efaa9c39061c0aed232bd05f8f7da51771c",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_image_metadata_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_image_metadata_e2e.py",
+      "sha256": "b4e2b4d1b5a6275b50fef5ddbb90076fc4210f2bd7f3853edd1b6d4a9d713af3",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_metadata_tools_comprehensive_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_metadata_tools_comprehensive_e2e.py",
+      "sha256": "920f8b71c77fa8b4d1f0d96074834e06818850784dbc7b6af41dcc3c8ce31585",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_office_metadata_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_office_metadata_e2e.py",
+      "sha256": "73976e1bd49016f1261ea6ada6c393603fe0ef39c84d1ea89aca41a8f561f070",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_privacy_cleaner_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_privacy_cleaner_e2e.py",
+      "sha256": "87a1c7cad0be6b87853c9a5b2a7092c8bd59593b35a5cf63b7a6ba7e5258d54c",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_privacy_tools_comprehensive_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_privacy_tools_comprehensive_e2e.py",
+      "sha256": "279e346e8f67b42dbc6547eabaf1ee39842ef66592330da3352fd3dc5d0b5a69",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_secure_delete_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_secure_delete_e2e.py",
+      "sha256": "6df75847f05904ac4fbec4f6fdb9f9707ca39ecfc13b80e8bb90640aae8f7429",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_security_preferences_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_security_preferences_e2e.py",
+      "sha256": "e11e5fc5e9b09aea88dcc368c71b7aec8413d53a11dcfd5a7284cff94a70beb4",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_security_tools_comprehensive_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_security_tools_comprehensive_e2e.py",
+      "sha256": "e87c75ee95d163a066dea1daf55ea17792a4dd7e0c8a4e6ff947bc68c256eab1",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/e2e/test_size_analyzer_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/e2e/test_size_analyzer_e2e.py",
+      "sha256": "cdf21c238515c3942c9ed09f2efd9e020c063356515253f1443b96b0f77b1f85",
+      "reason": "Historical simulated-tool E2E snapshot exercises its own Mock tools rather than the application; retained real E2E and per-family acceptance tests cover supported workflows."
+    },
+    {
+      "original": "tests/test_cmsd.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_cmsd.py",
+      "sha256": "04200fdbecb0afcba4d0fdfa01dd52ebd5727e3202127de0941dbcf4f19dcbd6",
+      "reason": "Targets retired cmsd.MyGUI API, not the current file-operation tools."
+    },
+    {
+      "original": "tests/test_duplicate_finder.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_duplicate_finder.py",
+      "sha256": "550095198c7e1d84cbbec20e7643b575a427d2f6c2fb9eb05cc43ecacf6687b8",
+      "reason": "Targets removed module-level duplicate worker/hash API; current DuplicateScanWorker and finder acceptance remain active."
+    },
+    {
+      "original": "tests/test_encryption_dialog.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_encryption_dialog.py",
+      "sha256": "8040db97beaa9d77ef532dfc9c6e41e0894b28af9119c9b711fa18b3316732c1",
+      "reason": "Manual interactive demo (starts app.exec_), not an automated assertion-based test."
+    },
+    {
+      "original": "tests/test_import_export_backup_restore.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_import_export_backup_restore.py",
+      "sha256": "e9c2422ab875e19ed1a6a192b928f58979e14d795c54cb323c4171e6afde299e",
+      "reason": "Targets removed Advanced Folders backup_restore/import_export service APIs."
+    },
+    {
+      "original": "tests/test_import_export_backup_restore_fixed.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_import_export_backup_restore_fixed.py",
+      "sha256": "421eb6259850ddb26671e74540ac80096cb7bc43b94c99cd08fbc1ef1f41a493",
+      "reason": "Targets removed Advanced Folders backup_restore/import_export service APIs."
+    },
+    {
+      "original": "tests/test_permissions_editor.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_permissions_editor.py",
+      "sha256": "1af612f3608ef88068640249c2a5fb53e30047d79b944446a5444e070ca6596d",
+      "reason": "Targets retired FilePermissionsGUI API; current PermissionsEditorGUI has a different supported contract."
+    },
+    {
+      "original": "tests/test_phase4_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_phase4_integration.py",
+      "sha256": "d25fdab1638443b448acd86479385a345142351fa5f74106b26ac8f44b506b75",
+      "reason": "Targets retired src.database.migration_manager.MigrationManager rather than current DatabaseMigrationManager."
+    },
+    {
+      "original": "tests/test_phase4_performance.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_phase4_performance.py",
+      "sha256": "29fe05a3be9bee46b88c8ff26e88ce90dfb01a70e6122c1b2442cee7db766fb7",
+      "reason": "Targets retired src.database.migration_manager.MigrationManager rather than current DatabaseMigrationManager."
+    },
+    {
+      "original": "tests/test_phase4_security.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_phase4_security.py",
+      "sha256": "65f96e2f835fa9c777249d33a504211065ced47f2c07bd6ee187c1f8c06b524e",
+      "reason": "Targets retired src.database.migration_manager.MigrationManager rather than current DatabaseMigrationManager."
+    },
+    {
+      "original": "tests/test_tree_map.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/test_tree_map.py",
+      "sha256": "64b84eec8d0e551c29644fdec28e7cc564533d288c28de25dff3ff25cf98857e",
+      "reason": "Targets retired standalone TreeMapLogic/TreeMapWindow application."
+    },
+    {
+      "original": "tests/unit/test_data_hub_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_data_hub_2025-08-28.py",
+      "sha256": "9cd85afd1c18e36a685cab8ade92338779fde55c54a964d365d7be159138425b",
+      "reason": "Obsolete standalone mock-data generator performs failing setup during collection and does not exercise the supported hub."
+    },
+    {
+      "original": "tests/unit/test_privacy_tools_simple_2025-08-30.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/unit/test_privacy_tools_simple_2025-08-30.py",
+      "sha256": "cba43ba1995c6d7b690c4736be3b5c67cab7d8b5ac48c4019cafa34295cf61b8",
+      "reason": "Targets removed privacy_tools_simple module; current privacy-tools acceptance/integration remain active."
+    },
+    {
+      "original": "tests/validation/test_pdf_sample.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/tests/validation/test_pdf_sample.py",
+      "sha256": "25de7549de604d2341f5cd58cfb8272bb58302e1b7ef7e9190aec9c9fe7d8fdb",
+      "reason": "Manual ReportLab sample-generation script, not an automated test contract."
+    },
+    {
+      "original": "tests/test_empty_folders.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_empty_folders.py",
+      "sha256": "38c94d2199a5f90cd03ba7df2c13c54c9168d89fafdb0387b99161e7f8e4e353",
+      "reason": "Targets removed synchronous EmptyFolderCleaner API; current signal-based EmptyFolderLogic coverage retained in tests/unit/test_empty_folders_2025-08-24.py."
+    },
+    {
+      "original": "tests/test_edit_image_metadata.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_edit_image_metadata.py",
+      "sha256": "cc4366c313fb5ed15181359504cad2b8caa685bdbfcd154813ecf54cc1aae502",
+      "reason": "Targets retired ExifEditorLogic/ImageMetadataEditor classes; canonical ImageMetadataLogic and ImageMetadataEditorGUI replace them. Helper coverage retained in tests/unit/test_image_metadata_helpers.py."
+    },
+    {
+      "original": "tests/test_file_explorer/test_database_schema.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_file_explorer/test_database_schema.py",
+      "sha256": "075a7ec33485e26e8412537a33cbd0b09c42c8ee0c223d2e5c636666f916cc14",
+      "reason": "Targets removed src.file_explorer.database schema and migration package; current core database and migration suites retained."
+    },
+    {
+      "original": "tests/unit/test_pdf_view_analysis_2025-08-30.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_pdf_view_analysis_2025-08-30.py",
+      "sha256": "3b8e481c748363cb0120a294cd675fa643a111ff193cf8b0df80a9fda6d7c0d3",
+      "reason": "Replaces all Qt/PDF modules globally and constructs fake viewer state while bypassing initialization; initialization assertions verify test-assigned mocks. Real viewer layout coverage retained in regression suite."
+    },
+    {
+      "original": "tests/unit/conftest_pdf_view_analysis_2025-08-30.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/conftest_pdf_view_analysis_2025-08-30.py",
+      "sha256": "24b0917059a8b8c0ce7d8a69c6af52f0cb12cd56412ca308813a82e3f2fe59c6",
+      "reason": "Companion global Qt/PDF mock fixtures for the archived mock-only viewer suite."
+    },
+    {
+      "original": "tests/integration/test_all_tools.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/integration/test_all_tools.py",
+      "sha256": "23b28fe717261d275f93cef4f0fb319df63bbd1818ef5ce1f2e409e3218795a9",
+      "reason": "Manual diagnostic runner exposes a parameterized helper as a pytest test without fixtures and lists retired tool paths. Real canonical import and lifecycle coverage retained in acceptance/regression suites."
+    },
+    {
+      "original": "tests/integration/phase3/week9_10_e2e_workflows/test_application_lifecycle.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/integration/phase3/week9_10_e2e_workflows/test_application_lifecycle.py",
+      "sha256": "202b07b5aca9bef9ce48c886197d0a28b58c632ed4f7a4314b2d50da7a23d19b",
+      "reason": "Asserts invented fallback RFUHub config/status contracts rather than current lifecycle API; silently defines fake application classes on failed imports. Real startup/shutdown and isolated-state coverage retained in regression tests."
+    },
+    {
+      "original": "tests/e2e/test_file_management_e2e.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/e2e/test_file_management_e2e.py",
+      "sha256": "43c1f20cdb43da4836ae4b834ebd13c289f53fee60583cf69fa4b7f6c43a9cff",
+      "reason": "All workflows call process_operation defined only by the file-local fake tools, not actual Finder/Catalog/Rename/Organize APIs. Current real-tool layout/lifecycle and file workflow coverage remains active."
+    },
+    {
+      "original": "tests/integration/test_real_hub_integration_2025-09-04.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/integration/test_real_hub_integration_2025-09-04.py",
+      "sha256": "ebc92d432a647bc2f011de56ceb42822ad2cf91a165571e55eed00e32878c4c0",
+      "reason": "Starts a generated TestingHubServer with its own protocol rather than the actual application; integration assertions exercise a standalone test server. Real hub startup/lifecycle coverage retained in regression suite."
+    },
+    {
+      "original": "tests/phase5_comprehensive/test_performance_benchmarks.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/phase5_comprehensive/test_performance_benchmarks.py",
+      "sha256": "993c55a2884ec7884dfd414f03686097da21a3bb343a789b29f9e670ebf74885",
+      "reason": "Targets removed src.file_explorer.multi_pane_explorer and creates placeholder timing reports when unavailable; active application performance coverage retained."
+    },
+    {
+      "original": "tests/integration/phase3/week11_12_performance_security/test_load_testing_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/integration/phase3/week11_12_performance_security/test_load_testing_integration.py",
+      "sha256": "cd3ba41eb4acd13a20ae5dbf35154f36563be220abd49a326cc42cd060da9fd0",
+      "reason": "Load tests use fake sleep-based tools and fallback hub contracts, not current tool workloads; active real startup and analysis performance coverage retained."
+    },
+    {
+      "original": "tests/integration/phase3/week11_12_performance_security/test_performance_benchmarks.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/integration/phase3/week11_12_performance_security/test_performance_benchmarks.py",
+      "sha256": "0193c81763028c8254bcf854def465107d577ff3db95788d0c836a2f059720d2",
+      "reason": "Benchmarks fallback mock tool behavior and absolute process memory against old hub assumptions; current analysis/startup performance coverage retained."
+    },
+    {
+      "original": "tests/test_advanced_folders_gui.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_advanced_folders_gui.original.py",
+      "sha256": "31d3daf1505b56ee37ea85b427d1ed7d364b6cb374693c84a48de0eb8ed5e04b",
+      "scope": "Obsolete main-widget contract, placeholder apply_filter method and TestIntegrationScenarios; supported toolbar/menu/tree/table/UI tests remain active.",
+      "reason": "Old main widget alias now resolves to canonical AdvancedFoldersGUI with snake_case signals and current toolbar. Preserve the obsolete camelCase/placeholder handler assertions while replacing them with current UI coverage."
+    },
+    {
+      "original": "tests/test_inheritance_debug.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_inheritance_debug.py",
+      "sha256": "bf4a0e7df1ebbd7074cc9cf9b6db88de54f63d610ddea4778974f8b82440732c",
+      "reason": "Manual print-based diagnostic creates GUI windows during import and uses sys.exit instead of pytest assertions/cleanup. Real System Cleanup lifecycle/layout checks remain active in regression suite."
+    },
+    {
+      "original": "tests/test_system_cleanup_final.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_system_cleanup_final.py",
+      "sha256": "33129509e28eead2b306e3da1a52693d8404d67bee9e3479f9a3844ecb9f7e30",
+      "reason": "Manual print-based diagnostic creates GUI windows during import and uses sys.exit instead of pytest assertions/cleanup. Real System Cleanup lifecycle/layout checks remain active in regression suite."
+    },
+    {
+      "original": "tests/test_system_cleanup_validation.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_system_cleanup_validation.py",
+      "sha256": "a308bdc050df6f9ebf3240acf2d860a362a56fecabb510c02f349d5df7e4ac5b",
+      "reason": "Manual print-based diagnostic creates GUI windows during import and uses sys.exit instead of pytest assertions/cleanup. Real System Cleanup lifecycle/layout checks remain active in regression suite."
+    },
+    {
+      "original": "tests/test_config.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_config.original.py",
+      "sha256": "5672fc19c7ba9522860556157e71a2bd29dd0fe764fa250e95560e59fc4f1e7d",
+      "scope": "TestConfigManager class only; shared TestConfig helper retained",
+      "reason": "Old flat configuration schema and load_config-returning-dict contract were replaced by unified ConfigManager.get_config; current configuration coverage remains in tests/test_config_manager.py and regression preferences/config suites."
+    },
+    {
+      "original": "tests/test_compression_logic.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_compression_logic.original.py",
+      "sha256": "8ba24d6f090973b89d9828417ebd13d89f6ab670a45f8cd0143565df3dd5002b",
+      "scope": "Legacy extraction/ZIP creation expectations repaired; current archive tests remain active",
+      "reason": "Safe extraction requires a new destination; ZIP creation supports directories without passwords. Replace outdated overwrite/encrypted-ZIP/single-file assumptions with supported workflows and rejection checks."
+    },
+    {
+      "original": "tests/unit/network/test_dependency_mocking_validation.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/network/test_dependency_mocking_validation.py",
+      "sha256": "b375c9db2b3a2ab70fb7ef048933e5f4bf1c5b8c473f0a5c61d72f5ba200b10c",
+      "reason": "Verifies only local MockConfigManager/MockErrorHandler and global mock installation; mutates core/Qt module registry without restoring it. Current real dependency/import coverage retained in regression tests."
+    },
+    {
+      "original": "tests/unit/network/test_dependency_resolution_validation.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/network/test_dependency_resolution_validation.py",
+      "sha256": "51f0d4c56816b48e0707d57331efad088671c9075337910377c02fe928e9a16e",
+      "reason": "Verifies only local MockConfigManager/MockErrorHandler and global mock installation; mutates core/Qt module registry without restoring it. Current real dependency/import coverage retained in regression tests."
+    },
+    {
+      "original": "tests/test_file_finder.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/test_file_finder.py",
+      "sha256": "72af85b89b33aef8be967c13a8bec5f450d737ea7aee6262a8b528de1c4edd7b",
+      "reason": "User approved retiring the test-only FileFinder dialog and placeholder logic. Canonical FileFinderWindow search, metadata, layout and lifecycle coverage remains active in acceptance/regression suites."
+    },
+    {
+      "original": "tests/validation/final_validation_test.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/validation/final_validation_test.py",
+      "sha256": "80c4ab2c057e4318ff19bb8ec2e2a5f8027fa079ed6b69220be72cfa5066d3c5",
+      "reason": "Historical migration diagnostic validates the retired FileFinder wrapper and former standalone import paths; canonical import and workflow tests replace it."
+    },
+    {
+      "original": "tests/unit/test_battery_health_widget_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_battery_health_widget_2025-08-29.py",
+      "sha256": "f86757609a07c4529842c2927ce1239e94253c4c29b877ba51023dc3cd54aba3",
+      "reason": "Targets the obsolete Tk battery widget/old Tk BaseWindow contract and mocks its entire UI; registered System Diagnostics now uses src.tools.system.system_diagnostics. Supported battery/system workflows remain covered by test_system_diagnostics_checks.py and test_system_diagnostics_gui.py."
+    },
+    {
+      "original": "tests/unit/test_battery_health_widget_clean_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_battery_health_widget_clean_2025-08-29.py",
+      "sha256": "6fef4d61a75df1b74006df7bb18604b502ada8e67dd7245cd9fff14630123f88",
+      "reason": "Targets the obsolete Tk battery widget/old Tk BaseWindow contract and mocks its entire UI; registered System Diagnostics now uses src.tools.system.system_diagnostics. Supported battery/system workflows remain covered by test_system_diagnostics_checks.py and test_system_diagnostics_gui.py."
+    },
+    {
+      "original": "tests/unit/test_browser_detector_cross_platform.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_browser_detector_cross_platform.py",
+      "sha256": "9ce088d5ff5aa1f99e0e7a07b1db0cdcecb3cc0b250e055ac3242f001a3efe86",
+      "reason": "Defines its own browser detector/path builder inside tests and asserts mock detector results; no application code is imported. Real browser/profile handling remains covered by privacy acceptance and regression workflows."
+    },
+    {
+      "original": "tests/unit/test_data_anonymizer_2025-08-27.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_data_anonymizer_2025-08-27.py",
+      "sha256": "e4ac03b5909798f7185645ca92566320ed3ef8edf19300dea8be235362790336",
+      "reason": "Targets removed PrivacyCleanerGUI/SimplePrivacyHub placeholder fallback behavior rather than current CSV/JSON field transformation. Real redaction/pseudonymization/export coverage retained in tests/acceptance/test_family_privacy.py."
+    },
+    {
+      "original": "tests/unit/test_data_anonymizer_simplified_2025-08-27.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_data_anonymizer_simplified_2025-08-27.py",
+      "sha256": "0cfc0506f85e8939a029c156ede50ae7b012c29d1bdb96accdaf0bb273482cee",
+      "reason": "Checks obsolete anonymizer placeholder imports, error strings and shebang rather than current dataset workflow. Real CSV/JSON anonymization acceptance coverage retained."
+    },
+    {
+      "original": "tests/unit/test_core_comprehensive.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_core_comprehensive.py",
+      "sha256": "d078d869bf65a56485e26482461a171753c536c4a2e8903025b4120c088801a7",
+      "reason": "Validates retired rfu.core/rfu.dev_hub/utilities package layout and simulates configuration operations without calling application services. Current core service, startup and integration coverage retained in tests/unit/core and regression suites."
+    },
+    {
+      "original": "tests/unit/test_convert_html_to_pdf_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_convert_html_to_pdf_2025-08-24.py",
+      "sha256": "ccf462263148476fc0a3e196097c6f3c796fa5292f7c699e16d41bd6849f9707",
+      "reason": "User approved replacing the broken pdfkit/wkhtmltopdf implementation with Chromium/Playwright. These suites mock the entire Qt base/UI or call their own pdfkit mocks. Replaced by real HTML/JavaScript rendering and GUI process tests in test_html_to_pdf_chromium.py."
+    },
+    {
+      "original": "tests/unit/test_convert_html_to_pdf_fixed_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_convert_html_to_pdf_fixed_2025-08-24.py",
+      "sha256": "bdc41570728e9b48b6664e355cd3b1430ebdaffae2fd2f35292b58f2a510eb98",
+      "reason": "User approved replacing the broken pdfkit/wkhtmltopdf implementation with Chromium/Playwright. These suites mock the entire Qt base/UI or call their own pdfkit mocks. Replaced by real HTML/JavaScript rendering and GUI process tests in test_html_to_pdf_chromium.py."
+    },
+    {
+      "original": "tests/unit/test_convert_html_to_pdf_minimal_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_convert_html_to_pdf_minimal_2025-08-24.py",
+      "sha256": "9872532db85df988659dfad3b8ac4cf492976c0130578b9ffbc2145ea9c03fcb",
+      "reason": "User approved replacing the broken pdfkit/wkhtmltopdf implementation with Chromium/Playwright. These suites mock the entire Qt base/UI or call their own pdfkit mocks. Replaced by real HTML/JavaScript rendering and GUI process tests in test_html_to_pdf_chromium.py."
+    },
+    {
+      "original": "tests/unit/test_diagnostics_monitoring_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_diagnostics_monitoring_2025-08-28.py",
+      "sha256": "b8b69497abe8c6c1c1695204b6d1ab74cb8ad16e8327604673a7f83ab86f330b",
+      "reason": "Targets the retired diagnostics_monitoring package UI facade and falls back to Mock(spec=...) when construction fails; some methods count failures as passes. Registered System Diagnostics is now src.tools.system.system_diagnostics, covered by current checks/gui tests and system acceptance workflow."
+    },
+    {
+      "original": "tests/unit/test_disk_health_widget_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_disk_health_widget_2025-08-29.py",
+      "sha256": "eefdb9e5c4bc797807a18484dd35036200e6f4d9d53d42778ce704d9e04d677f",
+      "reason": "Defines and tests a complete MockDiskHealthWidget clone with fake Qt controls rather than the application widget. Current diagnostics checks, SMART boundary tests, and real system GUI coverage remain active."
+    },
+    {
+      "original": "tests/unit/test_disk_health_widget_clean_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_disk_health_widget_clean_2025-08-29.py",
+      "sha256": "495a11f98d12d2cdb703694d5e9cc2b6631d946100de035d640c47335b46ec41",
+      "reason": "Tests local byte-formatting and MagicMock widget objects without exercising application implementations; superseded by supported system diagnostics checks/gui coverage."
+    },
+    {
+      "original": "tests/unit/test_disk_health_widget_mock_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_disk_health_widget_mock_2025-08-29.py",
+      "sha256": "65865a808129c64487fb85a3ce903a31a597e7f289e6c7a720bbd5f90962009f",
+      "reason": "Installs session-wide Qt mocks and tests a duplicate mock widget implementation, polluting module state. Current real diagnostic tool and optional SMART checks remain active."
+    },
+    {
+      "original": "tests/unit/test_enhanced_editor_2025-08-31.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_enhanced_editor_2025-08-31.original.py",
+      "sha256": "cdd298ecbf091147acd6a25a46d45c30b1f78f80b856e7a713cad9641c24b022",
+      "scope": "TestEnhancedEditor and TestIntegration replaced; model/text/syntax/dialog/edge-case classes retained and repaired",
+      "reason": "GUI operation tests bypassed QObject initialization, mocked the very methods under test, and expected retired QSettings persistence. Replaced with real open/save/search/replace/undo/cancel/preference workflows against the canonical editor and preference backend."
+    },
+    {
+      "original": "tests/unit/test_enhanced_editor_comprehensive_corrected_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_enhanced_editor_comprehensive_corrected_2025-09-01.py",
+      "sha256": "62f908df4c99b554e9d25516924fe6e941d4aaa6ac2ede735a9c1022211dc9ad",
+      "reason": "Imports no application editor implementation; creates its own mock editor, cursor, document state and editing algorithms and then tests those mocks. Retained real editor/model/native-text suites and repaired observable workflows replace these simulations."
+    },
+    {
+      "original": "tests/unit/test_enhanced_editor_final_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_enhanced_editor_final_2025-09-01.py",
+      "sha256": "d89e62752ff72fec6e7c1c4a67bde00ff2b8837a63b998ba654cfc4b0f977fdb",
+      "reason": "Imports no application editor implementation; creates its own mock editor, cursor, document state and editing algorithms and then tests those mocks. Retained real editor/model/native-text suites and repaired observable workflows replace these simulations."
+    },
+    {
+      "original": "tests/unit/test_enhanced_editor_critical_functionality_fixed_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_enhanced_editor_critical_functionality_fixed.original.py",
+      "sha256": "9356872b4b90e879e0291b158a83adcd81932abb22070e1189f59f946594a5a7",
+      "scope": [
+        "test_enhanced_editor_undo_redo_integration",
+        "test_enhanced_editor_cursor_tracking",
+        "test_enhanced_editor_edit_operations",
+        "test_enhanced_editor_file_operations",
+        "test_enhanced_editor_document_state_integration",
+        "test_enhanced_editor_tab_management",
+        "test_tab_close_with_unsaved_changes",
+        "test_menu_callback_registration",
+        "test_file_operation_error_recovery",
+        "test_save_operation_error_recovery",
+        "test_invalid_regex_error_handling",
+        "test_complete_editing_workflow",
+        "test_multiple_document_workflow"
+      ],
+      "reason": "These methods require an undefined mock fixture but create and assert only local Mock editors/actions; retained methods exercise native/source editor components and real file workflows. Real GUI integration now has current workflow coverage."
+    },
+    {
+      "original": "tests/unit/test_enhanced_editor_critical_functionality_fixed_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_enhanced_editor_critical_functionality_fixed.api-snapshot.py",
+      "sha256": "25115c1ae77886f062622cae7fa67cdfb5701841f62da74d5eb6c2f870ff68f6",
+      "scope": [
+        "test_critical_functionality_coverage",
+        "test_document_switching",
+        "test_document_cleanup_on_removal",
+        "test_multiple_document_state_tracking",
+        "test_document_modification_tracking",
+        "test_undo_redo_with_document_manager"
+      ],
+      "reason": "Mock-only assertions require removed DocumentManager resource/state APIs and a synthetic coverage-count validator. Retained native/source text and document workflows remain active; current real editor integration covers these user outcomes."
+    },
+    {
+      "original": "tests/unit/test_extract_links_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_extract_links_2025-08-24.py",
+      "sha256": "f0f95c4801f041533fb3c63d394b1a32a8f8b8b05ea6360f7248fc0acd1ec14a",
+      "reason": "Retired uic/pikepdf UI assumptions; current fitz inspection and atomic CSV export are covered by tests/harmonization/test_document_tools.py."
+    },
+    {
+      "original": "tests/unit/test_extract_links_simple_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_extract_links_simple_2025-08-24.py",
+      "sha256": "f2e446d3306c40ce2247e787b34bc3037b874b95d53ef4935130138f164af7c3",
+      "reason": "Retired uic/pikepdf UI assumptions; current fitz inspection and atomic CSV export are covered by tests/harmonization/test_document_tools.py."
+    },
+    {
+      "original": "tests/unit/test_extract_tables_camelot_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_extract_tables_camelot_2025-08-24.py",
+      "sha256": "f47803b97404119202203c98682ab92e12f7521c487dd11a3e8787b4e17089eb",
+      "reason": "Removed standalone Camelot configuration/window API; integrated table extraction and compatibility forwarding are covered by tests/regression/test_pdf_table_consolidation.py."
+    },
+    {
+      "original": "tests/unit/test_extract_tables_camelot_simple_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_extract_tables_camelot_simple_2025-08-24.py",
+      "sha256": "a9beaa58f4d5b21eee914abfc3c331a5eedcc1c1ed4f2770a957b4c1e3456971",
+      "reason": "Removed standalone Camelot configuration/window API; integrated table extraction and compatibility forwarding are covered by tests/regression/test_pdf_table_consolidation.py."
+    },
+    {
+      "original": "tests/unit/test_extract_text_2025-08-30.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_extract_text_2025-08-30-before-ui-repair.py",
+      "sha256": "33a278e23cb8deee77afc9ed6b25d7fe542d86d71639acdcf88dc3db3fcf49a4",
+      "scope": "partial snapshot",
+      "reason": "Retain backend tests; replace UI tests that skip native Qt initialization and mask constructor errors with real UI workflow coverage."
+    },
+    {
+      "original": "tests/unit/test_extract_text_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_extract_text_2025-08-28-before-ui-repair.py",
+      "sha256": "c98841f55a0a9db731be7e6eba647300c958b7bf325fb42a96d52f993e20a537",
+      "scope": "partial snapshot",
+      "reason": "Replace mocked Designer/native Qt UI and main-loop tests with real extraction/save workflow coverage in test_extract_text_2025-08-30.py; retain backend and edge cases."
+    },
+    {
+      "original": "tests/unit/test_file_finder_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_file_finder_2025-08-24.py",
+      "sha256": "310f62d17afdb090dcf40eceb2238b1a5278e27213112f3ae4d721153afee4a5",
+      "reason": "Tests retired compatibility controls/start_search/file-info APIs and Windows-only opening helpers rather than canonical FileFinderWindow. User approved retiring these classes; real canonical workflows retained in acceptance/test_family_file_management.py and unit/core/test_tool_lifecycle.py."
+    },
+    {
+      "original": "tests/unit/test_filesystem_integrity_widget_direct_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_filesystem_integrity_widget_direct_2025-08-29.py",
+      "sha256": "b615dffd74fe2fdfc0af088cb54ffadae92f472e3f1ed25384a28f1d41425259",
+      "reason": "Direct-loads removed src/utilities path while replacing native Qt classes with Mock bases. Real current widget and ScanWorker coverage retained in test_filesystem_integrity_widget_2025-08-29.py."
+    },
+    {
+      "original": "tests/unit/test_filesystem_integrity_widget_simple_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_filesystem_integrity_widget_simple_2025-08-29.py",
+      "sha256": "c64d35357b63d0202060a133add259d921286ca6ab43fe8ca31952c5652af0f8",
+      "reason": "Replaces installed Qt modules globally with Mock objects, producing invalid typing/native widget behavior. Real current widget coverage retained in test_filesystem_integrity_widget_2025-08-29.py."
+    },
+    {
+      "original": "tests/unit/test_filesystem_integrity_widget_mock_2025-08-29.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_filesystem_integrity_widget_mock_2025-08-29.py",
+      "sha256": "deef9ece62c3ddcc3f3a437f1470bb231a110df24a9ab097f663eabe95d8bd68",
+      "reason": "Tests locally defined MockFilesystemIntegrityWidget and MockScanWorker rather than application code; real widget/worker tests retained."
+    },
+    {
+      "original": "tests/unit/test_hub_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_hub_2025-08-28.py",
+      "sha256": "7f632e3028c79e78cd59bc58a02cab1a0779caf1cb0d6f7275c594cc462eba08",
+      "reason": "Legacy tabbed_hub/UtilityWindow tests patch removed rfu.hub Qt availability and callback contracts. Canonical hub startup, tool lifecycle, and menu workflows retained in acceptance/regression and unit/core tests."
+    },
+    {
+      "original": "tests/unit/test_hub_basic_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_hub_basic_2025-08-28.py",
+      "sha256": "c9bd8ec5697ba25da82d8df05948e2448c519731f14c80732583dcb2add62e81",
+      "reason": "Legacy tabbed_hub tests require removed rfu.hub.PYQT5_AVAILABLE and registry contracts; current hub lifecycle/registration covered by acceptance/regression and unit/core tests."
+    },
+    {
+      "original": "tests/unit/test_hub_working_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_hub_working_2025-08-28.py",
+      "sha256": "fe2169aa99ad3fb2ae9d6fba84f965cf766d04b0f04619e0d8fa7ec252ebd474",
+      "reason": "Legacy tabbed_hub tests patch removed rfu.hub GUI/config exports and resource-manager contract; current canonical hub coverage retained."
+    },
+    {
+      "original": "tests/unit/test_log_manager_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_log_manager_2025-08-28.py",
+      "sha256": "311553690a91092e12a9edb21f96016fc3e1ca2b509d1fe85ef4915669c46884",
+      "reason": "Historical logger contract expects removed main_log_file, set_console_level, log_structured, get_log_stats and add_file_handler APIs plus incompatible handler levels. Supported real logging, rotation, filters, context, exceptions and cleanup retained in tests/test_log_manager.py and tests/test_logging.py."
+    },
+    {
+      "original": "tests/unit/test_main_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_main_2025-08-28-before-current-startup.py",
+      "sha256": "9dfba384550d422afdcc2d98d9e9d4da3c3a5fcdd507c367ce211a8460625622",
+      "scope": "partial snapshot",
+      "reason": "Retain/update database initialization tests to canonical lazy startup. Preserve historical native-Qt class replacement tests and old tool-launch/security menu assumptions; current startup/import/lifecycle coverage retained in acceptance/regression."
+    },
+    {
+      "original": "tests/unit/test_miner_standalone_2025-08-30.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_miner_standalone_2025-08-30.py",
+      "sha256": "8e90de1acb423f723e270db17caf463e78e5d130f1b5dd0c2d9f261575776964",
+      "reason": "Standalone suite tests locally copied zoom/pixmap/page-number calculations rather than miner application code. Actual PDF rendering and viewer workflows retained in current miner and harmonization tests."
+    },
+    {
+      "original": "tests/unit/test_ocr_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_ocr_2025-08-24-before-native-ui.py",
+      "sha256": "34d9899f7f584134eaa20dbb2e19dfa1f049cb3a1ae36c2b8b73616e585d8d23",
+      "scope": "partial snapshot",
+      "reason": "Replace UI tests that bypass QMainWindow initialization with native Qt coverage; adapt backend tests to current PyMuPDF and real argument lists."
+    },
+    {
+      "original": "tests/unit/test_phase_3_4_new_test_development.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_phase_3_4_new_test_development.py",
+      "sha256": "4216527a18f45c8fd63e7a4950122210ce3420399ea51bb4f94857bdb4e1bc82",
+      "reason": "Synthetic stress/demo suite imports no application code. Its concurrent file benchmark grows exponentially by appending entire prior contents; timed out and generated a 6 GB temporary file. Actual tool concurrency/security workflows retained."
+    },
+    {
+      "original": "tests/unit/test_secure_delete_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_secure_delete_2025-08-28.py",
+      "sha256": "57f60941437e21dee8aaf107a28aedb5fe50b1b632aafca224640c5075041d07",
+      "reason": "Replaces native Qt widgets, StandardWindow and editor modules globally with MagicMocks; incompatible fake GUI contract. Retained real secure-delete engine/safety/preferences/rollout coverage in test_secure_delete_safety.py, test_secure_delete_engine_2025-09-01.py, test_security_preferences_tool.py and harmonization/test_rollout_contracts.py."
+    },
+    {
+      "original": "tests/unit/test_phase_4_core_modules_comprehensive.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_phase_4_core_modules_comprehensive-before-placeholder-removal.py",
+      "sha256": "db9de21dc256c963124918c4fd275930d37db408aff4c3e888606fc9030c477f",
+      "scope": "partial snapshot",
+      "reason": "Remove placeholder crypto-vector benchmark that calls no encryption API and requires nonexistent encrypt_config/ConfigEncryption exports. Actual config persistence and database tests retained."
+    },
+    {
+      "original": "tests/unit/test_phase_8_advanced_comprehensive_scenarios.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_phase_8_advanced_comprehensive_scenarios.py",
+      "sha256": "87cf94c49fceda168320cd64743bb8cdc7300f478b9695ef5b9bd8e9386c7793",
+      "reason": "Legacy development-hub profiling and utilities.network.AdvancedNetworkScanner contracts no longer exist. Benchmark scenarios require removed performance_analysis/PerformanceProfiler APIs and fabricate operation timing; retained current network scanner, metrics and performance analyzer coverage."
+    },
+    {
+      "original": "tests/unit/test_split_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_split_2025-08-24.py",
+      "sha256": "7def985046f8432f907815c51346b63155c5c75cfa219688aebf023a94c33b4b",
+      "reason": "Targets retired pikepdf splitting backend and removed mock UI contract; canonical implementation uses fitz/split_pdf_file and SplitError. Retained real multi-page split/range/error workflows in regression/test_clickthrough_gui_fixes.py."
+    },
+    {
+      "original": "tests/unit/test_phase_4_core_modules_comprehensive_clean.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_phase_4_core_modules_comprehensive_clean-before-crypto-placeholder.py",
+      "sha256": "08c7408ee36698f73bc2acce8d27e5c8c3b0ec17ec52a7319725c17bc1bfe0b7",
+      "scope": "partial snapshot",
+      "reason": "Remove encryption benchmark placeholder for nonexistent encrypt_config; it calls no encryption implementation. Retain supported config constructor/save and database workflows."
+    },
+    {
+      "original": "tests/test_file_touch.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_file_touch.py",
+      "sha256": "fa201f1a48d388dc3d9fdad39911ba74de995f33bd372b42de6f2078a705d8ad",
+      "reason": "Tests a FileToucher implementation defined inside the test file, not the application; real FileTouchGUI workflows retained in acceptance/test_family_metadata.py and regression/test_clickthrough_gui_fixes.py."
+    },
+    {
+      "original": "tests/test_hub_system_cleanup_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_hub_system_cleanup_integration.py",
+      "sha256": "d98990d282c3fa34a8e7121060df950eab5fac7e420fcb72287df3cc57b99aa0",
+      "reason": "Static AST assertions require an old inline launcher implementation and UtilityWindow names; current shared launcher delegation provides lifecycle/error isolation. Actual canonical startup/tool lifecycle and cleanup coverage retained in acceptance/regression and unit/core."
+    },
+    {
+      "original": "tests/test_office_meta_data_editor.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_office_meta_data_editor.py",
+      "sha256": "04cebbfa9708c6744e4e9adc27e1e8ee84d1b491c358ad48a4b9e2993f49ec05",
+      "reason": "Retired Office GUI title_model/select/apply_changes_button API; tears down the shared QApplication. Current metadata editing/read/export/cancel workflows retained in unit/test_office_metadata_editing.py and dated current editor suite."
+    },
+    {
+      "original": "tests/test_logging.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_logging.py",
+      "sha256": "4a47204f6a2b26e02804d177c8412e940d531b4e2beac34eff18205d6b998a24",
+      "reason": "Duplicate older logging suite assumes default-sized rotation occurs after 1000 short records and a different filter contract, and clears shared logging handlers. Retained real rotation/format/filter/context/exception/cleanup coverage in tests/test_log_manager.py."
+    },
+    {
+      "original": "tests/test_sync.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_sync.py",
+      "sha256": "ac97c6f05158b25a94f156799fd0d93582f70af05dee26bbb9a77f6eb68fcaf1",
+      "reason": "Undefined FileSynchronizer API placeholder; canonical SyncWindow/worker workflows retained in regression/test_milestone_workflow_repairs.py."
+    },
+    {
+      "original": "tests/test_week6_deliverables.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_week6_deliverables.py",
+      "sha256": "c85ecf478fa9f68f8ad8722190f72a9a2b6af7e6a303d6530f55fb43c967352d",
+      "reason": "Historical Advanced Folders backend operation-result/model/signal/timer APIs differ from supported implementation; current bridge, preview, shortcuts, accessibility and integration workflows retained in tests/test_week6_simplified.py and current GUI/search/acceptance tests."
+    },
+    {
+      "original": "tests/test_week6_performance.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_week6_performance.py",
+      "sha256": "f167428876430432ea18a6664d2a63413ee21bfd6885d2b47052ab6f55090565",
+      "reason": "Benchmarks retired Advanced Folders operation queue, result/model, signal and timer contracts; retain real supported search/cache/indexing and current GUI/bridge coverage."
+    },
+    {
+      "original": "tests/test_settings_dialog.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_settings_dialog-before-current-ui.py",
+      "sha256": "1ba5c0a649000bd1ba003997c7467228e52593bf261523d2c787872366626f57",
+      "scope": "partial snapshot",
+      "reason": "Replace legacy config-as-parent constructor and removed flat settings/widget expectations with real current settings save/reopen/cancel coverage."
+    },
+    {
+      "original": "tests/test_cmsd_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/root/test_cmsd_integration.py",
+      "sha256": "d8232f108d8e69e41013d8268037cb77f651e0931004ed409c945c86dd418e3d",
+      "reason": "Manual CMSD launch smoke runner returns booleans instead of asserting failures, constructs unmanaged main windows, and targets obsolete validation/launcher APIs. Native Qt lifecycle can crash the shared test process. Canonical CMSD workflows retained in acceptance/regression file-operation coverage."
+    },
+    {
+      "original": "tests/unit/test_convert_to_docx_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_convert_to_docx_2025-08-24-before-real-backend.py",
+      "sha256": "533f9e3aa030a77f6f45bbc8bc1115e390f1cfac6ba6390de1029d7c1e40d3ff",
+      "scope": "partial snapshot",
+      "reason": "Replace missing legacy fixture/mock-window tests and obsolete pdf2docx argument/SystemExit expectations with real current PDF-to-DOCX exports, error preservation, and native window coverage."
+    },
+    {
+      "original": "tests/unit/test_extract_metadata_2025-08-24.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_extract_metadata_2025-08-24-before-native-ui.py",
+      "sha256": "db69cd19c8a25f188197f7d3eeaaf2e932cec33151f32d6ea1755006ac59a9e5",
+      "scope": "partial snapshot",
+      "reason": "Replace Designer/mocked-native-Qt constructor tests that open blocking error dialogs with real metadata reading and source-preservation coverage. Date transformation tests retained."
+    },
+    {
+      "original": "tests/unit/test_network_complex_real_implementations_2025-09-01.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_network_complex_real_implementations_2025-09-01-before-placeholder-removal.py",
+      "sha256": "f84b38f340748f0e050e784c3dcbcd476c7ad6312cc5eca8046354ccb67b2640",
+      "scope": "partial snapshot",
+      "reason": "Remove advanced placeholder assertions for nonexistent WiFiOperationType/CVE database/private PBKDF2 helper/data_manager APIs. Retain real WiFi/vendor/channel, scanner, encryption, bandwidth, transfer and model workflows; update current NetworkStats constructor and built-in vendor cases."
+    },
+    {
+      "original": "tests/validation/test_integration_imports.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/validation/test_integration_imports.py",
+      "sha256": "ef170524153eb28087ac7fdf66bf9bd25c67df9b386bef6485f196ad96ab5a83",
+      "reason": "Manual import diagnostic helpers collected as tests require nonexistent module_path/description/module/imports_to_test fixtures and inspect retired file_utilities_2 names. Canonical import contracts retained in acceptance, unit import validator and regression startup/compatibility tests."
+    },
+    {
+      "original": "tests/unit/test_system_cleanup_direct_2025-08-28.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_system_cleanup_direct_2025-08-28.py",
+      "sha256": "2f6f18c402c30a9111dae3863112a4788a6b83f22c29146b5a598636b408c5a8",
+      "reason": "Entire suite skips because it direct-loads removed src/utilities/system/system_cleanup.py; user approved retiring old tool paths. Current cleanup engine, GUI, safety and manifest workflows retained in canonical acceptance/regression/unit tests."
+    },
+    {
+      "original": "tests/unit/test_rfu_core_comprehensive.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_rfu_core_comprehensive.py",
+      "sha256": "54afd627bdd4895d2dc5e6d75ebb7d651cea236130800697e79fd915a73c1750",
+      "reason": "Entire suite is gated off by an import of retired src.tools.file_management.file_finder. Historical RFU/DevHub/module-availability contracts superseded by canonical startup, logging, config, tools and import-identity coverage."
+    },
+    {
+      "original": "tests/unit/test_phase_4_utilities_clean.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_phase_4_utilities_clean.py",
+      "sha256": "5310034367db675c835471f5fc98fa3da7741bcb35ca6e894ca42d1111b0f535",
+      "reason": "Historical utility availability benchmark imports retired file_finder wrapper and skips all feature checks. Supported canonical finder, organizer and analyzer workflows retained in acceptance/regression and current unit tests."
+    },
+    {
+      "original": "tests/unit/test_phase_6_enhanced_validation.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_phase_6_enhanced_validation.py",
+      "sha256": "b04b52f7ba308c4a88c715af47daaeb4e28844de5a7248e47097259d44703663",
+      "reason": "Historical availability/performance benchmark imports the retired file_finder wrapper and skips its scenarios. Current canonical tool inventory/import/lifecycle and feature tests retained."
+    },
+    {
+      "original": "tests/unit/test_utilities_comprehensive_integration.py",
+      "archive": "docs/history/obsolete-tests/2026-11-13/unit/test_utilities_comprehensive_integration.py",
+      "sha256": "422fb3d0e456c599a0249ae9ebf6cae78c199608447a732f518e666d06ddac89",
+      "reason": "Historical percentage-based namespace-availability diagnostic tests removed utilities.system.diagnostics/platform_utils/performance and old utility paths, rather than current tool workflows. Canonical import/manifest contracts and supported feature tests retained."
+    }
+  ],
+  "supported_coverage": [
+    "tests/regression/test_advanced_folders_persistence.py",
+    "tests/regression/test_advanced_folder_dialog.py",
+    "tests/integration/advanced_folders/test_directory_browser_widget.py",
+    "tests/acceptance/test_family_file_management.py",
+    "tests/regression/test_layout_800x600.py"
+  ],
+  "retained_supported_coverage": [
+    "tests/acceptance (all current tool families)",
+    "tests/regression (311 current startup, import, compatibility and layout checks)",
+    "tests/unit (supported current implementation tests)",
+    "tests/integration (supported current workflows)"
+  ],
+  "supported_tests_repaired_instead_of_archived": [
+    "tests/unit/test_network_complex_real_implementations_2025-09-01.py",
+    "tests/unit/network/test_network_gui_2025-08-28.py"
+  ],
+  "repaired_current_tests": [
+    "tests/hp03_critical_functionality_verification.py",
+    "tests/phase3_enterprise_memory_management_test.py",
+    "tests/phase3_lightweight_memory_test.py",
+    "tests/test_advanced_folders_gui.py",
+    "tests/test_cmsd_integration.py",
+    "tests/test_conversion_integration.py",
+    "tests/test_dependencies.py",
+    "tests/test_edit_image_metadata.py",
+    "tests/test_empty_folders.py",
+    "tests/test_enhanced_pdf_integration.py",
+    "tests/test_enhancement_integration.py",
+    "tests/test_file_touch.py",
+    "tests/test_inheritance_debug.py",
+    "tests/test_integration_debug.py",
+    "tests/test_office_meta_data_editor.py",
+    "tests/test_pdf_functional_implementation.py",
+    "tests/test_security_integration.py",
+    "tests/test_settings_dialog.py",
+    "tests/test_size_analyzer_imports.py",
+    "tests/test_sync.py",
+    "tests/test_system_cleanup_final.py",
+    "tests/test_system_cleanup_validation.py",
+    "tests/test_utils.py",
+    "tests/test_view_analysis_integration.py",
+    "tests/test_week6_deliverables.py",
+    "tests/test_week6_performance.py",
+    "tests/conftest.py",
+    "tests/demos/demo_bookmark_manager.py",
+    "tests/e2e/test_core_analysis_engine_e2e_2025-08-31.py",
+    "tests/e2e/test_file_management_e2e.py",
+    "tests/integration/test_core_analysis_engine_integration_2025-08-31.py",
+    "tests/integration/test_real_hub_integration_2025-09-04.py",
+    "tests/performance/test_core_analysis_engine_benchmarks_2025-08-31.py",
+    "tests/phase5_comprehensive/conftest.py",
+    "tests/test_file_explorer/test_file_operations.py",
+    "tests/test_file_explorer/test_navigation.py",
+    "tests/unit/conftest_convert_to_docx_2025-08-24.py",
+    "tests/unit/conftest_enhanced_editor_2025-08-29.py",
+    "tests/unit/conftest_extract_links_2025-08-24.py",
+    "tests/unit/conftest_miner_2025-08-28.py",
+    "tests/unit/conftest_miner_2025-08-30.py",
+    "tests/unit/conftest_ocr_2025-08-24.py",
+    "tests/unit/conftest_office_metadata_gui_2025-08-29.py",
+    "tests/unit/conftest_old.py",
+    "tests/unit/conftest_privacy_hub_2025-08-31.py",
+    "tests/unit/conftest_split_2025-08-24.py",
+    "tests/unit/conftest_watermark_2025-08-24.py",
+    "tests/unit/generate_enhanced_editor_summary_2025-08-29.py",
+    "tests/unit/run_encrypt_tests_2025-08-24.py",
+    "tests/unit/run_enhanced_editor_comprehensive_tests_2025-08-31.py",
+    "tests/unit/run_enhanced_editor_core_functionality_tests_2025-08-31.py",
+    "tests/unit/run_enhanced_editor_critical_tests_2025-09-01.py",
+    "tests/unit/run_enhanced_editor_tests_2025-08-31.py",
+    "tests/unit/run_extract_text_tests_2025-08-28.py",
+    "tests/unit/run_extract_text_tests_2025-08-30.py",
+    "tests/unit/run_metrics_service_comprehensive_tests_2025-08-30.py",
+    "tests/unit/run_metrics_service_tests_2025-08-28.py",
+    "tests/unit/run_metrics_service_tests_2025-08-30.py",
+    "tests/unit/test_bookmark_manager_2025-08-24.py",
+    "tests/unit/test_bookmark_manager_basic_2025-08-24.py",
+    "tests/unit/test_catalog_2025-08-24.py",
+    "tests/unit/test_check_sum_2025-08-24.py",
+    "tests/unit/test_comprehensive_adaptation_security_enhanced.py",
+    "tests/unit/test_convert_html_to_pdf_2025-08-24.py",
+    "tests/unit/test_convert_html_to_pdf_fixed_2025-08-24.py",
+    "tests/unit/test_convert_html_to_pdf_minimal_2025-08-24.py",
+    "tests/unit/test_convert_to_docx_2025-08-24.py",
+    "tests/unit/test_core_analysis_engine_comprehensive_2025-08-31.py",
+    "tests/unit/test_coverage_audit_2025-08-31.py",
+    "tests/unit/test_empty_folders_2025-08-24.py",
+    "tests/unit/test_encrypt_2025-08-24.py",
+    "tests/unit/test_enhanced_editor_2025-08-29.py",
+    "tests/unit/test_enhanced_editor_2025-08-31.py",
+    "tests/unit/test_enhanced_editor_comprehensive_corrected_2025-09-01.py",
+    "tests/unit/test_enhanced_editor_core_functionality_2025-08-31.py",
+    "tests/unit/test_enhanced_editor_critical_functionality_2025-09-01.py",
+    "tests/unit/test_enhanced_editor_critical_functionality_fixed_2025-09-01.py",
+    "tests/unit/test_enhanced_editor_final_2025-09-01.py",
+    "tests/unit/test_extract_links_2025-08-24.py",
+    "tests/unit/test_extract_links_simple_2025-08-24.py",
+    "tests/unit/test_extract_metadata_2025-08-24.py",
+    "tests/unit/test_extract_tables_camelot_2025-08-24.py",
+    "tests/unit/test_extract_text_2025-08-28.py",
+    "tests/unit/test_extract_text_2025-08-30.py",
+    "tests/unit/test_file_finder_2025-08-24.py",
+    "tests/unit/test_find_duplicate_files_2025-08-24.py",
+    "tests/unit/test_merg_2025-08-24.py",
+    "tests/unit/test_metrics_service_2025-08-30.py",
+    "tests/unit/test_metrics_service_comprehensive_2025-08-30.py",
+    "tests/unit/test_metrics_service_standalone_2025-08-30.py",
+    "tests/unit/test_miner_2025-08-28.py",
+    "tests/unit/test_miner_2025-08-30.py",
+    "tests/unit/test_network_complex_comprehensive_2025-09-01.py",
+    "tests/unit/test_network_connectivity_simple_2025-08-24.py",
+    "tests/unit/test_network_scanner_2025-08-24.py",
+    "tests/unit/test_network_scanner_simplified_2025-08-24.py",
+    "tests/unit/test_network_transfer_2025-08-24.py",
+    "tests/unit/test_ocr_2025-08-24.py",
+    "tests/unit/test_office_meta_data_editor_2025-08-24.py",
+    "tests/unit/test_office_metadata_gui_2025-08-29.py",
+    "tests/unit/test_permissions_editor_2025-08-28.py",
+    "tests/unit/test_permissions_editor_gui_2025-08-28.py",
+    "tests/unit/test_privacy_hub_2025-08-31.py",
+    "tests/unit/test_privacy_hub_fixed_2025-08-31.py",
+    "tests/unit/test_software_maintenance_2025-08-28.py",
+    "tests/unit/test_split_2025-08-24.py",
+    "tests/unit/verify_test_coverage_corrections_2025-08-31.py",
+    "tests/validation/EMPTY_FOLDERS_FINAL_VALIDATION_REPORT.py",
+    "tests/validation/comprehensive_checksum_validation.py",
+    "tests/validation/encryption_migration_validation.py",
+    "tests/validation/file_touch_integration_test.py",
+    "tests/validation/file_touch_structure_validation.py",
+    "tests/validation/image_metadata_migration_validation.py",
+    "tests/validation/integration_test.py",
+    "tests/validation/size_analyzer_comprehensive_test_suite.py",
+    "tests/validation/size_analyzer_migration_test.py",
+    "tests/validation/size_analyzer_phase3_integration_test.py",
+    "tests/validation/size_analyzer_theming_test.py",
+    "tests/validation/test_gui_tools.py",
+    "tests/validation/test_sync_import.py",
+    "tests/regression/test_optional_dependencies.py",
+    "tests/regression/test_startup_import_safety.py",
+    "tests/unit/network/test_network_gui_2025-08-28.py",
+    "tests/integration/network/test_network_transfer.py",
+    "tests/integration/pdf/test_pdf_restoration.py",
+    "tests/integration/size_analyzer/test_size_analyzer_stress.py",
+    "tests/integration/size_analyzer/test_size_analyzer_workflows.py"
+  ]
+}

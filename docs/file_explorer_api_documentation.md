@@ -1,8 +1,8 @@
-# RFU Multi-Pane File Explorer - API Documentation
+# Core-inator Multi-Pane File Explorer - API Documentation
 
 ## Overview
 
-This document provides comprehensive API documentation for the RFU Multi-Pane File Explorer. The API is designed for extensibility, allowing developers to create custom panes, integrate new file operations, and extend functionality.
+This document provides comprehensive API documentation for the Core-inator Multi-Pane File Explorer. The API is designed for extensibility, allowing developers to create custom panes, integrate new file operations, and extend functionality.
 
 ## Table of Contents
 
@@ -17,7 +17,7 @@ This document provides comprehensive API documentation for the RFU Multi-Pane Fi
 
 ## Architecture Overview
 
-The RFU File Explorer follows a modular architecture with clear separation of concerns:
+The Core-inator File Explorer follows a modular architecture with clear separation of concerns:
 
 ```
 src/rfu/file_explorer/

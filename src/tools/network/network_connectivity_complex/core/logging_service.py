@@ -14,7 +14,7 @@ import gzip
 import csv
 from collections import defaultdict, deque
 
-from core.logging_manager import LogManager
+from src.log_manager import LogManager
 from .logging_integration import get_network_logging_manager
 
 

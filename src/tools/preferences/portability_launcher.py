@@ -1,11 +1,14 @@
 """GUI front-end for preference portability operations."""
 
 from __future__ import annotations
-from src.rfu.localization import localized_widget as _ui_widget, bind_literal as _ui_bind
 
 import logging
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Any
+
+from src.rfu.localization import bind_literal as _ui_bind
+from src.rfu.localization import localized_widget as _ui_widget
 
 try:
     from PyQt5.QtWidgets import (
@@ -42,23 +45,30 @@ try:
     from src.core.guardian import register_gui_component
 except ImportError:
 
-    def register_gui_component(*a, **kw):
-        pass  # noqa: E731
+    def register_gui_component(
+        widget: QWidget,
+        component_type: str | None = None,
+        recovery_callback: Callable[[], bool] | None = None,
+        **kwargs: Any,
+    ) -> str:
+        return ""
 
 
 # ---------------------------------------------------------------------------
 # TEL: Telemetry helpers (graceful no-op when telemetry absent)
 # ---------------------------------------------------------------------------
+_telemetry_emit: Callable[..., Any] | None
 try:
-    from src.gui.telemetry import emit_telemetry
+    from src.gui.telemetry import emit_telemetry as _telemetry_emit_impl
 
-    def _emit_telemetry(event_type, **kw):
-        emit_telemetry(event_type, **kw)  # noqa: E731
-
+    _telemetry_emit = _telemetry_emit_impl
 except ImportError:
+    _telemetry_emit = None
 
-    def _emit_telemetry(*a, **kw):
-        pass  # noqa: E731
+
+def _emit_telemetry(event_type: str, **kw: Any) -> None:
+    if _telemetry_emit is not None:
+        _telemetry_emit(event_type, **kw)
 
 
 # ---------------------------------------------------------------------------
@@ -70,7 +80,7 @@ except ImportError:
 
     class _PrefPortStrings:  # type: ignore[no-redef]
         TITLE = "Preference Portability"
-        WINDOW_TITLE = "Preference Portability — RFU"
+        WINDOW_TITLE = "Preference Portability — coreinator"
         LOADING = "Loading Preference Portability…"
         MODAL_ERROR_TITLE = "Preference Portability"
         ERR_INIT_FAILED = (
@@ -85,22 +95,29 @@ except ImportError:
 # ERR: Modal import (graceful no-op when modal absent)
 # ---------------------------------------------------------------------------
 try:
-    from src.gui.components.buttons import PrimaryButton, SecondaryButton
-    from src.gui.components.modal import Modal
-    from src.gui.components.toast import ToastNotification
+    from src.gui.components.buttons import PrimaryButton as _PrimaryButton
+    from src.gui.components.buttons import SecondaryButton as _SecondaryButton
+    from src.gui.components.modal import Modal as _Modal
+    from src.gui.components.toast import ToastNotification as _ToastNotification
 
+    Modal: type[_Modal] | None = _Modal
+    PrimaryButton: type[_PrimaryButton] | None = _PrimaryButton
+    SecondaryButton: type[_SecondaryButton] | None = _SecondaryButton
+    ToastNotification: type[_ToastNotification] | None = _ToastNotification
     _CP_AVAILABLE = True
 except ImportError:
-    Modal = None  # type: ignore[assignment,misc]
-    PrimaryButton = SecondaryButton = None  # type: ignore[assignment,misc]
+    Modal = None
+    PrimaryButton = SecondaryButton = None
     ToastNotification = None
     _CP_AVAILABLE = False
+
+logger = logging.getLogger(__name__)
 
 
 class PreferencePortabilityGUI(QMainWindow):
     """Simple interface for exporting and importing preference payloads."""
 
-    def __init__(self, hub_instance=None, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, hub_instance=None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._hub = hub_instance
         self.logger = get_log_manager().get_logger("PreferencePortabilityGUI")
@@ -138,26 +155,30 @@ class PreferencePortabilityGUI(QMainWindow):
 
     def _on_theme_changed(self, variant: str) -> None:
         """Re-apply token-based stylesheets when the active theme variant changes."""
-        pass  # stylesheets applied at init; live re-apply deferred (TH-4c/4d)
+        # stylesheets applied at init; live re-apply deferred (TH-4c/4d)
 
     def health_check(self) -> bool:
         """Return True if core UI is functional (GRD-3a)."""
         try:
             return hasattr(self, "tabs") and self.tabs is not None
-        except Exception:
+        except RuntimeError:  # underlying Qt object already deleted
             return False
 
-    def degraded_fallback(self) -> None:
-        """Enter degraded / read-only state (GRD-3b)."""
+    def degraded_fallback(self) -> bool:
+        """Enter degraded / read-only state (GRD-3b).
+
+        Returns ``False``: entering the degraded state is not a recovery.
+        """
         try:
             self._logger.warning("PreferencePortabilityGUI entering degraded mode")
-        except Exception:
-            pass
+        except Exception:  # best-effort logging must never raise from a fallback
+            logger.debug("degraded-mode log failed", exc_info=True)
         _emit_telemetry(
             "ui_error_event",
             tool_id="preference_portability",
             error_type="degraded",
         )
+        return False
 
     def _init_ui(self) -> None:
         central = QWidget(self)
@@ -437,8 +458,8 @@ class PreferencePortabilityGUI(QMainWindow):
             )
         except (
             PreferencePortabilityError
-        ) as exc:  # ERR: non-fatal — surfaced via Modal; export failed
-            self.logger.error("Export failed: %s", exc, exc_info=True)
+        ):  # ERR: non-fatal — surfaced via Modal; export failed
+            self.logger.exception('Export failed')
             if Modal:
                 Modal(
                     _PrefPortStrings.MODAL_ERROR_TITLE,
@@ -450,12 +471,8 @@ class PreferencePortabilityGUI(QMainWindow):
         except (
             ValueError,
             OSError,
-        ) as exc:  # ERR: non-fatal — surfaced via Modal; unexpected export failure  # pragma: no cover - defensive
-            self.logger.error(
-                "Unexpected export failure: %s",
-                exc,
-                exc_info=True,
-            )
+        ):  # ERR: non-fatal — surfaced via Modal; unexpected export failure  # pragma: no cover - defensive
+            self.logger.exception('Unexpected export failure')
             if Modal:
                 Modal(
                     _PrefPortStrings.MODAL_ERROR_TITLE,
@@ -555,8 +572,8 @@ class PreferencePortabilityGUI(QMainWindow):
             )
         except (
             PreferencePortabilityError
-        ) as exc:  # ERR: non-fatal — surfaced via Modal; import failed
-            self.logger.error("Import failed: %s", exc, exc_info=True)
+        ):  # ERR: non-fatal — surfaced via Modal; import failed
+            self.logger.exception('Import failed')
             if Modal:
                 Modal(
                     _PrefPortStrings.MODAL_ERROR_TITLE,
@@ -568,12 +585,8 @@ class PreferencePortabilityGUI(QMainWindow):
         except (
             ValueError,
             OSError,
-        ) as exc:  # ERR: non-fatal — surfaced via Modal; unexpected import failure  # pragma: no cover - defensive
-            self.logger.error(
-                "Unexpected import failure: %s",
-                exc,
-                exc_info=True,
-            )
+        ):  # ERR: non-fatal — surfaced via Modal; unexpected import failure  # pragma: no cover - defensive
+            self.logger.exception('Unexpected import failure')
             if Modal:
                 Modal(
                     _PrefPortStrings.MODAL_ERROR_TITLE,
@@ -615,6 +628,6 @@ class PreferencePortabilityGUI(QMainWindow):
         )
 
     @staticmethod
-    def _parse_categories(raw_value: str) -> Optional[Sequence[str]]:
+    def _parse_categories(raw_value: str) -> Sequence[str] | None:
         cleaned = [item.strip() for item in raw_value.split(",") if item.strip()]
         return tuple(cleaned) if cleaned else None

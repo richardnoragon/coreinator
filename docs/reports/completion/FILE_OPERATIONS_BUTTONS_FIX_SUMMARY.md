@@ -69,7 +69,7 @@ Updated each button's corresponding method in `src/rfu/simple_hub.py` to properl
 
 ## Manual Testing Instructions
 
-### 1. Run the RFU Hub
+### 1. Run the Core-inator Hub
 
 ```bash
 cd c:\Users\HP1\1_2\1_2

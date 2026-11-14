@@ -2,7 +2,7 @@
 Enhanced Clipboard System Tools Integration
 
 This module provides the integration layer between the Enhanced Clipboard Manager
-and the RFU System Tools tab, following established patterns from other tools.
+and the Core-inator System Tools tab, following established patterns from other tools.
 
 Author: Richard's File Utilities  
 Version: 1.0.0
@@ -42,11 +42,11 @@ class EnhancedClipboardSystemWidget(QWidget):
     Enhanced Clipboard widget for System Tools tab integration.
     
     This widget provides a comprehensive clipboard management interface
-    that integrates seamlessly with the RFU System Tools tab while
+    that integrates seamlessly with the Core-inator System Tools tab while
     offering advanced clipboard functionality.
     """
     
-    # Signals for RFU integration
+    # Signals for Core-inator integration
     operation_started = pyqtSignal(str, str)  # operation_name, description
     operation_completed = pyqtSignal(str, bool, str)  # operation_name, success, message
     status_update = pyqtSignal(str)  # status_message
@@ -338,7 +338,7 @@ class EnhancedClipboardSystemWidget(QWidget):
         cursor.movePosition(cursor.End)
         self.status_text.setTextCursor(cursor)
         
-        # Emit status signal for RFU integration
+        # Emit status signal for Core-inator integration
         self.status_update.emit(message)
     
     def launch_clipboard_manager(self):
@@ -641,9 +641,9 @@ def create_enhanced_clipboard_widget(parent=None):
     return EnhancedClipboardSystemWidget(parent)
 
 
-# RFU System Tools Integration Point
+# Core-inator System Tools Integration Point
 class EnhancedClipboardGUI:
-    """Main class for RFU System Tools integration."""
+    """Main class for Core-inator System Tools integration."""
     
     def __init__(self):
         self.widget = None

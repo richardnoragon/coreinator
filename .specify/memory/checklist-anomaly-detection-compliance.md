@@ -91,7 +91,7 @@ reviewer and the CI pipeline.
 - [ ] **C.2.2** Both alert channels fire immediately:
   - [ ] **C.2.2a** `CRITICAL`-level structured log entry is emitted at the
     triggering attempt.
-  - [ ] **C.2.2b** In-app alert surfaces in the RFU hub to all currently
+  - [ ] **C.2.2b** In-app alert surfaces in the Core-inator hub to all currently
     logged-in `admin`-role and `dev`-role users without deferral.
 - [ ] **C.2.3** No `asyncio.gather`-deferred or thread-queued alerting replaces
   synchronous firing as the primary alert path.

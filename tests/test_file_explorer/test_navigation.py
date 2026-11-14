@@ -1,6 +1,6 @@
 """
 Enterprise-Grade Unit Tests for Navigation System
-RFU Multi-Pane File Explorer Testing Framework
+coreinator Multi-Pane File Explorer Testing Framework
 
 Test Coverage: Path resolution, breadcrumb functionality, history management,
 and bookmark system validation with edge case coverage.
@@ -478,7 +478,7 @@ class TestHistoryManager:
     def app(self):
         """Provide QApplication instance for Qt tests."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -771,7 +771,7 @@ class TestNavigationIntegration:
     def app(self):
         """Provide QApplication instance for Qt tests."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app

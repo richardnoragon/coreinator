@@ -4,7 +4,7 @@
 **Created**: 2026-03-11
 **Status**: Draft
 **Scope**: Phase 1 — Unified Appearance Profile, Menu Contract, Dependency Lock, Packaging Documentation. Phases 2–4 (UI Interaction Contract §10, Command Surface §8, Operational Guarantees §13.2, Tool Capability Matrix / CI Enforcement §11–§12) are governed exclusively by their respective constitutional sections and published spec documents. This spec does NOT incorporate or duplicate Phase 2–4 requirements.
-**Input**: User description: "Harmonize the look and feel of all RFU applications so they look and feel the same: consistent window size, font, working directory; same menu structure; same package versions; document frameworks, dependencies and packaging styles."
+**Input**: User description: "Harmonize the look and feel of all Core-inator applications so they look and feel the same: consistent window size, font, working directory; same menu structure; same package versions; document frameworks, dependencies and packaging styles."
 
 ## Cluster Scope
 
@@ -50,7 +50,7 @@ This specification belongs to the repo-authoritative UI/preferences/documentatio
 
 ### Primary User Story
 
-Richard opens the RFU hub, launches three different tools in sequence — File Finder, Duplicate Finder, and PDF Merge — and has an identical visual experience each time: the new window opens at the same size, uses the same font and size he last configured, and starts browsing from the directory he last used. When he changes the font inside Duplicate Finder, that change is reflected the next time he opens any tool. He can also pin a "predefined" profile so the window always opens at 1200 × 900 with Segoe UI 11pt starting in `C:\Projects`, regardless of his last-used values.
+Richard opens the Core-inator hub, launches three different tools in sequence — File Finder, Duplicate Finder, and PDF Merge — and has an identical visual experience each time: the new window opens at the same size, uses the same font and size he last configured, and starts browsing from the directory he last used. When he changes the font inside Duplicate Finder, that change is reflected the next time he opens any tool. He can also pin a "predefined" profile so the window always opens at 1200 × 900 with Segoe UI 11pt starting in `C:\Projects`, regardless of his last-used values.
 
 ### Acceptance Scenarios
 
@@ -68,7 +68,7 @@ Richard opens the RFU hub, launches three different tools in sequence — File F
 7. **Given** the File menu of any tool window, **When** it is opened, **Then** it MUST contain in order: (Open…), (Save / Save As…), separator, Import, Export, separator, Preferences, separator, Exit.
 8. **Given** the View menu of any tool window, **When** it is opened, **Then** it MUST contain: Theme (submenu: Light / Dark / System), Font… (launches Font Picker dialog), Working Directory… (launches Directory Picker dialog).
 9. **Given** the Preferences dialog opened from any tool, **When** the Appearance tab is shown, **Then** it MUST contain the same UAP controls as the hub Appearance settings panel: profile selector, window size inputs, font picker, and directory picker.
-10. **Given** the Help menu of any tool window, **When** About is selected, **Then** the About dialog MUST display: application name, RFU suite version, tool version, Python version, and key framework versions (PyQt5, etc.).
+10. **Given** the Help menu of any tool window, **When** About is selected, **Then** the About dialog MUST display: application name, Core-inator suite version, tool version, Python version, and key framework versions (PyQt5, etc.).
 
 #### Area 3 — Dependency Consistency
 
@@ -140,7 +140,7 @@ Per-tool overrides are allowed **only** for `min_window_width` and `min_window_h
 The UAP working directory IS persisted across sessions. In last-used mode the last directory navigated to (in any tool) is written to the UAP store before the application quits, and read back when any tool opens in the next session.
 
 #### FR-012 — Dependency Version Lock
-All Python packages used by any RFU tool MUST be declared in `requirements.txt` with pinned exact versions (`==`) and a trailing comment indicating their purpose category (e.g., `# GUI framework`, `# PDF processing`).
+All Python packages used by any Core-inator tool MUST be declared in `requirements.txt` with pinned exact versions (`==`) and a trailing comment indicating their purpose category (e.g., `# GUI framework`, `# PDF processing`).
 
 #### FR-013 — Platform Condition Evaluation
 A CI-runnable script (`scripts/check_dependencies.py`) MUST compare installed package versions against `requirements.txt` and MUST exit non-zero if any mismatch is detected.
@@ -172,7 +172,7 @@ A `docs/architecture/packaging-style.md` document MUST be created that describes
 Automated tests (using `pytest-qt`) MUST verify for every tool class registered in the **`ToolManifest`** that: (a) a menu bar is present, (b) the top-level menus match the required order and labels, (c) File menu contains Preferences and Exit actions, (d) View menu contains Font and Working Directory actions, (e) Help menu contains About action. The `ToolManifest` is the sole enumeration source — tools present in source but not registered MUST NOT be implicitly included via module scanning. Detection of unregistered or orphaned tool classes is a separate governance concern (registration-completeness check) and is out of scope for FR-016.
 
 #### FR-017 — About Dialog Content
-The About dialog launched from Help → About in every tool MUST display: tool name, RFU suite version (from `src/__version__.py`), **tool-specific version** (from the tool module's `__version__` attribute; falls back to suite version if not defined), Python version (`sys.version`), PyQt5 version (`PyQt5.QtCore.PYQT_VERSION_STR`), and Qt version (`PyQt5.QtCore.QT_VERSION_STR`). Each tool module SHOULD define a module-level `__version__ = "x.y.z"` string; if absent the About dialog labels it "same as suite".
+The About dialog launched from Help → About in every tool MUST display: tool name, Core-inator suite version (from `src/__version__.py`), **tool-specific version** (from the tool module's `__version__` attribute; falls back to suite version if not defined), Python version (`sys.version`), PyQt5 version (`PyQt5.QtCore.PYQT_VERSION_STR`), and Qt version (`PyQt5.QtCore.QT_VERSION_STR`). Each tool module SHOULD define a module-level `__version__ = "x.y.z"` string; if absent the About dialog labels it "same as suite".
 
 #### FR-018 — Font Picker Dialog
 A shared `FontPickerDialog` (in `src/gui/dialogs/`) MUST be used by every tool for View → Font… It MUST show a font family list filtered to monospace and proportional families, a size spinner, a live preview, and OK / Cancel buttons. On OK, the selected font MUST be applied to the calling window and persisted to the active UAP.

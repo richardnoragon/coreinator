@@ -23,7 +23,7 @@ src_path = os.path.join(os.path.dirname(__file__), '..', '..', 'src')
 sys.path.insert(0, src_path)
 
 # Import the modules to test
-from src.tools.network.bookmark_manager import (BookmarkExporter,
+from src.tools.network.bookmarks.bookmark_manager import (BookmarkExporter,
                                                 BookmarkImporter,
                                                 BookmarkModel)
 
@@ -47,14 +47,14 @@ class TestBookmarkModelBasic:
     @pytest.fixture
     def bookmark_model(self, temp_db_path):
         """Create BookmarkModel instance with temporary database"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', 
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', 
                    False):
             model = BookmarkModel(temp_db_path)
             return model
     
     def test_database_initialization(self, temp_db_path):
         """Test database initialization creates required tables"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', 
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', 
                    False):
             BookmarkModel(temp_db_path)
             
@@ -386,7 +386,7 @@ class TestBookmarkIntegration:
     
     def test_complete_bookmark_lifecycle(self, temp_db_path):
         """Test complete bookmark CRUD operations"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', 
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', 
                    False):
             model = BookmarkModel(temp_db_path)
         

@@ -4,6 +4,6 @@ This module provides functionality to view and modify file timestamps
 including creation, modification, and access times.
 """
 
-from .file_touch import FileTouchWindow, FileTouchLogic, FileTouchGUI
+from .file_touch import FileTouchGUI, FileTouchLogic, FileTouchWindow
 
-__all__ = ["FileTouchWindow", "FileTouchLogic", "FileTouchGUI"]
+__all__ = ["FileTouchGUI", "FileTouchLogic", "FileTouchWindow"]

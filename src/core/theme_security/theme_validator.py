@@ -1,5 +1,5 @@
 """
-Theme Integrity Validator for RFU Hub
+Theme Integrity Validator for coreinator Hub
 
 Provides comprehensive corruption detection and validation for theme data:
 - Structure validation for theme configuration
@@ -8,13 +8,39 @@ Provides comprehensive corruption detection and validation for theme data:
 - Corruption analysis and classification
 """
 
-import logging
-import json
 import hashlib
+import json
+import logging
 import os
-from typing import Dict, Any, Optional
-import datetime
 import re
+from typing import Any, TypedDict
+
+from src.core.clock import local_now
+
+
+class CorruptionAnalysis(TypedDict, total=False):
+    file_path: str
+    timestamp: str
+    file_exists: bool
+    corruption_detected: bool
+    corruption_types: list[str | None]
+    file_size: int
+    error_message: str | None
+    validation_details: dict[str, Any]
+    severity: str
+    recommendations: list[str]
+    error: str
+
+
+class ValidationStatistics(TypedDict, total=False):
+    total_files: int
+    valid_files: int
+    corrupted_files: int
+    corruption_types: dict[str | None, int]
+    timestamp: str
+    corruption_rate: float
+    health_score: float
+    error: str
 
 
 class CorruptionType:
@@ -44,17 +70,17 @@ class ValidationResult:
     def __init__(
         self,
         valid: bool = True,
-        corruption_type: str = None,
-        error_message: str = None,
-        details: Dict[str, Any] = None,
+        corruption_type: str | None = None,
+        error_message: str | None = None,
+        details: dict[str, Any] | None = None,
     ):
         self.valid = valid
         self.corruption_type = corruption_type
         self.error_message = error_message
         self.details = details or {}
-        self.timestamp = datetime.datetime.now().isoformat()
+        self.timestamp = local_now().isoformat()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert validation result to dictionary."""
         return {
             "valid": self.valid,
@@ -95,7 +121,7 @@ class ThemeIntegrityValidator:
         }
 
         # Define required font fields
-        self.required_font_fields = {
+        self.required_font_fields: dict[str, type | tuple[type, ...]] = {
             "family": str,
             "size": (int, float),
             "weight": str,
@@ -167,7 +193,7 @@ class ThemeIntegrityValidator:
             return self.validate_theme_data(theme_data)
 
         except Exception as e:
-            self.logger.error(f"Theme file validation failed: {e}")
+            self.logger.exception('Theme file validation failed')
             return ValidationResult(
                 valid=False,
                 corruption_type=CorruptionType.STRUCTURAL,
@@ -267,14 +293,14 @@ class ThemeIntegrityValidator:
             return ValidationResult(valid=True)
 
         except Exception as e:
-            self.logger.error(f"Theme data validation failed: {e}")
+            self.logger.exception('Theme data validation failed')
             return ValidationResult(
                 valid=False,
                 corruption_type=CorruptionType.STRUCTURAL,
                 error_message=f"Validation error: {e}",
             )
 
-    def _validate_colors(self, colors: Dict[str, Any]) -> ValidationResult:
+    def _validate_colors(self, colors: dict[str, Any]) -> ValidationResult:
         """Validate colors section of theme data."""
         try:
             # Check required color fields
@@ -322,13 +348,14 @@ class ThemeIntegrityValidator:
             return ValidationResult(valid=True)
 
         except Exception as e:
+            self.logger.debug("Theme validation error", exc_info=True)
             return ValidationResult(
                 valid=False,
                 corruption_type=CorruptionType.STRUCTURAL,
                 error_message=f"Color validation error: {e}",
             )
 
-    def _validate_fonts(self, fonts: Dict[str, Any]) -> ValidationResult:
+    def _validate_fonts(self, fonts: dict[str, Any]) -> ValidationResult:
         """Validate fonts section of theme data."""
         try:
             # Check if fonts is a dictionary with at least one font
@@ -395,13 +422,14 @@ class ThemeIntegrityValidator:
             return ValidationResult(valid=True)
 
         except Exception as e:
+            self.logger.debug("Theme validation error", exc_info=True)
             return ValidationResult(
                 valid=False,
                 corruption_type=CorruptionType.STRUCTURAL,
                 error_message=f"Font validation error: {e}",
             )
 
-    def _validate_layout(self, layout: Dict[str, Any]) -> ValidationResult:
+    def _validate_layout(self, layout: dict[str, Any]) -> ValidationResult:
         """Validate layout section of theme data."""
         try:
             # Layout validation is more flexible - just check basic structure
@@ -453,13 +481,14 @@ class ThemeIntegrityValidator:
             return ValidationResult(valid=True)
 
         except Exception as e:
+            self.logger.debug("Theme validation error", exc_info=True)
             return ValidationResult(
                 valid=False,
                 corruption_type=CorruptionType.STRUCTURAL,
                 error_message=f"Layout validation error: {e}",
             )
 
-    def calculate_file_checksum(self, file_path: str) -> Optional[str]:
+    def calculate_file_checksum(self, file_path: str) -> str | None:
         """
         Calculate SHA-256 checksum for a file.
 
@@ -476,10 +505,8 @@ class ThemeIntegrityValidator:
                     hasher.update(chunk)
             return hasher.hexdigest()
 
-        except Exception as e:
-            self.logger.error(
-                f"Failed to calculate checksum for {file_path}: {e}"
-            )
+        except Exception:
+            self.logger.exception(f'Failed to calculate checksum for {file_path}')
             return None
 
     def verify_checksum(self, file_path: str, expected_checksum: str) -> bool:
@@ -499,7 +526,7 @@ class ThemeIntegrityValidator:
             and actual_checksum == expected_checksum
         )
 
-    def analyze_corruption(self, file_path: str) -> Dict[str, Any]:
+    def analyze_corruption(self, file_path: str) -> dict[str, Any]:
         """
         Perform comprehensive corruption analysis on a theme file.
 
@@ -510,9 +537,9 @@ class ThemeIntegrityValidator:
             Dictionary with detailed corruption analysis
         """
         try:
-            analysis = {
+            analysis: CorruptionAnalysis = {
                 "file_path": file_path,
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
                 "file_exists": os.path.exists(file_path),
                 "corruption_detected": False,
                 "corruption_types": [],
@@ -529,7 +556,7 @@ class ThemeIntegrityValidator:
                 analysis["recommendations"].append(
                     ValidationConstants.RESTORE_FROM_BACKUP
                 )
-                return analysis
+                return dict(analysis)
 
             # File size analysis
             file_size = os.path.getsize(file_path)
@@ -542,7 +569,7 @@ class ThemeIntegrityValidator:
                 )
                 analysis["severity"] = "critical"
                 analysis["recommendations"].append("Restore from backup")
-                return analysis
+                return dict(analysis)
 
             # Validate the file
             validation_result = self.validate_theme_file(file_path)
@@ -585,13 +612,13 @@ class ThemeIntegrityValidator:
                         "Monitor for further issues"
                     )
 
-            return analysis
+            return dict(analysis)
 
         except Exception as e:
-            self.logger.error(f"Corruption analysis failed: {e}")
+            self.logger.exception('Corruption analysis failed')
             return {
                 "file_path": file_path,
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
                 "error": str(e),
                 "corruption_detected": True,
                 "severity": "unknown",
@@ -599,7 +626,7 @@ class ThemeIntegrityValidator:
 
     def get_validation_statistics(
         self, theme_directory: str
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Get validation statistics for all theme files in a directory.
 
@@ -610,17 +637,17 @@ class ThemeIntegrityValidator:
             Dictionary with validation statistics
         """
         try:
-            stats = {
+            stats: ValidationStatistics = {
                 "total_files": 0,
                 "valid_files": 0,
                 "corrupted_files": 0,
                 "corruption_types": {},
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }
 
             if not os.path.exists(theme_directory):
                 stats["error"] = "Theme directory not found"
-                return stats
+                return dict(stats)
 
             # Scan theme files
             theme_files = []
@@ -653,11 +680,11 @@ class ThemeIntegrityValidator:
                     stats["valid_files"] / stats["total_files"]
                 )
 
-            return stats
+            return dict(stats)
 
         except Exception as e:
-            self.logger.error(f"Failed to get validation statistics: {e}")
+            self.logger.exception('Failed to get validation statistics')
             return {
                 "error": str(e),
-                "timestamp": datetime.datetime.now().isoformat(),
+                "timestamp": local_now().isoformat(),
             }

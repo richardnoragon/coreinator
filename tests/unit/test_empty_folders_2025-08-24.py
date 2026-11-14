@@ -26,13 +26,13 @@ from PyQt5.QtWidgets import QApplication, QMessageBox
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 try:
-    from src.tools.analysis.empty_folders import (
+    from src.tools.analysis.empty_folders.empty_folders import (
         EmptyFolderLogic, EmptyFoldersGUI, main
     )
 except ImportError:
     # Alternative import path
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
-    from src.tools.analysis.empty_folders import (
+    from src.tools.analysis.empty_folders.empty_folders import (
         EmptyFolderLogic, EmptyFoldersGUI, main
     )
 
@@ -44,7 +44,7 @@ class TestEmptyFolderLogic:
     def app(self):
         """Create QApplication instance for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -325,7 +325,7 @@ class TestEmptyFoldersGUI:
     def app(self):
         """Create QApplication instance for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app
@@ -372,7 +372,7 @@ class TestEmptyFoldersGUI:
         """Test that window title is set correctly."""
         title = empty_folders_gui.windowTitle()
         assert "Empty Folders Finder" in title
-        assert "Richard's File Utilities" in title
+        assert "coreinator" in title
     
     def test_ui_components_creation(self, empty_folders_gui):
         """Test that all UI components are created properly."""
@@ -416,7 +416,7 @@ class TestEmptyFoldersGUI:
     
     def test_start_scan_no_directory(self, empty_folders_gui):
         """Test starting scan with no directory selected."""
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.analysis.empty_folders.empty_folders.Modal') as mock_warning:
             empty_folders_gui.start_scan()
             mock_warning.assert_called_once()
     
@@ -463,7 +463,7 @@ class TestEmptyFoldersGUI:
     
     def test_delete_selected_no_selection(self, empty_folders_gui):
         """Test deleting with no folders selected."""
-        with patch.object(QMessageBox, 'warning') as mock_warning:
+        with patch('src.tools.analysis.empty_folders.empty_folders.Modal') as mock_warning:
             empty_folders_gui.delete_selected()
             mock_warning.assert_called_once()
     
@@ -481,24 +481,24 @@ class TestEmptyFoldersGUI:
     
     def test_show_help(self, empty_folders_gui):
         """Test help dialog display."""
-        with patch.object(QMessageBox, 'information') as mock_info:
+        with patch('src.tools.analysis.empty_folders.empty_folders.Modal') as mock_info:
             empty_folders_gui.show_help()
             mock_info.assert_called_once()
             
             # Verify help content
             args, kwargs = mock_info.call_args
             assert "Empty Folders Finder Help" in args
-            assert "How to Find Empty Folders" in args[2]
+            assert "How to Find Empty Folders" in args[1]
     
     def test_show_preferences(self, empty_folders_gui):
         """Test preferences dialog display."""
-        with patch.object(QMessageBox, 'information') as mock_info:
+        with patch('src.tools.analysis.empty_folders.empty_folders.Modal') as mock_info:
             empty_folders_gui.show_preferences()
             mock_info.assert_called_once()
             
             # Verify preferences content
             args, _ = mock_info.call_args
-            assert "Preferences" in args[1]
+            assert "Preferences" in args[0]
     
     def test_refresh_view(self, empty_folders_gui):
         """Test refresh/clear view functionality."""
@@ -533,11 +533,11 @@ class TestEmptyFoldersGUI:
     
     def test_handle_error(self, empty_folders_gui):
         """Test error handling."""
-        with patch.object(QMessageBox, 'critical') as mock_critical:
+        with patch('src.tools.analysis.empty_folders.empty_folders.Modal') as mock_critical:
             empty_folders_gui.handle_error("Test error message")
             mock_critical.assert_called_once()
             args, _ = mock_critical.call_args
-            assert "Test error message" in args[2]
+            assert "Test error message" in args[1]
     
     def test_update_status(self, empty_folders_gui):
         """Test status message updates."""
@@ -564,7 +564,7 @@ class TestEmptyFoldersGUI:
         assert empty_folders_gui.thread is None
         assert empty_folders_gui.logic is None
     
-    @patch('src.tools.analysis.empty_folders.STANDARD_WINDOW_AVAILABLE',
+    @patch('src.tools.analysis.empty_folders.empty_folders.STANDARD_WINDOW_AVAILABLE',
            False)
     def test_fallback_mode_initialization(self, app):
         """Test initialization in fallback mode (without StandardWindow)."""
@@ -598,7 +598,7 @@ class TestEdgeCases:
     def app(self):
         """Create QApplication instance for testing."""
         if not QApplication.instance():
-            app = QApplication([])
+            app = (QApplication.instance() or QApplication([]))
         else:
             app = QApplication.instance()
         yield app

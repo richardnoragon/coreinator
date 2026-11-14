@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .platform_detector import get_platform_detector
-from core.error_handler import error_handler
+from src.core.error_handler import error_handler
 
 
 class DataType(Enum):
@@ -381,7 +381,7 @@ class DataCollector:
 
         # Extract disk information
         disks = set()
-        space_data = {}
+        space_data: Dict[str, Any] = {}
 
         for point in points:
             data = point.data
@@ -478,7 +478,7 @@ class DataCollector:
             if "error_count" in data:
                 error_counts.append(data["error_count"])
 
-        analysis = {
+        analysis: Dict[str, Any] = {
             "scan_count": len(scan_results),
             "scans_with_errors": sum(1 for count in error_counts if count > 0),
         }
@@ -527,8 +527,8 @@ class DataCollector:
             total_points = len(self._data_points)
 
             # Count by type
-            type_counts = {}
-            monitor_counts = {}
+            type_counts: Dict[str, int] = {}
+            monitor_counts: Dict[str, int] = {}
 
             for point in self._data_points:
                 data_type = point.data_type.value

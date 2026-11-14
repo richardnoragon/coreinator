@@ -13,7 +13,7 @@ The Bandwidth Monitor is a comprehensive network speed monitoring tool that prov
 ### Quick Launch
 1. **From GUI Hub:** Click the "Bandwidth Monitor" card
 2. **From Command Line:** `python -m network_connectivity.tools.bandwidth_monitor`
-3. **From RFU:** Navigate to Network Tools → Bandwidth Monitor
+3. **From coreinator:** Navigate to Network Tools → Bandwidth Monitor
 
 ### First-Time Setup
 1. **Select Network Interface:** Choose the interface you want to monitor

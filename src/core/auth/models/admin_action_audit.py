@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
-from typing import Any, Dict, Mapping
+from typing import Any
 
 from .utils import datetime_to_iso, dict_to_json, json_to_dict, parse_datetime
 
@@ -34,7 +35,7 @@ class AdminActionType(StrEnum):
     ROLE_DEMOTION = "role_demotion"
 
     @classmethod
-    def coerce(cls, value: object | None) -> "AdminActionType":
+    def coerce(cls, value: object | None) -> AdminActionType:
         if isinstance(value, cls):
             return value
         candidate = cls.APPROVE_USER.value if value is None else str(value)
@@ -50,7 +51,7 @@ class AdminActionSurface(StrEnum):
     SERVICE = "service"
 
     @classmethod
-    def coerce(cls, value: object | None) -> "AdminActionSurface":
+    def coerce(cls, value: object | None) -> AdminActionSurface:
         if isinstance(value, cls):
             return value
         candidate = cls.GUI.value if value is None else str(value)
@@ -70,10 +71,10 @@ class AdminActionAudit:
     origin_surface: AdminActionSurface = AdminActionSurface.GUI
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     correlation_id: str | None = None
-    metadata: Dict[str, Any] | None = None
+    metadata: dict[str, Any] | None = None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> "AdminActionAudit":
+    def from_row(cls, row: Mapping[str, Any]) -> AdminActionAudit:
         return cls(
             audit_id=row["audit_id"],
             actor_username=row["actor_username"],
@@ -87,7 +88,7 @@ class AdminActionAudit:
             metadata=json_to_dict(row.get("metadata")),
         )
 
-    def to_record(self) -> Dict[str, Any]:
+    def to_record(self) -> dict[str, Any]:
         return {
             "audit_id": self.audit_id,
             "actor_username": self.actor_username,
@@ -101,11 +102,11 @@ class AdminActionAudit:
         }
 
     def attach_metadata(
-        self, extra: Dict[str, Any] | None = None, /, **kwargs: Any
+        self, extra: dict[str, Any] | None = None, /, **kwargs: Any
     ) -> None:
         if extra is None and not kwargs:
             return
-        payload: Dict[str, Any] = dict(self.metadata or {})
+        payload: dict[str, Any] = dict(self.metadata or {})
         payload.update(extra or {})
         payload.update(kwargs)
         self.metadata = payload

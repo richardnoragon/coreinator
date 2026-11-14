@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 from __future__ import annotations
 
 """
@@ -16,12 +15,16 @@ Created: September 28, 2025
 import functools
 import logging
 import weakref
+from collections.abc import Callable
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import timedelta
 from enum import Enum, auto
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
+
+from src.core.clock import local_now
 
 try:
+    from PyQt5 import sip
     from PyQt5.QtCore import QObject, QTimer, pyqtSignal
     from PyQt5.QtWidgets import QWidget
 
@@ -32,18 +35,15 @@ except ImportError:
     class MockQObject:
         """Mock QObject for testing without Qt."""
 
-        pass
 
     class MockQWidget:
         """Mock QWidget for testing without Qt."""
 
         def deleteLater(self):
             """Mock deleteLater method."""
-            pass
 
         def setParent(self, parent):
             """Mock setParent method."""
-            pass
 
     def mock_pyqt_signal(*args):
         """Mock pyqtSignal for testing without Qt."""
@@ -53,9 +53,10 @@ except ImportError:
 
         return dummy_signal
 
-    QObject = MockQObject
-    QWidget = MockQWidget
-    pyqtSignal = mock_pyqt_signal
+    if not TYPE_CHECKING:
+        QObject = MockQObject
+        QWidget = MockQWidget
+        pyqtSignal = mock_pyqt_signal
 
 
 class ComponentState(Enum):
@@ -76,7 +77,7 @@ class ComponentError(Exception):
         """Initialize component error."""
         self.component_id = component_id
         self.error_type = error_type
-        self.timestamp = datetime.now()
+        self.timestamp = local_now()
         error_msg = f"[{component_id}] {error_type}: {message}"
         super().__init__(error_msg)
 
@@ -84,35 +85,33 @@ class ComponentError(Exception):
 class ComponentDegradationError(ComponentError):
     """Raised when component degrades during operation."""
 
-    pass
 
 
 class ComponentRecoveryError(ComponentError):
     """Raised when component recovery fails."""
 
-    pass
 
 
 class ComponentInfo:
     """Track component information and health status."""
 
     def __init__(
-        self, component_id: str, component_type: str, widget_ref: "weakref.ref[QWidget]"
+        self, component_id: str, component_type: str, widget_ref: weakref.ref[QWidget]
     ):
         """Initialize component info."""
         self.component_id = component_id
         self.component_type = component_type
         self.widget_ref = widget_ref
         self.state = ComponentState.INITIALIZING
-        self.created_at = datetime.now()
-        self.last_health_check = datetime.now()
+        self.created_at = local_now()
+        self.last_health_check = local_now()
         self.error_count = 0
         self.recovery_attempts = 0
         self.max_recovery_attempts = 3
         self.health_check_interval = timedelta(seconds=5)
-        self.error_history: List[ComponentError] = []
-        self.recovery_callbacks: List[Callable[[], bool]] = []
-        self.destruction_callbacks: List[Callable[[], None]] = []
+        self.error_history: list[ComponentError] = []
+        self.recovery_callbacks: list[Callable[[], bool]] = []
+        self.destruction_callbacks: list[Callable[[], None]] = []
 
     def is_healthy(self) -> bool:
         """Check if component is in healthy state."""
@@ -125,7 +124,7 @@ class ComponentInfo:
         not_destroyed = self.state != ComponentState.DESTROYED
         return attempts_ok and not_destroyed
 
-    def get_widget(self) -> Optional[QWidget]:
+    def get_widget(self) -> QWidget | None:
         """Get widget reference if still valid."""
         try:
             widget = self.widget_ref()
@@ -146,7 +145,7 @@ class ComponentInfo:
             self.error_history.pop(0)
 
 
-class ComponentGuardian(QObject if QT_AVAILABLE else object):
+class ComponentGuardian(QObject):
     """
     Enterprise-grade GUI component guardian providing comprehensive
     protection against widget degradation and automatic recovery.
@@ -163,11 +162,11 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
             super().__init__()
 
         self.logger = logging.getLogger("RFU.ComponentGuardian")
-        self._components: Dict[str, ComponentInfo] = {}
+        self._components: dict[str, ComponentInfo] = {}
         self._component_counter = 0
         self._health_check_timer = QTimer() if QT_AVAILABLE else None
-        self._recovery_queue: List[str] = []
-        self._destruction_queue: List[str] = []
+        self._recovery_queue: list[str] = []
+        self._destruction_queue: list[str] = []
 
         # Configuration
         self.auto_recovery_enabled = True
@@ -189,8 +188,8 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
     def register_component(
         self,
         widget: QWidget,
-        component_type: Optional[str] = None,
-        recovery_callback: Optional[Callable[[], bool]] = None,
+        component_type: str | None = None,
+        recovery_callback: Callable[[], bool] | None = None,
     ) -> str:
         """
         Register a component for guardian protection.
@@ -233,14 +232,17 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
             self.logger.info(f"Registered component {comp_id} ({component_type})")
             return comp_id
 
-        except Exception as e:
-            self.logger.error(f"Failed to register component: {e}")
+        except Exception:
+            self.logger.exception('Failed to register component')
             return ""
 
     def _component_destroyed_callback(self, component_id: str):
         """Create callback for when component is destroyed."""
 
         def callback(widget_ref):
+            if QT_AVAILABLE and sip.isdeleted(self):
+                self._components.pop(component_id, None)
+                return
             if component_id in self._components:
                 info = self._components[component_id]
                 info.state = ComponentState.DESTROYED
@@ -251,7 +253,7 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                         callback_func()
                     except Exception as e:
                         msg = f"Destruction callback failed for " f"{component_id}: {e}"
-                        self.logger.warning(msg)
+                        self.logger.warning(msg, exc_info=True)
 
                 # Emit signal
                 if self.componentDestroyed:
@@ -348,7 +350,7 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
 
         except Exception as e:
             msg = f"Safe operation failed for {component_id}: {e}"
-            self.logger.error(msg)
+            self.logger.exception(msg)
             return fallback_value
 
     def _validate_component(self, info: ComponentInfo) -> bool:
@@ -368,12 +370,12 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                     return False
                 raise
 
-            info.last_health_check = datetime.now()
+            info.last_health_check = local_now()
             return True
 
         except Exception as e:
             msg = f"Component validation failed for {info.component_id}: {e}"
-            self.logger.warning(msg)
+            self.logger.warning(msg, exc_info=True)
             return False
 
     def _handle_component_degradation(self, info: ComponentInfo, operation_name: str):
@@ -398,8 +400,8 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                 if self.componentFailed:
                     self.componentFailed.emit(info.component_id, "DEGRADATION")
 
-        except Exception as e:
-            self.logger.error(f"Error handling component degradation: {e}")
+        except Exception:
+            self.logger.exception('Error handling component degradation')
 
     def _handle_component_error(
         self, info: ComponentInfo, operation_name: str, error: Exception
@@ -409,7 +411,7 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
             comp_error = ComponentError(
                 info.component_id,
                 "OPERATION_ERROR",
-                f"Error during {operation_name}: {str(error)}",
+                f"Error during {operation_name}: {error!s}",
             )
             info.record_error(comp_error)
 
@@ -424,8 +426,8 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                 if self.auto_recovery_enabled and info.is_recoverable():
                     self._attempt_component_recovery(info)
 
-        except Exception as e:
-            self.logger.error(f"Error handling component error: {e}")
+        except Exception:
+            self.logger.exception('Error handling component error')
 
     def _is_critical_error(self, error: Exception) -> bool:
         """Determine if error is critical requiring recovery."""
@@ -460,7 +462,7 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                         break
                 except Exception as e:
                     msg = f"Recovery callback failed for " f"{info.component_id}: {e}"
-                    self.logger.warning(msg)
+                    self.logger.warning(msg, exc_info=True)
 
             if recovery_success:
                 info.state = ComponentState.ACTIVE
@@ -485,8 +487,8 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                     # Schedule retry
                     self._schedule_recovery_retry(info)
 
-        except Exception as e:
-            self.logger.error(f"Error during component recovery: {e}")
+        except Exception:
+            self.logger.exception('Error during component recovery')
             info.state = ComponentState.FAILED
 
     def _schedule_recovery_retry(self, info: ComponentInfo):
@@ -507,10 +509,10 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
     def _perform_health_checks(self):
         """Perform periodic health checks on all components."""
         try:
-            current_time = datetime.now()
+            current_time = local_now()
             components_to_check = []
 
-            for component_id, info in self._components.items():
+            for info in self._components.values():
                 time_since_check = current_time - info.last_health_check
                 interval_passed = time_since_check >= info.health_check_interval
                 if info.is_healthy() and interval_passed:
@@ -526,10 +528,10 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                             self._attempt_component_recovery(info)
                 except Exception as e:
                     msg = f"Health check error for {info.component_id}: {e}"
-                    self.logger.error(msg)
+                    self.logger.exception(msg)
 
-        except Exception as e:
-            self.logger.error(f"Error during health checks: {e}")
+        except Exception:
+            self.logger.exception('Error during health checks')
 
     def add_recovery_callback(
         self, component_id: str, callback: Callable[[], bool]
@@ -550,8 +552,8 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                 callbacks.append(callback)
                 return True
             return False
-        except Exception as e:
-            self.logger.error(f"Failed to add recovery callback: {e}")
+        except Exception:
+            self.logger.exception('Failed to add recovery callback')
             return False
 
     def add_destruction_callback(
@@ -573,8 +575,8 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                 callbacks.append(callback)
                 return True
             return False
-        except Exception as e:
-            self.logger.error(f"Failed to add destruction callback: {e}")
+        except Exception:
+            self.logger.exception('Failed to add destruction callback')
             return False
 
     def force_component_recovery(self, component_id: str) -> bool:
@@ -599,7 +601,7 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
 
         except Exception as e:
             msg = f"Failed to force recovery for {component_id}: {e}"
-            self.logger.error(msg)
+            self.logger.exception(msg)
             return False
 
     def report_degradation(self, component_id: str, operation_name: str) -> bool:
@@ -625,7 +627,7 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
             self.componentRecovered.emit(component_id)
         return True
 
-    def get_component_status(self, component_id: str) -> Dict[str, Any]:
+    def get_component_status(self, component_id: str) -> dict[str, Any]:
         """
         Get comprehensive status information for a component.
 
@@ -662,7 +664,7 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
             ],
         }
 
-    def get_system_status(self) -> Dict[str, Any]:
+    def get_system_status(self) -> dict[str, Any]:
         """Get overall system status."""
         total_components = len(self._components)
         healthy_count = sum(
@@ -735,10 +737,10 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                     self._attempt_component_recovery(info)
                 except Exception as e:
                     msg = f"Emergency recovery failed for " f"{info.component_id}: {e}"
-                    self.logger.error(msg)
+                    self.logger.exception(msg)
 
-        except Exception as e:
-            self.logger.error(f"Error during emergency recovery: {e}")
+        except Exception:
+            self.logger.exception('Error during emergency recovery')
 
     def cleanup_all_components(self):
         """Clean up all registered components."""
@@ -755,16 +757,16 @@ class ComponentGuardian(QObject if QT_AVAILABLE else object):
                         widget.deleteLater()
                 except Exception as e:
                     msg = f"Error cleaning up component {component_id}: {e}"
-                    self.logger.warning(msg)
+                    self.logger.warning(msg, exc_info=True)
 
             self._components.clear()
             self.logger.info("All components cleaned up")
 
-        except Exception as e:
-            self.logger.error(f"Error during component cleanup: {e}")
+        except Exception:
+            self.logger.exception('Error during component cleanup')
 
 
-def gui_protected(recovery_callback: Optional[Callable[[], bool]] = None):
+def gui_protected(recovery_callback: Callable[[], bool] | None = None):
     """
     Decorator for protecting GUI component methods against degradation.
 
@@ -780,12 +782,16 @@ def gui_protected(recovery_callback: Optional[Callable[[], bool]] = None):
 
             # Register component if not already registered
             component_id = getattr(self, "_guardian_component_id", None)
-            if not component_id and hasattr(self, "__class__"):
-                if QT_AVAILABLE and isinstance(self, QWidget):
-                    component_id = guardian.register_component(
-                        self, self.__class__.__name__, recovery_callback
-                    )
-                    self._guardian_component_id = component_id
+            if (
+                not component_id
+                and hasattr(self, "__class__")
+                and QT_AVAILABLE
+                and isinstance(self, QWidget)
+            ):
+                component_id = guardian.register_component(
+                    self, self.__class__.__name__, recovery_callback
+                )
+                self._guardian_component_id = component_id
 
             if component_id:
                 try:
@@ -824,14 +830,14 @@ def safe_gui_operation(operation: Callable[[], Any], fallback_value: Any = None)
             logger.warning(f"Qt object deleted during operation: {e}")
             return fallback_value
         raise
-    except Exception as e:
+    except Exception:
         logger = logging.getLogger("RFU.ComponentGuardian")
-        logger.error(f"GUI operation failed: {e}")
+        logger.exception('GUI operation failed')
         return fallback_value
 
 
 # Global instance
-_global_component_guardian: Optional["ComponentGuardian"] = None
+_global_component_guardian: ComponentGuardian | None = None
 
 
 def get_component_guardian() -> ComponentGuardian:
@@ -844,8 +850,8 @@ def get_component_guardian() -> ComponentGuardian:
 
 def register_gui_component(
     widget: QWidget,
-    component_type: Optional[str] = None,
-    recovery_callback: Optional[Callable[[], bool]] = None,
+    component_type: str | None = None,
+    recovery_callback: Callable[[], bool] | None = None,
     **kwargs: Any,
 ) -> str:
     """Convenience function for component registration.

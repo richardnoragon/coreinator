@@ -1,17 +1,17 @@
-# RFU Hub Interface Structure Diagram
+# Core-inator Hub Interface Structure Diagram
 
-This document contains a comprehensive Mermaid flowchart diagram that maps the complete user interface structure of Richard's File Utilities (RFU) Hub. The diagram visually represents all primary navigation tabs, secondary menu items, action buttons, form controls, and their hierarchical relationships.
+This document contains a comprehensive Mermaid flowchart diagram that maps the complete user interface structure of Core-inator Hub. The diagram visually represents all primary navigation tabs, secondary menu items, action buttons, form controls, and their hierarchical relationships.
 
 ## Interface Overview
 
-The RFU Hub is organized as a tabbed interface built on the StandardWindow architecture with comprehensive menu integration. The interface provides access to various file utilities, security tools, analysis functions, and system management features through both tabbed navigation and menu-driven operations.
+The Core-inator Hub is organized as a tabbed interface built on the StandardWindow architecture with comprehensive menu integration. The interface provides access to various file utilities, security tools, analysis functions, and system management features through both tabbed navigation and menu-driven operations.
 
 ## Complete Interface Structure Diagram
 
 ```mermaid
 flowchart TB
     %% Main Application Entry Point
-    START([RFU Hub Application Launch]) --> MAIN_WINDOW[Main Window - QMainWindow]
+    START([Core-inator Hub Application Launch]) --> MAIN_WINDOW[Main Window - QMainWindow]
     
     %% Window Structure
     MAIN_WINDOW --> MENU_BAR[Menu Bar - QMenuBar]
@@ -74,7 +74,7 @@ flowchart TB
     HELP_MENU --> HELP_ABOUT[ℹ️ About]
     
     %% Central Widget Structure
-    CENTRAL_WIDGET --> HEADER_LABEL[Header Label: "Richard's File Utilities - Enhanced Edition"]
+    CENTRAL_WIDGET --> HEADER_LABEL[Header Label: "Core-inator - Enhanced Edition"]
     CENTRAL_WIDGET --> SCROLL_AREA[Scroll Area - QScrollArea]
     CENTRAL_WIDGET --> FOOTER_LABEL[Footer Label: Menu System Guide]
     
@@ -321,4 +321,4 @@ flowchart TB
 - **Vertical/Horizontal Layouts**: Linear control arrangements
 - **Scroll Areas**: Scrollable content containers
 
-This comprehensive diagram represents the complete interface architecture of the RFU Hub, showing the hierarchical relationships between all UI elements and the logical flow patterns users follow when navigating through the application.
+This comprehensive diagram represents the complete interface architecture of the Core-inator Hub, showing the hierarchical relationships between all UI elements and the logical flow patterns users follow when navigating through the application.

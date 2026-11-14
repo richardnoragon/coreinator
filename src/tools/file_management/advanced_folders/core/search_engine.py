@@ -15,11 +15,13 @@ import os
 import re
 import threading
 import time
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from queue import Empty, Queue
-from typing import Any, Callable, Dict, Generator, List, Optional, Set
+from typing import Any
+
+from src.core.clock import local_fromtimestamp
 
 from .folder_configuration import FolderConfiguration, SearchParameters
 
@@ -32,15 +34,15 @@ class FileResult:
     file_name: str
     file_size: int
     file_type: str
-    mime_type: Optional[str]
+    mime_type: str | None
     created_date: datetime
     modified_date: datetime
     accessed_date: datetime
     is_directory: bool
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     content_preview: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
         return {
             "file_path": str(self.file_path),
@@ -84,11 +86,11 @@ class SearchCache:
         """
         self.max_size = max_size
         self.ttl_seconds = ttl_seconds
-        self._cache: Dict[str, Dict[str, Any]] = {}
+        self._cache: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()
 
     def _generate_cache_key(
-        self, params: SearchParameters, directories: List[str]
+        self, params: SearchParameters, directories: list[str]
     ) -> str:
         """Generate cache key from search parameters."""
         key_data = {
@@ -99,8 +101,8 @@ class SearchCache:
         return hashlib.md5(key_str.encode()).hexdigest()
 
     def get(
-        self, params: SearchParameters, directories: List[str]
-    ) -> Optional[List[FileResult]]:
+        self, params: SearchParameters, directories: list[str]
+    ) -> list[FileResult] | None:
         """Get cached results if available and not expired."""
         cache_key = self._generate_cache_key(params, directories)
 
@@ -113,15 +115,16 @@ class SearchCache:
                     del self._cache[cache_key]
                     return None
 
-                return entry["results"]
+                results: list[FileResult] = entry["results"]
+                return results
 
         return None
 
     def put(
         self,
         params: SearchParameters,
-        directories: List[str],
-        results: List[FileResult],
+        directories: list[str],
+        results: list[FileResult],
     ):
         """Cache search results."""
         cache_key = self._generate_cache_key(params, directories)
@@ -152,8 +155,9 @@ class FileIndexer:
     def __init__(self):
         """Initialize the file indexer."""
         self.logger = logging.getLogger("AdvancedFolders.FileIndexer")
-        self._content_index: Dict[str, Set[str]] = {}
+        self._content_index: dict[str, set[str]] = {}
         self._index_lock = threading.Lock()
+        self._text_cache: dict[str, tuple[tuple[int, int, int], str]] = {}
 
         # Supported text file extensions for content indexing
         self.text_extensions = {
@@ -207,11 +211,29 @@ class FileIndexer:
 
             return ""
 
-        except Exception as e:
+        except (OSError, ValueError) as e:
             self.logger.debug(
-                f"Failed to extract content from {file_path}: {e}"
+                "Failed to extract content from %s: %s", file_path, e
             )
             return ""
+
+    def extract_cached_content(self, file_path: Path) -> str:
+        """Cache bounded file text, invalidating it whenever file metadata changes."""
+        before = file_path.stat()
+        signature = (before.st_mtime_ns, before.st_ctime_ns, before.st_size)
+        key = str(file_path)
+        with self._index_lock:
+            cached = self._text_cache.get(key)
+            if cached is not None and cached[0] == signature:
+                return cached[1]
+        content = self.extract_content(file_path)
+        after = file_path.stat()
+        if signature == (after.st_mtime_ns, after.st_ctime_ns, after.st_size):
+            with self._index_lock:
+                if len(self._text_cache) >= 32 and key not in self._text_cache:
+                    self._text_cache.pop(next(iter(self._text_cache)))
+                self._text_cache[key] = (signature, content)
+        return content
 
     def index_file(self, file_path: Path) -> bool:
         """Index a file for content search.
@@ -240,12 +262,12 @@ class FileIndexer:
 
                 return True
 
-        except Exception as e:
-            self.logger.debug(f"Failed to index {file_path}: {e}")
+        except (OSError, ValueError) as e:
+            self.logger.debug("Failed to index %s: %s", file_path, e)
 
         return False
 
-    def search_content(self, search_term: str) -> Set[str]:
+    def search_content(self, search_term: str) -> set[str]:
         """Search for files containing the specified term.
 
         Args:
@@ -299,7 +321,7 @@ class SearchEngine:
         self._search_lock = threading.Lock()
 
         # Progress tracking
-        self.progress_callback: Optional[Callable[[SearchProgress], None]] = (
+        self.progress_callback: Callable[[SearchProgress], None] | None = (
             None
         )
 
@@ -362,7 +384,7 @@ class SearchEngine:
             return pattern in filename
 
     def _matches_size_filter(
-        self, file_size: int, size_min: Optional[int], size_max: Optional[int]
+        self, file_size: int, size_min: int | None, size_max: int | None
     ) -> bool:
         """Check if file size matches filter criteria.
 
@@ -376,9 +398,7 @@ class SearchEngine:
         """
         if size_min is not None and file_size < size_min:
             return False
-        if size_max is not None and file_size > size_max:
-            return False
-        return True
+        return not (size_max is not None and file_size > size_max)
 
     def _matches_date_filter(
         self, file_stat: os.stat_result, params: SearchParameters
@@ -397,18 +417,15 @@ class SearchEngine:
 
         # Get relevant timestamp
         if params.date_criteria == "created":
-            file_time = datetime.fromtimestamp(file_stat.st_ctime)
+            file_time = local_fromtimestamp(file_stat.st_ctime)
         elif params.date_criteria == "accessed":
-            file_time = datetime.fromtimestamp(file_stat.st_atime)
+            file_time = local_fromtimestamp(file_stat.st_atime)
         else:  # modified (default)
-            file_time = datetime.fromtimestamp(file_stat.st_mtime)
+            file_time = local_fromtimestamp(file_stat.st_mtime)
 
         if params.date_from and file_time < params.date_from:
             return False
-        if params.date_to and file_time > params.date_to:
-            return False
-
-        return True
+        return not (params.date_to and file_time > params.date_to)
 
     def _matches_type_filter(
         self, file_path: Path, params: SearchParameters
@@ -526,11 +543,10 @@ class SearchEngine:
                             continue
 
                         # Content search if specified
-                        if params.content_search:
-                            if not self._search_file_content(
-                                file_path, params
-                            ):
-                                continue
+                        if params.content_search and not self._search_file_content(
+                            file_path, params
+                        ):
+                            continue
 
                         # Create result
                         mime_type, _ = mimetypes.guess_type(str(file_path))
@@ -541,13 +557,13 @@ class SearchEngine:
                             file_size=file_stat.st_size,
                             file_type=file_path.suffix.lower(),
                             mime_type=mime_type,
-                            created_date=datetime.fromtimestamp(
+                            created_date=local_fromtimestamp(
                                 file_stat.st_ctime
                             ),
-                            modified_date=datetime.fromtimestamp(
+                            modified_date=local_fromtimestamp(
                                 file_stat.st_mtime
                             ),
-                            accessed_date=datetime.fromtimestamp(
+                            accessed_date=local_fromtimestamp(
                                 file_stat.st_atime
                             ),
                             is_directory=False,
@@ -565,7 +581,7 @@ class SearchEngine:
                 self._update_progress(progress)
 
         except Exception as e:
-            self.logger.error(f"Error searching directory {directory}: {e}")
+            self.logger.exception(f'Error searching directory {directory}')
             progress.error_message = str(e)
 
     def _search_file_content(
@@ -583,17 +599,15 @@ class SearchEngine:
         if not params.content_search:
             return True
 
-        # Use index if available
-        if params.index_content:
-            matching_files = self.indexer.search_content(params.content_search)
-            return str(file_path) in matching_files
-
         # Direct content search
         if not self.indexer.should_index_file(file_path):
             return False
 
         try:
-            content = self.indexer.extract_content(file_path)
+            content = (
+                self.indexer.extract_cached_content(file_path)
+                if params.index_content else self.indexer.extract_content(file_path)
+            )
             if not params.case_sensitive:
                 content = content.lower()
                 search_term = params.content_search.lower()
@@ -602,11 +616,11 @@ class SearchEngine:
 
             return search_term in content
 
-        except Exception as e:
-            self.logger.debug(f"Failed to search content in {file_path}: {e}")
+        except (OSError, ValueError, AttributeError) as e:
+            self.logger.debug("Failed to search content in %s: %s", file_path, e)
             return False
 
-    def search(self, config: FolderConfiguration) -> List[FileResult]:
+    def search(self, config: FolderConfiguration) -> list[FileResult]:
         """Execute search based on folder configuration.
 
         Args:
@@ -619,7 +633,7 @@ class SearchEngine:
             self._cancel_flag.clear()
 
             # Check cache first
-            if self.enable_caching and self.cache:
+            if self.enable_caching and self.cache and not config.search_parameters.content_search:
                 cached_results = self.cache.get(
                     config.search_parameters, config.directory_paths
                 )
@@ -664,6 +678,7 @@ class SearchEngine:
                 if (
                     self.enable_caching
                     and self.cache
+                    and not config.search_parameters.content_search
                     and not self._cancel_flag.is_set()
                 ):
                     self.cache.put(
@@ -680,7 +695,7 @@ class SearchEngine:
                 return results
 
             except Exception as e:
-                self.logger.error(f"Search failed: {e}")
+                self.logger.exception('Search failed')
                 progress.error_message = str(e)
                 progress.is_complete = True
                 self._update_progress(progress)
@@ -689,8 +704,8 @@ class SearchEngine:
     def async_search(
         self,
         config: FolderConfiguration,
-        result_callback: Callable[[List[FileResult]], None],
-        progress_callback: Optional[Callable[[SearchProgress], None]] = None,
+        result_callback: Callable[[list[FileResult]], None],
+        progress_callback: Callable[[SearchProgress], None] | None = None,
     ):
         """Execute search asynchronously.
 
@@ -710,7 +725,7 @@ class SearchEngine:
         thread = threading.Thread(target=search_worker, daemon=True)
         thread.start()
 
-    def index_directories(self, directories: List[str]):
+    def index_directories(self, directories: list[str]):
         """Index directories for content search.
 
         Args:
@@ -741,7 +756,7 @@ class SearchEngine:
             self.cache.clear()
             self.logger.info("Search cache cleared")
 
-    def get_cache_statistics(self) -> Dict[str, Any]:
+    def get_cache_statistics(self) -> dict[str, Any]:
         """Get cache statistics.
 
         Returns:

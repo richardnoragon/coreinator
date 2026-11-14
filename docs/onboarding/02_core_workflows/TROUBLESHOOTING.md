@@ -4,11 +4,11 @@
 > **Persona Fit**: All Users | **Complexity**: Intermediate | **Time**: 5-45 minutes per issue
 > **Prerequisites**: Completed [File Management](FILE_MANAGEMENT.md), [Security Basics](SECURITY_BASICS.md), and [Workflow Patterns](WORKFLOW_PATTERNS.md)
 
-This guide provides systematic methodologies for diagnosing and resolving complex workflow issues in RFU. Unlike basic troubleshooting, this focuses on multi-tool workflows, performance optimization, and advanced problem-solving techniques.
+This guide provides systematic methodologies for diagnosing and resolving complex workflow issues in Core-inator. Unlike basic troubleshooting, this focuses on multi-tool workflows, performance optimization, and advanced problem-solving techniques.
 
 ## Problem-Solving Framework
 
-RFU troubleshooting follows a structured five-phase methodology:
+Core-inator troubleshooting follows a structured five-phase methodology:
 
 ```
 🔍 Systematic Diagnosis → Identify root cause through methodical analysis
@@ -60,7 +60,7 @@ Security Issues:
 
 ```
 System State Information:
-1. RFU version and configuration details
+1. Core-inator version and configuration details
 2. Operating system and resource availability
 3. Current workflow state and progress
 4. Recent operations and their outcomes
@@ -197,7 +197,7 @@ Timing and Concurrency Factors:
 **Configuration Consistency Checks:**
 
 ```
-RFU Configuration Validation:
+Core-inator Configuration Validation:
 1. Security settings and policy compliance
 2. Performance tuning and resource limits
 3. Tool-specific configuration correctness
@@ -210,7 +210,7 @@ System Configuration Validation:
 4. System service status and availability
 ```
 
-[SCREENSHOT: configuration_validation_dashboard - Configuration analysis showing RFU settings validation, system compatibility checks, security policy compliance status, and integration configuration verification]
+[SCREENSHOT: configuration_validation_dashboard - Configuration analysis showing Core-inator settings validation, system compatibility checks, security policy compliance status, and integration configuration verification]
 
 ## Phase 3: Impact Assessment
 
@@ -635,7 +635,7 @@ Common Solutions:
 ```
 Automated Diagnostic Tools:
 1. System resource monitoring and alerting
-2. RFU configuration validation and compliance
+2. Core-inator configuration validation and compliance
 3. Workflow dependency checking and validation
 4. Performance baseline comparison and analysis
 

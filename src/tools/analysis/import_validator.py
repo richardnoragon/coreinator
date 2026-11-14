@@ -6,10 +6,48 @@ capabilities for the Size Analyzer and related modules.
 """
 
 import importlib
+import logging
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import TypedDict
+
+
+class ModuleStatus(TypedDict):
+    importable: bool
+    class_available: bool
+    instantiable: bool
+    error: str | None
+    file_exists: bool
+    path_resolved: str | None
+
+
+class PathStatus(TypedDict):
+    valid: bool
+    issues: list[str]
+    paths: list[str]
+
+
+class CircularStatus(TypedDict):
+    found: bool
+    issues: list[str]
+    dependencies: dict[str, str]
+
+
+class ValidationSummary(TypedDict):
+    success: bool
+    errors: list[str]
+    warnings: list[str]
+    info: list[str]
+    module_status: dict[str, ModuleStatus]
+    python_path_status: PathStatus
+    circular_imports: CircularStatus
+
+
+class RepairSummary(TypedDict):
+    success: bool
+    fixes: list[str]
+    errors: list[str]
 
 
 class ImportValidator:
@@ -21,14 +59,16 @@ class ImportValidator:
         self.missing_modules = []
         self.circular_imports = []
 
-    def validate_size_analyzer_imports(self) -> Dict[str, Any]:
+    def validate_size_analyzer_imports(self) -> ValidationSummary:
         """Validate all Size Analyzer related imports."""
-        results = {
+        results: ValidationSummary = {
             "success": True,
             "errors": [],
             "warnings": [],
             "info": [],
             "module_status": {},
+            "python_path_status": self._validate_python_path(),
+            "circular_imports": self._check_circular_imports(),
         }
 
         # Define modules to validate
@@ -65,7 +105,7 @@ class ImportValidator:
             status = self._validate_module_import(module_path, class_name)
             results["module_status"][module_path] = status
 
-            if not status["importable"]:
+            if not (status["importable"] and status["class_available"] and status["instantiable"]):
                 results["success"] = False
                 error_msg = (
                     f"Cannot import {class_name} from {module_path}: "
@@ -77,14 +117,14 @@ class ImportValidator:
                 results["info"].append(info_msg)
 
         # Validate Python path configuration
-        path_status = self._validate_python_path()
+        path_status = results["python_path_status"]
         results["python_path_status"] = path_status
 
         if not path_status["valid"]:
             results["warnings"].extend(path_status["issues"])
 
         # Check for circular imports
-        circular_status = self._check_circular_imports()
+        circular_status = results["circular_imports"]
         results["circular_imports"] = circular_status
 
         if circular_status["found"]:
@@ -94,9 +134,9 @@ class ImportValidator:
 
     def _validate_module_import(
         self, module_path: str, class_name: str
-    ) -> Dict[str, Any]:
+    ) -> ModuleStatus:
         """Validate a specific module import."""
-        status = {
+        status: ModuleStatus = {
             "importable": False,
             "class_available": False,
             "instantiable": False,
@@ -108,7 +148,7 @@ class ImportValidator:
         try:
             # Check if module file exists
             file_path = self._resolve_module_file_path(module_path)
-            status["file_exists"] = file_path and os.path.exists(file_path)
+            status["file_exists"] = file_path is not None and os.path.exists(file_path)
             status["path_resolved"] = file_path
 
             # Try to import the module
@@ -132,18 +172,20 @@ class ImportValidator:
                         class_obj()
                         status["instantiable"] = True
                 except Exception as e:
-                    status["error"] = f"Instantiation failed: {str(e)}"
+                    logging.getLogger(__name__).exception("Validate module import failed")
+                    status["error"] = f"Instantiation failed: {e!s}"
             else:
                 status["error"] = f"Class {class_name} not found in module"
 
         except ImportError as e:
-            status["error"] = f"Import failed: {str(e)}"
+            status["error"] = f"Import failed: {e!s}"
         except Exception as e:
-            status["error"] = f"Unexpected error: {str(e)}"
+            logging.getLogger(__name__).exception("Validate module import failed")
+            status["error"] = f"Unexpected error: {e!s}"
 
         return status
 
-    def _resolve_module_file_path(self, module_path: str) -> Optional[str]:
+    def _resolve_module_file_path(self, module_path: str) -> str | None:
         """Resolve module path to actual file path."""
         try:
             # Convert module path to file path
@@ -173,11 +215,12 @@ class ImportValidator:
 
             return None
         except Exception:
+            logging.getLogger(__name__).exception("Resolve module file path failed")
             return None
 
-    def _validate_python_path(self) -> Dict[str, Any]:
+    def _validate_python_path(self) -> PathStatus:
         """Validate Python path configuration."""
-        status = {"valid": True, "issues": [], "paths": sys.path.copy()}
+        status: PathStatus = {"valid": True, "issues": [], "paths": sys.path.copy()}
 
         # Check if src directory is in path
         src_paths = [p for p in sys.path if "src" in p or p.endswith("src")]
@@ -199,9 +242,9 @@ class ImportValidator:
 
         return status
 
-    def _check_circular_imports(self) -> Dict[str, Any]:
+    def _check_circular_imports(self) -> CircularStatus:
         """Check for potential circular import issues."""
-        status = {"found": False, "issues": [], "dependencies": {}}
+        status: CircularStatus = {"found": False, "issues": [], "dependencies": {}}
 
         # This is a simplified check - a full circular import detector
         # would be more complex
@@ -217,13 +260,14 @@ class ImportValidator:
             status["issues"].append("Circular import check completed (basic)")
 
         except Exception as e:
-            status["issues"].append(f"Circular import check failed: {str(e)}")
+            logging.getLogger(__name__).exception("Check circular imports failed")
+            status["issues"].append(f"Circular import check failed: {e!s}")
 
         return status
 
     def _render_module_status(
-        self, module_status: Dict[str, Dict[str, Any]]
-    ) -> List[str]:
+        self, module_status: dict[str, ModuleStatus]
+    ) -> list[str]:
         """Render module status details for the diagnostic report."""
         lines = ["## Module Import Status", ""]
         for module_path, status in module_status.items():
@@ -237,8 +281,8 @@ class ImportValidator:
         return lines
 
     def _render_message_section(
-        self, title: str, messages: List[str], icon: str
-    ) -> List[str]:
+        self, title: str, messages: list[str], icon: str
+    ) -> list[str]:
         """Render a generic message section when messages are available."""
         if not messages:
             return []
@@ -249,7 +293,7 @@ class ImportValidator:
         lines.append("")
         return lines
 
-    def _render_python_path_status(self, path_status: Dict[str, Any]) -> List[str]:
+    def _render_python_path_status(self, path_status: PathStatus) -> list[str]:
         """Render Python path diagnostics."""
         lines = ["## Python Path Configuration", ""]
         if path_status.get("valid"):
@@ -292,9 +336,9 @@ class ImportValidator:
 
         return report
 
-    def fix_common_issues(self) -> Dict[str, Any]:
+    def fix_common_issues(self) -> RepairSummary:
         """Attempt to fix common import issues automatically."""
-        fixes_applied = {"success": True, "fixes": [], "errors": []}
+        fixes_applied: RepairSummary = {"success": True, "fixes": [], "errors": []}
 
         try:
             # Fix 1: Ensure src directory is in Python path
@@ -314,12 +358,13 @@ class ImportValidator:
             fixes_applied["fixes"].extend(init_files_created)
 
         except Exception as e:
+            logging.getLogger(__name__).exception("Fix common issues failed")
             fixes_applied["success"] = False
-            fixes_applied["errors"].append(f"Error applying fixes: {str(e)}")
+            fixes_applied["errors"].append(f"Error applying fixes: {e!s}")
 
         return fixes_applied
 
-    def _create_missing_init_files(self) -> List[str]:
+    def _create_missing_init_files(self) -> list[str]:
         """Create missing __init__.py files in the directory structure."""
         created_files = []
 
@@ -340,6 +385,7 @@ class ImportValidator:
                         init_file.write_text('"""Package initialization file."""\n')
                         created_files.append(f"Created {init_file}")
                     except Exception as e:
+                        logging.getLogger(__name__).exception("Create missing init files failed")
                         print(f"Could not create {init_file}: {e}")
 
         return created_files

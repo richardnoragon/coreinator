@@ -1,29 +1,29 @@
 """
-Database models and data classes for Richard's File Utilities.
+Database models and data classes for coreinator.
 
 This module defines data models for all database tables to ensure
 type safety and consistent data handling.
 """
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional, Dict, Any, List
-import json
+from typing import Any
 
 
 @dataclass
 class AppSetting:
     """Model for application settings."""
 
-    id: Optional[int] = None
+    id: int | None = None
     section: str = ""
     key: str = ""
     value: str = ""
     value_type: str = "string"
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for database storage."""
         return {
             "section": self.section,
@@ -43,20 +43,20 @@ class AppSetting:
 class FileHistory:
     """Model for file history tracking."""
 
-    id: Optional[int] = None
+    id: int | None = None
     file_path: str = ""
     file_name: str = ""
-    file_size: Optional[int] = None
-    file_type: Optional[str] = None
+    file_size: int | None = None
+    file_type: str | None = None
     directory_path: str = ""
     access_count: int = 1
-    last_accessed: Optional[datetime] = None
-    first_accessed: Optional[datetime] = None
-    tool_name: Optional[str] = None
-    operation_type: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    last_accessed: datetime | None = None
+    first_accessed: datetime | None = None
+    tool_name: str | None = None
+    operation_type: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for database storage."""
         return {
             "file_path": self.file_path,
@@ -83,16 +83,16 @@ class FileHistory:
 class DirectoryHistory:
     """Model for directory history tracking."""
 
-    id: Optional[int] = None
+    id: int | None = None
     directory_path: str = ""
     access_count: int = 1
-    last_accessed: Optional[datetime] = None
-    first_accessed: Optional[datetime] = None
+    last_accessed: datetime | None = None
+    first_accessed: datetime | None = None
     is_favorite: bool = False
-    tool_name: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    tool_name: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for database storage."""
         return {
             "directory_path": self.directory_path,
@@ -115,19 +115,19 @@ class DirectoryHistory:
 class AppLog:
     """Model for application logging."""
 
-    id: Optional[int] = None
-    timestamp: Optional[datetime] = None
+    id: int | None = None
+    timestamp: datetime | None = None
     level: str = ""
     logger_name: str = ""
     message: str = ""
-    module: Optional[str] = None
-    function: Optional[str] = None
-    line_number: Optional[int] = None
-    tool_name: Optional[str] = None
-    session_id: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    module: str | None = None
+    function: str | None = None
+    line_number: int | None = None
+    tool_name: str | None = None
+    session_id: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for database storage."""
         return {
             "timestamp": (
@@ -149,18 +149,18 @@ class AppLog:
 class ToolUsage:
     """Model for tool usage statistics."""
 
-    id: Optional[int] = None
+    id: int | None = None
     tool_name: str = ""
-    operation_type: Optional[str] = None
+    operation_type: str | None = None
     usage_count: int = 1
-    last_used: Optional[datetime] = None
-    first_used: Optional[datetime] = None
+    last_used: datetime | None = None
+    first_used: datetime | None = None
     success_count: int = 0
     error_count: int = 0
     total_execution_time_ms: int = 0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for database storage."""
         return {
             "tool_name": self.tool_name,
@@ -183,17 +183,17 @@ class ToolUsage:
 class UserPreference:
     """Model for user preferences."""
 
-    id: Optional[int] = None
+    id: int | None = None
     user_id: str = "default"
     preference_category: str = ""
     preference_key: str = ""
     preference_value: str = ""
     value_type: str = "string"
     is_encrypted: bool = False
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for database storage."""
         return {
             "user_id": self.user_id,

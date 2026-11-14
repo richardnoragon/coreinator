@@ -1,17 +1,24 @@
-"""Unified error handling utilities for RFU."""
+"""Unified error handling utilities for coreinator."""
 
 import logging
 import sys
 import traceback
-from datetime import datetime
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Optional
+
+_QObject: Any
+_pyqtSignal: Any
+_QApplication: Any
+_QMessageBox: Any
 
 try:
-    from PyQt5.QtCore import QObject, pyqtSignal
-    from PyQt5.QtWidgets import QApplication, QMessageBox
+    from PyQt5.QtCore import QObject as _QObject
+    from PyQt5.QtCore import pyqtSignal as _pyqtSignal
+    from PyQt5.QtWidgets import QApplication as _QApplication
+    from PyQt5.QtWidgets import QMessageBox as _QMessageBox
 except ImportError:  # pragma: no cover - graceful fallback for headless startup
-    class QObject:  # type: ignore[override]
+    class _QObjectFallback:
         pass
 
     class _FallbackSignal:
@@ -21,17 +28,15 @@ except ImportError:  # pragma: no cover - graceful fallback for headless startup
         def emit(self, *args, **kwargs):
             return None
 
-    def pyqt_signal(*args, **kwargs):
+    def _pyqtSignalFallback(*args, **kwargs):
         return _FallbackSignal()
 
-    pyqtSignal = pyqt_signal
-
-    class QApplication:  # type: ignore[override]
+    class _QApplicationFallback:
         @staticmethod
         def instance():
             return None
 
-    class QMessageBox:  # type: ignore[override]
+    class _QMessageBoxFallback:
         Critical = 0
         Warning = 1
         Information = 2
@@ -54,14 +59,23 @@ except ImportError:  # pragma: no cover - graceful fallback for headless startup
         def exec_(self):
             return 0
 
+    _QObject = _QObjectFallback
+    _pyqtSignal = _pyqtSignalFallback
+    _QApplication = _QApplicationFallback
+    _QMessageBox = _QMessageBoxFallback
+
 from .audit_trail import get_audit_trail
+from .clock import local_timestamp
 from .observability import ObservabilityService
+from .runtime_env import interactive_dialogs_allowed
+
+logger = logging.getLogger(__name__)
 
 
-class ErrorHandler(QObject):
+class ErrorHandler(_QObject):
     """Centralized error handling with GUI-friendly fallbacks."""
 
-    error_occurred = pyqtSignal(str, str)  # title, message
+    error_occurred = _pyqtSignal(str, str)  # title, message
 
     def __init__(self) -> None:
         super().__init__()
@@ -99,7 +113,7 @@ class ErrorHandler(QObject):
     # ------------------------------------------------------------------
     # Logging helpers
     # ------------------------------------------------------------------
-    def log_error(self, message: str, exception: Optional[Exception] = None) -> None:
+    def log_error(self, message: str, exception: Exception | None = None) -> None:
         if exception:
             self.observability.record_error(
                 component="unknown",
@@ -135,17 +149,37 @@ class ErrorHandler(QObject):
     # ------------------------------------------------------------------
     # Dialog helpers
     # ------------------------------------------------------------------
-    def _exec_dialog(self, dialog: QMessageBox) -> None:
+    def _exec_dialog(self, dialog: _QMessageBox) -> None:
+        # Headless/automated runs cannot answer a modal dialog: exec_() would
+        # block forever (or crash the offscreen Qt platform plugin).  The error
+        # has already been logged and recorded by the caller.
+        if not interactive_dialogs_allowed():
+            self.logger.info("Suppressed modal dialog in headless mode")
+            return
         try:
             dialog.exec_()
-        except Exception as exc:  # pragma: no cover - GUI safety net
-            print(f"Dialog display failed: {exc}")
+        except Exception:  # pragma: no cover - GUI safety net
+            self.logger.exception("Dialog display failed")
+
+    def _dialogs_unavailable(self) -> bool:
+        """True when no QApplication exists, so no QWidget may be created.
+
+        Constructing a QMessageBox without a QApplication aborts the process
+        (e.g. a background monitor reporting an error from a CLI/headless run).
+        """
+        if _QApplication.instance() is None:
+            self.logger.info("Suppressed dialog: no QApplication instance")
+            return True
+        return False
 
     def show_error_dialog(
-        self, title: str, message: str, details: Optional[str] = None
+        self, title: str, message: str, details: str | None = None
     ) -> None:
-        dialog = QMessageBox()
-        dialog.setIcon(QMessageBox.Critical)
+        if self._dialogs_unavailable():
+            self.error_occurred.emit(title, message)
+            return
+        dialog = _QMessageBox()
+        dialog.setIcon(_QMessageBox.Critical)
         dialog.setWindowTitle(title)
         dialog.setText(message)
         if details:
@@ -154,15 +188,19 @@ class ErrorHandler(QObject):
         self.error_occurred.emit(title, message)
 
     def show_warning_dialog(self, title: str, message: str) -> None:
-        dialog = QMessageBox()
-        dialog.setIcon(QMessageBox.Warning)
+        if self._dialogs_unavailable():
+            return
+        dialog = _QMessageBox()
+        dialog.setIcon(_QMessageBox.Warning)
         dialog.setWindowTitle(title)
         dialog.setText(message)
         self._exec_dialog(dialog)
 
     def show_info_dialog(self, title: str, message: str) -> None:
-        dialog = QMessageBox()
-        dialog.setIcon(QMessageBox.Information)
+        if self._dialogs_unavailable():
+            return
+        dialog = _QMessageBox()
+        dialog.setIcon(_QMessageBox.Information)
         dialog.setWindowTitle(title)
         dialog.setText(message)
         self._exec_dialog(dialog)
@@ -198,18 +236,18 @@ class ErrorHandler(QObject):
             },
         )
 
-        if QApplication.instance() is not None:
+        if _QApplication.instance() is not None:
             self.show_error_dialog("Unexpected Error", str(exc_value))
 
     def handle_error(
         self,
         error: Exception,
         operation: str,
-        user_message: Optional[str] = None,
-        context: Optional[Dict[str, Any]] = None,
+        user_message: str | None = None,
+        context: dict[str, Any] | None = None,
         show_dialog: bool = True,
     ) -> bool:
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = local_timestamp("%Y-%m-%d %H:%M:%S")
         context_line = f"Context: {context}\n" if context else ""
         formatted = traceback.format_exc()
         if formatted.strip() == "NoneType: None":
@@ -272,6 +310,7 @@ def safe_execute(func: Callable[..., Any], *args, **kwargs) -> Any:
     try:
         return func(*args, **kwargs)
     except Exception as exc:  # pragma: no cover - defensive wrapper
+        logger.debug("safe_execute caught an error", exc_info=True)
         get_error_handler().log_error(f"Error executing {func.__name__}", exc)
         get_error_handler().audit_trail.log_security_operation(
             "safe_execute_failed",
@@ -287,6 +326,7 @@ def handle_gui_error(func: Callable[..., Any]) -> Callable[..., Any]:
         try:
             return func(*args, **kwargs)
         except Exception as exc:  # pragma: no cover - GUI wrapper
+            logger.exception("Unhandled error in GUI handler %s", func.__name__)
             get_error_handler().audit_trail.log_security_operation(
                 "gui_handler_failed",
                 status="error",
@@ -303,5 +343,32 @@ def handle_gui_error(func: Callable[..., Any]) -> Callable[..., Any]:
     return wrapper
 
 
+def install_exception_hook(handler: ErrorHandler | None = None) -> ErrorHandler:
+    """Route uncaught exceptions to the shared error handler.
+
+    Installing the global hook is an application-startup decision, so it is
+    made explicitly by the entry points (``main.py``, ``src/main.py``) rather
+    than as a side effect of importing this module.  Importing a shared
+    service must never rewire interpreter-wide state for tests, tools, or
+    scripts that merely need logging helpers.
+    """
+
+    handler = handler or get_error_handler()
+    sys.excepthook = handler.handle_exception
+    return handler
+
+
+def uninstall_exception_hook() -> None:
+    """Restore the interpreter's default exception hook."""
+
+    sys.excepthook = sys.__excepthook__
+
+
+def exception_hook_installed() -> bool:
+    """Return True when the shared handler currently owns ``sys.excepthook``."""
+
+    hook = sys.excepthook
+    return isinstance(getattr(hook, "__self__", None), ErrorHandler) and getattr(hook, "__name__", "") == "handle_exception"
+
+
 error_handler = get_error_handler()
-sys.excepthook = error_handler.handle_exception

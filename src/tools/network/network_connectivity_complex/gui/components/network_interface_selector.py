@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt, pyqtSignal
 
-from gui.themes import ThemeManager, Spacing
+from src.gui.themes import ThemeManager, Spacing
 
 try:
     from ..core.platform_network import PlatformNetworkDetector, NetworkInterface

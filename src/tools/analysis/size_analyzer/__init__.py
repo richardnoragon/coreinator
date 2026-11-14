@@ -10,11 +10,11 @@ from .size_analyzer_logging import (
 from .size_analyzer_logic import SizeAnalyzer, SizeAnalyzerWorker
 
 __all__ = [
-    "SizeAnalyzerGUI",
-    "SizeAnalyzerConfig",
-    "SizeAnalyzerLogger",
-    "get_size_analyzer_logger",
-    "cleanup_logging",
     "SizeAnalyzer",
+    "SizeAnalyzerConfig",
+    "SizeAnalyzerGUI",
+    "SizeAnalyzerLogger",
     "SizeAnalyzerWorker",
+    "cleanup_logging",
+    "get_size_analyzer_logger",
 ]

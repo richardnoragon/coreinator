@@ -1,6 +1,6 @@
-Okay, here are some feature suggestions for your RFU Hub project, presented in Markdown checklist format. These range from simple additions to more complex enhancements.
+Okay, here are some feature suggestions for your Core-inator Hub project, presented in Markdown checklist format. These range from simple additions to more complex enhancements.
 
-## Feature Suggestions for RFU Hub
+## Feature Suggestions for Core-inator Hub
 
 ### General & User Experience
 - [ ] **Unified Dashboard:** A main window that acts as a launcher/dashboard for all the individual tools, providing a more cohesive experience than running separate scripts.
@@ -39,7 +39,7 @@ please extend organize.py to allow user defined rules based on file type, create
 
 ### System Integration & Advanced
 - [ ] **Network Drive Support:** Explicitly test and ensure tools work reliably with network shares (UNC paths, mapped drives).
-- [ ] **Context Menu Integration (Advanced):** Provide an optional installer/script to add RFU Hub actions (e.g., "Generate Catalog", "Find Duplicates Here") to the Windows/Linux/macOS file explorer context menu.
+- [ ] **Context Menu Integration (Advanced):** Provide an optional installer/script to add Core-inator Hub actions (e.g., "Generate Catalog", "Find Duplicates Here") to the Windows/Linux/macOS file explorer context menu.
 - [ ] **Command-Line Interface (CLI) for All Tools:** Ensure *every* tool can be fully operated via command-line arguments for scripting and automation, complementing the GUI.
 - [ ] **Plugin System (Very Advanced):** Design the architecture to allow third-party plugins to add new file utility tools to the hub.
 

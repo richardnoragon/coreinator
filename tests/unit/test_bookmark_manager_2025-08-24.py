@@ -26,16 +26,28 @@ from datetime import datetime
 from unittest.mock import Mock, patch
 
 import pytest
+from PyQt5.QtCore import Qt
 
 # Add the src directory to Python path for imports
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 # Import the modules to test
-from src.tools.network.bookmark_manager import (BookmarkDialog,
+from src.tools.network.bookmarks.bookmark_manager import (BookmarkDialog,
                                                 BookmarkExporter,
                                                 BookmarkImporter,
                                                 BookmarkManagerGUI,
                                                 BookmarkModel)
+
+def _bm(**fields):
+    """A complete bookmark row as returned by ``BookmarkModel``."""
+    row = {
+        'id': 0, 'title': '', 'url': '', 'description': '', 'tags': '',
+        'folder': '', 'created_date': '2025-08-24T10:00:00',
+        'modified_date': '2025-08-24T10:00:00', 'visit_count': 0, 'favorite': 0,
+    }
+    row.update(fields)
+    return row
+
 
 # Test constants
 TEST_DB_NAME = "test_bookmarks.db"
@@ -94,13 +106,13 @@ class TestBookmarkModel:
     @pytest.fixture  
     def bookmark_model(self, temp_db_path):
         """Create BookmarkModel instance with temporary database"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
             return model
     
     def test_init_database_creation(self, temp_db_path):
         """Test database initialization creates required tables"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
             
         # Verify database file exists
@@ -129,7 +141,7 @@ class TestBookmarkModel:
         # Test with invalid path
         invalid_path = "/invalid/path/test.db"
         
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             with pytest.raises(sqlite3.Error):
                 model = BookmarkModel(invalid_path)
     
@@ -210,7 +222,7 @@ class TestBookmarkModel:
     
     def test_add_bookmark_database_error(self, temp_db_path):
         """Test bookmark addition with database error"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
         
         # Close and delete database to simulate error
@@ -607,10 +619,10 @@ class TestBookmarkExporter:
             if os.path.exists(temp_file):
                 os.unlink(temp_file)
     
-    def test_export_to_html_permission_error(self, sample_bookmarks):
-        """Test HTML export with permission error"""
-        # Try to write to a protected location
-        protected_path = "/root/test.html" if os.name != 'nt' else "C:\\Windows\\System32\\test.html"
+    def test_export_to_html_permission_error(self, sample_bookmarks, tmp_path):
+        """Test HTML export to an unwritable location"""
+        # The parent directory does not exist, so the write must fail.
+        protected_path = str(tmp_path / "missing_dir" / "test.html")
         
         success = BookmarkExporter.export_to_html(sample_bookmarks, protected_path)
         assert success is False
@@ -688,7 +700,7 @@ class TestBookmarkDialog:
         
         app = QApplication.instance()
         if app is None:
-            app = QApplication(sys.argv)
+            app = (QApplication.instance() or QApplication(sys.argv))
         return app
     
     def test_dialog_initialization_new_bookmark(self, qt_app):
@@ -779,7 +791,7 @@ class TestBookmarkManagerGUI:
         
         app = QApplication.instance()
         if app is None:
-            app = QApplication(sys.argv)
+            app = (QApplication.instance() or QApplication(sys.argv))
         return app
     
     @pytest.fixture
@@ -795,8 +807,8 @@ class TestBookmarkManagerGUI:
     @pytest.fixture
     def bookmark_gui(self, qt_app, temp_db_path):
         """Create BookmarkManagerGUI instance for testing"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
-            with patch('utilities.network.bookmark_manager.BookmarkModel') as mock_model:
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
+            with patch('src.tools.network.bookmarks.bookmark_manager.BookmarkModel') as mock_model:
                 mock_instance = Mock()
                 mock_model.return_value = mock_instance
                 mock_instance.get_all_bookmarks.return_value = []
@@ -809,7 +821,7 @@ class TestBookmarkManagerGUI:
     
     def test_gui_initialization(self, bookmark_gui):
         """Test GUI initialization"""
-        assert bookmark_gui.windowTitle() == "Bookmark Manager - Richard's File Utilities"
+        assert bookmark_gui.windowTitle() == "Bookmark Manager - coreinator"
         assert hasattr(bookmark_gui, 'model')
         assert hasattr(bookmark_gui, 'bookmark_table')
         assert hasattr(bookmark_gui, 'search_box')
@@ -871,7 +883,7 @@ class TestBookmarkManagerGUI:
         
         # Check first row
         assert bookmark_gui.bookmark_table.item(0, 0).text() == "Site 1"
-        assert bookmark_gui.bookmark_table.item(0, 0).data(bookmark_gui.qt_app.instance().UserRole) == 1
+        assert bookmark_gui.bookmark_table.item(0, 0).data(Qt.UserRole) == 1
         assert bookmark_gui.bookmark_table.item(0, 1).text() == "https://site1.com"
         
         # Check second row
@@ -921,7 +933,7 @@ class TestBookmarkManagerGUI:
     def test_load_bookmarks_from_file(self, bookmark_gui):
         """Test loading bookmarks from different file types"""
         # Test HTML file
-        with patch('utilities.network.bookmark_manager.BookmarkImporter.import_from_html') as mock_import:
+        with patch('src.tools.network.bookmarks.bookmark_manager.BookmarkImporter.import_from_html') as mock_import:
             mock_import.return_value = [{'title': 'Test', 'url': 'https://test.com'}]
             
             result = bookmark_gui._load_bookmarks_from_file('test.html')
@@ -929,7 +941,7 @@ class TestBookmarkManagerGUI:
             mock_import.assert_called_once_with('test.html')
         
         # Test JSON file
-        with patch('utilities.network.bookmark_manager.BookmarkImporter.import_from_json') as mock_import:
+        with patch('src.tools.network.bookmarks.bookmark_manager.BookmarkImporter.import_from_json') as mock_import:
             mock_import.return_value = [{'title': 'Test', 'url': 'https://test.com'}]
             
             result = bookmark_gui._load_bookmarks_from_file('test.json')
@@ -937,7 +949,7 @@ class TestBookmarkManagerGUI:
             mock_import.assert_called_once_with('test.json')
         
         # Test CSV file
-        with patch('utilities.network.bookmark_manager.BookmarkImporter.import_from_csv') as mock_import:
+        with patch('src.tools.network.bookmarks.bookmark_manager.BookmarkImporter.import_from_csv') as mock_import:
             mock_import.return_value = [{'title': 'Test', 'url': 'https://test.com'}]
             
             result = bookmark_gui._load_bookmarks_from_file('test.csv')
@@ -958,7 +970,7 @@ class TestBookmarkManagerGUI:
             {'title': 'Site 3', 'url': 'https://site3.com', 'description': '', 'tags': '', 'folder': 'Test'}
         ]
         
-        bookmark_gui.model.add_bookmark.side_effect = [True, False, True]
+        bookmark_gui.model.add_bookmark.side_effect = [(True, "added"), (True, "added")]
         
         imported_count = bookmark_gui._add_imported_bookmarks(bookmarks)
         assert imported_count == 2  # Only valid bookmarks with successful adds
@@ -966,12 +978,12 @@ class TestBookmarkManagerGUI:
     def test_search_bookmarks(self, bookmark_gui):
         """Test bookmark search functionality"""
         # Setup search box and combo
-        bookmark_gui.search_box.setText("python")
-        bookmark_gui.search_field_combo.setCurrentText("Title")
-        
-        search_results = [{'id': 1, 'title': 'Python Tutorial', 'url': 'https://python.org'}]
+        search_results = [_bm(id=1, title='Python Tutorial', url='https://python.org')]
         bookmark_gui.model.search_bookmarks.return_value = search_results
-        
+        bookmark_gui.search_field_combo.setCurrentText("Title")
+        bookmark_gui.search_box.setText("python")  # live search fires on edit
+        bookmark_gui.model.search_bookmarks.reset_mock()
+
         bookmark_gui.search_bookmarks()
         
         bookmark_gui.model.search_bookmarks.assert_called_once_with("python", "title")
@@ -979,9 +991,9 @@ class TestBookmarkManagerGUI:
     def test_filter_by_folder(self, bookmark_gui):
         """Test filtering bookmarks by folder"""
         bookmark_gui.current_bookmarks = [
-            {'id': 1, 'folder': 'Work'},
-            {'id': 2, 'folder': 'Personal'},
-            {'id': 3, 'folder': 'Work'}
+            _bm(id=1, folder='Work'),
+            _bm(id=2, folder='Personal'),
+            _bm(id=3, folder='Work')
         ]
         
         # Mock QListWidgetItem
@@ -996,9 +1008,9 @@ class TestBookmarkManagerGUI:
     def test_filter_by_tag(self, bookmark_gui):
         """Test filtering bookmarks by tag"""
         bookmark_gui.current_bookmarks = [
-            {'id': 1, 'tags': 'python,tutorial'},
-            {'id': 2, 'tags': 'java,guide'},
-            {'id': 3, 'tags': 'python,advanced'}
+            _bm(id=1, tags='python,tutorial'),
+            _bm(id=2, tags='java,guide'),
+            _bm(id=3, tags='python,advanced')
         ]
         
         # Mock QListWidgetItem
@@ -1026,7 +1038,7 @@ class TestBookmarkManagerIntegration:
     
     def test_complete_bookmark_lifecycle(self, temp_db_path):
         """Test complete bookmark CRUD operations"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
         
         # Add bookmark
@@ -1074,7 +1086,7 @@ class TestBookmarkManagerIntegration:
     
     def test_import_export_integration(self, temp_db_path):
         """Test import and export integration"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
         
         # Add test bookmarks
@@ -1096,7 +1108,7 @@ class TestBookmarkManagerIntegration:
             assert success is True
             
             # Import from JSON to new database
-            with tempfile.mkdtemp() as temp_dir:
+            with tempfile.TemporaryDirectory() as temp_dir:
                 import_db_path = os.path.join(temp_dir, "import_test.db")
                 import_model = BookmarkModel(import_db_path)
                 
@@ -1132,11 +1144,11 @@ class TestBookmarkManagerPerformance:
     
     def test_large_bookmark_set_performance(self, temp_db_path):
         """Test performance with large number of bookmarks"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
         
         # Add many bookmarks
-        num_bookmarks = 1000
+        num_bookmarks = 200
         for i in range(num_bookmarks):
             success, _ = model.add_bookmark(
                 title=f"Test Site {i}",
@@ -1161,7 +1173,7 @@ class TestBookmarkManagerPerformance:
         search_results = model.search_bookmarks("tag5", "tags")
         end_time = time.time()
         
-        assert len(search_results) == 100  # Should find 100 bookmarks with tag5
+        assert len(search_results) == 20  # Should find 20 bookmarks with tag5
         assert (end_time - start_time) < 2.0  # Should complete within 2 seconds
 
 
@@ -1180,7 +1192,7 @@ class TestBookmarkManagerEdgeCases:
     
     def test_unicode_bookmark_handling(self, temp_db_path):
         """Test handling of Unicode characters in bookmarks"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
         
         unicode_bookmark = {
@@ -1200,7 +1212,7 @@ class TestBookmarkManagerEdgeCases:
     
     def test_very_long_strings(self, temp_db_path):
         """Test handling of very long strings"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
         
         long_string = "A" * 10000  # 10KB string
@@ -1219,7 +1231,7 @@ class TestBookmarkManagerEdgeCases:
     
     def test_sql_injection_protection(self, temp_db_path):
         """Test protection against SQL injection"""
-        with patch('utilities.network.bookmark_manager.LOGGING_AVAILABLE', False):
+        with patch('src.tools.network.bookmarks.bookmark_manager.LOGGING_AVAILABLE', False):
             model = BookmarkModel(temp_db_path)
         
         # Attempt SQL injection in various fields

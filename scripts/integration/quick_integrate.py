@@ -88,11 +88,11 @@ def fix_tool_imports(file_path):
         # Import fixes
         fixes = [
             (r'from gui\.common\.base_window import BaseWindow', 
-             'from gui.common.base_window_simple import BaseWindow'),
+               'from src.gui.common.base_window import BaseWindow'),
             (r'from gui\.common\.dialogs import ([^\\n]+)', 
-             r'from gui.common.dialogs_simple import \1'),
+               r'from src.gui.common.dialogs import \1'),
             (r'from gui\.common\.widgets import ([^\\n]+)', 
-             r'from gui.common.widgets_simple import \1'),
+               r'from src.gui.common.widgets import \1'),
         ]
         
         modified = False

@@ -1,9 +1,10 @@
-"""Specialized configuration helpers for RFU validator integration."""
+"""Specialized configuration helpers for coreinator validator integration."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Optional, Tuple
+from typing import Any
 
 from src.config.config_manager import get_config_manager
 from src.file_validator.utils import canonicalise_allowed_types
@@ -28,8 +29,8 @@ _WORKFLOW_SECTION = "validator_workflows"
 
 
 def _resolve_workflow_override(
-    workflow_map: Any, workflow: Optional[str]
-) -> Tuple[Optional[str], Dict[str, Any]]:
+    workflow_map: Any, workflow: str | None
+) -> tuple[str | None, dict[str, Any]]:
     if not workflow or not isinstance(workflow_map, dict):
         return None, {}
 
@@ -57,7 +58,7 @@ class ValidatorPolicy:
     name: str
     workflow: str
     mode: str
-    allowed_types: Tuple[str, ...]
+    allowed_types: tuple[str, ...]
     notify: str
 
     def allowed_set(self) -> set[str]:
@@ -65,7 +66,7 @@ class ValidatorPolicy:
 
         return set(self.allowed_types)
 
-    def as_kwargs(self) -> Dict[str, Any]:
+    def as_kwargs(self) -> dict[str, Any]:
         """Return dictionary representation for logging or telemetry."""
 
         return {
@@ -90,9 +91,9 @@ def list_validator_policies() -> list[str]:
 
 
 def resolve_validator_policy(
-    workflow: Optional[str] = None,
+    workflow: str | None = None,
     *,
-    profile: Optional[str] = None,
+    profile: str | None = None,
 ) -> ValidatorPolicy:
     """Resolve the effective validator policy for a workflow or profile."""
 
@@ -137,7 +138,7 @@ def resolve_validator_policy(
 
 def update_validator_profile(
     name: str,
-    updates: Dict[str, Any],
+    updates: dict[str, Any],
     *,
     persist: bool = True,
 ) -> ValidatorPolicy:
@@ -148,7 +149,7 @@ def update_validator_profile(
     if not isinstance(profiles, dict):
         profiles = {}
 
-    current: Dict[str, Any] = dict(profiles.get(name, {}))
+    current: dict[str, Any] = dict(profiles.get(name, {}))
     current.update(updates)
     current.pop("name", None)
     profiles[name] = current
@@ -160,10 +161,10 @@ def update_validator_profile(
 
 
 def _resolve_profile_dict(
-    profiles: Dict[str, Dict[str, Any]],
+    profiles: dict[str, dict[str, Any]],
     name: str,
-    visited: Optional[set[str]] = None,
-) -> Dict[str, Any]:
+    visited: set[str] | None = None,
+) -> dict[str, Any]:
     visited = visited or set()
     if name in visited:
         raise ValueError(
@@ -184,27 +185,27 @@ def _resolve_profile_dict(
     else:
         parent = {}
 
-    merged: Dict[str, Any] = dict(parent)
+    merged: dict[str, Any] = dict(parent)
     merged.update({k: v for k, v in data.items() if k != "inherit"})
     merged.setdefault("name", name)
 
     return merged
 
 
-def _normalise_allowed_types(allowed: Any) -> Tuple[str, ...]:
+def _normalise_allowed_types(allowed: Any) -> tuple[str, ...]:
     if allowed is None:
         return ()
     if isinstance(allowed, str):
         iterable: Iterable[str] = [allowed]
     elif isinstance(allowed, Iterable):
-        iterable = allowed  # type: ignore[assignment]
+        iterable = [str(item) for item in allowed]
     else:
         iterable = []
     canonical = canonicalise_allowed_types(iterable)
     return tuple(sorted(canonical))
 
 
-def _normalise_mode(mode: Optional[str]) -> str:
+def _normalise_mode(mode: str | None) -> str:
     if not mode:
         return _DEFAULT_MODE
     value = str(mode).lower().strip()
@@ -213,7 +214,7 @@ def _normalise_mode(mode: Optional[str]) -> str:
     return value
 
 
-def _normalise_notify(notify: Optional[str]) -> str:
+def _normalise_notify(notify: str | None) -> str:
     if not notify:
         return _DEFAULT_NOTIFY
     key = str(notify).lower().strip()
