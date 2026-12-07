@@ -47,7 +47,7 @@ psutil==7.0.0                             # Systemmonitoring
 watchdog==6.0.0                           # Filesystemmonitoring
 Send2Trash==1.8.3                         # Safefiledeletion
 python-magic==0.4.27                      # Filetypedetection
-lxml==5.3.1                               # XMLprocessing
+lxml==6.1.0                               # XMLprocessing
 beautifulsoup4==4.12.3                    # HTMLparsing
 requests==2.32.3                          # HTTPrequests
 urllib3==2.2.3                            # URLhandling
