@@ -1,0 +1,44 @@
+name: Prototype health
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototype-health-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prototype-health:
+    name: Prototype health
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install small smoke-test environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+          python -m pip install PyQt5 pytest
+      - name: Validate core Python syntax
+        run: python -m compileall -q src/core coreinator
+      - name: Check tool discovery and lifecycle
+        env:
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1'
+        run: python -m pytest tests/unit/core/test_tool_lifecycle.py -q --maxfail=1
