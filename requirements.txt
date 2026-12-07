@@ -41,7 +41,7 @@ pdfminer.six==20250327                    # Matching pdfplumber text engine
 py7zr==1.0.0                              # 7-Zipformat
 pyzstd==0.16.2                            # Zstandardcompression
 multivolumefile==0.2.3                    # Multi-volumearchives
-Brotli==1.1.0                             # Brotlicompression
+Brotli==1.2.1                             # Brotlicompression
 inflate64==1.0.1                          # EnhancedZIPsupport
 psutil==7.0.0                             # Systemmonitoring
 watchdog==6.0.0                           # Filesystemmonitoring
