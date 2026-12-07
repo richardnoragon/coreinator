@@ -9,7 +9,7 @@ cffi==1.17.1                              # Identity: required by argon2/cryptog
 PyYAML==6.0.2                             # Contracts/authentication.yaml parsing
 types-PyYAML==6.0.12.20240917             # Typing for YAML-based contracts
 types-requests==2.32.0.20241016           # Typing for HTTP helpers used in contract tests
-pyOpenSSL==25.0.0                         # SSL/TLSenterprisesupport
+pyOpenSSL==26.0.0                         # SSL/TLSenterprisesupport
 pycryptodomex==3.22.0                     # Additionalcryptoalgorithms
 pyAesCrypt==6.1.1                         # AESfileencryption
 pytest==8.3.5                             # Primarytestingframework
