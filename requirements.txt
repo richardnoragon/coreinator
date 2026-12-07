@@ -49,7 +49,7 @@ Send2Trash==1.8.3                         # Safefiledeletion
 python-magic==0.4.27                      # Filetypedetection
 lxml==5.3.1                               # XMLprocessing
 beautifulsoup4==4.12.3                    # HTMLparsing
-requests==2.32.3                          # HTTPrequests
+requests==2.33.0                          # HTTPrequests
 urllib3==2.2.3                            # URLhandling
 black==25.1.0                             # Codeformatting
 isort==5.13.2                             # Importorganization
