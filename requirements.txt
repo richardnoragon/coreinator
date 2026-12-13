@@ -38,7 +38,7 @@ PyPDF4==1.27.0                            # EnhancedPDFsupport
 pikepdf==9.5.2                            # AdvancedPDFoperations
 pdfplumber==0.11.6                        # PDF text/table extraction; compatible with Pillow 11.1.0
 pdfminer.six==20250327                    # Matching pdfplumber text engine
-py7zr==1.0.0                              # 7-Zipformat
+py7zr==1.1.3                              # 7-Zipformat
 pyzstd==0.16.2                            # Zstandardcompression
 multivolumefile==0.2.3                    # Multi-volumearchives
 Brotli==1.1.0                             # Brotlicompression
