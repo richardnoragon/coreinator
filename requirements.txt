@@ -12,7 +12,7 @@ types-requests==2.32.0.20241016           # Typing for HTTP helpers used in cont
 pyOpenSSL==25.0.0                         # SSL/TLSenterprisesupport
 pycryptodomex==3.22.0                     # Additionalcryptoalgorithms
 pyAesCrypt==6.1.1                         # AESfileencryption
-pytest==8.3.5                             # Primarytestingframework
+pytest==9.0.3                             # Primarytestingframework
 pytest-qt==4.4.0                          # PyQt5testingsupport
 pytest-cov==6.1.0                         # Coveragereporting
 pytest-html==4.1.1                        # HTMLtestreports
