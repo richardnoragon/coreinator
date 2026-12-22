@@ -18,7 +18,7 @@ psutil>=5.9.0              # System metrics
 # GUI testing (for Tkinter)
 pytest-qt>=4.2.0          # Qt testing framework
 pyautogui>=0.9.54          # GUI automation
-Pillow>=10.0.0             # Image processing
+Pillow>=13.0.0             # Image processing
 
 # Database testing
 pytest-postgresql>=4.1.1   # PostgreSQL testing
