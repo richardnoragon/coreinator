@@ -46,7 +46,7 @@ safety>=2.3.5              # Dependency vulnerability scanner
 watchdog>=3.0.0            # File system monitoring
 
 # Development tools
-black>=23.7.0              # Code formatter
+black>=26.10.1              # Code formatter
 flake8>=6.0.0              # Code linter
 mypy>=1.5.0                # Type checking
 
